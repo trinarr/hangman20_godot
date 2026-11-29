@@ -2267,7 +2267,7 @@ func _configure_hero_static_animation() -> void:
 func _press_letter(letter: String) -> void:
 	_press_letter_at(letter)
 
-func _press_letter_at(letter: String, cell_index: int = -1) -> void:
+func _press_letter_at(letter: String, cell_index: int = -1, on_resolved: Callable = Callable()) -> void:
 	letter = WordManager.normalize_word(letter)
 	if !GameSession.can_guess_letter(letter, cell_index):
 		return
@@ -2297,6 +2297,8 @@ func _press_letter_at(letter: String, cell_index: int = -1) -> void:
 	var guess_was_correct: bool = GameSession.guess_cell(cell_index, letter, should_defer_loss) if cell_index >= 0 else GameSession.guess(letter, should_defer_loss)
 	if guess_was_correct:
 		_play_letter_feedback_sound(true)
+	if on_resolved.is_valid():
+		on_resolved.call(letter, guess_was_correct)
 	if GameSession.has_deferred_loss():
 		call_deferred("_show_single_player_last_chance_popup")
 		return

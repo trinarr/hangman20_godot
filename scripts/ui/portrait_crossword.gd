@@ -370,7 +370,8 @@ func _advance_selection(previous_cell: int) -> void:
 		for offset: int in range(cells.size()):
 			var index: int = cells[(start + offset) % cells.size()]
 			if !_glyphs[index].visible:
-				_select_cell(index, word_index)
+				selected_cell = index
+				_selected_word = word_index
 				return
 
 func set_input_enabled(enabled: bool) -> void:

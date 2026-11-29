@@ -105,14 +105,17 @@ func test_crossword() -> void:
 			await get_tree().process_frame
 			var home_clip: Control = main.content.get_node("HomeBackgroundOverlay/HomeThemePattern")
 			var home_motion: Control = home_clip.get_node("PatternMotion")
+			var home_visible_positions: Array[Vector2] = []
+			var clip_bounds := Rect2(Vector2.ZERO, home_clip.size)
+			for icon: TextureRect in home_motion.get_children():
+				var bounds: Rect2 = Transform2D(icon.rotation, icon.position) * Rect2(Vector2.ZERO, icon.size)
+				if clip_bounds.intersects(bounds):
+					home_visible_positions.append(home_clip.global_position + icon.position)
 			var home_first: TextureRect = home_motion.get_child(0)
-			var home_next: TextureRect = home_motion.get_child(1)
 			var home_icon_size: Vector2 = home_first.size
 			var home_icon_rotation: float = home_first.rotation
-			var home_spacing: Vector2 = home_next.position - home_first.position
 			var home_tween: Tween = home_motion.get_meta("pattern_move_tween", null)
 			check(home_tween != null and home_tween.is_running(), "Home still animates its pattern")
-			var home_origin: Vector2 = home_clip.get_global_rect().position + home_first.position
 			main._clear()
 			GameState._single_player_bucket(language)["unlocked_level"] = level_index
 			GameState.select_single_level_theme(language, level_index, theme, design.level_stage_count(level_index + 1))
@@ -134,11 +137,13 @@ func test_crossword() -> void:
 			check(theme_icon != null and pattern_motion.get_child_count() > 0 and pattern_motion.get_child(0).texture == theme_icon, "Crossword pattern shows the active theme icon")
 			check(pattern_motion.mouse_filter == Control.MOUSE_FILTER_IGNORE and paper_pattern.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Crossword pattern does not intercept input")
 			check(!pattern_motion.has_meta("pattern_move_tween"), "The crossword never starts a pattern tween")
+			var paper_positions: Array[Vector2] = []
+			for icon: TextureRect in pattern_motion.get_children():
+				paper_positions.append(paper_pattern.global_position + icon.position)
+			check(paper_positions == home_visible_positions, "Static crossword keeps exactly the visible icons of the shared pattern at rest")
 			if pattern_motion.get_child_count() > 1:
 				var first: TextureRect = pattern_motion.get_child(0)
-				var next: TextureRect = pattern_motion.get_child(1)
 				check(first.size.is_equal_approx(home_icon_size) and is_equal_approx(first.rotation, home_icon_rotation), "Paper icons match Home size and rotation")
-				check((next.position - first.position).is_equal_approx(home_spacing) and (paper_pattern.get_global_rect().position + first.position).is_equal_approx(home_origin), "Paper pattern matches Home spacing and origin")
 				var tint: Color = first.material.get_shader_parameter("pattern_color")
 				check(is_equal_approx(tint.a, 0.08), "Paper pattern uses eight percent opacity")
 				var previous_position: Vector2 = pattern_motion.position
@@ -359,7 +364,7 @@ func test_crossword() -> void:
 			check(attempts.remaining == 2, "A repeated wrong key spends only one heart")
 			check(root.selected_cell == selected_index, "A wrong guess keeps the selected cell")
 			await check_wrong_guess_feedback(wrong_key, root._tiles[selected_index], directory, "%s_%d" % [language, size.x])
-			main._press_letter(shared_letter)
+			main._press_letter(shared_letter.to_lower())
 			for i: int in range(glyphs.size()):
 				if glyphs[i] == null:
 					continue

@@ -310,6 +310,10 @@ func check_attempt_offer_waits_for_keyboard(main: TestUI, last_letter: String) -
 			key._letter_bounce_tween.custom_step(2.0)
 	await get_tree().process_frame
 	var offer_group := &"single_player_last_chance_popup"
+	main._portrait_handle_back_request()
+	check(get_tree().get_first_node_in_group(&"exit_game_popup") == null, "System Back cannot bypass the pending attempt offer")
+	main._portrait_game_back_button.pressed.emit()
+	check(get_tree().get_first_node_in_group(&"exit_game_popup") == null, "The crossword exit button cannot bypass the pending attempt offer")
 	var grid: Control = main._portrait_crossword
 	var wrong_glyph := grid._tiles[grid.selected_cell].get_node_or_null("WrongGuessFade") as Control
 	check(is_instance_valid(wrong_glyph) and wrong_glyph.visible and get_tree().get_first_node_in_group(offer_group) == null, "The last mistake starts its glyph animation before opening the offer")

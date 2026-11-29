@@ -8689,6 +8689,11 @@ func _confirm_exit_game(confirmed_by_popup: bool = false) -> void:
 			continue_button.set("button_disabled", true)
 		_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
 
+func _request_crossword_exit() -> void:
+	# A deferred loss first belongs to the attempt offer, including its keyboard feedback.
+	if !GameSession.has_deferred_loss():
+		_show_exit_game_popup()
+
 func _show_exit_game_popup() -> void:
 	if _pending_forfeit_exit.is_valid():
 		return
@@ -8902,24 +8907,22 @@ func _press_letter(letter: String) -> void:
 		return
 	if !get_tree().get_nodes_in_group(PORTRAIT_MODAL_POPUP_GROUP).is_empty():
 		return
-	var grid: PORTRAIT_CROSSWORD = _portrait_crossword
-	var cell_index: int = grid.selected_cell
-	if cell_index < 0:
+	var cell_index: int = _portrait_crossword.selected_cell
+	if cell_index >= 0:
+		_press_letter_at(letter, cell_index, _show_crossword_guess_feedback.bind(cell_index, _portrait_crossword.get_instance_id()))
+
+func _show_crossword_guess_feedback(letter: String, correct: bool, cell_index: int, grid_id: int) -> void:
+	if !is_instance_valid(_portrait_crossword) or _portrait_crossword.get_instance_id() != grid_id:
 		return
-	var guess: String = WordManager.normalize_word(letter)
-	if !GameSession.can_guess_letter(guess, cell_index):
+	for entry: Dictionary in _portrait_game_keyboard_buttons:
+		if entry["letter"] != letter:
+			continue
+		var key := entry["button"] as StageLetterButton
+		if correct:
+			key.track_correct_guess(_portrait_crossword.letter_glyph(cell_index))
+		else:
+			key.track_wrong_guess(_portrait_crossword.show_wrong_guess(cell_index, letter))
 		return
-	var correct_guess: bool = GameSession.letters[cell_index] == guess
-	_press_letter_at(guess, cell_index)
-	if is_instance_valid(grid) and grid == _portrait_crossword:
-		for entry: Dictionary in _portrait_game_keyboard_buttons:
-			if entry["letter"] == guess:
-				var key := entry["button"] as StageLetterButton
-				if correct_guess:
-					key.track_correct_guess(grid.letter_glyph(cell_index))
-				else:
-					key.track_wrong_guess(grid.show_wrong_guess(cell_index, guess))
-				break
 
 func _refresh_game_screen() -> void:
 	# Starting a round emits GameSession.changed before show_game_screen() clears
@@ -9021,7 +9024,7 @@ func _refresh_game_screen() -> void:
 		# navigation position used by the footerless selection screens.
 		var back_button := _stage_round_button(
 			PORTRAIT_PAGE_BACK_BUTTON_RECT,
-			Callable(self, "_show_exit_game_popup"),
+			Callable(self, "_request_crossword_exit"),
 			"×"
 		)
 		_portrait_game_back_button = back_button

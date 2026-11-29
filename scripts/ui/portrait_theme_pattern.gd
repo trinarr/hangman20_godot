@@ -4,6 +4,7 @@ extends RefCounted
 const DESIGN = preload("res://scripts/core/game_design_config.gd")
 const ICON_SIZE: float = 133.12
 const SPACING: float = 218.7
+const ICON_ROTATION: float = -PI / 10.0
 
 static func add_screen_pattern(background: Control, textures: Array, pattern_name: String, material: ShaderMaterial = null, texture_row_stride: int = 0, animated: bool = true) -> Control:
 	return _add_multi_theme_pattern(
@@ -39,7 +40,7 @@ static func _layout_multi_theme_pattern(clip_root: Control, motion: Control, the
 
 	var signature: Array = [clip_size, theme_textures.duplicate(), icon_modulate,
 		spacing_multiplier, icon_scale, move_duration_multiplier, bottom_alpha,
-		full_alpha_screen_ratio, texture_row_stride]
+		full_alpha_screen_ratio, texture_row_stride, animated]
 	var existing_tween: Tween = _optional_node_meta(motion, "pattern_move_tween") as Tween
 	var tween_running: bool = existing_tween != null and existing_tween.is_valid()
 	if motion.get_meta("pattern_layout_signature", []) == signature and (!animated or tween_running):
@@ -51,19 +52,19 @@ static func _layout_multi_theme_pattern(clip_root: Control, motion: Control, the
 		material.set_shader_parameter("icon_size", icon_size)
 	var move_duration: float = base_move_duration * maxf(move_duration_multiplier, 0.01)
 	var motion_signature: Vector2 = Vector2(spacing, move_duration)
-	var restart_motion: bool = !tween_running or motion.get_meta("pattern_motion_signature", Vector2.ZERO) != motion_signature
+	var restart_motion: bool = !animated or !tween_running or motion.get_meta("pattern_motion_signature", Vector2.ZERO) != motion_signature
 	if restart_motion:
 		if tween_running:
 			existing_tween.kill()
+			motion.remove_meta("pattern_move_tween")
 		motion.position = Vector2.ZERO
 	var overscan: float = spacing * 2.0
 	motion.size = clip_size + Vector2.ONE * overscan * 2.0
 	var cols: int = int(ceil((clip_size.x + overscan * 2.0) / spacing)) + 2
 	var rows: int = int(ceil((clip_size.y + overscan * 2.0) / spacing)) + 2
-	# Keep the existing prefix on resize; allocate/release only the difference.
-	var icon_count: int = rows * cols
-	while motion.get_child_count() > icon_count:
-		motion.get_child(motion.get_child_count() - 1).free()
+	var clip_bounds := Rect2(Vector2.ZERO, clip_size)
+	var icon_bounds: Rect2 = Transform2D(ICON_ROTATION, Vector2.ZERO) * Rect2(Vector2.ZERO, icon_size)
+	var icon_count: int = 0
 	var texture_count: int = theme_textures.size()
 	var row_stride: int = texture_row_stride if texture_row_stride > 0 else cols
 	var gradient_height: float = maxf(clip_size.y + overscan * 2.0, 1.0)
@@ -72,25 +73,27 @@ static func _layout_multi_theme_pattern(clip_root: Control, motion: Control, the
 	var clamped_full_alpha_ratio: float = clampf(full_alpha_screen_ratio, 0.0, 1.0)
 	for row: int in range(rows):
 		for col: int in range(cols):
-			var index: int = row * cols + col
+			var icon_position := Vector2(
+				-overscan + float(col) * spacing + (spacing * 0.5 if row % 2 == 0 else 0.0),
+				-overscan + float(row) * spacing
+			)
+			# Static icons outside the clip cannot scroll into view.
+			if !animated and !clip_bounds.intersects(Rect2(icon_position + icon_bounds.position, icon_bounds.size)):
+				continue
 			var icon: TextureRect
-			if index < motion.get_child_count():
-				icon = motion.get_child(index) as TextureRect
+			if icon_count < motion.get_child_count():
+				icon = motion.get_child(icon_count) as TextureRect
 			else:
 				icon = TextureRect.new()
 				icon.material = material
 				motion.add_child(icon)
+			icon_count += 1
 			icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			icon.texture = theme_textures[(row * row_stride + col) % texture_count] as Texture2D
 			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			icon.size = icon_size
-			icon.position = Vector2(
-				-overscan
-					+ float(col) * spacing
-					+ (spacing * 0.5 if row % 2 == 0 else 0.0),
-				-overscan + float(row) * spacing
-			)
+			icon.position = icon_position
 			var icon_center_y: float = icon.position.y + icon.size.y * 0.5
 			var screen_y_ratio: float = clampf((icon_center_y + overscan) / gradient_height, 0.0, 1.0)
 			var icon_alpha: float = top_alpha
@@ -108,7 +111,10 @@ static func _layout_multi_theme_pattern(clip_root: Control, motion: Control, the
 				else:
 					icon_alpha = lerpf(top_alpha, effective_bottom_alpha, screen_y_ratio)
 			icon.modulate = Color(icon_modulate.r, icon_modulate.g, icon_modulate.b, icon_alpha)
-			icon.rotation_degrees = -18.0
+			icon.rotation = ICON_ROTATION
+	# Keep the existing prefix on resize; allocate/release only the difference.
+	while motion.get_child_count() > icon_count:
+		motion.get_child(motion.get_child_count() - 1).free()
 
 	motion.set_meta("pattern_layout_signature", signature)
 	if !animated or !restart_motion:
