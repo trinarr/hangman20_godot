@@ -126,6 +126,8 @@ func check_first_level_reward() -> void:
 			check(stage.get("currency") == GameState.STAGE_REWARD_COINS and int(stage.get("amount", 0)) == expected, "Real first word has one coin reward")
 			check(GameState.get_pending_single_player_reward().is_empty() and GameState.soft_currency == before, "No second completion reward or early coin payment is created")
 			main._show_single_player_reward_chain_screen()
+			var paper := main.content.get_node_or_null("PortraitPaperBackground") as ColorRect
+			check(paper != null and paper.material.get_shader_parameter("paper_base_color") == Color("#F0EFF6"), "The campaign reward uses the shared Whatman base color")
 			check(main.content.find_child("SinglePlayerRewardChain", true, false) == null, "One-stage level never constructs an intermediate chain")
 			check(is_instance_valid(main.content.find_child("StageCoinLargeReward", true, false)), "One-stage level directly constructs the shared coin prize")
 			check(!bool(GameState.get_active_single_player_stage_reward().get("presentation_started", false)), "Hidden first prize has no presentation marker")

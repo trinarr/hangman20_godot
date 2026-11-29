@@ -5,6 +5,7 @@ signal word_wave_finished
 const STAGE = preload("res://scripts/ui/portrait_stage_layout.gd")
 const FONTS = preload("res://scripts/ui/ui_fonts.gd")
 const PALETTE = preload("res://scripts/ui/ui_palette.gd")
+const ICON_EXTRUSION = preload("res://scripts/ui/portrait_icon_extrusion.gd")
 const WORD_CROSSWORD = preload("res://scripts/core/word_crossword.gd")
 const PAPER_STYLE = preload("res://scripts/ui/portrait_paper_background.gd")
 const PAPER_SHADER = preload("res://shaders/crossword_paper.gdshader")
@@ -13,6 +14,13 @@ const PATTERN_SHADER = preload("res://shaders/crossword_paper_pattern.gdshader")
 const DESIGN = preload("res://scripts/core/game_design_config.gd")
 const PITCH: float = 56.0
 const TILE_SIZE: float = 52.0
+const GRID_SIDE_MARGIN: float = 25.0
+const GRID_VERTICAL_PADDING: float = 18.0
+const CELL_LETTER_FONT_SIZE: int = 30
+# The right inset includes one unit for the outermost MSDF pixels.
+const CELL_LETTER_INSET := Vector2(7.0, 4.0)
+const CELL_SHADOW_ALPHA: float = 0.045
+const CELL_SHADOW_LAYERS := [0.25, 0.55, 0.80, 1.0]
 const COMMENT_SIDE_MARGIN: float = 24.0
 const COMMENT_HEIGHT: float = 76.0
 const COMMENT_BOTTOM_PADDING: float = 14.0
@@ -44,8 +52,8 @@ var _number_labels: Array[Label] = []
 var _styles: Array[StyleBoxFlat] = []
 var _revealed: Array = []
 var _show_solution: bool = false
-var _initial_starters := PackedInt32Array()
 var _board_size: Vector2
+var _letter_block_width: float
 var _field: FlashStagePanel
 var _paper: ColorRect
 var _paper_material: ShaderMaterial
@@ -54,7 +62,6 @@ var _pattern_material: ShaderMaterial
 var _grid: Control
 var _grid_bottom: float
 var _paper_bottom: float
-var _padding: float
 var _bounce_peak: Vector2 = Vector2.ONE * DESIGN.get_float("timings.animations.word_letters.peak_scale")
 var _bounce_grow: float = DESIGN.get_float("timings.animations.word_letters.grow_seconds")
 var _bounce_settle: float = DESIGN.get_float("timings.animations.word_letters.settle_seconds")
@@ -62,23 +69,20 @@ var _wave_step: float = DESIGN.get_float("timings.animations.word_letters.wave_s
 var _wave_max_travel: float = DESIGN.get_float("timings.animations.word_letters.wave_max_travel_seconds")
 
 func build(
-	board: RefCounted, field: FlashStagePanel, paper_bottom: float, padding: float, comments: PackedStringArray,
-	starter_cells: PackedInt32Array = PackedInt32Array(), focus_starter: bool = false, pattern_texture: Texture2D = null
+	board: RefCounted, field: FlashStagePanel, paper_bottom: float, comments: PackedStringArray,
+	pattern_texture: Texture2D = null
 ) -> void:
 	model = board
 	_field = field
 	_grid_bottom = paper_bottom - COMMENT_BOTTOM_PADDING - COMMENT_HEIGHT - COMMENT_GRID_GAP
 	_comments = comments
 	_paper_bottom = paper_bottom
-	_padding = padding
-	if focus_starter:
-		_initial_starters = starter_cells
 	_paper = ColorRect.new()
 	_paper.name = "CrosswordPaper"
 	_paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_paper_material = ShaderMaterial.new()
 	_paper_material.shader = PAPER_SHADER
-	_paper_material.set_shader_parameter("paper_color", PALETTE.WARM_PAPER_FILL)
+	_paper_material.set_shader_parameter("paper_color", PALETTE.WHATMAN_PAPER_FILL)
 	_paper.material = _paper_material
 	add_child(_paper)
 	move_child(_paper, 0)
@@ -108,6 +112,10 @@ func build(
 	_grid = Control.new()
 	_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_field.add_child(_grid)
+	var shadow_layer := Node2D.new()
+	shadow_layer.name = "CellShadows"
+	shadow_layer.draw.connect(_draw_cell_shadows.bind(shadow_layer))
+	_grid.add_child(shadow_layer)
 	var transpose: bool = _should_transpose_board()
 	var board_extent := Vector2(board.bounds.size)
 	if transpose:
@@ -118,15 +126,16 @@ func build(
 	_number_labels.resize(board.letters.size())
 	_styles.assign([
 		_tile_style(Color.WHITE, PALETTE.UI_BLUE_LIGHT_BORDER),
-		_tile_style(PALETTE.TEXT_PALE_BLUE, PALETTE.BUTTON_BLUE),
+		_tile_style(PALETTE.BUTTON_ORANGE, PALETTE.BUTTON_ORANGE_PRESSED, 2),
 		_tile_style(PALETTE.MARKER_ERROR, PALETTE.ERROR_SOFT),
-		_tile_style(PALETTE.BUTTON_ORANGE, PALETTE.BUTTON_ORANGE_PRESSED),
+		_tile_style(PALETTE.CROSSWORD_ACTIVE_WORD_FILL, PALETTE.BUTTON_ORANGE_PRESSED),
 		_tile_style(PALETTE.MARKER_SUCCESS, PALETTE.SUCCESS_BORDER),
 	])
 	var space_style: StyleBoxFlat = _tile_style(PALETTE.CROSSWORD_SPACE_FILL, PALETTE.CROSSWORD_SPACE_BORDER)
 	var numbers: Dictionary = {}
-	var letter_font: Font = FONTS.gameplay_word_font()
-	var number_font: Font = FONTS.regular_font()
+	var number_font: Font = FONTS.gameplay_letter_font()
+	var letter_font: Font = FONTS.keyboard_font()
+	_letter_block_width = ceilf(letter_font.get_string_size("Щ", HORIZONTAL_ALIGNMENT_LEFT, -1.0, CELL_LETTER_FONT_SIZE).x)
 	for point: Vector2i in board.cells:
 		var index: int = board.cells[point]
 		var letter: String = board.letters[index]
@@ -143,15 +152,17 @@ func build(
 			continue
 		if WORD_CROSSWORD.is_separator(letter):
 			tile.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-			_label(tile, "Separator", letter, Rect2(0, 0, TILE_SIZE, TILE_SIZE), 28, letter_font)
+			_label(tile, "Separator", letter, Rect2(0, 0, TILE_SIZE, TILE_SIZE), 28, FONTS.gameplay_word_font())
 			continue
 		if !numbers.has(letter):
 			numbers[letter] = numbers.size() + 1
 		tile.add_theme_stylebox_override("panel", _styles[0])
-		var number_label: Label = _label(tile, "Number", str(numbers[letter]), Rect2(3, 1, 20, 16), 14, number_font)
-		number_label.add_theme_color_override("font_color", PALETTE.UI_BLUE)
+		var number_label: Label = _label(tile, "Number", str(numbers[letter]), Rect2(4, 2, 20, 16), 15, number_font)
+		number_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
 		_number_labels[index] = number_label
-		var glyph: Label = _label(tile, "Letter", letter, Rect2(0, 13, TILE_SIZE, 37), 29, letter_font)
+		var glyph: Label = _label(tile, "Letter", letter, Rect2(Vector2.ZERO, tile.size), CELL_LETTER_FONT_SIZE, letter_font)
+		glyph.clip_text = true
+		glyph.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		glyph.hide()
 		_glyphs[index] = glyph
 		tile.gui_input.connect(_on_tile_input.bind(index))
@@ -259,11 +270,7 @@ func refresh(revealed: Array, bounce: Callable = Callable(), reveal_solution: bo
 		if found and bounce.is_valid() and !completed_cells.has(index):
 			bounce.call(glyph)
 	if _input_enabled and !reveal_solution and selected_cell == -1:
-		if !_initial_starters.is_empty():
-			_focus_starter()
-			_initial_starters = PackedInt32Array()
-		if selected_cell == -1:
-			_advance_selection(previous_cell)
+		_advance_selection(previous_cell)
 	_sync_tile_styles()
 	_sync_comment()
 
@@ -327,26 +334,6 @@ func add_letter_bounce(tween: Tween, glyph: Label, start_scale: Vector2, delay: 
 	tween.tween_property(glyph, "scale", Vector2.ONE, _bounce_settle).from(_bounce_peak) \
 		.set_delay(delay + _bounce_grow).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
-func _focus_starter() -> void:
-	for starter: int in _initial_starters:
-		for index: int in range(model.letters.size()):
-			if !_revealed[index] and model.letters[index] == model.letters[starter]:
-				select_cell(index)
-				return
-	var anchor: PackedInt32Array = _word_cells[0]
-	var closest: int = -1
-	var distance: int = model.letters.size()
-	for starter: int in _initial_starters:
-		if !anchor.has(starter):
-			continue
-		for index: int in anchor:
-			var gap: int = absi(index - starter)
-			if !_revealed[index] and gap < distance:
-				closest = index
-				distance = gap
-	if closest >= 0:
-		_select_cell(closest, 0)
-
 func _advance_selection(previous_cell: int) -> void:
 	for step: int in range(_word_cells.size()):
 		var word_index: int = (_selected_word + step) % _word_cells.size()
@@ -371,11 +358,11 @@ func set_input_enabled(enabled: bool) -> void:
 func select_cell(index: int) -> void:
 	if !_input_enabled or index < 0 or index >= _glyphs.size() or _glyphs[index] == null or _glyphs[index].visible:
 		return
-	if _word_cells[_selected_word].has(index):
+	if index != selected_cell and _word_cells[_selected_word].has(index):
 		_select_cell(index, _selected_word)
 		return
 	for word_index: int in range(_word_cells.size()):
-		if _word_cells[word_index].has(index):
+		if word_index != _selected_word and _word_cells[word_index].has(index):
 			_select_cell(index, word_index)
 			return
 
@@ -408,19 +395,31 @@ func _fit_comment(fit: float) -> void:
 		_comment_label.add_theme_font_size_override("font_size", font_size)
 
 func _sync_tile_styles() -> void:
+	var active_word: PackedInt32Array = _word_cells[_selected_word] if selected_cell >= 0 else PackedInt32Array()
 	for index: int in range(_tiles.size()):
-		if _glyphs[index] == null:
+		var glyph: Label = _glyphs[index]
+		if glyph == null:
 			continue
 		var style_index: int = 0
 		if _victory_shown:
 			style_index = 4
 		elif index == selected_cell:
+			style_index = 1
+		elif _show_solution and !_revealed[index]:
+			style_index = 2
+		elif active_word.has(index):
 			style_index = 3
-		elif _glyphs[index].visible:
-			style_index = 2 if _show_solution and !_revealed[index] else 1
 		var tile: Panel = _tiles[index]
-		if tile.get_theme_stylebox("panel") != _styles[style_index]:
-			tile.add_theme_stylebox_override("panel", _styles[style_index])
+		var style: StyleBoxFlat = _styles[style_index]
+		if tile.get_theme_stylebox("panel") != style:
+			tile.add_theme_stylebox_override("panel", style)
+		var border_width: float = style.get_border_width(SIDE_RIGHT)
+		var letter_edge: Vector2 = tile.size - Vector2.ONE * border_width - CELL_LETTER_INSET
+		var letter_size := Vector2(_letter_block_width, letter_edge.y)
+		glyph.position.x = letter_edge.x - _letter_block_width
+		if glyph.size != letter_size:
+			glyph.size = letter_size
+			glyph.pivot_offset = letter_size * 0.5
 
 func _on_tile_input(event: InputEvent, index: int) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
@@ -437,7 +436,7 @@ func _layout() -> void:
 	var field_rect: Rect2 = _field.stage_rect
 	var top: float = field_rect.position.y + STAGE.safe_top_stage(viewport_size)
 	var extra_height: float = STAGE.extra_stage_height(viewport_size)
-	field_rect.size.y = maxf(_grid_bottom + extra_height - top, _padding * 2.0 + 1.0)
+	field_rect.size.y = maxf(_grid_bottom + extra_height - top, GRID_VERTICAL_PADDING * 2.0 + 1.0)
 	_field.stage_rect = field_rect
 	var fit: float = STAGE.fit_scale(viewport_size)
 	var paper_height: float = maxf(field_rect.size.y, _paper_bottom + extra_height - top)
@@ -460,18 +459,30 @@ func _layout() -> void:
 	if _board_size.x <= 0.0:
 		return
 	var area := Rect2(
-		-_field.position.x / fit + _padding, _padding,
-		_paper.size.x - 2.0 * _padding, field_rect.size.y - 2.0 * _padding
+		-_field.position.x / fit + GRID_SIDE_MARGIN, GRID_VERTICAL_PADDING,
+		_paper.size.x - 2.0 * GRID_SIDE_MARGIN, field_rect.size.y - 2.0 * GRID_VERTICAL_PADDING
 	)
 	var grid_scale: float = minf(1.0, minf(area.size.x / _board_size.x, area.size.y / _board_size.y))
 	_grid.position = area.get_center() - _board_size * grid_scale * 0.5
 	_grid.scale = Vector2.ONE * grid_scale
 
-func _tile_style(fill: Color, border: Color) -> StyleBoxFlat:
+func _draw_cell_shadows(layer: Node2D) -> void:
+	var shadow_style := StyleBoxFlat.new()
+	shadow_style.bg_color = PALETTE.with_alpha(PALETTE.NAV_TEXT_SHADOW, CELL_SHADOW_ALPHA)
+	shadow_style.set_corner_radius_all(STAGE.CROSSWORD_CELL_CORNER_RADIUS)
+	var offset: Vector2 = ICON_EXTRUSION.shadow_offset(Vector2.ONE * TILE_SIZE, ICON_EXTRUSION.ACTION_SHADOW_OFFSET_SCALE)
+	for index: int in range(_tiles.size()):
+		if _glyphs[index] == null:
+			continue
+		var tile: Panel = _tiles[index]
+		for fraction: float in CELL_SHADOW_LAYERS:
+			layer.draw_style_box(shadow_style, Rect2(tile.position + offset * fraction, tile.size))
+
+func _tile_style(fill: Color, border: Color, border_width: int = 1) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()
 	style.bg_color = fill
 	style.border_color = border
-	style.set_border_width_all(2)
+	style.set_border_width_all(border_width)
 	style.set_corner_radius_all(STAGE.CROSSWORD_CELL_CORNER_RADIUS)
 	return style
 

@@ -2,6 +2,7 @@ extends ColorRect
 ## Settled Home art without the reveal controller, back face or animation state.
 const SHADER: Shader = preload("res://shaders/startup_logo.gdshader")
 const PAPER: Texture2D = preload("res://flash_assets/word_paper_torn.png")
+const PALETTE = preload("res://scripts/ui/ui_palette.gd")
 
 var logo_texture: Texture2D = preload("res://flash_assets/main_menu_logo_word_trials.png")
 var logo_rect: Rect2
@@ -13,6 +14,7 @@ func _ready() -> void:
 	ink.shader = SHADER
 	ink.set_shader_parameter("logo_texture", logo_texture)
 	ink.set_shader_parameter("paper_texture", PAPER)
+	ink.set_shader_parameter("paper_base_color", PALETTE.WHATMAN_PAPER_FILL)
 	material = ink
 
 func set_geometry(canvas_size: Vector2, rect: Rect2, paper_unit: float) -> void:

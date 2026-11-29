@@ -117,7 +117,7 @@ var PORTRAIT_BACK_ENTRANCE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
 	"timings.animations.back_entrance_seconds"
 )
 const PORTRAIT_CROSSWORD_HEADER_GAP: float = 8.0
-const PORTRAIT_CROSSWORD_LEVEL_TITLE_FONT_SIZE: int = 20
+const PORTRAIT_GAME_LEVEL_TITLE_FONT_SIZE: int = 20
 # Every top bar uses one shared resource-counter width. Home fits the same
 # plates into the area after the avatar; gameplay and rewards center their pair.
 const PORTRAIT_RESOURCE_COUNTER_GAP = RESOURCE_COUNTER_PRESENTATION.PORTRAIT_RESOURCE_COUNTER_GAP
@@ -545,7 +545,6 @@ var PORTRAIT_WORD_LETTER_BOUNCE_START_SCALE: Vector2 = Vector2.ONE * PORTRAIT_GA
 # Quiz mode reuses the standard portrait paper, top resource bar, category cards
 # and the game's blue button language. The complete answer/hint block is bottom
 # attached so its spacing stays consistent on tall devices.
-const PORTRAIT_QUIZ_THEME_TITLE_RECT := Rect2(34.0, 98.0, 412.0, 44.0)
 const PORTRAIT_QUIZ_QUESTION_PANEL_RECT := Rect2(22.0, 120.0, 436.0, 260.0)
 const PORTRAIT_QUIZ_QUESTION_RECT := Rect2(40.0, 138.0, 400.0, 224.0)
 const PORTRAIT_QUIZ_ANSWER_BUTTON_SIZE := Vector2(412.0, 60.0)
@@ -553,7 +552,9 @@ const PORTRAIT_QUIZ_ANSWER_HORIZONTAL_PADDING: float = 18.0
 const PORTRAIT_QUIZ_ANSWER_BUTTON_X: float = 34.0
 const PORTRAIT_QUIZ_ANSWER_STEP_Y: float = 72.0
 const PORTRAIT_QUIZ_ANSWER_HINT_GAP: float = 24.0
+const PORTRAIT_QUIZ_QUESTION_ANSWER_GAP: float = 24.0
 const PORTRAIT_QUIZ_HINT_GAP: float = 22.0
+const PORTRAIT_QUIZ_ACTION_BOTTOM_MARGIN: float = 91.0
 const PORTRAIT_QUIZ_ANSWER_CORRECT_COLOR := PORTRAIT_UI_PALETTE.SUCCESS_SOFT
 const PORTRAIT_QUIZ_ANSWER_WRONG_COLOR := PORTRAIT_UI_PALETTE.ERROR_SOFT
 const PORTRAIT_QUIZ_ENTRANCE_PANEL_OFFSET: float = 32.0
@@ -2043,17 +2044,17 @@ func _play_centered_rewarded_double_coin_animation(
 	roll.set_ease(Tween.EASE_OUT)
 	count_tween.tween_callback(Callable(source_stub, "queue_free"))
 
-func _style_portrait_level_title(title: Label, on_paper: bool = false) -> void:
-	title.add_theme_font_override("font", UI_FONTS.keyboard_font() if on_paper else UI_REGULAR_FONT)
+func _style_portrait_level_title(title: Label, gameplay: bool = false, color: Color = Color.WHITE) -> void:
+	title.add_theme_font_override("font", UI_FONTS.keyboard_font() if gameplay else UI_REGULAR_FONT)
 	title.add_theme_font_size_override("font_size",
-		PORTRAIT_CROSSWORD_LEVEL_TITLE_FONT_SIZE if on_paper else PORTRAIT_SINGLE_REWARD_SUBTITLE_FONT_SIZE)
-	title.add_theme_color_override("font_color", PORTRAIT_UI_PALETTE.TEXT_DARK if on_paper else Color.WHITE)
+		PORTRAIT_GAME_LEVEL_TITLE_FONT_SIZE if gameplay else PORTRAIT_SINGLE_REWARD_SUBTITLE_FONT_SIZE)
+	title.add_theme_color_override("font_color", color)
 	title.autowrap_mode = TextServer.AUTOWRAP_OFF
 	title.clip_text = false
-	if !on_paper:
+	if !gameplay:
 		BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(title)
 
-func _stage_portrait_game_header(level_index: int, with_attempts: bool = false) -> void:
+func _stage_portrait_game_header(level_index: int, theme_index: int, with_attempts: bool = false) -> void:
 	if with_attempts:
 		_portrait_top_bar_content.z_index = 1
 	if level_index >= 0:
@@ -2065,17 +2066,17 @@ func _stage_portrait_game_header(level_index: int, with_attempts: bool = false) 
 		var attempts_gap: float = 5.0
 		if with_attempts:
 			var attempts_height: float = PORTRAIT_ATTEMPT_INDICATORS.ROW_HEIGHT + attempts_gap
-			var line_height: float = ceilf(UI_FONTS.keyboard_font().get_height(PORTRAIT_CROSSWORD_LEVEL_TITLE_FONT_SIZE))
+			var line_height: float = ceilf(UI_FONTS.keyboard_font().get_height(PORTRAIT_GAME_LEVEL_TITLE_FONT_SIZE))
 			title_rect.size.y = maxf(title_rect.size.y - attempts_height, line_height)
 			title_rect.position.y = nav_rect.get_center().y - (title_rect.size.y + attempts_height) * 0.5
 		var level_text: String = (tr("LEVEL_NUMBER") % (level_index + 1)).to_upper()
-		if with_attempts and Database.get_theme_id(GameSession.theme_id) > 0:
-			level_text = (tr("CROSSWORD_LEVEL_TITLE") % [level_index + 1, Database.get_theme_name(GameSession.theme_id)]).to_upper()
+		if Database.get_theme_id(theme_index) > 0:
+			level_text = (tr("CROSSWORD_LEVEL_TITLE") % [level_index + 1, Database.get_theme_name(theme_index)]).to_upper()
 		var title := _stage_label(title_rect, level_text)
 		title.name = "GameLevelTitle"
-		_style_portrait_level_title(title, with_attempts)
+		_style_portrait_level_title(title, true, PORTRAIT_UI_PALETTE.TEXT_DARK if with_attempts else Color.WHITE)
+		_fit_single_line_label_to_width(title, level_text, title_rect.size.x, PORTRAIT_GAME_LEVEL_TITLE_FONT_SIZE, 12)
 		if with_attempts:
-			_fit_single_line_label_to_width(title, level_text, title_rect.size.x, PORTRAIT_CROSSWORD_LEVEL_TITLE_FONT_SIZE, 12)
 			var attempts_rect := Rect2(title_rect.position.x, title_rect.end.y + attempts_gap,
 				title_rect.size.x, PORTRAIT_ATTEMPT_INDICATORS.ROW_HEIGHT)
 			var attempts_holder := _stage_holder(attempts_rect, Control.MOUSE_FILTER_IGNORE)
@@ -4822,6 +4823,15 @@ func _portrait_quiz_answer_start_y(answer_count: int) -> float:
 func _portrait_quiz_hint_button_y() -> float:
 	return PORTRAIT_STAGE_SIZE.y - PORTRAIT_GAME_BOTTOM_ACTION_MARGIN - PORTRAIT_GAME_HINT_BUTTON_SIZE.y
 
+func _position_quiz_answer_group(group: Control, answer_count: int) -> void:
+	var viewport_size: Vector2 = get_viewport_rect().size
+	var question_bottom: float = PORTRAIT_QUIZ_QUESTION_PANEL_RECT.end.y + PORTRAIT_STAGE_LAYOUT.safe_top_stage(viewport_size)
+	var first_answer_y: float = _portrait_quiz_answer_start_y(answer_count) + PORTRAIT_STAGE_LAYOUT.extra_stage_height(viewport_size)
+	# On shorter viewports leave room for the question card and its progress strip.
+	var available_lift: float = maxf(0.0, first_answer_y - question_bottom - PORTRAIT_QUIZ_QUESTION_ANSWER_GAP)
+	var desired_lift: float = PORTRAIT_QUIZ_ACTION_BOTTOM_MARGIN - PORTRAIT_GAME_BOTTOM_ACTION_MARGIN
+	group.position.y = -minf(desired_lift, available_lift) * PORTRAIT_STAGE_LAYOUT.fit_scale(viewport_size)
+
 func _stage_portrait_quiz_hint_counter(button: Control, hint_key: String) -> void:
 	if button == null or !is_instance_valid(button):
 		return
@@ -5744,9 +5754,7 @@ func _play_quiz_screen_entrance(
 		if shadow_panel != null and is_instance_valid(shadow_panel) and shadow_panel.visible:
 			preload("res://scripts/ui/list_entrance.gd").slide(content_tween, shadow_panel, 0.0, PORTRAIT_QUIZ_ENTRANCE_CONTENT_DURATION, answer_delay)
 		visible_answer_order += 1
-	# Do not wait for the staggered answer cascade to finish here. The theme
-	# bounce should begin the instant the question card itself reaches its final
-	# position; lower answers can keep sliding in underneath that animation.
+	# Reveal the question as soon as its card arrives while the answers are still sliding in.
 	var question_card_wait := create_tween()
 	question_card_wait.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	question_card_wait.tween_interval(PORTRAIT_QUIZ_ENTRANCE_PANEL_DURATION)
@@ -5754,8 +5762,6 @@ func _play_quiz_screen_entrance(
 	if !_quiz_entrance_is_current(generation):
 		return
 
-	# The theme title has already arrived together with the question card. Once
-	# that shared slide is complete, reveal only the question text through alpha.
 	if question_label != null and is_instance_valid(question_label):
 		var question_tween := question_label.create_tween()
 		question_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
@@ -5842,7 +5848,7 @@ func _play_quiz_screen_entrance(
 func _show_quiz_game_screen() -> void:
 	_home_profile_show_quiz_game_screen()
 
-func _stage_portrait_question_card(rect: Rect2, theme_name: String) -> Array[FlashStagePanel]:
+func _stage_portrait_question_card(rect: Rect2) -> Array[FlashStagePanel]:
 	var shadow_rect: Rect2 = rect
 	shadow_rect.position.y += 6.0
 	var shadow := _stage_panel(shadow_rect, Color(0.07, 0.12, 0.24, 0.22), 22.0) as FlashStagePanel
@@ -5851,29 +5857,7 @@ func _stage_portrait_question_card(rect: Rect2, theme_name: String) -> Array[Fla
 	) as FlashStagePanel
 	panel.name = "StageQuestionCard"
 	panel.z_index = 1
-	var theme_label := _make_portrait_question_theme_title(theme_name)
-	if theme_label != null:
-		theme_label.add_theme_color_override("font_color", Color.WHITE)
-		BUTTON_TEXT_STYLE_SCRIPT.apply_display(theme_label)
-		theme_label.z_index = 3
-		panel.add_child(theme_label)
 	return [panel, shadow]
-
-func _make_portrait_question_theme_title(theme_name: String) -> Label:
-	if theme_name.is_empty():
-		return null
-	var theme_label := Label.new()
-	theme_label.name = "StageQuestionThemeTitle"
-	theme_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	theme_label.position = PORTRAIT_QUIZ_THEME_TITLE_RECT.position - PORTRAIT_QUIZ_QUESTION_PANEL_RECT.position
-	theme_label.size = PORTRAIT_QUIZ_THEME_TITLE_RECT.size
-	theme_label.text = theme_name
-	theme_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	theme_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	theme_label.add_theme_font_size_override("font_size", int(round(float(_heading_font_size(26)) * 1.30)))
-	theme_label.add_theme_font_override("font", UI_DISPLAY_FONT)
-	theme_label.clip_text = false
-	return theme_label
 
 func _home_profile_show_quiz_game_screen() -> void:
 	if !_quiz_mode_active or _quiz_selected_theme_index < 0 or _quiz_current_question.is_empty():
@@ -5894,7 +5878,7 @@ func _home_profile_show_quiz_game_screen() -> void:
 	quiz_cover.prepare(quiz_background, source_frame)
 
 	if _quiz_single_player_embedded:
-		_stage_portrait_game_header(single_player_active_level_index)
+		_stage_portrait_game_header(single_player_active_level_index, _quiz_selected_theme_index)
 	else:
 		_stage_coin_and_star_counters(
 			Callable(self, "_return_to_quiz_from_coin_store"),
@@ -5921,11 +5905,7 @@ func _home_profile_show_quiz_game_screen() -> void:
 		_quiz_exit_button = back_button
 		_animate_portrait_back_button_entrance(back_button, PORTRAIT_PAGE_BACK_BUTTON_RECT)
 
-	# Share the extra height above the answer stack between both sides of the card.
-	var question_content: Control = _portrait_begin_adaptive_group(PORTRAIT_QUIZ_QUESTION_PANEL_RECT.get_center(), 1.0, 0.5)
-	var question_card := _stage_portrait_question_card(
-		PORTRAIT_QUIZ_QUESTION_PANEL_RECT, Database.get_theme_name(_quiz_selected_theme_index)
-	)
+	var question_card := _stage_portrait_question_card(PORTRAIT_QUIZ_QUESTION_PANEL_RECT)
 	var question_panel: Control = question_card[0]
 	var question_shadow: Control = question_card[1]
 	if _quiz_single_player_embedded and GameState.is_single_player_quiz_chain(
@@ -5956,13 +5936,14 @@ func _home_profile_show_quiz_game_screen() -> void:
 	question_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	question_label.z_index = 2
 	_quiz_question_label = question_label
-	_portrait_end_adaptive_group(question_content)
 
 	var answers_variant: Variant = _quiz_current_question.get("answers", [])
 	var answers: Array = Array(answers_variant) if answers_variant is Array else []
 	var visible_answer_count: int = mini(4, answers.size())
 	# Keep answers, hints and Continue together when the stage grows taller.
 	var answer_hint_group_content: Control = _portrait_begin_bottom_attached_group()
+	content.resized.connect(_position_quiz_answer_group.bind(content, visible_answer_count))
+	_position_quiz_answer_group(content, visible_answer_count)
 	var answer_start_y: float = _portrait_quiz_answer_start_y(visible_answer_count)
 	_quiz_answer_buttons.clear()
 	_quiz_hint_buttons.clear()
@@ -6027,7 +6008,7 @@ func _remove_single_player_theme_popup() -> void:
 	_single_player_popup_theme_card_visuals.clear()
 
 func _show_single_player_last_chance_popup(advance_offer_cost: bool = true) -> void:
-	if !GameSession.has_deferred_loss() or !get_tree().get_nodes_in_group(&"exit_game_popup").is_empty():
+	if game_finished or !GameSession.has_deferred_loss() or !get_tree().get_nodes_in_group(&"exit_game_popup").is_empty():
 		return
 	var free_offer: bool = _single_player_extra_attempt_is_free()
 	# Preserve the amount shown by the previous offer. Every second popup can
@@ -8686,11 +8667,24 @@ func _show_simple_exit_popup(title: String, confirm_action: Callable) -> void:
 	content = previous_content
 
 func _cancel_exit_game_popup() -> void:
+	if _pending_forfeit_exit.is_valid():
+		return
 	_remove_exit_game_popup()
 	if GameSession.has_deferred_loss():
 		_show_single_player_last_chance_popup(false)
 
+func _confirm_exit_game(confirmed_by_popup: bool = false) -> void:
+	super._confirm_exit_game(confirmed_by_popup)
+	if _pending_forfeit_exit.is_valid():
+		var popup := get_tree().get_first_node_in_group(&"exit_game_popup")
+		var continue_button := popup.find_child("ExitLevelContinueButton", true, false) if popup != null else null
+		if continue_button != null:
+			continue_button.set("button_disabled", true)
+		_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
+
 func _show_exit_game_popup() -> void:
+	if _pending_forfeit_exit.is_valid():
+		return
 	# An in-place result has already been recorded and has no live progress left to
 	# protect. The gameplay Back button therefore leaves immediately, matching the
 	# device Back action, instead of asking for confirmation a second time.
@@ -8943,7 +8937,7 @@ func _refresh_game_screen() -> void:
 	var viewport_size: Vector2 = get_viewport_rect().size
 	_stage_portrait_game_background()
 	var level_index: int = single_player_active_level_index if GameState.current_mode == GameState.GameMode.SINGLE_PLAYER else -1
-	_stage_portrait_game_header(level_index, true)
+	_stage_portrait_game_header(level_index, GameSession.theme_id, true)
 
 
 	var keyboard_metrics: Dictionary = _portrait_game_keyboard_metrics(viewport_size)
@@ -8962,10 +8956,8 @@ func _refresh_game_screen() -> void:
 	var crossword_field := _stage_panel(field_rect, Color.TRANSPARENT) as FlashStagePanel
 	crossword_field.name = "CrosswordField"
 	content = screen_content
-	var field_padding: float = PORTRAIT_QUIZ_QUESTION_RECT.position.x - PORTRAIT_QUIZ_QUESTION_PANEL_RECT.position.x
-	_portrait_crossword.build(GameSession.crossword, crossword_field, keyboard_metrics["paper_bottom"], field_padding,
+	_portrait_crossword.build(GameSession.crossword, crossword_field, keyboard_metrics["paper_bottom"],
 		GameSession.get_crossword_comments(),
-		GameSession.crossword_starter_cells, GameSession.correct_letters.is_empty(),
 		_theme_icon_mono_texture(GameSession.theme_id))
 	_portrait_crossword.word_wave_finished.connect(_advance_portrait_word_feedback)
 	_portrait_crossword.set_input_enabled(GameSession.is_active and !GameSession.has_deferred_loss())
@@ -10328,7 +10320,8 @@ func _grant_single_player_extra_attempt() -> void:
 	# return through an Android lifecycle transition where the process is killed
 	# before an awaited tween completes.
 	_clear_hero_animation_overlay()
-	GameSession.grant_deferred_attempt(_single_player_extra_attempt_count())
+	if !game_finished:
+		GameSession.grant_deferred_attempt(_single_player_extra_attempt_count())
 	single_player_extra_attempt_claim_in_progress = false
 
 

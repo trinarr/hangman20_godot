@@ -118,6 +118,7 @@ var ui_audio_player: AudioStreamPlayer
 var game_finished: bool = false
 var last_result_is_win: bool = false
 var last_result_data: Dictionary = {}
+var _pending_forfeit_exit: Callable
 var single_player_active_level_index: int = -1
 var single_player_active_word_slot: int = -1
 var single_player_level_definitions_cache: Dictionary = {}
@@ -1985,7 +1986,9 @@ func _remember_campaign_crossword_words() -> bool:
 	return recorded
 
 func _confirm_exit_game(confirmed_by_popup: bool = false) -> void:
-	_remove_exit_game_popup()
+	if _pending_forfeit_exit.is_valid():
+		_save_pending_forfeit_exit()
+		return
 	_forfeit_single_player_round(confirmed_by_popup)
 
 func _discard_round_for_navigation() -> void:
@@ -2033,7 +2036,7 @@ func _single_player_strip_win_rewards_for_forfeit(source_result: Dictionary) -> 
 		result.erase(reward_key)
 	return result
 
-func _forfeit_single_player_round(_show_failure_reward: bool = false) -> void:
+func _forfeit_single_player_round(confirmed_by_popup: bool = false) -> void:
 	var level_index: int = single_player_active_level_index
 	var leaving_after_last_chance: bool = GameSession.has_deferred_loss()
 	var forfeit_result: Dictionary = last_result_data.duplicate(true)
@@ -2097,26 +2100,41 @@ func _forfeit_single_player_round(_show_failure_reward: bool = false) -> void:
 	if should_lose_heart and _single_player_hearts_enabled_for_level(level_index):
 		heart_was_consumed = GameState.lose_heart(false)
 	if has_stage_failure:
-		if leaving_after_last_chance:
-			_discard_round_for_navigation()
-			GameState.save_game()
-			show_menu()
-			return
-		GameSession.discard_current_round()
-		GameState.save_game()
 		last_result_data = _single_player_forfeit_reward_data(forfeit_result, level_index)
 		last_result_is_win = false
-		hero_force_default_pose = false
-		# Only a newly forced loss should trigger the extra interstitial opportunity.
-		# A naturally failed stage has already consumed its heart and should simply
-		# reveal the existing failed node without another ad trigger.
-		_show_single_player_forfeit_reward_screen(heart_was_consumed)
+		if confirmed_by_popup or leaving_after_last_chance:
+			# Keep the board visible under the confirmation while the result is saved.
+			# An inactive round cannot replace the staged result with a word snapshot.
+			GameSession.is_active = false
+			_pending_forfeit_exit = _finish_forfeit_exit.bind(leaving_after_last_chance, heart_was_consumed)
+			_save_pending_forfeit_exit()
+			return
+		GameState.save_game()
+		_finish_forfeit_exit(false, heart_was_consumed)
 		return
+	_remove_exit_game_popup()
 	GameSession.discard_current_round()
 	game_finished = false
 	last_result_data = {}
 	single_player_active_word_slot = -1
 	show_menu()
+
+func _save_pending_forfeit_exit() -> void:
+	if !GameState.save_game():
+		return
+	var finish: Callable = _pending_forfeit_exit
+	_pending_forfeit_exit = Callable()
+	finish.call()
+
+func _finish_forfeit_exit(leaving_after_last_chance: bool, heart_was_consumed: bool) -> void:
+	_remove_exit_game_popup()
+	if leaving_after_last_chance:
+		_discard_round_for_navigation()
+		show_menu()
+		return
+	GameSession.discard_current_round()
+	hero_force_default_pose = false
+	_show_single_player_forfeit_reward_screen(heart_was_consumed)
 
 func _remove_exit_game_popup() -> void:
 	_remove_popup_group_with_dimmer_fade(&"exit_game_popup")

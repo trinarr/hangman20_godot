@@ -127,6 +127,8 @@ func run() -> void:
 			check(GameState.get_active_single_player_session() == saved, "Acceptance preserves the prepared crossword")
 			var round_saved: Dictionary = GameSession.to_save_data()
 			check(saved.data.get("crossword") == round_saved.crossword and saved.data.get("revealed") == round_saved.revealed, "The opening crossword is saved before input")
+			var opening_grid: Control = main._portrait_crossword
+			check(opening_grid._selected_word == 0 and opening_grid.selected_cell == GameSession.revealed.find(false), "The opening crossword starts at the first hidden letter of its primary word")
 			var capture_dir: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 			if !capture_dir.is_empty():
 				await RenderingServer.frame_post_draw
@@ -227,8 +229,8 @@ func check_guided_stage_resume(language: String, dimensions: Vector2i) -> void:
 		elif stage.kind == "quiz":
 			check(main._quiz_screen_active and main._quiz_current_question == data.question, "Guided quiz resumes its saved question directly")
 			var title := main._portrait_top_bar_content.find_child("GameLevelTitle", true, false) as Label
-			var expected_title: String = ("УРОВЕНЬ %d" if language == "ru" else "LEVEL %d") % (int(stage.level) + 1)
-			check(is_instance_valid(title) and title.text == expected_title, "Later quiz displays its own level number")
+			var expected_title: String = ("УР %d · ОБЩИЕ ЗНАНИЯ" if language == "ru" else "LV %d · GENERAL") % (int(stage.level) + 1)
+			check(is_instance_valid(title) and title.text == expected_title, "Later quiz displays its own level number and saved theme")
 			main._on_quiz_answer_selected((main._quiz_correct_answer_index() + 1) % 4)
 			check(!main.game_finished and GameState.get_active_single_player_session().kind == "quiz", "A legacy second-level quiz also retries mistakes instead of losing")
 		elif stage.kind == "theme":

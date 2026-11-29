@@ -107,6 +107,13 @@ func play_quizzes(main: TestUI, language: String, width: int) -> void:
 		if !await ready_when(func(): return main._quiz_question_ready_at_msec > 0, "Question becomes interactive"):
 			return
 		check(main.single_player_active_word_slot == slot, "Questions follow each other in order")
+		var title := main._portrait_top_bar_content.find_child("GameLevelTitle", true, false) as Label
+		var expected_title: String = ("УР 5 · %s" if language == "ru" else "LV 5 · %s") % Database.get_theme_name(main._quiz_selected_theme_index).to_upper()
+		check(title != null and title.text == expected_title and title.get_theme_color("font_color") == Color.WHITE, "Quiz uses the localized crossword title in white")
+		check(title != null and title.get_theme_font("font") == main.UI_FONTS.keyboard_font() and is_equal_approx(title.get_global_rect().get_center().x, main.get_viewport_rect().size.x * 0.5), "Quiz uses the centered crossword title font")
+		check(!is_instance_valid(main._portrait_attempt_indicators) and main._portrait_top_bar_content.find_child("CrosswordAttempts", true, false) == null, "Quiz title has no attempts row")
+		var question_card := main.content.find_child("StageQuestionCard", true, false)
+		check(question_card != null and question_card.find_child("StageQuestionThemeTitle", true, false) == null, "The question card has no duplicate theme title")
 		ids[main._quiz_current_question.id] = true
 		var index: int = main._quiz_correct_answer_index()
 		var wrong_answer: bool = slot == 1 or (slot == 2 and width == 690)
@@ -187,6 +194,7 @@ func check_failed_crossword_retry(main: TestUI, language: String, level_index: i
 		return
 	var entries: Array = GameSession.crossword.entries.duplicate(true)
 	var initial_cells: Array = GameSession.revealed.duplicate()
+	var round_id: String = GameSession.round_id
 	var coins: int = GameState.get_soft_currency()
 	var stars: int = GameState.get_stars()
 	var tickets: int = GameState.get_hearts()
@@ -196,48 +204,69 @@ func check_failed_crossword_retry(main: TestUI, language: String, level_index: i
 		return
 	exit_popup.find_child("ExitLevelContinueButton", true, false).pressed.emit()
 	check(GameSession.is_active and GameState.get_hearts() == tickets, "Continuing from a normal exit keeps the round and ticket")
-	for letter: String in Database.get_alphabet():
-		if GameSession.letters.has(letter):
-			continue
-		main._press_letter(letter)
-		if GameSession.has_deferred_loss():
-			break
-	if !await ready_when(func(): return get_tree().get_first_node_in_group("single_player_last_chance_popup") != null, "The last mistake opens the attempt offer"):
-		return
-	check(GameSession.revealed == initial_cells and !main._portrait_in_place_result_active, "The attempt offer keeps the solution hidden")
-	var offer_cost: int = main._single_player_extra_attempt_cost()
-	main._decline_single_player_extra_attempt()
-	exit_popup = get_tree().get_first_node_in_group("exit_game_popup")
-	check(is_instance_valid(exit_popup) and exit_popup.find_child("ExitLifeStatus", true, false) != null, "Declining opens the exit confirmation with its ticket warning")
-	check(GameSession.revealed == initial_cells and GameSession.has_deferred_loss() and GameState.get_hearts() == tickets, "Declining leaves the answer hidden and keeps the ticket until confirmation")
-	if !check_exit_popup_actions(exit_popup, "Exit after declining attempts"):
-		return
-	if language == "ru":
-		var continue_button: Control = exit_popup.find_child("ExitLevelContinueButton", true, false)
-		continue_button.pressed.emit()
+	if level_index == 9:
+		for letter: String in Database.get_alphabet():
+			if GameSession.letters.has(letter):
+				continue
+			main._press_letter(letter)
+			if GameSession.has_deferred_loss():
+				break
+		if !await ready_when(func(): return get_tree().get_first_node_in_group("single_player_last_chance_popup") != null, "The last mistake opens the attempt offer"):
+			return
+		check(GameSession.revealed == initial_cells and !main._portrait_in_place_result_active, "The attempt offer keeps the solution hidden")
+		var offer_cost: int = main._single_player_extra_attempt_cost()
+		main._decline_single_player_extra_attempt()
+		exit_popup = get_tree().get_first_node_in_group("exit_game_popup")
+		check(is_instance_valid(exit_popup) and exit_popup.find_child("ExitLifeStatus", true, false) != null, "Declining opens the exit confirmation with its ticket warning")
+		check(GameSession.revealed == initial_cells and GameSession.has_deferred_loss() and GameState.get_hearts() == tickets, "Declining leaves the answer hidden and keeps the ticket until confirmation")
+		if !check_exit_popup_actions(exit_popup, "Exit after declining attempts"):
+			return
+		if language == "ru":
+			var continue_button: Control = exit_popup.find_child("ExitLevelContinueButton", true, false)
+			continue_button.pressed.emit()
+		else:
+			main._portrait_handle_modal_back_request()
+		check(get_tree().get_first_node_in_group("single_player_last_chance_popup") != null and main._single_player_extra_attempt_cost() == offer_cost, "Cancelling exit restores the same attempt offer")
+		main._decline_single_player_extra_attempt()
 	else:
-		main._portrait_handle_modal_back_request()
-	check(get_tree().get_first_node_in_group("single_player_last_chance_popup") != null and main._single_player_extra_attempt_cost() == offer_cost, "Cancelling exit restores the same attempt offer")
-	main._decline_single_player_extra_attempt()
+		main._portrait_game_back_button.pressed.emit()
 	exit_popup = get_tree().get_first_node_in_group("exit_game_popup")
 	if !is_instance_valid(exit_popup):
 		check(false, "Exit confirmation opens again")
 		return
 	var exit_button: Control = exit_popup.find_child("ExitLevelConfirmButton", true, false)
+	GameState._save_blocked_by_future_version = true
+	exit_button.pressed.emit()
+	var confirmation_open: bool = main.game_screen_visible and is_instance_valid(exit_popup) and !exit_popup.is_queued_for_deletion()
+	check(confirmation_open, "A failed save keeps the exit confirmation open at level %d" % (level_index + 1))
+	var saved: Dictionary = GameState._read_save_dictionary(GameState.SAVE_PATH)
+	check(saved.get("active_single_player_session", {}).get("kind") == "word" and int(saved.get("hearts", -1)) == tickets, "The previous word and ticket balance remain on disk after a failed exit save")
+	if !confirmation_open:
+		GameState._save_blocked_by_future_version = false
+		return
+	check(exit_popup.find_child("ExitLevelContinueButton", true, false).disabled, "A confirmed loss cannot return to gameplay during a save failure")
+	main._portrait_handle_back_request()
+	check(get_tree().get_first_node_in_group("exit_game_popup") == exit_popup, "Back keeps the confirmation available for a save retry")
+	exit_button.pressed.emit()
+	check(GameState.get_hearts() == tickets - 1 and get_tree().get_first_node_in_group("exit_game_popup") == exit_popup, "A repeated save failure keeps one charge and the confirmation")
+	GameState._save_blocked_by_future_version = false
 	exit_button.pressed.emit()
 	check(is_instance_valid(main._home_logo_reveal) and !is_instance_valid(main._portrait_round_result), "Confirming exit opens Home without showing the answer")
+	check(!GameSession.is_active and GameState.has_saved_crossword_retry(), "Home keeps the retry checkpoint after discarding the lost round")
+	check(GameState._read_save_dictionary(GameState.SAVE_PATH).get("active_single_player_session", {}).get("kind") == "next", "Exit writes the failed round before Home opens")
 	check_home_failed_level_title(main, language, level_index)
 	check(GameState.get_hearts() == tickets - 1, "Confirming exit consumes exactly one ticket")
 	check(!GameState.is_single_level_completed(language, level_index, 1) and GameState.get_single_player_unlocked_level(language) == level_index, "A failed crossword keeps the same level locked in")
 	check(GameState.get_pending_single_player_reward().is_empty() and GameState.get_active_single_player_stage_reward().is_empty() and GameState.get_soft_currency() == coins and GameState.get_stars() == stars, "A failed crossword has no prize or currency payout")
-	if level_index == 9:
-		GameState.load_game()
-		main.show_menu()
-		check_home_failed_level_title(main, language, level_index)
+	GameState.load_game()
+	check(GameState.get_hearts() == tickets - 1 and GameState.has_saved_crossword_retry(), "Reload restores the charged ticket and retry checkpoint")
+	main.show_menu()
+	check_home_failed_level_title(main, language, level_index)
 	main._play_single_player_from_home()
 	if !await ready_when(func(): return main.game_screen_visible and GameSession.is_active, "Home Continue opens the retry"):
 		return
 	check(main.single_player_active_level_index == level_index and GameSession.is_active and GameSession.crossword.entries == entries and GameSession.revealed == initial_cells and GameSession.mistakes == 0, "Retry restores the same grid at its initial state")
+	check(GameSession.round_id != round_id and !GameSession.has_deferred_loss() and GameSession.get_remaining_attempts() == GameSession.attempt_limit, "Home starts a new round with a full attempt counter")
 	check(main.content.find_child("LevelCompletionRewardPrize", true, false) == null, "Retry opens gameplay directly")
 
 func check_home_failed_level_title(main: TestUI, language: String, level_index: int) -> void:

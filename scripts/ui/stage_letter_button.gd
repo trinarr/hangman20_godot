@@ -108,7 +108,7 @@ func _build_key_visual() -> void:
 	_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_label.add_theme_font_override("font", UI_FONTS.keyboard_font())
+	_label.add_theme_font_override("font", UI_FONTS.gameplay_letter_font())
 	_key_visual.add_visual(_label)
 
 	_count_label = Label.new()

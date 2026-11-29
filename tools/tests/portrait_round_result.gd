@@ -78,10 +78,10 @@ func check_keyboard_layout(language: String, size: Vector2i) -> void:
 	var key_top: float = INF
 	var key_bottom: float = -INF
 	var expected_font_size: int = {960: 27, 690: 31, 1080: 28}[size.x]
-	var keyboard_font := main.UI_FONTS.keyboard_font() as FontVariation
+	var keyboard_font := main.UI_FONTS.gameplay_letter_font() as FontVariation
 	var baked_font := keyboard_font.base_font as FontFile
 	var weight_axis: int = TextServerManager.get_primary_interface().name_to_tag("wght")
-	check(baked_font.multichannel_signed_distance_field and int(keyboard_font.variation_opentype[weight_axis]) == 600, "keyboard uses a baked MSDF profile at weight 600")
+	check(baked_font.multichannel_signed_distance_field and int(keyboard_font.variation_opentype[weight_axis]) == 550, "keyboard letters use a baked MSDF profile at weight 550")
 	var cyrillic_e: StageLetterButton
 	var rows: Dictionary = {}
 	for entry: Dictionary in main._portrait_game_keyboard_buttons:
@@ -141,7 +141,7 @@ func check_keyboard_layout(language: String, size: Vector2i) -> void:
 		var former_bar_edge: int = int(main.PORTRAIT_HEADER_HEIGHT * stage_scale)
 		var upper: Color = frame.get_pixel(2, former_bar_edge - 4)
 		var lower: Color = frame.get_pixel(2, former_bar_edge + 4)
-		check(has_warm_paper_color(upper) and has_warm_paper_color(lower), "Warm paper continues through the former header edge")
+		check(has_whatman_paper_color(upper) and has_whatman_paper_color(lower), "Whatman paper continues through the former header edge")
 		var field_y: int = int(key_top - 11.0 * stage_scale)
 		var field_color: Color = frame.get_pixel(2, field_y)
 		check(lower.r > field_color.r + 0.04 and field_color.r >= blue.r and field_color.r - blue.r < 0.025, "playfield gradient continues smoothly behind the keyboard")
@@ -160,8 +160,8 @@ func check_keyboard_layout(language: String, size: Vector2i) -> void:
 			frame.save_png(directory.path_join("game_keyboard_%s_%d.png" % [language, size.x]))
 	main._clear()
 
-func has_warm_paper_color(color: Color) -> bool:
-	var expected := Color("#F6F2EF")
+func has_whatman_paper_color(color: Color) -> bool:
+	var expected := Color("#F0EFF6")
 	return absf(color.r - expected.r) < 0.08 and absf(color.g - expected.g) < 0.08 and absf(color.b - expected.b) < 0.08
 
 func check_crossword_paper(frame: Image, stage_scale: float, key_top: float) -> void:
@@ -177,7 +177,7 @@ func check_crossword_paper(frame: Image, stage_scale: float, key_top: float) -> 
 		check(hint.get_global_rect().position.y > rect.end.y, "Hints stay below the paper")
 	var middle := Vector2i(3, int(rect.get_center().y))
 	var body: Color = frame.get_pixelv(middle)
-	check(has_warm_paper_color(body) and has_warm_paper_color(frame.get_pixel(3, 0)), "Warm paper covers the playfield and reaches the top")
+	check(has_whatman_paper_color(body) and has_whatman_paper_color(frame.get_pixel(3, 0)), "Whatman paper covers the playfield and reaches the top")
 	check(frame.get_pixel(frame.get_width() - 4, middle.y).r > 0.90, "paper reaches the opposite screen edge")
 	var plain: bool = true
 	var grain_values: Dictionary = {}
@@ -185,7 +185,7 @@ func check_crossword_paper(frame: Image, stage_scale: float, key_top: float) -> 
 	var clear_row: int = int((field_bottom + grid._comment_label.position.y) * 0.5)
 	for x: int in range(8, frame.get_width() - 8):
 		var pixel: Color = frame.get_pixel(x, clear_row)
-		plain = plain and has_warm_paper_color(pixel)
+		plain = plain and has_whatman_paper_color(pixel)
 		grain_values[pixel.r8] = true
 	check(plain, "the paper face has no graph ruling")
 	check(grain_values.size() > 4, "Whatman grain produces visible tonal variation on GPU")
@@ -197,6 +197,14 @@ func check_crossword_paper(frame: Image, stage_scale: float, key_top: float) -> 
 				bottom_rows[y] = true
 				break
 	check(bottom_rows.size() > 1, "The bottom paper edge has an irregular tear contour")
+	var cell_rect: Rect2 = grid._tiles[0].get_global_rect()
+	var shadow_pixel := Vector2i(int(cell_rect.get_center().x), ceili(cell_rect.end.y))
+	var shadow_layer := grid._grid.get_node("CellShadows") as Node2D
+	shadow_layer.hide()
+	await RenderingServer.frame_post_draw
+	var bare_paper: Color = get_viewport().get_texture().get_image().get_pixelv(shadow_pixel)
+	shadow_layer.show()
+	check(bare_paper.r > frame.get_pixelv(shadow_pixel).r + 0.03, "Cell shadow darkens the paper just below the tile")
 	main.COMPOSITED_FADE.set_opacity(grid, 0.5)
 	await RenderingServer.frame_post_draw
 	var half: Color = get_viewport().get_texture().get_image().get_pixelv(middle)
@@ -220,12 +228,16 @@ func check_quiz_layout(language: String, size: Vector2i) -> void:
 	var first_answer: Control = main._quiz_answer_buttons.front().get_meta(&"quiz_answer_holder")
 	var last_answer: Control = main._quiz_answer_buttons.back().get_meta(&"quiz_answer_holder")
 	var hint: Control = main._quiz_hint_buttons.front()
-	var scale_factor: float = main.PORTRAIT_STAGE_LAYOUT.fit_scale(main.get_viewport_rect().size)
-	var bottom: float = main.get_viewport_rect().size.y
-	check(first_answer.get_global_rect().position.y > question.get_global_rect().end.y, "Quiz answers clear the question card")
+	var viewport_size: Vector2 = main.get_viewport_rect().size
+	var scale_factor: float = main.PORTRAIT_STAGE_LAYOUT.fit_scale(viewport_size)
+	var safe_top: float = main.PORTRAIT_STAGE_LAYOUT.safe_top_stage(viewport_size)
+	var question_gap: float = first_answer.get_global_rect().position.y - question.get_global_rect().end.y
+	check(is_equal_approx(question.get_global_rect().position.y, (120.0 + safe_top) * scale_factor), "Quiz question stays at its top anchor on tall screens")
+	check(question_gap >= 24.0 * scale_factor - 0.01, "Quiz answers clear the question card and level progress")
 	check(is_equal_approx(hint.get_global_rect().position.y - last_answer.get_global_rect().end.y, 24.0 * scale_factor), "Quiz hints keep their gap from the answer stack")
-	check(is_equal_approx(bottom - hint.get_global_rect().end.y, 22.0 * scale_factor), "Quiz hints use the bottom margin")
-	check(is_equal_approx(bottom - main._quiz_continue_button.get_global_rect().end.y, 22.0 * scale_factor), "Quiz Continue uses the bottom margin")
+	var hint_bottom_gap: float = viewport_size.y - hint.get_global_rect().end.y
+	check(is_equal_approx(hint_bottom_gap, 91.0 * scale_factor) or is_equal_approx(question_gap, 24.0 * scale_factor), "Quiz hints use their earlier vertical position wherever the answers fit")
+	check(is_equal_approx(main._quiz_continue_button.get_global_rect().end.y, hint.get_global_rect().end.y), "Quiz Continue follows the hint row")
 	var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 	if !directory.is_empty() and DisplayServer.get_name() != "headless":
 		await get_tree().create_timer(0.5).timeout

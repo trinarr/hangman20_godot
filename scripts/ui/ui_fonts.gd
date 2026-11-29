@@ -19,8 +19,10 @@ const ROBOTO_FLEX_BUTTON_MIN_WIDTH: float = 25.0
 const ROBOTO_FLEX_BUTTON_GRADE: float = -30.0
 const ROBOTO_FLEX_BUTTON_THIN_STROKE: float = 80.0
 const ROBOTO_FLEX_KEYBOARD_WEIGHT: float = 600.0
-# The keyboard grade keeps the Cyrillic Э free of stray MSDF strokes.
+const ROBOTO_FLEX_GAMEPLAY_LETTER_WEIGHT: float = 550.0
+# Both grades keep the Cyrillic Э free of stray MSDF strokes at their weights.
 const ROBOTO_FLEX_KEYBOARD_GRADE: float = -30.0
+const ROBOTO_FLEX_GAMEPLAY_LETTER_GRADE: float = -25.0
 
 # Regular text: resource counters and other compact informational UI.
 const ROBOTO_FLEX_REGULAR_WEIGHT: float = 650.0
@@ -144,6 +146,12 @@ static func keyboard_font() -> Font:
 	return _roboto_flex_font(
 		ROBOTO_FLEX_KEYBOARD_WEIGHT, ROBOTO_FLEX_BUTTON_WIDTH,
 		ROBOTO_FLEX_KEYBOARD_GRADE, ROBOTO_FLEX_BUTTON_THIN_STROKE, true
+	)
+
+static func gameplay_letter_font() -> Font:
+	return _roboto_flex_font(
+		ROBOTO_FLEX_GAMEPLAY_LETTER_WEIGHT, ROBOTO_FLEX_BUTTON_WIDTH,
+		ROBOTO_FLEX_GAMEPLAY_LETTER_GRADE, ROBOTO_FLEX_BUTTON_THIN_STROKE, true
 	)
 
 static func display_font_raster(weight: float = ROBOTO_FLEX_DISPLAY_WEIGHT) -> Font:

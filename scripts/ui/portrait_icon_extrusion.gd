@@ -44,28 +44,23 @@ static func _create_portrait_icon_extrusion_layers(
 	layers.append(layer)
 	return layers
 
+static func shadow_offset(icon_size: Vector2, shadow_offset_scale: float) -> Vector2:
+	var icon_extent: float = minf(icon_size.x, icon_size.y)
+	return Vector2(minf(icon_extent * 0.012, 1.5), clampf(icon_extent * 0.055, 1.5, 5.0)) * maxf(shadow_offset_scale, 0.0)
+
 static func _layout_portrait_icon_extrusion_layers(
 	layers: Array[TextureRect],
 	icon_position: Vector2,
 	icon_size: Vector2,
 	shadow_offset_scale: float = 1.0
 ) -> void:
-	var icon_extent: float = minf(icon_size.x, icon_size.y)
-	var resolved_offset_scale: float = maxf(shadow_offset_scale, 0.0)
-	var shadow_depth: float = (
-		clampf(icon_extent * 0.055, 1.5, 5.0)
-		* resolved_offset_scale
-	)
-	var shadow_offset_x: float = (
-		minf(icon_extent * 0.012, 1.5)
-		* resolved_offset_scale
-	)
+	var offset: Vector2 = shadow_offset(icon_size, shadow_offset_scale)
 	for layer: TextureRect in layers:
 		if !is_instance_valid(layer):
 			continue
 		layer.position = icon_position
 		layer.size = icon_size
-		layer.set("offset_step", Vector2(shadow_offset_x, shadow_depth))
+		layer.set("offset_step", offset)
 
 static func set_shadow_material(layers: Array[TextureRect], material: ShaderMaterial) -> void:
 	for layer: TextureRect in layers:

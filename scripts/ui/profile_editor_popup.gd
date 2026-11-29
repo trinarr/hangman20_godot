@@ -638,7 +638,7 @@ func _layout() -> void:
 	_surface_mask.set_shader_parameter("paper_unit", local_paper_unit)
 	_surface_mask.set_shader_parameter("tear_progress", _progress)
 	_surface.hit_rect = Rect2(local_mask.position * Vector2(pixels) / FORM_SIZE, local_mask.size * Vector2(pixels) / FORM_SIZE)
-	_pattern_paper.color = Color.WHITE.lerp(PALETTE.WARM_PAPER_FILL, _progress)
+	_pattern_paper.color = Color.WHITE.lerp(PALETTE.WHATMAN_PAPER_FILL, _progress)
 	_paper_material.set_shader_parameter("paper_pixel_size", Vector2(pixels))
 	_paper_material.set_shader_parameter("grain_strength", _progress)
 	if _paper_pattern != null:

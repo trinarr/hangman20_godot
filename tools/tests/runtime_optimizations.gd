@@ -187,6 +187,7 @@ func test_crossword() -> void:
 			var fit: float = main.PORTRAIT_STAGE_LAYOUT.fit_scale(get_viewport().get_visible_rect().size)
 			var comment_rect: Rect2 = comment.get_global_rect()
 			var keyboard_font: Font = main.UI_FONTS.keyboard_font()
+			var cipher_font: Font = main.UI_FONTS.gameplay_letter_font()
 			check(root.find_child("GameThemeCaption", true, false) == null and root.find_child("GameThemeName", true, false) == null, "The crossword does not have theme labels")
 			check(comment.visible and comment.text == GameSession.get_crossword_comments()[root._selected_word], "Initial selection shows the matching catalog comment")
 			check(comment.get_theme_font("font") == main.UI_QUESTION_COMMENT_FONT and comment.mouse_filter == Control.MOUSE_FILTER_IGNORE, "The comment uses the question font and passes input through")
@@ -218,17 +219,25 @@ func test_crossword() -> void:
 			check(level_title.get_theme_font_size("font_size") == 20, "Crossword level title uses size 20")
 			check(level_title.get_line_count() == 1 and keyboard_font.get_string_size(level_title.text, HORIZONTAL_ALIGNMENT_LEFT, -1.0,
 				level_title.get_theme_font_size("font_size")).x * fit <= level_rect.size.x, "The complete level and theme title fits on one line")
-			var letter_font: Font = main.UI_FONTS.gameplay_word_font()
 			var hidden_counts: Dictionary = GameSession.get_hidden_letter_counts()
+			var letter_width: float = ceilf(keyboard_font.get_string_size("Щ", HORIZONTAL_ALIGNMENT_LEFT, -1.0, 30).x)
 			for i: int in range(glyphs.size()):
 				var tile: Control = root._tiles[i]
 				var tile_rect: Rect2 = tile.get_global_rect()
-				check(tile_rect.size.x <= 50.0 * fit + 0.01 and tile_rect.size.y <= 50.0 * fit + 0.01, "Bonus crossword cells stay within 50 stage units")
+				check(tile_rect.size.x <= 52.0 * fit + 0.01 and tile_rect.size.y <= 52.0 * fit + 0.01, "Bonus crossword cells stay within 52 stage units")
 				check(paper_rect.encloses(tile_rect) and tile_rect.position.y >= panel_rect.position.y and tile_rect.end.y < comment_rect.position.y, "Tiles stay on the paper above the comment")
 				if glyphs[i] == null:
 					continue
 				var number_label := tile.find_child("Number", true, false) as Label
-				check(number_label.get_theme_font("font") == main.UI_REGULAR_FONT and glyphs[i].get_theme_font("font") == letter_font, "Crossword cell uses Roboto Flex")
+				check(number_label.get_theme_font("font") == cipher_font and glyphs[i].get_theme_font("font") == keyboard_font, "Cipher numbers use the 550 font and crossword letters use the 600 font")
+				check(number_label.position == Vector2(4.0, 2.0) and number_label.horizontal_alignment == HORIZONTAL_ALIGNMENT_LEFT and number_label.get_theme_font_size("font_size") == 15, "Cipher numbers use the four-unit left and two-unit top inset at size 15")
+				check(glyphs[i].get_theme_font_size("font_size") == 30, "Crossword letters use a 30-unit font")
+				var tile_style := tile.get_theme_stylebox("panel") as StyleBoxFlat
+				var inner_size: Vector2 = tile.size - Vector2.ONE * tile_style.get_border_width(SIDE_RIGHT)
+				var letter_edge: Vector2 = inner_size - Vector2(7.0, 4.0)
+				check(glyphs[i].position == Vector2(letter_edge.x - letter_width, 0.0) and glyphs[i].size == Vector2(letter_width, letter_edge.y), "All letters use the width of Щ at the right and bottom insets")
+				check(glyphs[i].horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER and glyphs[i].vertical_alignment == VERTICAL_ALIGNMENT_BOTTOM, "Letters are centered inside their bottom-aligned block")
+				check(number_label.get_theme_color("font_color") == glyphs[i].get_theme_color("font_color"), "Cipher numbers match the letter color")
 				var letter: String = board.letters[i]
 				var number: String = number_label.text
 				check(glyphs[i].visible == initial_revealed[i] and number == numbers.get(letter, number), "Equal letters share a number and only starter cells are initially visible")
@@ -253,15 +262,15 @@ func test_crossword() -> void:
 				var plain: Image = get_viewport().get_texture().get_image()
 				paper_pattern.show()
 				var comment_paper: Color = plain.get_pixel(3, int(comment_rect.get_center().y))
-				var base_paper := Color("#F6F2EF")
+				var base_paper := Color("#F0EFF6")
 				check(absf(comment_paper.r - base_paper.r) < 0.08 and absf(comment_paper.g - base_paper.g) < 0.08
-					and absf(comment_paper.b - base_paper.b) < 0.08, "Warm paper reaches the comment on GPU")
-				check(frame.get_region(field).get_data() != plain.get_region(field).get_data(), "Blue theme pattern contributes visible pixels over the warm paper")
+					and absf(comment_paper.b - base_paper.b) < 0.08, "Whatman paper reaches the comment on GPU")
+				check(frame.get_region(field).get_data() != plain.get_region(field).get_data(), "Blue theme pattern contributes visible pixels over the Whatman paper")
 				check(frame.get_region(header).get_data() != plain.get_region(header).get_data(), "Blue theme pattern continues behind the upper bar")
 				check(frame.get_region(blue).get_data() == plain.get_region(blue).get_data(), "The paper pattern contributes no pixels below the torn edge")
 				if !directory.is_empty():
 					frame.save_png(directory.path_join("crossword_%s_%d.png" % [language, size.x]))
-			check(starters.has(board.letters[root.selected_cell]) and !initial_revealed[root.selected_cell], "Late campaign levels focus a hidden copy of a given letter")
+			check(root._selected_word == 0 and root.selected_cell == initial_revealed.find(false), "A new campaign crossword focuses the first hidden cell of its primary word")
 			var previous_word: int = root._selected_word
 			var selected_other: bool = false
 			var coins_before: int = GameState.get_soft_currency()
@@ -298,10 +307,19 @@ func test_crossword() -> void:
 			var matching_count: int = board.letters.count(shared_letter)
 			var key := crossword_key(shared_letter)
 			await click_control(root._tiles[selected_index])
-			check(root.selected_cell == selected_index and root._tiles[selected_index].get_theme_stylebox("panel").bg_color == main.PORTRAIT_UI_PALETTE.BUTTON_ORANGE, "Click highlights one hidden cell in orange")
+			var selected_style := root._tiles[selected_index].get_theme_stylebox("panel") as StyleBoxFlat
+			check(root.selected_cell == selected_index and selected_style.bg_color == main.PORTRAIT_UI_PALETTE.BUTTON_ORANGE and selected_style.border_color == main.PORTRAIT_UI_PALETTE.BUTTON_ORANGE_PRESSED, "Click highlights the selected cell in the standard orange")
+			check(selected_style.get_border_width(SIDE_LEFT) == 2, "The focused cell keeps a two-unit border")
+			var active_word: PackedInt32Array = root._word_cells[root._selected_word]
 			for i: int in range(glyphs.size()):
-				if i != selected_index and board.letters[i] == shared_letter:
-					check(root._tiles[i].get_theme_stylebox("panel").border_color == main.PORTRAIT_UI_PALETTE.UI_BLUE_LIGHT_BORDER, "Other hidden copies of the selected letter keep the standard border")
+				if i == selected_index or glyphs[i] == null:
+					continue
+				var style := root._tiles[i].get_theme_stylebox("panel") as StyleBoxFlat
+				var in_active_word: bool = active_word.has(i)
+				var fill: Color = main.PORTRAIT_UI_PALETTE.CROSSWORD_ACTIVE_WORD_FILL if in_active_word else Color.WHITE
+				var border: Color = selected_style.border_color if in_active_word else main.PORTRAIT_UI_PALETTE.UI_BLUE_LIGHT_BORDER
+				check(style.bg_color == fill and style.border_color == border, "Active word cells share the selected border and use a paler fill")
+				check(style.get_border_width(SIDE_LEFT) == 1, "Every unfocused cell uses a one-unit border")
 			for letter: String in Database.get_alphabet():
 				if !GameSession.letters.has(letter):
 					main._press_letter(letter)
@@ -447,6 +465,15 @@ func test_crossword_selection() -> void:
 	grid._comments = PackedStringArray(["First word comment", "Second word comment", ""])
 	grid._sync_comment()
 	check(grid._comment_label.text == "First word comment", "The first selected word displays its comment")
+	await click_control(grid._tiles[first])
+	check(grid._selected_word == 0 and grid.selected_cell == first, "Clicking a selected non-crossing cell keeps its word")
+	await click_control(grid._tiles[shared_start])
+	check(grid._selected_word == 0 and grid.selected_cell == shared_start, "Selecting a new crossing cell keeps the current word")
+	await click_control(grid._tiles[shared_start])
+	check(grid._selected_word == 1 and grid.selected_cell == shared_start and grid._comment_label.text == "Second word comment", "Clicking the selected crossing cell switches word and comment")
+	await click_control(grid._tiles[shared_start])
+	check(grid._selected_word == 0 and grid.selected_cell == shared_start and grid._comment_label.text == "First word comment", "Clicking the crossing again switches back")
+	await click_control(grid._tiles[first])
 	await swipe_comment(grid, Vector2(5, 0))
 	await swipe_comment(grid, Vector2(15, 100), true)
 	await swipe_comment(grid, Vector2(-100, 0), true, true)
@@ -472,6 +499,8 @@ func test_crossword_selection() -> void:
 	main._press_letter("A")
 	check(grid.selected_cell == board.cells[Vector2i(2, 1)], "Finishing a word skips the revealed start of the next word")
 	check(grid._comment_label.text == "Second word comment", "Automatic selection advances to the next word comment")
+	check(grid._tiles[first].get_theme_stylebox("panel").bg_color == Color.WHITE, "A revealed cell outside the active word returns to white")
+	check(grid._tiles[shared_start].get_theme_stylebox("panel").bg_color == main.PORTRAIT_UI_PALETTE.CROSSWORD_ACTIVE_WORD_FILL, "A revealed crossing uses only the active word's pale fill")
 	var wave: Tween = grid._word_wave
 	check(wave != null and GameSession.is_active, "Completing one word starts its wave before the round ends")
 	if wave == null:
@@ -553,9 +582,10 @@ func test_crossword_starters() -> void:
 			for cell: int in cells:
 				check(grid._glyphs[cell].visible, "The given letter is visible directly in its cell")
 			var first_letter: String = GameSession.letters[cells[0]]
-			var target: int = grid.selected_cell
-			check(target == word_text.find(first_letter) and target != cells[0], "Initial selection focuses a hidden copy of the first given letter")
-			check(grid._tiles[cells[0]].get_theme_stylebox("panel").border_color == main.PORTRAIT_UI_PALETTE.BUTTON_BLUE, "A visible copy of the selected letter keeps the standard revealed border")
+			check(grid.selected_cell == 0, "A revealed suffix does not move the initial selection away from the first letter")
+			check(grid._tiles[cells[0]].get_theme_stylebox("panel").border_color == main.PORTRAIT_UI_PALETTE.BUTTON_ORANGE_PRESSED, "A revealed cell in the active word uses its orange border")
+			var target: int = word_text.find(first_letter)
+			await click_control(grid._tiles[target])
 			var repeated_key := crossword_key(first_letter)
 			var given_key := crossword_key(GameSession.letters[cells[2]])
 			check(repeated_key.remaining_count == 1 and !repeated_key.disabled and given_key.disabled, "Only the given letters with open positions can be entered")
@@ -584,6 +614,9 @@ func test_crossword_starters() -> void:
 	check(GameSession.revealed.count(true) == 2, "A word without a recognized fragment still opens two letters")
 	GameSession.start_round(WordData.new("SHIP", 0.2, -1, -1))
 	check(GameSession.revealed == [true, true, false, false], "A short word with a useful fragment keeps two cells for the player")
+	main.show_game_screen()
+	check(main._portrait_crossword.selected_cell == 2, "Initial selection skips a revealed prefix and stops at the first hidden cell")
+	main._clear()
 	GameSession.start_round(WordData.new("QUAD", 0.2, -1, -1))
 	check(GameSession.revealed.count(true) == 1, "A short word without a fragment opens one letter")
 

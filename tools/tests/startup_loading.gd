@@ -177,20 +177,20 @@ func compare_settled_logo(screen: Control, language: String, width: int) -> void
 	reference.logo_texture = WORD_TRIALS_LOGO
 	screen._logo.hide()
 	screen.add_child(reference)
-	reference.material.set_shader_parameter("paper_base_color", Color.WHITE)
 	await get_tree().process_frame
 	await RenderingServer.frame_post_draw
 	var expected: Image = get_viewport().get_texture().get_image()
 	var actual_rect: Vector4 = screen._logo.material.get_shader_parameter("logo_rect")
 	var expected_rect: Vector4 = reference.material.get_shader_parameter("logo_rect")
 	check(actual_rect == expected_rect, "Static logo preserves Home's rounded shader geometry")
+	check(screen._logo.material.get_shader_parameter("paper_base_color") == Color("#F0EFF6"), "Startup uses the shared Whatman base color")
 	var before: PackedByteArray = actual.get_data()
 	var after: PackedByteArray = expected.get_data()
 	var max_error: int = 0
 	if before.size() == after.size():
 		for index: int in before.size():
 			max_error = maxi(max_error, absi(int(before[index]) - int(after[index])))
-	check(before.size() == after.size() and max_error <= 2, "Static startup logo matches Home geometry and ink on white paper within 2/255: %s/%d max=%d" % [language, width, max_error])
+	check(before.size() == after.size() and max_error <= 2, "Static startup logo matches Home geometry and ink on Whatman paper within 2/255: %s/%d max=%d" % [language, width, max_error])
 	var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 	if !directory.is_empty():
 		actual.save_png(directory.path_join("loading_static_%s_%d.png" % [language, width]))
