@@ -312,6 +312,8 @@
         "peak_scale": 1.24,
         "grow_seconds": 0.18,
         "settle_seconds": 0.24,
+        "count_badge_bounce_seconds": 0.22,
+        "wrong_shake_step_seconds": 0.065,
         "wave_step_seconds": 0.065,
         "wave_max_travel_seconds": 0.54
       },

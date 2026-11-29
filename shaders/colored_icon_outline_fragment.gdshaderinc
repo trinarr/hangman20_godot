@@ -9,6 +9,9 @@ if (!colored_outline) {
 	if (!any(lessThan(source_uv, vec2(0.0))) && !any(greaterThan(source_uv, vec2(1.0)))) {
 		source = texture(TEXTURE, source_uv);
 	}
+#ifdef ICON_SOURCE_RGB
+	source.rgb = ICON_SOURCE_RGB;
+#endif
 #ifdef ICON_SOURCE_TINT
 	source *= ICON_SOURCE_TINT;
 #endif

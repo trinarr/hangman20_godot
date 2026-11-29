@@ -6010,6 +6010,13 @@ func _remove_single_player_theme_popup() -> void:
 func _show_single_player_last_chance_popup(advance_offer_cost: bool = true) -> void:
 	if game_finished or !GameSession.has_deferred_loss() or !get_tree().get_nodes_in_group(&"exit_game_popup").is_empty():
 		return
+	for entry: Dictionary in _portrait_game_keyboard_buttons:
+		var key := entry["button"] as StageLetterButton
+		if is_instance_valid(key) and key.has_wrong_letter_feedback():
+			var show_popup := Callable(self, "_show_single_player_last_chance_popup").bind(advance_offer_cost)
+			if !key.wrong_letter_feedback_finished.is_connected(show_popup):
+				key.wrong_letter_feedback_finished.connect(show_popup, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+			return
 	var free_offer: bool = _single_player_extra_attempt_is_free()
 	# Preserve the amount shown by the previous offer. Every second popup can
 	# increase the purchased-attempt bundle; when that happens the modal should
@@ -8699,10 +8706,12 @@ func _show_exit_game_popup() -> void:
 		return
 	_remove_exit_game_popup()
 	var close_action := Callable(self, "_cancel_exit_game_popup")
+	var after_last_chance: bool = GameSession.has_deferred_loss()
+	var show_close_button: bool = is_instance_valid(_portrait_crossword) and !after_last_chance
 	if (
 		GameState.current_mode == GameState.GameMode.SINGLE_PLAYER
 		and !game_finished
-		and !GameSession.has_deferred_loss()
+		and !after_last_chance
 		and GameState.is_interstitial_ready()
 	):
 		_prepare_portrait_interstitial_placement(&"forfeit")
@@ -8712,14 +8721,17 @@ func _show_exit_game_popup() -> void:
 		140,
 		close_action,
 		145.0,
-		582.0 + _portrait_popup_extra_bottom_space()
+		582.0 + _portrait_popup_extra_bottom_space(),
+		false,
+		Callable(),
+		!after_last_chance
 	)
 	var popup_root := content.get_parent() as Control
 	_stage_popup_heart_balance_above_dimmer(popup_root)
 	var rect := _portrait_popup_with_bottom_space(Rect2(28.0, 145.0, 424.0, 437.0))
 	_portrait_popup_shell(
 		rect, tr("EXIT_LEVEL_CONFIRM").to_upper(), close_action, 27,
-		PORTRAIT_BLUE, PORTRAIT_DARK_BLUE, PORTRAIT_ORANGE, "", false
+		PORTRAIT_BLUE, PORTRAIT_DARK_BLUE, PORTRAIT_ORANGE, "", show_close_button
 	)
 	# Match the refill popups: keep the warning art and copy together on one
 	# light-blue status card, with the torn ticket on the left and text on the right.
@@ -8890,9 +8902,24 @@ func _press_letter(letter: String) -> void:
 		return
 	if !get_tree().get_nodes_in_group(PORTRAIT_MODAL_POPUP_GROUP).is_empty():
 		return
-	var cell_index: int = _portrait_crossword.selected_cell
-	if cell_index >= 0:
-		_press_letter_at(letter, cell_index)
+	var grid: PORTRAIT_CROSSWORD = _portrait_crossword
+	var cell_index: int = grid.selected_cell
+	if cell_index < 0:
+		return
+	var guess: String = WordManager.normalize_word(letter)
+	if !GameSession.can_guess_letter(guess, cell_index):
+		return
+	var correct_guess: bool = GameSession.letters[cell_index] == guess
+	_press_letter_at(guess, cell_index)
+	if is_instance_valid(grid) and grid == _portrait_crossword:
+		for entry: Dictionary in _portrait_game_keyboard_buttons:
+			if entry["letter"] == guess:
+				var key := entry["button"] as StageLetterButton
+				if correct_guess:
+					key.track_correct_guess(grid.letter_glyph(cell_index))
+				else:
+					key.track_wrong_guess(grid.show_wrong_guess(cell_index, guess))
+				break
 
 func _refresh_game_screen() -> void:
 	# Starting a round emits GameSession.changed before show_game_screen() clears

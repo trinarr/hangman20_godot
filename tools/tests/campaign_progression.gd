@@ -200,18 +200,24 @@ func check_failed_crossword_retry(main: TestUI, language: String, level_index: i
 	var tickets: int = GameState.get_hearts()
 	main._portrait_game_back_button.pressed.emit()
 	var exit_popup: Node = get_tree().get_first_node_in_group("exit_game_popup")
-	if !check_exit_popup_actions(exit_popup, "Normal gameplay exit"):
+	if !check_exit_popup_actions(exit_popup, "Normal gameplay exit", true):
 		return
-	exit_popup.find_child("ExitLevelContinueButton", true, false).pressed.emit()
+	var close_button: Control = exit_popup.stage.get_children().filter(func(node: Node) -> bool: return node is StageRoundButton)[0]
+	if !await ready_when(func(): return close_button.visible and close_button.mouse_filter == Control.MOUSE_FILTER_STOP, "The circular close button becomes interactive"):
+		return
+	tap_at(close_button.get_global_rect().get_center())
+	check(get_tree().get_first_node_in_group("exit_game_popup") == null, "The circular close button dismisses the normal exit confirmation")
 	check(GameSession.is_active and GameState.get_hearts() == tickets, "Continuing from a normal exit keeps the round and ticket")
 	if level_index == 9:
+		var last_letter: String = ""
 		for letter: String in Database.get_alphabet():
 			if GameSession.letters.has(letter):
 				continue
 			main._press_letter(letter)
 			if GameSession.has_deferred_loss():
+				last_letter = letter
 				break
-		if !await ready_when(func(): return get_tree().get_first_node_in_group("single_player_last_chance_popup") != null, "The last mistake opens the attempt offer"):
+		if !await check_attempt_offer_waits_for_keyboard(main, last_letter):
 			return
 		check(GameSession.revealed == initial_cells and !main._portrait_in_place_result_active, "The attempt offer keeps the solution hidden")
 		var offer_cost: int = main._single_player_extra_attempt_cost()
@@ -219,8 +225,12 @@ func check_failed_crossword_retry(main: TestUI, language: String, level_index: i
 		exit_popup = get_tree().get_first_node_in_group("exit_game_popup")
 		check(is_instance_valid(exit_popup) and exit_popup.find_child("ExitLifeStatus", true, false) != null, "Declining opens the exit confirmation with its ticket warning")
 		check(GameSession.revealed == initial_cells and GameSession.has_deferred_loss() and GameState.get_hearts() == tickets, "Declining leaves the answer hidden and keeps the ticket until confirmation")
-		if !check_exit_popup_actions(exit_popup, "Exit after declining attempts"):
+		if !check_exit_popup_actions(exit_popup, "Exit after declining attempts", false):
 			return
+		if !await ready_when(func(): return exit_popup.dimmer.get_meta(&"modal_close_ready", false), "The exit dialog finishes opening before the outside tap"):
+			return
+		tap_at(Vector2(5.0, 5.0))
+		check(get_tree().get_first_node_in_group("exit_game_popup") == exit_popup and get_tree().get_first_node_in_group("single_player_last_chance_popup") == null, "Tapping outside the exit dialog after the last chance leaves it open")
 		if language == "ru":
 			var continue_button: Control = exit_popup.find_child("ExitLevelContinueButton", true, false)
 			continue_button.pressed.emit()
@@ -275,15 +285,69 @@ func check_home_failed_level_title(main: TestUI, language: String, level_index: 
 	var title: String = ("УРОВЕНЬ %d" if language == "ru" else "LEVEL %d") % (level_index + 1)
 	check(labels.size() == 1 and labels[0].name == &"LevelTitle" and labels[0].text == title, "Home shows only the failed level number")
 
-func check_exit_popup_actions(popup: Node, context: String) -> bool:
+func check_attempt_offer_waits_for_keyboard(main: TestUI, last_letter: String) -> bool:
+	var last_key: StageLetterButton
+	var keyboard_only_key: StageLetterButton
+	for entry: Dictionary in main._portrait_game_keyboard_buttons:
+		var key := entry["button"] as StageLetterButton
+		if key.letter_text == last_letter:
+			last_key = key
+		elif key.letter_state == StageLetterButton.LetterState.WRONG and keyboard_only_key == null:
+			keyboard_only_key = key
+	check(last_key != null and keyboard_only_key != null, "The last-chance scenario has two wrong keys")
+	if last_key == null or keyboard_only_key == null:
+		return false
+	# Use a negative key animation without a linked crossword glyph, as used by hints.
+	keyboard_only_key.configure(keyboard_only_key.letter_text, StageLetterButton.LetterState.WRONG,
+		keyboard_only_key.letter_font_size, true, true)
+	for entry: Dictionary in main._portrait_game_keyboard_buttons:
+		var key := entry["button"] as StageLetterButton
+		if key.letter_state != StageLetterButton.LetterState.WRONG:
+			continue
+		key._start_feedback()
+		key._letter_bounce_tween.pause()
+		if key != last_key and key != keyboard_only_key:
+			key._letter_bounce_tween.custom_step(2.0)
+	await get_tree().process_frame
+	var offer_group := &"single_player_last_chance_popup"
+	var grid: Control = main._portrait_crossword
+	var wrong_glyph := grid._tiles[grid.selected_cell].get_node_or_null("WrongGuessFade") as Control
+	check(is_instance_valid(wrong_glyph) and wrong_glyph.visible and get_tree().get_first_node_in_group(offer_group) == null, "The last mistake starts its glyph animation before opening the offer")
+	var growth: float = last_key.LETTER_MARK_BOUNCE_GROW_DURATION / last_key.WRONG_LETTER_FEEDBACK_SPEED
+	var shake: float = last_key._wrong_shake_step * last_key.WRONG_GUESS_SHAKE_OFFSETS.size()
+	var settle: float = last_key.LETTER_MARK_BOUNCE_SETTLE_DURATION / last_key.WRONG_LETTER_FEEDBACK_SPEED
+	var last_tween: Tween = last_key._letter_bounce_tween
+	last_tween.custom_step(growth + last_key._wrong_shake_step * 0.5)
+	check(last_key._label.scale == last_key.LETTER_MARK_BOUNCE_SCALE and get_tree().get_first_node_in_group(offer_group) == null, "The offer stays hidden during the shake")
+	last_tween.custom_step(shake - last_key._wrong_shake_step * 0.5 + settle * 0.5)
+	check(last_key._label.scale != Vector2.ONE and get_tree().get_first_node_in_group(offer_group) == null, "The offer stays hidden during the return to normal size")
+	last_tween.custom_step(settle)
+	await get_tree().process_frame
+	check(get_tree().get_first_node_in_group(offer_group) == null, "The offer also waits for negative keyboard feedback without a crossword glyph")
+	keyboard_only_key._letter_bounce_tween.custom_step(2.0)
+	if !await ready_when(func(): return get_tree().get_first_node_in_group(offer_group) != null, "The offer opens once the keyboard finishes"):
+		return false
+	check(last_key._label.scale.is_equal_approx(Vector2.ONE) and keyboard_only_key._label.scale.is_equal_approx(Vector2.ONE) and (!is_instance_valid(wrong_glyph) or !wrong_glyph.visible), "Both keys rest and the wrong glyph is gone when the offer opens")
+	return true
+
+func tap_at(position: Vector2) -> void:
+	for pressed: bool in [true, false]:
+		var event := InputEventMouseButton.new()
+		event.button_index = MOUSE_BUTTON_LEFT
+		event.position = position
+		event.pressed = pressed
+		get_viewport().push_input(event, true)
+
+func check_exit_popup_actions(popup: Node, context: String, show_close_button: bool) -> bool:
 	var stage: Node = popup.find_child("CenteredPopupStage", true, false) if is_instance_valid(popup) else null
 	if !is_instance_valid(stage):
 		check(false, context + " opens the exit confirmation")
 		return false
-	check(!stage.get_children().any(func(node: Node) -> bool: return node is StageRoundButton), context + " has no circular close button")
+	var close_buttons: Array[Node] = stage.get_children().filter(func(node: Node) -> bool: return node is StageRoundButton)
+	check(close_buttons.size() == int(show_close_button), context + " shows the expected number of circular close buttons")
 	var has_actions: bool = is_instance_valid(stage.find_child("ExitLevelContinueButton", true, false)) and is_instance_valid(stage.find_child("ExitLevelConfirmButton", true, false))
 	check(has_actions, context + " offers Continue and Exit")
-	return has_actions
+	return has_actions and close_buttons.size() == int(show_close_button)
 
 func play_crossword(main: TestUI) -> void:
 	if !await ready_when(func(): return GameSession.is_active and !main._portrait_game_entrance_active, "Crossword becomes interactive"):
@@ -299,6 +363,8 @@ func play_crossword(main: TestUI) -> void:
 			if number != null and number.visible and grid._glyphs[index].visible:
 				visible_codes[number.text] = grid._glyphs[index].text
 	for move: int in range(GameSession.revealed.count(false)):
+		if grid._waiting_for_next_word() and !await ready_when(func(): return !grid._waiting_for_next_word(), "The crossword advances after the word wave"):
+			return
 		var cell: int = grid.selected_cell
 		if cell < 0:
 			check(false, "Unsolved crossword has a selected cell")

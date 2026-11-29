@@ -4,6 +4,7 @@ signal word_wave_finished
 
 const STAGE = preload("res://scripts/ui/portrait_stage_layout.gd")
 const FONTS = preload("res://scripts/ui/ui_fonts.gd")
+const FADE = preload("res://scripts/ui/composited_fade.gd")
 const PALETTE = preload("res://scripts/ui/ui_palette.gd")
 const ICON_EXTRUSION = preload("res://scripts/ui/portrait_icon_extrusion.gd")
 const WORD_CROSSWORD = preload("res://scripts/core/word_crossword.gd")
@@ -90,7 +91,7 @@ func build(
 		_pattern_material = ShaderMaterial.new()
 		_pattern_material.shader = PATTERN_SHADER
 		_pattern_material.set_shader_parameter("pattern_color", PALETTE.CROSSWORD_PAPER_PATTERN)
-		_pattern_clip = PATTERN.add_screen_pattern(self, [pattern_texture], "CrosswordPaperPattern", _pattern_material)
+		_pattern_clip = PATTERN.add_screen_pattern(self, [pattern_texture], "CrosswordPaperPattern", _pattern_material, 0, false)
 		_pattern_clip.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 		move_child(_pattern_clip, _paper.get_index() + 1)
 	_comment_label = Label.new()
@@ -206,7 +207,7 @@ func _on_comment_swipe_input(event: InputEvent) -> void:
 		_switch_word(1 if delta.x < 0.0 else -1)
 
 func _switch_word(direction: int) -> void:
-	if !_input_enabled or selected_cell < 0:
+	if !_input_enabled or selected_cell < 0 or _waiting_for_next_word():
 		return
 	for offset: int in range(1, _word_cells.size()):
 		var word_index: int = posmod(_selected_word + direction * offset, _word_cells.size())
@@ -216,7 +217,7 @@ func _switch_word(direction: int) -> void:
 				return
 
 func _sync_comment_swipe() -> void:
-	var enabled: bool = _input_enabled and selected_cell >= 0 and _word_cells.size() - _completed_words.size() > 1
+	var enabled: bool = _input_enabled and selected_cell >= 0 and !_waiting_for_next_word() and _word_cells.size() - _completed_words.size() > 1
 	_comment_swipe_area.mouse_filter = Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
 	if !enabled:
 		_comment_swipe_pointer = SWIPE_NO_POINTER
@@ -243,14 +244,10 @@ func _exit_tree() -> void:
 		get_viewport().size_changed.disconnect(_layout)
 
 func refresh(revealed: Array, bounce: Callable = Callable(), reveal_solution: bool = false) -> void:
-	var completed_cells: Dictionary = {}
 	if !reveal_solution:
-		completed_cells = _queue_completed_words(revealed, !_revealed.is_empty())
+		_queue_completed_words(revealed, !_revealed.is_empty())
 	_revealed = revealed
 	_show_solution = reveal_solution
-	var previous_cell: int = selected_cell
-	if selected_cell >= 0 and (revealed[selected_cell] or reveal_solution):
-		selected_cell = -1
 	var hidden_letters: Dictionary = {}
 	if !reveal_solution:
 		for index: int in range(revealed.size()):
@@ -267,15 +264,43 @@ func refresh(revealed: Array, bounce: Callable = Callable(), reveal_solution: bo
 		if show_letter == glyph.visible:
 			continue
 		glyph.visible = show_letter
-		if found and bounce.is_valid() and !completed_cells.has(index):
+		if show_letter:
+			_clear_wrong_guess(_tiles[index])
+		if found and bounce.is_valid():
 			bounce.call(glyph)
-	if _input_enabled and !reveal_solution and selected_cell == -1:
+	_sync_selection()
+
+func _sync_selection() -> void:
+	var previous_cell: int = selected_cell
+	if selected_cell >= 0 and (_show_solution or (_revealed[selected_cell] and !_waiting_for_next_word())):
+		selected_cell = -1
+	if _input_enabled and !_show_solution and selected_cell == -1:
 		_advance_selection(previous_cell)
 	_sync_tile_styles()
 	_sync_comment()
 
-func _queue_completed_words(revealed: Array, animate: bool) -> Dictionary:
-	var completed_cells: Dictionary = {}
+func letter_glyph(cell: int) -> Label:
+	return _glyphs[cell]
+
+func show_wrong_guess(cell: int, letter: String) -> FADE:
+	var tile: Panel = _tiles[cell]
+	_clear_wrong_guess(tile)
+	var original: Label = _glyphs[cell]
+	var glyph := _label(tile, "WrongGuess", letter, Rect2(original.position, original.size), CELL_LETTER_FONT_SIZE, FONTS.keyboard_font())
+	glyph.clip_text = true
+	glyph.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
+	glyph.add_theme_color_override("font_color", PALETTE.ERROR)
+	var fade := FADE.wrap(glyph) as FADE
+	fade.opacity = 0.0
+	return fade
+
+func _clear_wrong_guess(tile: Panel) -> void:
+	var fade := tile.get_node_or_null("WrongGuessFade") as FADE
+	if fade != null:
+		tile.remove_child(fade)
+		fade.queue_free()
+
+func _queue_completed_words(revealed: Array, animate: bool) -> void:
 	for word_index: int in range(_word_cells.size()):
 		if _completed_words.has(word_index):
 			continue
@@ -291,15 +316,15 @@ func _queue_completed_words(revealed: Array, animate: bool) -> Dictionary:
 			_completed_words[word_index] = true
 			if animate:
 				_word_wave_queue.append(cells)
-				for cell: int in cells:
-					completed_cells[cell] = true
-	return completed_cells
 
 func primary_word_completed_in_grid() -> bool:
 	return _completed_words.has(0)
 
 func has_pending_word_wave() -> bool:
 	return _word_wave != null or !_word_wave_queue.is_empty()
+
+func _waiting_for_next_word() -> bool:
+	return _input_enabled and _completed_words.has(_selected_word) and has_pending_word_wave()
 
 func play_next_word_wave() -> void:
 	if _word_wave != null or _word_wave_queue.is_empty():
@@ -313,7 +338,10 @@ func play_next_word_wave() -> void:
 	_word_wave.finished.connect(_finish_word_wave, CONNECT_ONE_SHOT)
 
 func _finish_word_wave() -> void:
+	var should_advance: bool = _waiting_for_next_word() and _word_wave_queue.is_empty()
 	_word_wave = null
+	if should_advance:
+		_sync_selection()
 	word_wave_finished.emit()
 
 func play_victory_bounce(on_finished: Callable) -> void:
@@ -356,7 +384,7 @@ func set_input_enabled(enabled: bool) -> void:
 			_tiles[index].mouse_filter = Control.MOUSE_FILTER_STOP if enabled and !glyph.visible else Control.MOUSE_FILTER_IGNORE
 
 func select_cell(index: int) -> void:
-	if !_input_enabled or index < 0 or index >= _glyphs.size() or _glyphs[index] == null or _glyphs[index].visible:
+	if !_input_enabled or _waiting_for_next_word() or index < 0 or index >= _glyphs.size() or _glyphs[index] == null or _glyphs[index].visible:
 		return
 	if index != selected_cell and _word_cells[_selected_word].has(index):
 		_select_cell(index, _selected_word)

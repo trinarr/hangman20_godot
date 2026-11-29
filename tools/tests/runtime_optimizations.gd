@@ -57,6 +57,35 @@ func crossword_key(letter: String) -> StageLetterButton:
 			return entry.button
 	return null
 
+func check_wrong_guess_feedback(key: StageLetterButton, tile: Panel, directory: String, suffix: String) -> void:
+	var fade: Control = tile.get_node_or_null("WrongGuessFade")
+	var glyph := tile.find_child("WrongGuess", true, false) as Label
+	check(is_instance_valid(fade) and is_zero_approx(fade.opacity) and is_instance_valid(glyph) and glyph.text == key.letter_text and glyph.get_theme_color("font_color") == key.UI_PALETTE.ERROR, "A wrong key prepares a transparent red letter in the selected cell")
+	if !is_instance_valid(fade) or !is_instance_valid(glyph):
+		return
+	key._start_feedback()
+	var tween: Tween = key._letter_bounce_tween
+	tween.pause()
+	var grow: float = key.LETTER_MARK_BOUNCE_GROW_DURATION / key.WRONG_LETTER_FEEDBACK_SPEED
+	var settle: float = key.LETTER_MARK_BOUNCE_SETTLE_DURATION / key.WRONG_LETTER_FEEDBACK_SPEED
+	var step: float = key._wrong_shake_step
+	tween.custom_step(grow * 0.5)
+	check(key._label.scale.x > 1.0 and is_zero_approx(key._label.position.x) and is_zero_approx(fade.position.x) and is_equal_approx(fade.opacity, 0.5), "The cell glyph fades in while the key grows")
+	if !directory.is_empty() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(directory.path_join("crossword_wrong_fade_%s.png" % suffix))
+	tween.custom_step(grow * 0.5 + step)
+	check(key._label.scale == key.LETTER_MARK_BOUNCE_SCALE and is_equal_approx(key._label.position.x, -4.0) and is_equal_approx(fade.position.x, -4.0) and is_equal_approx(fade.opacity, 1.0), "Both glyphs shake four units left while the key holds peak scale")
+	tween.custom_step(step)
+	check(key._label.scale == key.LETTER_MARK_BOUNCE_SCALE and is_equal_approx(key._label.position.x, 4.0) and is_equal_approx(fade.position.x, 4.0) and is_equal_approx(fade.opacity, 1.0), "Both glyphs shake four units right without shrinking the key")
+	if !directory.is_empty() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(directory.path_join("crossword_wrong_%s.png" % suffix))
+	tween.custom_step(step * (key.WRONG_GUESS_SHAKE_OFFSETS.size() - 2) + settle * 0.5)
+	check(key._label.scale.x < key.LETTER_MARK_BOUNCE_SCALE.x and is_zero_approx(key._label.position.x) and is_zero_approx(fade.position.x) and is_equal_approx(fade.opacity, 0.5), "The cell glyph fades out while the key returns")
+	tween.custom_step(settle)
+	check(key._label.scale.is_equal_approx(Vector2.ONE) and is_zero_approx(fade.opacity) and fade.is_queued_for_deletion(), "The temporary letter disappears when the key finishes returning")
+
 func test_crossword() -> void:
 	var design = GameSession.GAME_DESIGN
 	for level: int in [2, 3, 4, 5, 10, 11, 15, 20, 21, 25, 30]:
@@ -81,7 +110,8 @@ func test_crossword() -> void:
 			var home_icon_size: Vector2 = home_first.size
 			var home_icon_rotation: float = home_first.rotation
 			var home_spacing: Vector2 = home_next.position - home_first.position
-			var home_motion_signature: Vector2 = home_motion.get_meta("pattern_motion_signature")
+			var home_tween: Tween = home_motion.get_meta("pattern_move_tween", null)
+			check(home_tween != null and home_tween.is_running(), "Home still animates its pattern")
 			var home_origin: Vector2 = home_clip.get_global_rect().position + home_first.position
 			main._clear()
 			GameState._single_player_bucket(language)["unlocked_level"] = level_index
@@ -97,26 +127,24 @@ func test_crossword() -> void:
 			var paper_pattern := root.get_node_or_null("CrosswordPaperPattern") as Control
 			var pattern_motion := root.get_node_or_null("CrosswordPaperPattern/PatternMotion") as Control
 			check(!main.content.has_node("PortraitGameBackground/PortraitGameThemePattern"), "The blue crossword backdrop has no pattern")
-			check(pattern_motion != null, "The crossword paper has its own animated pattern")
+			check(pattern_motion != null, "The crossword paper has its own pattern")
 			if pattern_motion == null:
 				return
 			var theme_icon: Texture2D = main._theme_icon_mono_texture(theme)
 			check(theme_icon != null and pattern_motion.get_child_count() > 0 and pattern_motion.get_child(0).texture == theme_icon, "Crossword pattern shows the active theme icon")
 			check(pattern_motion.mouse_filter == Control.MOUSE_FILTER_IGNORE and paper_pattern.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Crossword pattern does not intercept input")
-			var pattern_tween: Tween = pattern_motion.get_meta("pattern_move_tween", null)
-			check(pattern_tween != null and pattern_tween.is_running(), "Crossword theme pattern is moving")
+			check(!pattern_motion.has_meta("pattern_move_tween"), "The crossword never starts a pattern tween")
 			if pattern_motion.get_child_count() > 1:
 				var first: TextureRect = pattern_motion.get_child(0)
 				var next: TextureRect = pattern_motion.get_child(1)
 				check(first.size.is_equal_approx(home_icon_size) and is_equal_approx(first.rotation, home_icon_rotation), "Paper icons match Home size and rotation")
 				check((next.position - first.position).is_equal_approx(home_spacing) and (paper_pattern.get_global_rect().position + first.position).is_equal_approx(home_origin), "Paper pattern matches Home spacing and origin")
-				check(pattern_motion.get_meta("pattern_motion_signature") == home_motion_signature, "Paper pattern matches Home motion")
 				var tint: Color = first.material.get_shader_parameter("pattern_color")
 				check(is_equal_approx(tint.a, 0.08), "Paper pattern uses eight percent opacity")
 				var previous_position: Vector2 = pattern_motion.position
 				await get_tree().process_frame
 				await get_tree().process_frame
-				check(!pattern_motion.position.is_equal_approx(previous_position), "The paper pattern moves between frames")
+				check(pattern_motion.position.is_equal_approx(previous_position), "The crossword pattern stays fixed across frames")
 			check(board.entries.size() == 7, "Bonus crossword must contain seven words")
 			var occupied: Dictionary = {}
 			var longest_length: int = 0
@@ -320,26 +348,34 @@ func test_crossword() -> void:
 				var border: Color = selected_style.border_color if in_active_word else main.PORTRAIT_UI_PALETTE.UI_BLUE_LIGHT_BORDER
 				check(style.bg_color == fill and style.border_color == border, "Active word cells share the selected border and use a paler fill")
 				check(style.get_border_width(SIDE_LEFT) == 1, "Every unfocused cell uses a one-unit border")
+			var wrong_key: StageLetterButton
 			for letter: String in Database.get_alphabet():
 				if !GameSession.letters.has(letter):
+					wrong_key = crossword_key(letter)
 					main._press_letter(letter)
 					main._press_letter(letter)
 					break
 			check(GameSession.get_remaining_attempts() == lives - 1, "A repeated wrong key consumed more than one attempt")
 			check(attempts.remaining == 2, "A repeated wrong key spends only one heart")
 			check(root.selected_cell == selected_index, "A wrong guess keeps the selected cell")
+			await check_wrong_guess_feedback(wrong_key, root._tiles[selected_index], directory, "%s_%d" % [language, size.x])
 			main._press_letter(shared_letter)
 			for i: int in range(glyphs.size()):
 				if glyphs[i] == null:
 					continue
 				check(glyphs[i].visible == (initial_revealed[i] or i == selected_index), "A correct key reveals only the selected cell")
-			check(!key.disabled and key._label.get_theme_color("font_color") == main.PORTRAIT_UI_PALETTE.SUCCESS_BORDER and !key._count_label.visible, "A correct key starts its bounce in green without a counter")
+			check(!key.disabled and key._label.get_theme_color("font_color") == main.PORTRAIT_UI_PALETTE.SUCCESS_BORDER and !key._count_label.visible and is_zero_approx(key._face.material.get_shader_parameter("reveal")), "The first correct bounce begins in green on a white key before its counter is introduced")
+			check(glyphs[selected_index].get_theme_color("font_color") == main.PORTRAIT_UI_PALETTE.SUCCESS_BORDER, "The newly revealed crossword letter turns green with its key")
 			check(root._glyphs == glyphs and main._portrait_word_letter_bounce_active_count == 1, "Guess reuses cell nodes and animates only the selection")
 			main._refresh_portrait_game_runtime_state()
 			check(main._portrait_word_letter_bounce_active_count == 1, "Refresh interrupted an active letter animation")
+			if !directory.is_empty() and DisplayServer.get_name() != "headless":
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png(directory.path_join("crossword_counted_bounce_%s_%d.png" % [language, size.x]))
 			await get_tree().create_timer(0.7).timeout
 			check(main._portrait_word_letter_bounce_active_count == 0, "Letter animations did not complete")
-			check(key._label.get_theme_color("font_color") == main.PORTRAIT_UI_PALETTE.MARKER_ORANGE_TEXT and key._count_label.visible and key._count_label.text == str(matching_count - 1), "A correct key turns orange with its exact remaining count after the bounce")
+			check(key._label.get_theme_color("font_color") == main.PORTRAIT_UI_PALETTE.TEXT_DARK and key._count_label.visible and key._count_label.text == str(matching_count - 1), "A reusable key restores dark text and shows its exact remaining count after the bounce")
+			check(glyphs[selected_index].get_theme_color("font_color") == main.PORTRAIT_UI_PALETTE.TEXT_DARK, "The crossword letter returns to dark text when the key settles")
 			if DisplayServer.get_name() != "headless":
 				await RenderingServer.frame_post_draw
 				var frame: Image = get_viewport().get_texture().get_image()
@@ -349,7 +385,20 @@ func test_crossword() -> void:
 				var red: Color = frame.get_pixelv(Vector2i(available.get_global_rect().get_center()))
 				var gray: Color = frame.get_pixelv(Vector2i(spent.get_global_rect().get_center()))
 				check(red.r > red.g + 0.25 and absf(gray.r - gray.g) < 0.02 and absf(gray.g - gray.b) < 0.02 and gray.r < 0.85, "Available hearts are red and the spent heart is gray")
-				check(key.get_global_rect().encloses(key._count_label.get_global_rect()), "The active orange key displays its counter inside the key face")
+				var key_rect: Rect2 = key.get_global_rect()
+				var upper_right: Color = frame.get_pixelv(Vector2i(key_rect.position + key_rect.size * Vector2(0.52, 0.16)))
+				var upper_left: Color = frame.get_pixelv(Vector2i(key_rect.position + key_rect.size * Vector2(0.20, 0.16)))
+				var lower_left: Color = frame.get_pixelv(Vector2i(key_rect.position + key_rect.size * Vector2(0.20, 0.83)))
+				check(upper_right.r > 0.90 and upper_right.b + 0.035 < upper_left.b and upper_left.b + 0.10 < lower_left.b, "The key fades from orange near the upper right counter to white at the lower left")
+				var badge_rect: Rect2 = key._count_badge.get_global_rect()
+				check(key._count_badge.size.is_equal_approx(Vector2(19.0, 19.0)) and badge_rect.position.y < key_rect.position.y and badge_rect.end.x > key_rect.end.x, "The reusable key displays a 19-unit badge overlapping the top right corner")
+				check(key._count_label.get_global_rect().get_center().is_equal_approx(badge_rect.get_center()) and key._count_label.get_theme_font_size("font_size") == 15 and key._count_label.get_theme_font("font") == key._label.get_theme_font("font") and key._count_label.has_node("DisplayTextShaderEffect"), "The badge centers a 15-unit digit with the keyboard font and hint text effects")
+				var badge_tint: Color = main.PORTRAIT_UI_PALETTE.BUTTON_ORANGE_PRESSED
+				var has_badge_tint: bool = false
+				for offset: Vector2 in [Vector2(0.2, 0.5), Vector2(0.8, 0.5), Vector2(0.5, 0.8)]:
+					var badge_pixel: Color = frame.get_pixelv(Vector2i(badge_rect.position + badge_rect.size * offset))
+					has_badge_tint = has_badge_tint or badge_pixel.is_equal_approx(badge_tint)
+				check(has_badge_tint, "The badge renders as a darker orange than the key face")
 				if !directory.is_empty():
 					frame.save_png(directory.path_join("crossword_revealed_%s_%d.png" % [language, size.x]))
 			var misplaced_letter: String = ""
@@ -370,7 +419,12 @@ func test_crossword() -> void:
 			root.select_cell(target_index)
 			await click_control(misplaced_key)
 			check(!GameSession.revealed[target_index] and root.selected_cell == target_index and attempts.remaining == 1, "A misplaced guess spends an attempt and retains the selection")
-			check(!misplaced_key.disabled and misplaced_key._label.get_theme_color("font_color") == main.PORTRAIT_UI_PALETTE.MARKER_ORANGE_TEXT and misplaced_key._count_label.visible and misplaced_key._count_label.text == str(misplaced_count), "An untried letter in another cell is immediately marked orange with a counter")
+			check(!misplaced_key.disabled and misplaced_key._label.get_theme_color("font_color") == main.PORTRAIT_UI_PALETTE.ERROR and is_zero_approx(misplaced_key._face.material.get_shader_parameter("reveal")) and !misplaced_key._count_label.visible and misplaced_key._count_label.text == str(misplaced_count), "A first misplaced letter turns red before its gradient and badge are introduced")
+			var misplaced_glyph := root._tiles[target_index].find_child("WrongGuess", true, false) as Label
+			check(is_instance_valid(misplaced_glyph) and misplaced_glyph.text == misplaced_letter, "A letter that belongs to another cell gets the same temporary glyph")
+			if !directory.is_empty() and DisplayServer.get_name() != "headless":
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png(directory.path_join("crossword_misplaced_orange_%s_%d.png" % [language, size.x]))
 			var snapshot: Dictionary = GameSession.to_save_data()
 			var tile_positions: Array = root._tiles.map(func(tile: Panel) -> Vector2: return tile.position)
 			var stored: Dictionary = GameState._read_save_dictionary(GameState.SAVE_PATH)
@@ -380,6 +434,7 @@ func test_crossword() -> void:
 			main.show_game_screen()
 			await get_tree().process_frame
 			check(GameSession.to_save_data() == snapshot and main._portrait_crossword != root, "Reopened stage lost its layout, reveal state or attempt count")
+			check(!is_instance_valid(misplaced_glyph), "Leaving the grid discards the in-flight wrong guess glyph")
 			check(main._portrait_attempt_indicators.remaining == 1, "Reopened stage restores the used markers")
 			check(!is_instance_valid(pattern_motion) and !is_instance_valid(paper_pattern), "Reopening the stage removes both old pattern layers")
 			var reopened_title := main._portrait_top_bar_content.find_child("GameLevelTitle", true, false) as Label
@@ -393,22 +448,30 @@ func test_crossword() -> void:
 			check(reopened.selected_cell == GameSession.revealed.find(false), "Resume selects the first hidden cell")
 			check(reopened._comment_label.text == GameSession.get_crossword_comments()[reopened._selected_word], "Resume restores the comment for the newly selected word")
 			misplaced_key = crossword_key(misplaced_letter)
-			check(!misplaced_key.disabled and misplaced_key._count_label.visible and misplaced_key.remaining_count == misplaced_count and misplaced_key._label.get_theme_color("font_color") == main.PORTRAIT_UI_PALETTE.MARKER_ORANGE_TEXT, "Resume restores a letter discovered by a misplaced guess")
+			check(!misplaced_key.disabled and misplaced_key._count_label.visible and misplaced_key.remaining_count == misplaced_count and misplaced_key._label.get_theme_color("font_color") == main.PORTRAIT_UI_PALETTE.TEXT_DARK and misplaced_key._face.material != null, "Resume restores the counted key with dark text and a gradient")
 			for i: int in range(board.letters.size()):
 				if board.letters[i] == shared_letter and !GameSession.revealed[i]:
+					while reopened._waiting_for_next_word():
+						await reopened.word_wave_finished
 					reopened.select_cell(i)
 					main._press_letter(shared_letter)
-			check(key.disabled and !key._count_label.visible, "The last matching cell disables its key and removes the counter")
+			check(key.disabled and key._count_label.visible and key._count_label.text == "1" and key._face.material != null, "The final occurrence holds the last counter and gradient during its bounce")
+			await get_tree().create_timer(0.5).timeout
+			check(key.disabled and !key._count_label.visible and key._face.material == null, "The last matching cell disables its key and clears its counter and gradient")
 			for i: int in range(board.letters.size()):
 				if board.letters[i] == shared_letter:
 					check(!reopened._number_labels[i].visible, "Filling the last matching cell hides the number on every copy")
 			if language == "en" and size.x == 690:
 				for i: int in range(board.entries[0].text.length()):
 					if !GameSession.revealed[i]:
+						while reopened._waiting_for_next_word():
+							await reopened.word_wave_finished
 						reopened.select_cell(i)
 						main._press_letter(board.letters[i])
 				check(GameSession.is_active, "Solving only the original word finished the board")
 				for _i: int in range(GameSession.revealed.count(false)):
+					while reopened._waiting_for_next_word():
+						await reopened.word_wave_finished
 					if reopened.selected_cell < 0:
 						break
 					main._press_letter(board.letters[reopened.selected_cell])
@@ -419,7 +482,6 @@ func test_crossword() -> void:
 			await get_tree().process_frame
 			check(!is_instance_valid(root), "Leaving the screen retained the previous crossword")
 			check(!main._portrait_crossword_victory_pending, "Leaving the screen cancels the deferred victory animation")
-			check(pattern_tween == null or !pattern_tween.is_valid(), "The engine releases the old background tween after freeing its owner")
 
 	main.game_finished = false
 	GameSession.start_round(WordData.new("GRID", 0.2, -1, -1))
@@ -497,20 +559,24 @@ func test_crossword_selection() -> void:
 	check(grid.selected_cell == shared_start, "Guessing the last cell wraps to the first hidden cell of the same word")
 	await get_tree().create_timer(0.5).timeout
 	main._press_letter("A")
-	check(grid.selected_cell == board.cells[Vector2i(2, 1)], "Finishing a word skips the revealed start of the next word")
-	check(grid._comment_label.text == "Second word comment", "Automatic selection advances to the next word comment")
-	check(grid._tiles[first].get_theme_stylebox("panel").bg_color == Color.WHITE, "A revealed cell outside the active word returns to white")
-	check(grid._tiles[shared_start].get_theme_stylebox("panel").bg_color == main.PORTRAIT_UI_PALETTE.CROSSWORD_ACTIVE_WORD_FILL, "A revealed crossing uses only the active word's pale fill")
+	check(GameSession.is_active and main._portrait_word_letter_bounce_active_count == 1
+		and grid._glyphs[shared_start].scale.x < 1.0 and grid._glyphs[first].scale.is_equal_approx(Vector2.ONE)
+		and grid.has_pending_word_wave() and grid._word_wave == null, "The final guessed letter bounces alone while the word wave waits")
+	var wave_deadline := get_tree().create_timer(2.0)
+	while grid._word_wave == null and wave_deadline.time_left > 0.0:
+		await get_tree().process_frame
 	var wave: Tween = grid._word_wave
-	check(wave != null and GameSession.is_active, "Completing one word starts its wave before the round ends")
+	check(wave != null and main._portrait_word_letter_bounce_active_count == 0 and grid._glyphs[shared_start].scale.is_equal_approx(Vector2.ONE), "The word wave starts when the final letter returns to its resting scale")
 	if wave == null:
 		main._clear()
 		return
 	wave.pause()
+	var next_cell: int = board.cells[Vector2i(2, 1)]
+	check(grid.selected_cell == shared_start and grid._comment_label.text == "First word comment", "The solved word keeps its focus and comment as the wave starts")
+	await click_control(grid._tiles[next_cell])
 	await swipe_comment(grid, Vector2(100, 0), true)
-	check(grid._selected_word == 2, "Word navigation skips completed words")
-	await swipe_comment(grid, Vector2(-100, 0), true)
-	check(grid._selected_word == 1 and grid.selected_cell == board.cells[Vector2i(2, 1)], "Word navigation selects the first remaining cell")
+	main._press_letter("B")
+	check(grid.selected_cell == shared_start and !GameSession.revealed[next_cell], "Click, swipe and guesses cannot move focus during a completed word's wave")
 	var step: float = grid._wave_step
 	wave.custom_step(step * 0.5)
 	check(grid._glyphs[first].scale.x > 1.0 and grid._glyphs[shared_start].scale == Vector2.ONE and grid._glyphs[last].scale == Vector2.ONE, "The wave begins with the first letter")
@@ -520,19 +586,25 @@ func test_crossword_selection() -> void:
 	check(grid._glyphs[last].scale.x > 1.0, "The last letter participates in the wave")
 	main._refresh_portrait_game_runtime_state()
 	check(grid._word_wave == wave and grid._word_wave_queue.is_empty(), "Refreshing a completed word does not replay its wave")
+	check(grid.selected_cell == shared_start and grid._comment_label.text == "First word comment", "The old focus remains while the last letter is still bouncing")
+	wave.custom_step(1.0)
+	check(grid._glyphs[first].scale == Vector2.ONE and grid._glyphs[last].scale == Vector2.ONE, "The wave restores each letter to its resting size")
+	check(grid.selected_cell == next_cell and grid._comment_label.text == "Second word comment", "The finished wave selects the first hidden cell of the next word and shows its comment")
+	check(grid._tiles[first].get_theme_stylebox("panel").bg_color == Color.WHITE, "A revealed cell outside the active word returns to white")
+	check(grid._tiles[shared_start].get_theme_stylebox("panel").bg_color == main.PORTRAIT_UI_PALETTE.CROSSWORD_ACTIVE_WORD_FILL, "A revealed crossing uses only the active word's pale fill")
+	await swipe_comment(grid, Vector2(100, 0), true)
+	check(grid._selected_word == 2, "Word navigation skips completed words after the wave")
+	await swipe_comment(grid, Vector2(-100, 0), true)
+	check(grid._selected_word == 1 and grid.selected_cell == next_cell, "Word navigation selects the first remaining cell")
 	main._press_letter("B")
 	check(grid.selected_cell == board.cells[Vector2i(2, 2)], "Selection advances to the next vertical cell")
 	main._press_letter("L")
 	check(grid.selected_cell == board.cells[Vector2i(2, 3)], "Guessing a crossing cell continues in the current word")
 	main._press_letter("E")
-	check(grid.selected_cell == board.cells[Vector2i(1, 2)], "Finishing the vertical word selects the first cell of the next word")
-	check(!grid._comment_label.visible and grid._comment_label.text.is_empty(), "A word without a comment clears the previous text")
-	check(grid._word_wave_queue.size() == 1 and grid._word_wave == wave, "The next word queues its own wave when the words share a glyph")
-	wave.custom_step(1.0)
-	check(grid._glyphs[first].scale == Vector2.ONE and grid._glyphs[last].scale == Vector2.ONE, "The wave restores each letter to its resting size")
+	check(grid._selected_word == 1 and grid.has_pending_word_wave(), "Finishing the vertical word defers focus again")
 	await get_tree().create_timer(0.5).timeout
 	var vertical_wave: Tween = grid._word_wave
-	check(vertical_wave != null and vertical_wave != wave, "The queued vertical word starts after the previous feedback")
+	check(vertical_wave != null and vertical_wave != wave, "The vertical word starts its own wave after the previous feedback")
 	main._clear()
 	await get_tree().process_frame
 	check(!is_instance_valid(grid) and (vertical_wave == null or !vertical_wave.is_valid()), "Leaving the screen cancels the remaining wave")

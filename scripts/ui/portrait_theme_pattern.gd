@@ -5,13 +5,13 @@ const DESIGN = preload("res://scripts/core/game_design_config.gd")
 const ICON_SIZE: float = 133.12
 const SPACING: float = 218.7
 
-static func add_screen_pattern(background: Control, textures: Array, pattern_name: String, material: ShaderMaterial = null, texture_row_stride: int = 0) -> Control:
+static func add_screen_pattern(background: Control, textures: Array, pattern_name: String, material: ShaderMaterial = null, texture_row_stride: int = 0, animated: bool = true) -> Control:
 	return _add_multi_theme_pattern(
 		background, textures, pattern_name,
 		Color.WHITE if material != null else Color(1.0, 1.0, 1.0, 0.13),
 		0.92, 1.10, 0.87, -1.0 if material != null else 0.0, 0.70,
 		SPACING, ICON_SIZE, DESIGN.get_float("timings.animations.final_reward.pattern_move_seconds"),
-		material, texture_row_stride
+		material, texture_row_stride, animated
 	)
 
 static func _optional_node_meta(node: Object, key: StringName) -> Variant:
@@ -25,7 +25,7 @@ static func _run_for_live_control(target_ref: WeakRef, action: Callable, args: A
 	call_args.append_array(args)
 	action.callv(call_args)
 
-static func _layout_multi_theme_pattern(clip_root: Control, motion: Control, theme_textures: Array, icon_modulate: Color, spacing_multiplier: float, icon_scale: float, move_duration_multiplier: float, bottom_alpha: float, full_alpha_screen_ratio: float, base_spacing: float, base_icon_size: float, base_move_duration: float, material: ShaderMaterial = null, texture_row_stride: int = 0) -> void:
+static func _layout_multi_theme_pattern(clip_root: Control, motion: Control, theme_textures: Array, icon_modulate: Color, spacing_multiplier: float, icon_scale: float, move_duration_multiplier: float, bottom_alpha: float, full_alpha_screen_ratio: float, base_spacing: float, base_icon_size: float, base_move_duration: float, material: ShaderMaterial = null, texture_row_stride: int = 0, animated: bool = true) -> void:
 	if clip_root == null or !is_instance_valid(clip_root):
 		return
 	if motion == null or !is_instance_valid(motion):
@@ -42,7 +42,7 @@ static func _layout_multi_theme_pattern(clip_root: Control, motion: Control, the
 		full_alpha_screen_ratio, texture_row_stride]
 	var existing_tween: Tween = _optional_node_meta(motion, "pattern_move_tween") as Tween
 	var tween_running: bool = existing_tween != null and existing_tween.is_valid()
-	if motion.get_meta("pattern_layout_signature", []) == signature and tween_running:
+	if motion.get_meta("pattern_layout_signature", []) == signature and (!animated or tween_running):
 		return
 
 	var spacing: float = base_spacing * maxf(spacing_multiplier, 0.05)
@@ -111,7 +111,7 @@ static func _layout_multi_theme_pattern(clip_root: Control, motion: Control, the
 			icon.rotation_degrees = -18.0
 
 	motion.set_meta("pattern_layout_signature", signature)
-	if !restart_motion:
+	if !animated or !restart_motion:
 		return
 	motion.set_meta("pattern_motion_signature", motion_signature)
 	var move_tween := motion.create_tween()
@@ -128,7 +128,7 @@ static func _layout_multi_theme_pattern(clip_root: Control, motion: Control, the
 	move.set_trans(Tween.TRANS_LINEAR)
 	motion.set_meta("pattern_move_tween", move_tween)
 
-static func _add_multi_theme_pattern(background_overlay: Control, theme_textures: Array, pattern_name: String, icon_modulate: Color, spacing_multiplier: float, icon_scale: float, move_duration_multiplier: float, bottom_alpha: float, full_alpha_screen_ratio: float, base_spacing: float, base_icon_size: float, base_move_duration: float, material: ShaderMaterial = null, texture_row_stride: int = 0) -> Control:
+static func _add_multi_theme_pattern(background_overlay: Control, theme_textures: Array, pattern_name: String, icon_modulate: Color, spacing_multiplier: float, icon_scale: float, move_duration_multiplier: float, bottom_alpha: float, full_alpha_screen_ratio: float, base_spacing: float, base_icon_size: float, base_move_duration: float, material: ShaderMaterial = null, texture_row_stride: int = 0, animated: bool = true) -> Control:
 	if background_overlay == null or !is_instance_valid(background_overlay):
 		return null
 	if theme_textures.is_empty():
@@ -149,13 +149,13 @@ static func _add_multi_theme_pattern(background_overlay: Control, theme_textures
 	motion.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	motion.position = Vector2.ZERO
 	clip_root.add_child(motion)
-	clip_root.resized.connect(_layout_multi_theme_pattern.bind(clip_root, motion, theme_textures, icon_modulate, spacing_multiplier, icon_scale, move_duration_multiplier, bottom_alpha, full_alpha_screen_ratio, base_spacing, base_icon_size, base_move_duration, material, texture_row_stride))
+	clip_root.resized.connect(_layout_multi_theme_pattern.bind(clip_root, motion, theme_textures, icon_modulate, spacing_multiplier, icon_scale, move_duration_multiplier, bottom_alpha, full_alpha_screen_ratio, base_spacing, base_icon_size, base_move_duration, material, texture_row_stride, animated))
 	_run_for_live_control.call_deferred(
 		weakref(clip_root),
 		_layout_multi_theme_pattern,
 		[motion, theme_textures, icon_modulate, spacing_multiplier, icon_scale,
 			move_duration_multiplier, bottom_alpha, full_alpha_screen_ratio,
-			base_spacing, base_icon_size, base_move_duration, material, texture_row_stride]
+			base_spacing, base_icon_size, base_move_duration, material, texture_row_stride, animated]
 	)
 	return clip_root
 

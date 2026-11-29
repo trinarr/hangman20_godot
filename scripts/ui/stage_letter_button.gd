@@ -2,11 +2,15 @@ class_name StageLetterButton
 extends "res://scripts/ui/flash_stage_texture_button.gd"
 
 signal feedback_started(is_correct: bool)
+signal wrong_letter_feedback_finished
 
 const UI_FONTS = preload("res://scripts/ui/ui_fonts.gd")
 const UI_PALETTE = preload("res://scripts/ui/ui_palette.gd")
 const CARD_STYLE = preload("res://scripts/ui/quiz_answer_card_style.gd")
+const BUTTON_TEXT_STYLE = preload("res://scripts/ui/button_text_style.gd")
+const COUNTED_FACE_SHADER: Shader = preload("res://shaders/crossword_key_gradient.gdshader")
 const FADE = preload("res://scripts/ui/composited_fade.gd")
+const DESIGN = preload("res://scripts/core/game_design_config.gd")
 
 enum LetterState {
 	NORMAL,
@@ -17,11 +21,14 @@ enum LetterState {
 
 const USED_OPACITY: float = 0.48
 const DEFAULT_FONT_SIZE: int = 27
+const COUNT_BADGE_DIAMETER: float = 19.0
+const COUNT_FONT_SIZE: int = 15
 const WRONG_LETTER_FEEDBACK_SPEED: float = 1.5
 const LETTER_PRESSED_SCALE := Vector2(0.90, 0.90)
 const LETTER_MARK_BOUNCE_SCALE := Vector2(1.32, 1.32)
 const LETTER_MARK_BOUNCE_GROW_DURATION: float = 0.18
 const LETTER_MARK_BOUNCE_SETTLE_DURATION: float = 0.25
+const WRONG_GUESS_SHAKE_OFFSETS := [-4.0, 4.0, -3.2, 3.2, -1.6, 1.6, 0.0]
 
 const NORMAL_COLOR := UI_PALETTE.UI_BLUE
 const CROSSED_COLOR := UI_PALETTE.ERROR
@@ -34,11 +41,21 @@ var remaining_count: int = 0
 
 var _key_visual: FADE
 var _face: Panel
+var _counted_face_material: ShaderMaterial
 var _label: Label
+var _count_badge: Panel
 var _count_label: Label
 var _letter_bounce_tween: Tween
+var _feedback_duration: float = 0.0
 var _feedback_pending: bool = false
 var _feedback_correct: bool = false
+var _last_count_during_feedback: int = 0
+var _count_badge_pending: bool = false
+var _count_badge_bounce_duration: float = DESIGN.get_float("timings.animations.word_letters.count_badge_bounce_seconds")
+var _correct_guess_glyph: Label
+var _wrong_guess_feedback: bool = false
+var _wrong_guess_fade: FADE
+var _wrong_shake_step: float = DESIGN.get_float("timings.animations.word_letters.wrong_shake_step_seconds")
 
 func _ready() -> void:
 	press_scale_enabled = true
@@ -54,8 +71,12 @@ func _ready() -> void:
 
 func _exit_tree() -> void:
 	_feedback_pending = false
+	_count_badge_pending = false
+	_last_count_during_feedback = 0
 	if _letter_bounce_tween != null and _letter_bounce_tween.is_valid():
 		_letter_bounce_tween.kill()
+	_letter_bounce_tween = null
+	_clear_cell_feedback()
 	super._exit_tree()
 
 func configure(
@@ -72,13 +93,23 @@ func configure(
 		!animate_feedback and letter_text == next_letter and letter_state == state_value and remaining_count == count_value
 		and (_feedback_pending or (_letter_bounce_tween != null and _letter_bounce_tween.is_valid()))
 	)
+	var was_wrong_feedback: bool = has_wrong_letter_feedback()
+	var was_count_badge_pending: bool = _count_badge_pending
+	var first_count: bool = animate_feedback and state_value == LetterState.PARTIAL and count_value > 0 and (next_letter != letter_text or remaining_count == 0)
 	if !keep_feedback:
 		if _letter_bounce_tween != null and _letter_bounce_tween.is_valid():
 			_letter_bounce_tween.kill()
+		_letter_bounce_tween = null
+		_clear_cell_feedback()
 		_feedback_pending = animate_feedback and state_value != LetterState.NORMAL
 		_feedback_correct = !misplaced_feedback and state_value in [LetterState.CORRECT, LetterState.PARTIAL]
+		_count_badge_pending = first_count or (_feedback_pending and count_value > 0 and next_letter == letter_text and was_count_badge_pending)
+		_last_count_during_feedback = 0
+		if _feedback_pending and _feedback_correct and count_value == 0 and letter_text == next_letter and !was_count_badge_pending:
+			_last_count_during_feedback = remaining_count
 		if is_instance_valid(_label):
 			_label.scale = Vector2.ONE
+			_count_badge.scale = Vector2.ONE
 	letter_text = next_letter
 	letter_state = state_value
 	letter_font_size = font_size_value
@@ -88,8 +119,12 @@ func configure(
 		return
 	if !keep_feedback:
 		_sync_visuals()
+		if _counted_face_material != null and (first_count or !_count_badge_pending):
+			_counted_face_material.set_shader_parameter("reveal", 0.0 if first_count else 1.0)
 	if _feedback_pending:
 		_start_feedback.call_deferred()
+	if was_wrong_feedback and !has_wrong_letter_feedback():
+		wrong_letter_feedback_finished.emit()
 
 func _build_key_visual() -> void:
 	_key_visual = FADE.new()
@@ -111,36 +146,59 @@ func _build_key_visual() -> void:
 	_label.add_theme_font_override("font", UI_FONTS.gameplay_letter_font())
 	_key_visual.add_visual(_label)
 
+	var badge_style := StyleBoxFlat.new()
+	badge_style.bg_color = UI_PALETTE.BUTTON_ORANGE_PRESSED
+	badge_style.set_corner_radius_all(roundi(COUNT_BADGE_DIAMETER * 0.5))
+	_count_badge = Panel.new()
+	_count_badge.name = "RemainingCountBadge"
+	_count_badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_count_badge.size = Vector2.ONE * COUNT_BADGE_DIAMETER
+	_count_badge.pivot_offset = _count_badge.size * 0.5
+	_count_badge.add_theme_stylebox_override("panel", badge_style)
+	_key_visual.add_visual(_count_badge)
+
 	_count_label = Label.new()
 	_count_label.name = "RemainingCount"
 	_count_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_count_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_count_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	_count_label.add_theme_font_override("font", UI_FONTS.keyboard_font())
-	_count_label.add_theme_color_override("font_color", UI_PALETTE.MARKER_ORANGE_TEXT)
-	_key_visual.add_visual(_count_label)
+	_count_label.add_theme_font_override("font", UI_FONTS.gameplay_letter_font())
+	_count_label.add_theme_font_size_override("font_size", COUNT_FONT_SIZE)
+	_count_label.add_theme_color_override("font_color", Color.WHITE)
+	_count_badge.add_child(_count_label)
+	_count_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _sync_visuals() -> void:
 	_label.text = letter_text
 	_label.add_theme_font_size_override("font_size", letter_font_size)
-	_count_label.add_theme_font_size_override("font_size", maxi(8, roundi(letter_font_size * 0.38)))
-	_count_label.text = str(remaining_count) if remaining_count > 0 else ""
 	_sync_key_mark(_feedback_pending)
 	_key_visual.opacity = 1.0 if _feedback_pending else _rest_opacity()
 
 func _sync_key_mark(show_feedback: bool = false) -> void:
 	var glyph_color: Color = UI_PALETTE.DISABLED
 	match letter_state:
-		LetterState.NORMAL:
+		LetterState.NORMAL, LetterState.PARTIAL:
 			glyph_color = UI_PALETTE.TEXT_DARK
-		LetterState.PARTIAL:
-			glyph_color = UI_PALETTE.MARKER_ORANGE_TEXT
 	if show_feedback:
 		if _feedback_correct:
 			glyph_color = UI_PALETTE.SUCCESS_BORDER
-		elif letter_state == LetterState.WRONG:
+		else:
 			glyph_color = UI_PALETTE.ERROR
 	_label.add_theme_color_override("font_color", glyph_color)
-	_count_label.visible = remaining_count > 0 and !(show_feedback and _feedback_correct)
+	var visible_count: int = maxi(remaining_count, _last_count_during_feedback)
+	var has_count: bool = visible_count > 0
+	_count_label.visible = has_count and !_count_badge_pending
+	_count_badge.visible = _count_label.visible
+	_count_label.text = str(visible_count) if has_count else ""
+	if has_count and !_count_label.has_node("DisplayTextShaderEffect"):
+		BUTTON_TEXT_STYLE.apply_regular_display(_count_label)
+	if has_count and _counted_face_material == null:
+		_counted_face_material = ShaderMaterial.new()
+		_counted_face_material.shader = COUNTED_FACE_SHADER
+		_counted_face_material.set_shader_parameter("corner_color", UI_PALETTE.BUTTON_ORANGE)
+		_counted_face_material.set_shader_parameter("face_size", _face.size)
+		_counted_face_material.set_shader_parameter("reveal", 0.0 if _count_badge_pending else 1.0)
+	_face.material = _counted_face_material if has_count else null
 
 func _rest_opacity() -> float:
 	return 1.0 if letter_state in [LetterState.NORMAL, LetterState.PARTIAL] else USED_OPACITY
@@ -148,42 +206,115 @@ func _rest_opacity() -> float:
 func _sync_layout() -> void:
 	_key_visual.size = size
 	_face.size = size
+	if _counted_face_material != null:
+		_counted_face_material.set_shader_parameter("face_size", size)
 	_label.size = size
 	_label.pivot_offset = size * 0.5
-	_count_label.position = size * Vector2(0.10, 0.70)
-	_count_label.size = size * Vector2(0.8, 0.27)
+	_count_badge.position = Vector2(size.x - COUNT_BADGE_DIAMETER * 0.82, -COUNT_BADGE_DIAMETER * 0.18)
 	_sync_visual_child_scales()
 
 func feedback_bounce_time_left() -> float:
-	var duration: float = (LETTER_MARK_BOUNCE_GROW_DURATION + LETTER_MARK_BOUNCE_SETTLE_DURATION) / _feedback_speed()
 	if _feedback_pending:
-		return duration
+		return _planned_feedback_duration()
 	if _letter_bounce_tween != null and _letter_bounce_tween.is_valid():
-		return maxf(0.0, duration - _letter_bounce_tween.get_total_elapsed_time())
+		return maxf(0.0, _feedback_duration - _letter_bounce_tween.get_total_elapsed_time())
 	return 0.0
+
+func _planned_feedback_duration() -> float:
+	var duration: float = (LETTER_MARK_BOUNCE_GROW_DURATION + LETTER_MARK_BOUNCE_SETTLE_DURATION) / _feedback_speed()
+	if _wrong_guess_feedback:
+		duration += _wrong_shake_step * WRONG_GUESS_SHAKE_OFFSETS.size()
+	if _count_badge_pending:
+		duration += _count_badge_bounce_duration
+	return duration
 
 func _feedback_speed() -> float:
 	return 1.0 if _feedback_correct else WRONG_LETTER_FEEDBACK_SPEED
+
+func track_correct_guess(glyph: Label) -> void:
+	if _feedback_pending and _feedback_correct:
+		_correct_guess_glyph = glyph
+		glyph.add_theme_color_override("font_color", UI_PALETTE.SUCCESS_BORDER)
+
+func track_wrong_guess(fade: FADE) -> void:
+	_wrong_guess_feedback = true
+	_wrong_guess_fade = fade
+
+func has_wrong_letter_feedback() -> bool:
+	return !_feedback_correct and (_feedback_pending or _letter_bounce_tween != null)
+
+func _apply_wrong_guess_shake(offset: float) -> void:
+	_label.position.x = offset
+	if is_instance_valid(_wrong_guess_fade):
+		_wrong_guess_fade.position.x = offset
+
+func _set_wrong_guess_opacity(opacity: float) -> void:
+	if is_instance_valid(_wrong_guess_fade):
+		_wrong_guess_fade.opacity = opacity
+
+func _clear_cell_feedback() -> void:
+	if is_instance_valid(_correct_guess_glyph):
+		_correct_guess_glyph.add_theme_color_override("font_color", UI_PALETTE.TEXT_DARK)
+	_correct_guess_glyph = null
+	if is_instance_valid(_wrong_guess_fade):
+		_wrong_guess_fade.hide()
+		_wrong_guess_fade.queue_free()
+	_wrong_guess_fade = null
+	_wrong_guess_feedback = false
+	if is_instance_valid(_label):
+		_label.position.x = 0.0
+
+func _settle_letter_feedback() -> void:
+	_clear_cell_feedback()
+	_last_count_during_feedback = 0
+	_sync_key_mark()
+	_key_visual.opacity = _rest_opacity()
+
+func _show_count_badge() -> void:
+	_count_badge_pending = false
+	_count_badge.scale = Vector2.ZERO
+	_sync_key_mark()
+
+func _finish_feedback() -> void:
+	_letter_bounce_tween = null
+	if !_feedback_correct:
+		wrong_letter_feedback_finished.emit()
 
 func _start_feedback() -> void:
 	if !_feedback_pending or !is_inside_tree():
 		return
 	_feedback_pending = false
+	_feedback_duration = _planned_feedback_duration()
 	var speed: float = _feedback_speed()
 	var grow_duration: float = LETTER_MARK_BOUNCE_GROW_DURATION / speed
 	var settle_duration: float = LETTER_MARK_BOUNCE_SETTLE_DURATION / speed
 	_letter_bounce_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	_letter_bounce_tween.tween_property(_label, "scale", LETTER_MARK_BOUNCE_SCALE, grow_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	if _wrong_guess_feedback:
+		_letter_bounce_tween.parallel().tween_method(_set_wrong_guess_opacity, 0.0, 1.0, grow_duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if !_feedback_correct:
 		# Keep the wrong-answer sound at the peak of the bounce.
 		_letter_bounce_tween.tween_callback(feedback_started.emit.bind(false))
+	if _wrong_guess_feedback:
+		var previous_offset: float = 0.0
+		for offset: float in WRONG_GUESS_SHAKE_OFFSETS:
+			_letter_bounce_tween.tween_method(_apply_wrong_guess_shake, previous_offset, offset, _wrong_shake_step).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+			previous_offset = offset
 	var rest_opacity: float = _rest_opacity()
-	if rest_opacity < 1.0:
+	var fade_on_return: bool = rest_opacity < 1.0 and _last_count_during_feedback == 0
+	if fade_on_return:
 		_letter_bounce_tween.tween_callback(_sync_key_mark)
 	_letter_bounce_tween.tween_property(_label, "scale", Vector2.ONE, settle_duration).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
-	if rest_opacity < 1.0:
+	if _wrong_guess_feedback:
+		_letter_bounce_tween.parallel().tween_method(_set_wrong_guess_opacity, 1.0, 0.0, settle_duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	if fade_on_return:
 		_letter_bounce_tween.parallel().tween_property(_key_visual, "opacity", rest_opacity, settle_duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	elif _feedback_correct:
-		_letter_bounce_tween.tween_callback(_sync_key_mark)
+	if _count_badge_pending:
+		_letter_bounce_tween.parallel().tween_property(_counted_face_material, "shader_parameter/reveal", 1.0, settle_duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_letter_bounce_tween.tween_callback(_settle_letter_feedback)
+	if _count_badge_pending:
+		_letter_bounce_tween.tween_callback(_show_count_badge)
+		_letter_bounce_tween.tween_property(_count_badge, "scale", Vector2.ONE, _count_badge_bounce_duration).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+	_letter_bounce_tween.finished.connect(_finish_feedback, CONNECT_ONE_SHOT)
 	if _feedback_correct:
 		feedback_started.emit(true)

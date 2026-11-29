@@ -27,19 +27,21 @@ func check_attempt_shadows(hearts: Array[Node], directory: String, suffix: Strin
 	var frame := get_viewport().get_texture().get_image()
 	if !directory.is_empty():
 		check(frame.save_png(directory.path_join("attempt_hearts_%s.png" % suffix)) == OK, "Save remaining and spent hearts after continuation")
-	var shadows: Array[TextureRect] = []
-	for holder: Node in [hearts.front(), hearts.back()]:
-		var shadow := holder.get_node("AttemptHeartExtrusion01") as TextureRect
-		shadow.hide()
-		shadows.append(shadow)
+	var shadow := hearts.front().get_node("AttemptHeartExtrusion01") as TextureRect
+	shadow.hide()
 	await RenderingServer.frame_post_draw
 	var without_shadows := get_viewport().get_texture().get_image()
 	var pixel_scale: Vector2 = Vector2(frame.get_size()) / get_viewport().get_visible_rect().size
-	for shadow: TextureRect in shadows:
-		var rect := shadow.get_global_rect().grow(3.0)
-		var bounds := Rect2i(rect.position * pixel_scale, rect.size * pixel_scale)
-		check(frame.get_region(bounds).get_data() != without_shadows.get_region(bounds).get_data(), "The heart shadow changes visible GPU pixels")
-		shadow.show()
+	var shadow_rect := shadow.get_global_rect().grow(3.0)
+	var bounds := Rect2i(shadow_rect.position * pixel_scale, shadow_rect.size * pixel_scale)
+	check(frame.get_region(bounds).get_data() != without_shadows.get_region(bounds).get_data(), "The heart shadow changes visible GPU pixels")
+	shadow.show()
+	var spent := hearts.back().get_node("AttemptHeart") as TextureRect
+	var rect := spent.get_global_rect()
+	var center: Color = frame.get_pixelv(Vector2i(rect.get_center() * pixel_scale))
+	var highlight: Color = frame.get_pixelv(Vector2i((rect.position + rect.size * Vector2(0.32, 0.33)) * pixel_scale))
+	check(absf(center.r - center.g) < 0.02 and absf(center.g - center.b) < 0.02
+		and center.r > 0.55 and center.r < 0.83 and center.is_equal_approx(highlight), "The spent heart is uniformly filled, including where the red heart has a highlight")
 
 func restart_main(language: String) -> void:
 	if is_instance_valid(loader):
@@ -136,8 +138,10 @@ func run() -> void:
 			check(attempt_hearts.size() == attempt_limit, "The header has one heart per allowed attempt")
 			for index: int in range(attempt_hearts.size()):
 				var icon := attempt_hearts[index].get_node("AttemptHeart") as TextureRect
-				var expected_material: Material = main.UI_MATERIALS.OUTLINE.material() if index < GameSession.get_remaining_attempts() else main.UI_MATERIALS.grayscale(icon.texture)
+				var has_attempt: bool = index < GameSession.get_remaining_attempts()
+				var expected_material: Material = main.UI_MATERIALS.OUTLINE.material() if has_attempt else main._portrait_attempt_indicators._spent_material
 				check(icon.texture == main.PORTRAIT_ATTEMPT_INDICATORS.HEART_TEXTURE and icon.material == expected_material, "Only remaining attempts have red hearts")
+				check(attempt_hearts[index].get_node("AttemptHeartExtrusion01").visible == has_attempt, "Only remaining attempts cast a shadow")
 			check(get_tree().get_nodes_in_group("single_player_last_chance_popup").is_empty(), "Continuation closes the decision popup")
 			if DisplayServer.get_name() != "headless":
 				await check_attempt_shadows(attempt_hearts, directory, "%s_%d" % [language, int(used_comment)])
