@@ -1,0 +1,78 @@
+"""Validate approved catalog edits and reconstruct the earlier editorial snapshot."""
+import json
+
+from curate_word_database import ROOT, difficulty
+
+
+def catalog_edits_for_language(language):
+    path = ROOT / 'tools/word_catalog_merges_20261201.json'
+    revision = json.loads(path.read_text(encoding='utf-8'))
+    return [edit for edit in revision['merges'] + revision['recalibrations']
+            if edit['language'] == language]
+
+
+def restore_hint_final_periods(entries, language):
+    path = ROOT / 'tools/word_hint_final_periods_20261201.json'
+    removed = set(json.loads(path.read_text(encoding='utf-8'))[language])
+    restored = []
+    for entry in entries:
+        if entry['id'] in removed:
+            assert not entry['hint'].endswith('.'), ('Final period still present', entry['id'])
+            entry = {**entry, 'hint': entry['hint'] + '.'}
+        restored.append(entry)
+    return restored
+
+
+def restore_hint_specificity(entries, language):
+    path = ROOT / 'tools/word_hint_tiers_20261201.json'
+    revision = json.loads(path.read_text(encoding='utf-8'))
+    for section, minimum in (
+        ('lower_difficulty_editorial_changes', 0.0), ('final_editorial_changes', 0.6),
+        ('readability_changes', 0.0), ('fact_check_changes', 0.6),
+        ('answer_leak_changes', 0.2), ('softened_changes', 0.4),
+        ('priority_changes', 0.0), ('changes', 0.2),
+    ):
+        rows = [row for row in revision[section] if row['language'] == language]
+        changes = {row['id']: row for row in rows}
+        assert len(changes) == len(rows), section
+        restored = []
+        for entry in entries:
+            if change := changes.get(entry['id']):
+                assert difficulty(entry, language) == change['difficulty'] >= minimum, entry['id']
+                assert entry['hint'] == change['after'] != change['before'], entry['id']
+                entry = {**entry, 'hint': change['before']}
+            restored.append(entry)
+        entries = restored
+    return entries
+
+
+def catalog_before_edits(catalog, language):
+    before_tiers = restore_hint_specificity(catalog['entries'], language)
+    entries = {entry['id']: entry for entry in restore_hint_final_periods(before_tiers, language)}
+    for edit in catalog_edits_for_language(language):
+        retired, canonical = edit.get('retired'), edit['canonical_before']
+        target = edit['difficulty']
+        expected = canonical.copy()
+        if 'hint' in edit:
+            expected['hint'] = edit['hint']
+        if retired is not None:
+            assert retired['theme_id'] == canonical['theme_id'], edit
+            assert retired['id'] not in entries, ('Retired answer still active', retired['id'])
+            previous_score = difficulty(canonical, language)
+            if target != previous_score:
+                expected['score_adjustment'] = round(
+                    canonical.get('score_adjustment', 0.0) + target - previous_score, 4
+                )
+            entries[retired['id']] = retired
+        else:
+            expected['concept_score'] = edit['concept_score']
+            expected.pop('score_adjustment', None)
+            expected.pop('maximum', None)
+            if 'target_difficulty' in expected:
+                expected['target_difficulty'] = target
+        active = entries[canonical['id']]
+        assert active == expected and difficulty(active, language) == target, (
+            'Unapproved change to canonical answer', canonical['id']
+        )
+        entries[canonical['id']] = canonical
+    return {**catalog, 'entries': list(entries.values())}

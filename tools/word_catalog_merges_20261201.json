@@ -1,0 +1,401 @@
+{
+  "merges": [
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-69c2b5693836d95c",
+        "theme_id": 8,
+        "answer": "СУФРАЖИСТКИ",
+        "hint": "Участницы движения добивались избирательных прав для женщин",
+        "concept_score": 0.16186415,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "answer": "СУФРАЖИСТКА",
+        "hint": "Участница движения за избирательные права женщин.",
+        "theme_id": 8,
+        "id": "ru-a1da087bf0450e32",
+        "concept_score": 0.64,
+        "assessment": "editorial_expansion_20260928",
+        "expansion_band": "medium"
+      },
+      "difficulty": 0.5429
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "ФАЗА БЫСТРОГО СНА",
+        "hint": "Стадия отдыха с активными движениями глаз и частыми сновидениями.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-931d931944a49892"
+      },
+      "canonical_before": {
+        "answer": "БЫСТРЫЙ СОН",
+        "hint": "Фаза ночного отдыха с активными движениями глаз и частыми яркими сновидениями.",
+        "theme_id": 7,
+        "id": "ru-582d04052f3b7930",
+        "concept_score": 0.64,
+        "assessment": "editorial_expansion_20260928",
+        "expansion_band": "medium"
+      },
+      "difficulty": 0.2155,
+      "hint": "Фаза ночного отдыха с активными движениями глаз и почти полным расслаблением мышц."
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-c15ed2d871ba17be",
+        "theme_id": 2,
+        "answer": "ВУЛКАНИЧЕСКИЙ КРАТЕР",
+        "hint": "Чашеобразное углубление находится на вершине огнедышащей горы",
+        "concept_score": 0.43996683,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-123e1dc4de5ce711",
+        "theme_id": 2,
+        "answer": "КРАТЕР",
+        "hint": "Это чашеобразное углубление находится на вершине вулкана",
+        "concept_score": 0.07465257,
+        "assessment": "legacy_calibration",
+        "maximum": 0.18
+      },
+      "difficulty": 0.18
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-889dcb1af873dff3",
+        "theme_id": 3,
+        "answer": "КОРА ДЕРЕВА",
+        "hint": "Наружный защитный слой ствола и ветвей",
+        "concept_score": 0.06006954,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "answer": "КОРА",
+        "hint": "Защитный наружный слой ствола дерева.",
+        "theme_id": 3,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "editorial_revision": "editorial_rebalance_20261004",
+        "entity_type": "word",
+        "id": "ru-973e0c7ceee5a10d"
+      },
+      "difficulty": 0.1588
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "ГРИФ ШТАНГИ",
+        "hint": "Длинный металлический стержень, на который надевают диски.",
+        "theme_id": 1,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-34dcad68b84c5125"
+      },
+      "canonical_before": {
+        "id": "ru-5e0f0693072b1f70",
+        "theme_id": 1,
+        "answer": "ГРИФ",
+        "hint": "На этот металлический стержень надевают диски для сборки штанги",
+        "concept_score": 0.03890531,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.2112
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-536908b75b5e0bb8",
+        "theme_id": 6,
+        "answer": "ФРУКТОВЫЙ СОРБЕТ",
+        "hint": "Замороженный десерт готовят из пюре и сахара без молока",
+        "concept_score": 0.34994692,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-e6e79669ac0587f2",
+        "theme_id": 6,
+        "answer": "СОРБЕТ",
+        "hint": "Этот замороженный десерт готовят из фруктов и сахара без молока",
+        "concept_score": 0.19912206,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.2727
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "AERIAL ROOTS",
+        "hint": "Plant organs growing above soil that absorb moisture or provide support.",
+        "theme_id": 3,
+        "id": "en-1daa827faeebf3ed",
+        "concept_score": 0.64,
+        "assessment": "editorial_expansion_20260928",
+        "expansion_band": "medium"
+      },
+      "canonical_before": {
+        "answer": "AERIAL ROOT",
+        "hint": "An absorbing or supporting plant structure above ground.",
+        "theme_id": 3,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-eab8fd6e3a86b251"
+      },
+      "difficulty": 0.4611
+    },
+    {
+      "language": "en",
+      "retired": {
+        "id": "en-5e1804ff02c73307",
+        "theme_id": 3,
+        "answer": "TREE BARK",
+        "hint": "The outer layer protects a trunk and branches",
+        "concept_score": 0.0601247,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "answer": "BARK",
+        "hint": "The protective outer layer of a tree trunk.",
+        "theme_id": 3,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "editorial_revision": "editorial_rebalance_20261004",
+        "entity_type": "word",
+        "id": "en-b292b2127ad576bc"
+      },
+      "difficulty": 0.1729
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "KNEE",
+        "hint": "The large joint between the thigh and lower leg.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "editorial_revision": "editorial_rebalance_20261004",
+        "entity_type": "word",
+        "id": "en-c2945f2b9309a86f"
+      },
+      "canonical_before": {
+        "answer": "KNEE JOINT",
+        "hint": "The movable connection between the thigh and lower leg.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-2afee143649fe60e"
+      },
+      "difficulty": 0.1778
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "CASTLE MOAT",
+        "hint": "A deep ditch around a fortified residence.",
+        "theme_id": 8,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-6b2d6244d755dde0"
+      },
+      "canonical_before": {
+        "id": "en-2162331ca8b1587c",
+        "theme_id": 8,
+        "answer": "MOAT",
+        "hint": "A deep defensive ditch around a fortress, often filled with water.",
+        "concept_score": 0.2,
+        "assessment": "editorial_en_2026_09"
+      },
+      "difficulty": 0.2507
+    }
+  ],
+  "recalibrations": [
+    {
+      "language": "ru",
+      "canonical_before": {
+        "answer": "АТАЛАНТА",
+        "hint": "Футбольный клуб Бергамо, назван в честь героини мифов.",
+        "theme_id": 1,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "editorial_revision": "editorial_rebalance_20261004",
+        "entity_type": "team",
+        "id": "ru-b17142a1a42bd51a"
+      },
+      "difficulty": 0.17,
+      "concept_score": 0.19153958
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "answer": "УБУНТУ",
+        "hint": "Популярная система на основе Linux с оранжевым логотипом.",
+        "theme_id": 4,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "editorial_revision": "editorial_rebalance_20261004",
+        "entity_type": "brand",
+        "id": "ru-138eaea281b16e16"
+      },
+      "difficulty": 0.23,
+      "concept_score": 0.25333833
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "id": "en-82d1e37ccccf7765",
+        "theme_id": 2,
+        "answer": "WATER TABLE",
+        "hint": "The level below ground where soil and rock become completely filled with water.",
+        "concept_score": 0.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": -0.0647,
+        "maximum": 0.16
+      },
+      "difficulty": 0.22,
+      "concept_score": 0.14589331,
+      "hint": "The upper boundary of the underground zone where pores and cracks in soil and rock are fully saturated."
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "id": "en-02926572c9ff6e38",
+        "theme_id": 3,
+        "answer": "SEA ANGEL",
+        "hint": "This transparent swimming sea snail moves with wing-like flaps.",
+        "concept_score": 0.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": -0.021
+      },
+      "difficulty": 0.24,
+      "concept_score": 0.24512415,
+      "hint": "This transparent swimming mollusc moves with wing-like flaps."
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "id": "en-31195819317f7915",
+        "theme_id": 7,
+        "answer": "DARK MATTER",
+        "hint": "Hidden material whose pull can be seen around stars and galaxies",
+        "concept_score": 0.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": -0.0637
+      },
+      "difficulty": 0.17,
+      "concept_score": 0.0424669
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "id": "en-5140d43b2280d7ce",
+        "theme_id": 8,
+        "answer": "OPEN SOURCE",
+        "hint": "Software whose licence allows people to inspect, modify and redistribute its code.",
+        "concept_score": 0.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": -0.0804
+      },
+      "difficulty": 0.18,
+      "concept_score": 0.067351
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "id": "ru-c1c3b824605b8384",
+        "theme_id": 4,
+        "answer": "МОНОЦИКЛ",
+        "hint": "Транспортное средство с одним колесом",
+        "concept_score": 1.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": 0.1868
+      },
+      "difficulty": 0.24,
+      "concept_score": 0.12814985
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "id": "ru-ea392d87093fd021",
+        "theme_id": 9,
+        "answer": "АВТОСОХРАНЕНИЕ",
+        "hint": "Эта функция регулярно записывает изменения без команды пользователя.",
+        "concept_score": 1.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": 0.0905
+      },
+      "difficulty": 0.27,
+      "concept_score": 0.18717764
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "id": "ru-1eef5555cdf5072f",
+        "theme_id": 10,
+        "answer": "ЗВЕРОПОЛИС",
+        "hint": "В этом мультфильме крольчиха-полицейский расследует исчезновения животных",
+        "concept_score": 1.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": 0.0542
+      },
+      "difficulty": 0.24,
+      "concept_score": 0.08773644
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "id": "en-eeee6bd3c7a1c523",
+        "theme_id": 5,
+        "answer": "ELECTRICIAN",
+        "hint": "A tradesperson who installs and repairs wiring, switches and powered equipment.",
+        "concept_score": 0.95099697,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.22,
+      "concept_score": 0.12472261
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "id": "en-bbc64e60bfe02850",
+        "theme_id": 3,
+        "answer": "BEE-EATER",
+        "hint": "A brightly coloured bird that catches flying insects and removes stings before swallowing some of them.",
+        "concept_score": 0.90058824,
+        "assessment": "editorial_hard_expansion_20260929",
+        "target_difficulty": 0.8471,
+        "score_adjustment": 0.3063
+      },
+      "difficulty": 0.34,
+      "concept_score": 0.52432728
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "id": "en-20cf2ec47cd13ac0",
+        "theme_id": 3,
+        "answer": "DURIAN TREE",
+        "hint": "The tropical plant that produces large, spiky fruit famous for its powerful smell.",
+        "concept_score": 0.97470588,
+        "assessment": "editorial_hard_expansion_20260929",
+        "target_difficulty": 0.8965,
+        "score_adjustment": 0.2369
+      },
+      "difficulty": 0.36,
+      "concept_score": 0.41316699
+    }
+  ]
+}

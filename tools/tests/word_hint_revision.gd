@@ -24,6 +24,18 @@ func run() -> void:
 	var changes: Array = revision.changes + later_revision.changes + audit_revision.changes + release_revision.changes
 	for row: Dictionary in changes:
 		latest_hints[row.id] = row.new_hint
+	var catalog_revision: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/word_catalog_merges_20261201.json"))
+	for edit: Dictionary in catalog_revision["merges"] + catalog_revision["recalibrations"]:
+		if edit.has("hint"):
+			latest_hints[edit["canonical_before"]["id"]] = edit["hint"]
+	var hint_tiers: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/word_hint_tiers_20261201.json"))
+	for section: String in [
+		"changes", "priority_changes", "softened_changes", "answer_leak_changes",
+		"fact_check_changes", "readability_changes", "final_editorial_changes",
+		"lower_difficulty_editorial_changes",
+	]:
+		for edit: Dictionary in hint_tiers[section]:
+			latest_hints[edit["id"]] = edit["after"]
 	var count: int = 0
 	for language: String in ["ru", "en"]:
 		database.load_languages(language, language)
@@ -31,7 +43,7 @@ func run() -> void:
 			if row.language != language:
 				continue
 			count += 1
-			var current_hint: String = str(latest_hints.get(row.id, row.new_hint))
+			var current_hint: String = str(latest_hints.get(row.id, row.new_hint)).trim_suffix(".")
 			var text: String = database.normalize_loaded_word(row.answer)
 			var ref: Dictionary = database.resolve_saved_word(int(row.theme_id), text, row.id)
 			check(!ref.is_empty() and ref.id == row.id, "Stable identity did not resolve: " + row.id)

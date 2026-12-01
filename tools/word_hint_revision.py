@@ -4,6 +4,10 @@ import copy
 import hashlib
 import json
 from pathlib import Path
+from word_catalog_merges import (
+    catalog_before_edits, catalog_edits_for_language, restore_hint_final_periods,
+    restore_hint_specificity,
+)
 
 ROOT = Path(__file__).resolve().parents[1]
 MANIFEST_PATH = ROOT / 'tools/word_hint_revision_20261004.json'
@@ -58,8 +62,15 @@ def _restore_hints(entries, rows):
     return restored
 
 
-def snapshot_before_revision(entries, language):
-    restored = copy.deepcopy(entries)
+def snapshot_before_revision(entries, language, *, historical=False):
+    catalog_hints = [
+        {**edit['canonical_before'], 'new_hint': edit['hint']}
+        for edit in catalog_edits_for_language(language) if 'hint' in edit
+    ]
+    if not historical:
+        entries = restore_hint_specificity(entries, language)
+        entries = restore_hint_final_periods(entries, language)
+    restored = _restore_hints(entries, catalog_hints)
     for revision in reversed(revisions()):
         rows = [r for r in revision['changes'] if r['language'] == language]
         restored = _restore_hints(restored, rows)
@@ -73,7 +84,8 @@ def _digest(entries):
 
 
 def verify(catalog, language):
-    snapshot = catalog['entries']
+    historical = catalog_before_edits(catalog, language)
+    snapshot = historical['entries']
     counts = ((74, 116), (0, 10), (211, 577), (0, 1))
     for revision, quota in reversed(tuple(zip(revisions(), counts))):
         rows = [r for r in revision['changes'] if r['language'] == language]
@@ -88,6 +100,7 @@ def verify(catalog, language):
         assert _digest(snapshot) == revision['baseline_digests'][language], (
             language, revision['revision'], 'Unapproved content/identity/calibration change')
         print(f"{language}: {len(rows)} hint-only edits in {revision['revision']}; baseline preserved")
+    return historical
 
 
 def main():
