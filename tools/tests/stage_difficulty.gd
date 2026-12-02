@@ -21,7 +21,6 @@ func run() -> void:
 	GameState.interface_language = "ru"
 	GameState.word_language = "ru"
 	Database.load_languages("ru", "ru")
-	var target: float = GameState.GAME_DESIGN.campaign_quiz_difficulty(4)
 	GameState.set_single_level_question_slots("ru", 4, [0, 1, 2])
 	var first: Dictionary = GameState.mark_single_level_word_played("ru", 4, 0, 3, true, true, -1, true, false)
 	check(!first.completed and first.completion_bonus == 0, "There is no completion reward after the first question")
@@ -29,7 +28,6 @@ func run() -> void:
 	check(!second.retry_crossword and !second.completed, "A wrong quiz answer leaves the next question available")
 	var third: Dictionary = GameState.mark_single_level_word_played("ru", 4, 2, 3, true, true, -1, true, false)
 	check(third.completed and !third.perfect and third.completion_bonus > 0, "A mixed quiz sequence completes and earns its prize")
-	check(is_equal_approx(GameState.GAME_DESIGN.campaign_quiz_difficulty(4), target), "Results never affect the target for a given level")
 	var coins: int = GameState.get_soft_currency()
 	var repeated: Dictionary = GameState.mark_single_level_word_played("ru", 4, 2, 3, false, true, -1, true, false)
 	check(repeated.completion_bonus == 0 and GameState.get_soft_currency() == coins, "Duplicate result cannot award more coins")

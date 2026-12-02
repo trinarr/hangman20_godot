@@ -172,7 +172,7 @@ def main():
                 assert byword[term]['theme_id'] == byword[place]['theme_id'] == 2
                 assert difficulty(byword[term], language) == place_score, term
                 assert difficulty(byword[place], language) == term_score, place
-            assert len(byword) == 7493
+            assert len(byword) == 7435
             assert difficulty(byword['ПОДСОЛНУХ'], language) < .3
             assert difficulty(byword['БЕГОВАЯ ДОРОЖКА'], language) < .3
             for word in ('АТОМ', 'КОЛБА', 'ПРОБИРКА'):
@@ -183,7 +183,7 @@ def main():
                 assert removed_note not in byword
         else:
             byword = {e['answer']: e for e in catalog['entries']}
-            assert len(byword) == 7185
+            assert len(byword) == 7136
             assert 'GLUON' not in byword and 'ETERNAL SUNSHINE' not in byword
             renamed_apostrophe_answers = {
                 "RUBIK'S CUBE": 'RUBIKS CUBE',

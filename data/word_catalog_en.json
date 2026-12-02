@@ -1407,7 +1407,7 @@
       "theme_id": 1,
       "answer": "PUNCHING BAG",
       "hint": "This padded training target swings when struck",
-      "concept_score": 0.87804213,
+      "concept_score": 0.15915157,
       "assessment": "legacy_calibration"
     },
     {
@@ -2483,10 +2483,11 @@
     {
       "id": "en-020185f0be4526c1",
       "theme_id": 1,
-      "answer": "OFFICIAL SCORE SHEET",
+      "answer": "SCORE SHEET",
       "hint": "A document records points, penalties, and the final result",
       "concept_score": 0.37991031,
-      "assessment": "legacy_calibration"
+      "assessment": "legacy_calibration",
+      "score_adjustment": 0.0365
     },
     {
       "id": "en-1ccc048aae16ba10",
@@ -2733,15 +2734,6 @@
       "hint": "A result is awarded without the contest reaching its normal conclusion",
       "concept_score": 0.99998683,
       "assessment": "legacy_calibration"
-    },
-    {
-      "id": "en-7928f9e7974c299a",
-      "theme_id": 1,
-      "answer": "STAGE FINISH",
-      "hint": "Racers cross the line at the end of one section in a multi-day event",
-      "concept_score": 1.0,
-      "assessment": "legacy_calibration",
-      "score_adjustment": 0.0014
     },
     {
       "id": "en-719d503044af3299",
@@ -8063,7 +8055,7 @@
     {
       "id": "en-f11d2faabcfc56ea",
       "theme_id": 3,
-      "answer": "SCHOOL OF FISH",
+      "answer": "SHOAL",
       "hint": "Many aquatic animals move as one coordinated group",
       "concept_score": 0.40000001,
       "assessment": "legacy_calibration"
@@ -11048,7 +11040,7 @@
     {
       "id": "en-51bb45c98c7ba38c",
       "theme_id": 4,
-      "answer": "RANDOM ACCESS MEMORY",
+      "answer": "RAM",
       "hint": "Fast temporary storage holds data for running software",
       "concept_score": 0.41998001,
       "assessment": "legacy_calibration"
@@ -11376,7 +11368,7 @@
     {
       "id": "en-e2e48592485ec67a",
       "theme_id": 4,
-      "answer": "LIGHT-EMITTING DIODE",
+      "answer": "LED",
       "hint": "A small electronic component glows when current passes",
       "concept_score": 0.14007394,
       "assessment": "legacy_calibration"
@@ -14048,14 +14040,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-cc9d0ba071c255b1",
-      "theme_id": 5,
-      "answer": "PRESENTER",
-      "hint": "Leads a programme, introduces guests, and addresses the audience",
-      "concept_score": 0.3798563,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-91a3966dc8e945e9",
       "theme_id": 5,
       "answer": "RADIO HOST",
@@ -16687,14 +16671,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-db7fb9b1a0efd4af",
-      "theme_id": 6,
-      "answer": "VEGETABLE SALAD",
-      "hint": "Fresh garden produce is chopped and mixed with dressing",
-      "concept_score": 0.03997025,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-27087003d651f607",
       "theme_id": 6,
       "answer": "FRUIT SALAD",
@@ -16724,14 +16700,6 @@
       "answer": "MASHED POTATO",
       "hint": "Boiled tubers are crushed with butter and milk",
       "concept_score": 0.03994106,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "en-7879fc2d55215f2c",
-      "theme_id": 6,
-      "answer": "HOMEMADE BISCUIT",
-      "hint": "Small sweet baked treats are prepared from dough in a household kitchen",
-      "concept_score": 0.04010595,
       "assessment": "legacy_calibration"
     },
     {
@@ -16919,22 +16887,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-1dc1dad449738df3",
-      "theme_id": 6,
-      "answer": "RICE PORRIDGE",
-      "hint": "White grains simmer in water or milk until soft",
-      "concept_score": 0.34992846,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "en-5d47ce408ee36d5f",
-      "theme_id": 6,
-      "answer": "MILLET PORRIDGE",
-      "hint": "Small yellow grains are simmered until tender",
-      "concept_score": 0.35002431,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-3a5b68d5a00b4740",
       "theme_id": 6,
       "answer": "CORNMEAL PORRIDGE",
@@ -17052,14 +17004,6 @@
       "answer": "BRAISED CABBAGE",
       "hint": "Shredded leaves from a head cook slowly under a lid",
       "concept_score": 0.35010639,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "en-c6d69ba2a16b95c2",
-      "theme_id": 6,
-      "answer": "VEGETABLE OMELETTE",
-      "hint": "A beaten egg mixture is cooked with chopped garden produce",
-      "concept_score": 0.3500109,
       "assessment": "legacy_calibration"
     },
     {
@@ -17361,14 +17305,6 @@
       "score_adjustment": 0.0
     },
     {
-      "id": "en-3fa72fdb03bdd9b3",
-      "theme_id": 6,
-      "answer": "OAT PORRIDGE",
-      "hint": "A warm breakfast dish made by simmering rolled or cut cereal flakes in water or milk",
-      "concept_score": 0.05993583,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-468de3124abcc6d2",
       "theme_id": 6,
       "answer": "SEMOLINA PORRIDGE",
@@ -17662,14 +17598,6 @@
       "answer": "STEAMED VEGETABLES",
       "hint": "Garden produce cooks gently above boiling water",
       "concept_score": 0.06009362,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "en-03bec452146e8e86",
-      "theme_id": 6,
-      "answer": "BOILED RICE",
-      "hint": "White grains cook in bubbling water",
-      "concept_score": 0.05992682,
       "assessment": "legacy_calibration"
     },
     {
@@ -18168,11 +18096,11 @@
     {
       "id": "en-785ac8240cc8da09",
       "theme_id": 7,
-      "answer": "POTENTIAL ENERGY",
-      "hint": "Stored energy, such as that held by a raised weight or a stretched spring",
+      "answer": "ENERGY",
+      "hint": "The ability to do work or cause change",
       "concept_score": 0.0,
       "assessment": "legacy_calibration",
-      "score_adjustment": -0.0923
+      "score_adjustment": -0.0286
     },
     {
       "id": "en-50168201fde452b6",
@@ -18261,7 +18189,7 @@
       "theme_id": 7,
       "answer": "DARK MATTER",
       "hint": "Hidden material whose pull can be seen around stars and galaxies",
-      "concept_score": 0.0424669,
+      "concept_score": 0.37979824,
       "assessment": "legacy_calibration"
     },
     {
@@ -18452,9 +18380,8 @@
       "theme_id": 7,
       "answer": "DARK ENERGY",
       "hint": "The name given to whatever causes the expansion of the universe to speed up",
-      "concept_score": 0.0,
-      "assessment": "legacy_calibration",
-      "score_adjustment": -0.0749
+      "concept_score": 0.61558351,
+      "assessment": "legacy_calibration"
     },
     {
       "id": "en-22e36aae1e750238",
@@ -18494,10 +18421,9 @@
       "id": "en-23bf80c103bc6957",
       "theme_id": 7,
       "answer": "MACHINE LEARNING",
-      "hint": "This field builds computer systems that improve performance by learning from data",
-      "concept_score": 0.0,
-      "assessment": "legacy_calibration",
-      "score_adjustment": -0.0699
+      "hint": "Computers improve at a task by finding patterns in examples",
+      "concept_score": 0.46290148,
+      "assessment": "legacy_calibration"
     },
     {
       "id": "en-4fe26768c49b483d",
@@ -19235,14 +19161,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-4d3cfa0170a26277",
-      "theme_id": 7,
-      "answer": "MASS",
-      "hint": "A physical quantity describes the amount of matter in an object",
-      "concept_score": 0.10007187,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-5912c8b3204674f1",
       "theme_id": 7,
       "answer": "VOLUME",
@@ -19368,14 +19286,6 @@
       "answer": "FREEZING POINT",
       "hint": "At this temperature, a liquid becomes solid",
       "concept_score": 0.50007065,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "en-94c6e5aa9dba50c3",
-      "theme_id": 7,
-      "answer": "LIGHT REFRACTION",
-      "hint": "A ray changes direction when entering a different transparent medium",
-      "concept_score": 0.49990734,
       "assessment": "legacy_calibration"
     },
     {
@@ -21471,14 +21381,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-03e039963a4c5e04",
-      "theme_id": 8,
-      "answer": "HISTORY MUSEUM",
-      "hint": "An institution preserves and displays objects from earlier periods",
-      "concept_score": 0.09986675,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-df39d77542c7d449",
       "theme_id": 8,
       "answer": "COBBLED STREET",
@@ -23463,14 +23365,6 @@
       "score_adjustment": -0.0163
     },
     {
-      "id": "en-79af25654e6e0db5",
-      "theme_id": 9,
-      "answer": "PHONE CHARGER",
-      "hint": "You connect a mobile device to it when the battery runs low",
-      "concept_score": 0.89597478,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-40311ac9a1493b1a",
       "theme_id": 9,
       "answer": "MOUSEPAD",
@@ -24216,9 +24110,8 @@
       "theme_id": 9,
       "answer": "VOICE NOTE",
       "hint": "This recorded speech is sent through a chat instead of text",
-      "concept_score": 0.0,
-      "assessment": "legacy_calibration",
-      "score_adjustment": -0.0564
+      "concept_score": 0.07979783,
+      "assessment": "legacy_calibration"
     },
     {
       "id": "en-770d1dda0c5b1200",
@@ -24886,14 +24779,6 @@
       "answer": "FRONT DOOR",
       "hint": "People pass through it to enter a home",
       "concept_score": 0.06008735,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "en-ce73f9003452e767",
-      "theme_id": 9,
-      "answer": "RUBBISH BIN",
-      "hint": "A container holds everyday waste",
-      "concept_score": 0.05994575,
       "assessment": "legacy_calibration"
     },
     {
@@ -26339,15 +26224,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-c277640998ef5d9d",
-      "theme_id": 10,
-      "answer": "LIVE ALBUM",
-      "hint": "This release captures music performed before an audience",
-      "concept_score": 0.0,
-      "assessment": "legacy_calibration",
-      "score_adjustment": -0.086
-    },
-    {
       "id": "en-bfea2b12027cf8b3",
       "theme_id": 10,
       "answer": "VINYL SINGLE",
@@ -27724,14 +27600,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-65b1ce215caa8387",
-      "theme_id": 10,
-      "answer": "FILM PROJECTOR",
-      "hint": "A device throws an enlarged image onto a pale screen",
-      "concept_score": 0.44988586,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-53c09010f78392bb",
       "theme_id": 10,
       "answer": "FILM STOCK",
@@ -27793,14 +27661,6 @@
       "answer": "SCIENCE FICTION",
       "hint": "A story centres on technology, space, or the future",
       "concept_score": 0.45006851,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "en-758d2fb77ef0fd62",
-      "theme_id": 10,
-      "answer": "MUSICAL FILM",
-      "hint": "Characters express part of the story through songs",
-      "concept_score": 0.44999402,
       "assessment": "legacy_calibration"
     },
     {
@@ -30721,15 +30581,6 @@
       "difficulty_band": 1
     },
     {
-      "id": "en-f90a116a337bc7e3",
-      "theme_id": 6,
-      "answer": "COOKIE",
-      "hint": "A small sweet baked treat, often containing chocolate chips",
-      "concept_score": 0.16,
-      "assessment": "editorial_expansion_patch09",
-      "difficulty_band": 1
-    },
-    {
       "id": "en-dd6b5570f2d8e1ab",
       "theme_id": 6,
       "answer": "LOLLIPOP",
@@ -32489,15 +32340,6 @@
       "theme_id": 10,
       "answer": "COMMERCIAL",
       "hint": "A short advertisement broadcast between or during television programmes",
-      "concept_score": 0.16,
-      "assessment": "editorial_expansion_patch09",
-      "difficulty_band": 1
-    },
-    {
-      "id": "en-f550accc230f2b40",
-      "theme_id": 10,
-      "answer": "CARTOON",
-      "hint": "An animated film or programme, often featuring drawn characters",
       "concept_score": 0.16,
       "assessment": "editorial_expansion_patch09",
       "difficulty_band": 1
@@ -35880,11 +35722,12 @@
     {
       "id": "en-ecb548dcf911807c",
       "theme_id": 7,
-      "answer": "WHITE BLOOD CELL",
+      "answer": "LEUKOCYTE",
       "hint": "An immune-system component that helps defend the body against infection",
       "concept_score": 0.74,
       "assessment": "editorial_expansion_patch10",
-      "central_band": "upper"
+      "central_band": "upper",
+      "score_adjustment": -0.0122
     },
     {
       "id": "en-d95de3363ebda029",
@@ -40945,15 +40788,6 @@
       "expansion_band": "medium"
     },
     {
-      "answer": "VOLUNTEER INTERPRETER",
-      "hint": "Someone who provides unpaid spoken language assistance",
-      "theme_id": 5,
-      "id": "en-977fa0ed1f66e1d3",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
       "answer": "AUDIO DESCRIBER",
       "hint": "This person tells blind and low-vision viewers what is happening on screen between lines of dialogue",
       "theme_id": 5,
@@ -41510,15 +41344,6 @@
       "concept_score": 0.84,
       "assessment": "editorial_expansion_20260928",
       "expansion_band": "hard"
-    },
-    {
-      "answer": "COMMUNITY MODERATOR",
-      "hint": "A person enforcing discussion rules in an online group",
-      "theme_id": 5,
-      "id": "en-d64e580e2e235798",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
     },
     {
       "answer": "FACILITATOR",
@@ -45973,7 +45798,8 @@
       "id": "en-21fe0be8f8b03dc0",
       "concept_score": 0.84,
       "assessment": "editorial_expansion_20260928",
-      "expansion_band": "hard"
+      "expansion_band": "hard",
+      "score_adjustment": -0.3886
     },
     {
       "answer": "TIME-LAPSE",
@@ -49165,13 +48991,14 @@
       "id": "en-d4e40e143c7a788d"
     },
     {
-      "answer": "INDOOR CLIMBING WALL",
+      "answer": "CLIMBING WALL",
       "hint": "An artificial surface with holds for ascending inside a building",
       "theme_id": 1,
       "concept_score": 0.04,
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
-      "id": "en-733f0009122b0592"
+      "id": "en-733f0009122b0592",
+      "score_adjustment": 0.0109
     },
     {
       "answer": "ROPE KNOT",
@@ -49424,15 +49251,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "en-e8657e8aa1a71b87"
-    },
-    {
-      "answer": "BOXING HAND WRAP",
-      "hint": "A strip of fabric wound around a fighter's fist and wrist beneath a glove",
-      "theme_id": 1,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-5a146b4ebc470c9f"
     },
     {
       "answer": "SHIN GUARD",
@@ -49840,15 +49658,6 @@
       "id": "en-8fff2ae778b27e81"
     },
     {
-      "answer": "PLANT ROOT",
-      "hint": "The underground part taking up water from soil",
-      "theme_id": 3,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-a5c9b5626c7804a7"
-    },
-    {
       "answer": "FLOWER BUD",
       "hint": "An unopened part of a plant before blooming",
       "theme_id": 3,
@@ -49876,15 +49685,6 @@
       "id": "en-80d7b0f1782639a8"
     },
     {
-      "answer": "OAK ACORN",
-      "hint": "The nut-like fruit of a lobed-leaved tree, with a small cap",
-      "theme_id": 3,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-8ec20b6fbd9264b3"
-    },
-    {
       "answer": "MAPLE LEAF",
       "hint": "A green tree feature that appears in red on Canada's flag",
       "theme_id": 3,
@@ -49892,15 +49692,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "en-2cf673d5aafed2ee"
-    },
-    {
-      "answer": "BIRCH BARK",
-      "hint": "A white outer stem layer marked with dark lines",
-      "theme_id": 3,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-b21d94a9a7243334"
     },
     {
       "answer": "DEWDROP",
@@ -50191,15 +49982,6 @@
       "id": "en-f2ab9ab338a31b7a"
     },
     {
-      "answer": "GRASS COVER",
-      "hint": "A layer of low green vegetation on the ground",
-      "theme_id": 3,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-8a45ca82c7b3fe02"
-    },
-    {
       "answer": "SPRING SHOOT",
       "hint": "A young stem appearing after winter",
       "theme_id": 3,
@@ -50252,15 +50034,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "en-e659aa254e8716be"
-    },
-    {
-      "answer": "FIELD DAISY",
-      "hint": "A wild bloom with white petals and a yellow centre",
-      "theme_id": 3,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-001bbf569e50e52b"
     },
     {
       "answer": "WHITE WATER LILY",
@@ -50452,15 +50225,6 @@
       "id": "en-59235c9594291be0"
     },
     {
-      "answer": "MORNING MIST",
-      "hint": "A low haze of water droplets early in the day",
-      "theme_id": 3,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-c2da28e3404b05a1"
-    },
-    {
       "answer": "EVENING GLOW",
       "hint": "Bright colouring of the sky after the sun disappears",
       "theme_id": 3,
@@ -50504,15 +50268,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "en-70c9b9e0f93ab249"
-    },
-    {
-      "answer": "FIRST FROST",
-      "hint": "The season's earliest coating of frozen crystals on grass",
-      "theme_id": 3,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-5a561c3eab95bd23"
     },
     {
       "answer": "SUMMER STORM",
@@ -50623,7 +50378,7 @@
       "id": "en-02e94f61858540e9"
     },
     {
-      "answer": "GARDEN WATERING CAN",
+      "answer": "WATERING CAN",
       "hint": "A spouted container for giving water to cultivated plants",
       "theme_id": 3,
       "concept_score": 0.04,
@@ -51083,15 +50838,6 @@
       "id": "en-5823361e032d6d54"
     },
     {
-      "answer": "SLOW MOTION CAPTURE",
-      "hint": "Recording action at a high frame rate so that normal playback stretches its apparent duration",
-      "theme_id": 4,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-a233b8981e975d10"
-    },
-    {
       "answer": "PHOTO CROP",
       "hint": "Removing the edges of a picture to retain a chosen portion",
       "theme_id": 4,
@@ -51144,15 +50890,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "en-b34a421357eea3a0"
-    },
-    {
-      "answer": "DIGITAL ALARM CLOCK",
-      "hint": "An electronic timepiece that sounds a morning alert",
-      "theme_id": 4,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-8bc7dc2a67548d2f"
     },
     {
       "answer": "PORTABLE FAN",
@@ -51236,7 +50973,7 @@
       "id": "en-0f96153cd7b71d4c"
     },
     {
-      "answer": "NEXT DOOR NEIGHBOUR",
+      "answer": "NEIGHBOUR",
       "hint": "A person living in the home immediately beside yours",
       "theme_id": 5,
       "concept_score": 0.04,
@@ -52226,15 +51963,6 @@
       "id": "en-6529cb9f8be2f350"
     },
     {
-      "answer": "FRICTION FORCE",
-      "hint": "Resistance when one surface slides over another",
-      "theme_id": 7,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-fbc6906ff5690454"
-    },
-    {
       "answer": "WEIGHT FORCE",
       "hint": "The pull a planet exerts on a nearby object",
       "theme_id": 7,
@@ -52296,15 +52024,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "en-cf468117346caf06"
-    },
-    {
-      "answer": "OBJECT SHADOW",
-      "hint": "A dark silhouette caused by something blocking rays",
-      "theme_id": 7,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-fc14d511183c35e7"
     },
     {
       "answer": "MIRROR IMAGE",
@@ -52631,24 +52350,6 @@
       "id": "en-2afee143649fe60e"
     },
     {
-      "answer": "ELBOW JOINT",
-      "hint": "The movable connection between the upper and lower arm",
-      "theme_id": 7,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-8f96111b73c890ba"
-    },
-    {
-      "answer": "TOOTH ENAMEL",
-      "hint": "The hard outer layer of a chewing organ",
-      "theme_id": 7,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-4e65747f399292fa"
-    },
-    {
       "answer": "BABY TOOTH",
       "hint": "A temporary chewing organ that falls out in childhood",
       "theme_id": 7,
@@ -52775,15 +52476,6 @@
       "id": "en-104a0191e56d63c7"
     },
     {
-      "answer": "WRIST PULSE",
-      "hint": "The felt beats of an artery near the hand",
-      "theme_id": 7,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-ac07e09ea0302666"
-    },
-    {
       "answer": "SWEAT GLANDS",
       "hint": "Skin structures releasing liquid for cooling",
       "theme_id": 7,
@@ -52874,7 +52566,7 @@
       "id": "en-0fc6e6b322d511d6"
     },
     {
-      "answer": "NUMBER SUM",
+      "answer": "SUM",
       "hint": "The result of adding several numerical values",
       "theme_id": 7,
       "concept_score": 0.04,
@@ -52926,24 +52618,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "en-ccbbd11e8b8f6646"
-    },
-    {
-      "answer": "FRACTION OF A WHOLE",
-      "hint": "A portion of a total quantity",
-      "theme_id": 7,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-97663e784914c9d1"
-    },
-    {
-      "answer": "PERCENT OF A NUMBER",
-      "hint": "A share of a numerical quantity expressed in hundredths",
-      "theme_id": 7,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-dd38c268a23e6874"
     },
     {
       "answer": "MEAN VALUE",
@@ -53369,15 +53043,6 @@
       "id": "en-70abdbba24a6f31d"
     },
     {
-      "answer": "KNIGHT HELMET",
-      "hint": "Metal head protection for a medieval mounted warrior",
-      "theme_id": 8,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-111f9e78ae93fc5a"
-    },
-    {
       "answer": "KNIGHT SHIELD",
       "hint": "A hand-held defence against blows for a medieval warrior",
       "theme_id": 8,
@@ -53556,15 +53221,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "en-db09fe64ff766e14"
-    },
-    {
-      "answer": "HORSE CARRIAGE",
-      "hint": "Passenger transport pulled by equines",
-      "theme_id": 8,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-eb018b0ab0397a55"
     },
     {
       "answer": "WOODEN SLEDGE",
@@ -53783,15 +53439,6 @@
       "id": "en-00a039f99881bb44"
     },
     {
-      "answer": "COPPER SAMOVAR",
-      "hint": "An old tea-water boiler made from a reddish metal",
-      "theme_id": 8,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-a8e628afc4413c7f"
-    },
-    {
       "answer": "GRINDSTONE",
       "hint": "A round hard surface used to sharpen tools",
       "theme_id": 8,
@@ -53954,24 +53601,6 @@
       "id": "en-f16f5bde86a8b29b"
     },
     {
-      "answer": "ROMAN AQUEDUCT",
-      "hint": "An ancient water-supply structure often supported by arches",
-      "theme_id": 8,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-3470b8c87a95b901"
-    },
-    {
-      "answer": "GREEK AMPHORA",
-      "hint": "An ancient two-handled vessel for wine or oil",
-      "theme_id": 8,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-c79445b77403299d"
-    },
-    {
       "answer": "ROMAN TOGA",
       "hint": "The draped garment of citizens of the ancient city on the Tiber",
       "theme_id": 8,
@@ -53979,15 +53608,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "en-71f193463fe3843f"
-    },
-    {
-      "answer": "EGYPTIAN MUMMY",
-      "hint": "A preserved body wrapped in funerary cloth strips",
-      "theme_id": 8,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-c166c39c38c1add8"
     },
     {
       "answer": "DEATH MASK",
@@ -54170,13 +53790,14 @@
       "id": "en-52361288eea56808"
     },
     {
-      "answer": "CHURCH BELL TOWER",
+      "answer": "BELL TOWER",
       "hint": "A tall part of a place of worship holding ringing metal instruments",
       "theme_id": 8,
       "concept_score": 0.04,
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
-      "id": "en-69f0ad89fee8a262"
+      "id": "en-69f0ad89fee8a262",
+      "score_adjustment": 0.0263
     },
     {
       "answer": "CHURCH BELL",
@@ -54294,15 +53915,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "en-1cb3675b66db8777"
-    },
-    {
-      "answer": "WALL SHELF",
-      "hint": "A horizontal storage ledge fixed to a room's vertical surface",
-      "theme_id": 9,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-ba91249f0a4ef816"
     },
     {
       "answer": "LINEN CHEST",
@@ -54602,15 +54214,6 @@
       "id": "en-99b22891e467afc1"
     },
     {
-      "answer": "BATH TOWEL",
-      "hint": "A large cloth for drying the body after washing",
-      "theme_id": 9,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-5233233f3bc21d73"
-    },
-    {
       "answer": "BATHROBE",
       "hint": "A soft home garment worn after washing",
       "theme_id": 9,
@@ -54836,7 +54439,7 @@
       "id": "en-187513f23f251fba"
     },
     {
-      "answer": "DRIVE IN CINEMA",
+      "answer": "DRIVE-IN",
       "hint": "A venue where viewers watch a film from their vehicles",
       "theme_id": 10,
       "concept_score": 0.04,
@@ -54933,15 +54536,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "en-fdc00687ac4f9146"
-    },
-    {
-      "answer": "FILM MUSIC",
-      "hint": "Compositions accompanying a screen story",
-      "theme_id": 10,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-eb179aed6edfb1eb"
     },
     {
       "answer": "TRACK LIST",
@@ -57621,17 +57215,6 @@
       "editorial_revision": "editorial_rebalance_20261004",
       "entity_type": "word",
       "id": "en-387d3b2880fe13bd"
-    },
-    {
-      "answer": "CONE",
-      "hint": "The seed-bearing structure of a conifer",
-      "theme_id": 3,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "word",
-      "id": "en-6308925f930ec0d2"
     },
     {
       "answer": "ACORN",
@@ -60933,17 +60516,6 @@
       "editorial_revision": "editorial_rebalance_20261004",
       "entity_type": "word",
       "id": "en-b3c7cbe34219501c"
-    },
-    {
-      "answer": "MUSCLE",
-      "hint": "The tissue that contracts to produce movement",
-      "theme_id": 7,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "word",
-      "id": "en-4237f4735d6176d7"
     },
     {
       "answer": "SHOULDER BLADE",

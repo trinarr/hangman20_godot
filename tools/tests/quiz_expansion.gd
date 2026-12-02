@@ -59,33 +59,14 @@ func run() -> void:
 						"%s/%d answer: %s" % [language, question.id, answer]
 					)
 
-		# Distinct synthetic bands reveal a hidden .68 cap even when the real
-		# catalog lacks hard questions. Restore the cache before any UI action.
 		var theme_id: int = Database.get_theme_id(0)
-		var original_pool: Array = Database._quiz_questions_by_theme_cache[theme_id]
-		var fixture: Array = [{"id": 20001, "difficulty": .68}]
-		for question_id: int in range(20010, 20022):
-			fixture.append({"id": question_id, "difficulty": .84})
-		Database._quiz_questions_by_theme_cache[theme_id] = fixture
-		check(main._single_player_pick_level_question(42, 123, 0, .84, false).difficulty == .84,
-			"Campaign picker capped the target: " + language)
-		main._quiz_selected_theme_index = 0
-		main._quiz_single_player_embedded = true
-		main._quiz_single_player_target_difficulty = .84
-		main._quiz_current_question = {"id": 20003, "difficulty": .84}
-		check(main._quiz_replacement_question().difficulty == .84, "Replacement capped the target: " + language)
-		Database._quiz_questions_by_theme_cache[theme_id] = original_pool
-
 		var level_index: int = 304
 		GameState._single_player_bucket(language)["unlocked_level"] = level_index
 		GameState.select_single_level_theme(language, level_index, 0, main._single_player_level_word_target(level_index))
 		main._invalidate_single_player_level_cache()
 		var level: Dictionary = main._single_player_level_data(level_index)
 		check(level.question_slots[0] >= 0 and !level.questions[str(level.question_slots[0])].is_empty(), "Missing campaign quiz fixture")
-		check(level.question_targets[str(level.question_slots[0])] > .68, "Stage target was capped: " + language)
 		check(level.words.is_empty(), "A quiz level does not preselect crossword words: " + language)
-		check(is_equal_approx(main._single_player_level_question_target_difficulty(level_index), level.question_targets[str(level.question_slots[0])]),
-			"Target accessor capped the stage: " + language)
 		var snapshot: Dictionary = {"question": level.questions[str(level.question_slots[0])], "target_difficulty": .84,
 			"fifty_fifty_used": false, "hidden_indices": [], "replace_question_used": false}
 		var restored: Dictionary = main._restore_quiz_session_data(snapshot, 0, level_index)

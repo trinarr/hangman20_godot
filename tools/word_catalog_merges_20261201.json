@@ -218,6 +218,2281 @@
         "assessment": "editorial_en_2026_09"
       },
       "difficulty": 0.2507
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-f10b759d3b20d129",
+        "theme_id": 6,
+        "answer": "ЛИМОННЫЙ СОРБЕТ",
+        "hint": "Замороженный десерт готовят из цитрусового сока, сахара и воды",
+        "concept_score": 0.34993331,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-e6e79669ac0587f2",
+        "theme_id": 6,
+        "answer": "СОРБЕТ",
+        "hint": "Этот замороженный десерт готовят из фруктов и сахара без молока",
+        "concept_score": 0.19912206,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.2727
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-d380850d95a3e1f8",
+        "theme_id": 10,
+        "answer": "АНИМАЦИОННЫЙ ФИЛЬМ",
+        "hint": "Последовательность нарисованных или созданных компьютером кадров оживает на экране",
+        "concept_score": 0.45005482,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-c8093c5eb9732cb5",
+        "theme_id": 9,
+        "answer": "МУЛЬТФИЛЬМ",
+        "hint": "История на экране, созданная из рисунков, кукол или компьютерной графики",
+        "concept_score": 0.85499255,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.635
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-1a34b0fc82d2432c",
+        "theme_id": 1,
+        "answer": "БОКСЕРСКИЙ РИНГ",
+        "hint": "Ограждённая площадка принимает поединки спортсменов в перчатках",
+        "concept_score": 0.38000275,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-36d7f68bea89a89f",
+        "theme_id": 1,
+        "answer": "РИНГ",
+        "hint": "Ограждённая канатами площадка для боксёрского поединка.",
+        "concept_score": 0.4,
+        "assessment": "editorial_expansion_patch10",
+        "central_band": "lower"
+      },
+      "difficulty": 0.3804
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "ДИСК ШТАНГИ",
+        "hint": "Круглый груз, надеваемый на гриф.",
+        "theme_id": 1,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-b7f1709e71ff7260"
+      },
+      "canonical_before": {
+        "id": "ru-c64d17fa5197eb20",
+        "theme_id": 1,
+        "answer": "БЛИН",
+        "hint": "Так спортсмены называют круглый диск, который надевают на гриф",
+        "concept_score": 0.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": -0.0549
+      },
+      "difficulty": 0.1131
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "ВЛОЖЕНИЕ В ПИСЬМО",
+        "hint": "Файл, отправляемый вместе с электронным сообщением.",
+        "theme_id": 4,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-d82f7697be289de7"
+      },
+      "canonical_before": {
+        "id": "ru-5fc41672b60354a8",
+        "theme_id": 9,
+        "answer": "ВЛОЖЕНИЕ",
+        "hint": "Файл, который отправляют вместе с электронным письмом.",
+        "concept_score": 0.36,
+        "assessment": "editorial_expansion_patch09",
+        "difficulty_band": 2
+      },
+      "difficulty": 0.3383
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "COMMUNITY MODERATOR",
+        "hint": "A person enforcing discussion rules in an online group.",
+        "theme_id": 5,
+        "id": "en-d64e580e2e235798",
+        "concept_score": 0.64,
+        "assessment": "editorial_expansion_20260928",
+        "expansion_band": "medium"
+      },
+      "canonical_before": {
+        "id": "en-6c9e2166a18f0d37",
+        "theme_id": 5,
+        "answer": "MODERATOR",
+        "hint": "This person enforces rules and keeps an online community or discussion orderly.",
+        "concept_score": 0.04279195,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.1726
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "PLANT ROOT",
+        "hint": "The underground part taking up water from soil.",
+        "theme_id": 3,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-a5c9b5626c7804a7"
+      },
+      "canonical_before": {
+        "answer": "ROOT",
+        "hint": "The plant part that anchors it in soil.",
+        "theme_id": 3,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "editorial_revision": "editorial_rebalance_20261004",
+        "entity_type": "word",
+        "id": "en-387d3b2880fe13bd"
+      },
+      "difficulty": 0.1141
+    },
+    {
+      "language": "en",
+      "retired": {
+        "id": "en-ce73f9003452e767",
+        "theme_id": 9,
+        "answer": "RUBBISH BIN",
+        "hint": "A container holds everyday waste",
+        "concept_score": 0.05994575,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "answer": "WASTE BIN",
+        "hint": "A container holding unwanted household material.",
+        "theme_id": 9,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-86957bf72c40ffc7"
+      },
+      "difficulty": 0.2032
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "ПЕРЕХОДНИК ДЛЯ КАБЕЛЯ",
+        "hint": "Деталь, соединяющая разные виды разъемов.",
+        "theme_id": 4,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-a06405dfff5e0d82"
+      },
+      "canonical_before": {
+        "id": "ru-4ecc402f3b5f8b5b",
+        "theme_id": 4,
+        "answer": "ПЕРЕХОДНИК",
+        "hint": "Небольшая деталь соединяет несовместимые разъёмы",
+        "concept_score": 0.07995668,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.239
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "ВЕШАЛКА ДЛЯ ОДЕЖДЫ",
+        "hint": "Опора с крючком для хранения нарядов в шкафу.",
+        "theme_id": 9,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-dd9da07309e56292"
+      },
+      "canonical_before": {
+        "id": "ru-9bfb36776768e56d",
+        "theme_id": 9,
+        "answer": "ВЕШАЛКА",
+        "hint": "На неё вешают верхнюю одежду, чтобы она не мялась",
+        "concept_score": 0.02985283,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.1683
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "ПУЛЬС НА ЗАПЯСТЬЕ",
+        "hint": "Ощутимые толчки артерии возле кисти.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-2f257ef600316d97"
+      },
+      "canonical_before": {
+        "answer": "ПУЛЬС",
+        "hint": "Ритмичные колебания стенок артерий при сердцебиении.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "editorial_revision": "editorial_rebalance_20261004",
+        "entity_type": "word",
+        "id": "ru-48f7eaabaa46d19c"
+      },
+      "difficulty": 0.2008
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "ПРОЦЕНТ ОТ ЧИСЛА",
+        "hint": "Доля величины, выраженная в сотых частях.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-9f9fff67d495bed9"
+      },
+      "canonical_before": {
+        "id": "ru-376f18c0f46cc5aa",
+        "theme_id": 7,
+        "answer": "ПРОЦЕНТ",
+        "hint": "Одна сотая часть величины; часто встречается в скидках и статистике.",
+        "concept_score": 0.36,
+        "assessment": "editorial_expansion_patch09",
+        "difficulty_band": 2
+      },
+      "difficulty": 0.3774
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "ТЕНЬ ПРЕДМЕТА",
+        "hint": "Темный силуэт из-за преграды на пути лучей.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-278a52e7eeceecad"
+      },
+      "canonical_before": {
+        "id": "ru-c5195e98ffed39f3",
+        "theme_id": 7,
+        "answer": "ТЕНЬ",
+        "hint": "Тёмная область появляется за предметом, закрывающим источник света",
+        "concept_score": 0.09996752,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.2171
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "КОРОЛЕВСКИЙ ТРОН",
+        "hint": "Особое кресло правителя как символ власти.",
+        "theme_id": 8,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-4236bc3dd3f3aed2"
+      },
+      "canonical_before": {
+        "id": "ru-9b32d9d5f5d0486d",
+        "theme_id": 8,
+        "answer": "ТРОН",
+        "hint": "Особое кресло, на котором монарх сидит во время официальных церемоний.",
+        "concept_score": 0.16,
+        "assessment": "editorial_expansion_patch09",
+        "difficulty_band": 1
+      },
+      "difficulty": 0.24
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "КРЕПОСТНАЯ БАШНЯ",
+        "hint": "Высокая часть укрепления для наблюдения и обороны.",
+        "theme_id": 8,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-bce9fdf6285f343c"
+      },
+      "canonical_before": {
+        "id": "ru-9f5dd4aa8f7b9a4a",
+        "theme_id": 8,
+        "answer": "БАШНЯ",
+        "hint": "Высокая узкая часть крепости, откуда наблюдали за окрестностями.",
+        "concept_score": 0.16,
+        "assessment": "editorial_expansion_patch09",
+        "difficulty_band": 1
+      },
+      "difficulty": 0.2701
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-c3996244a39d0c2a",
+        "theme_id": 9,
+        "answer": "ЗАЩИТНЫЙ ПАРОЛЬ",
+        "hint": "Секретная комбинация закрывает доступ посторонним",
+        "concept_score": 0.05991415,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-53e0dac0bcd33fe2",
+        "theme_id": 9,
+        "answer": "ПАРОЛЬ",
+        "hint": "Эта секретная комбинация защищает доступ к учётной записи.",
+        "concept_score": 0.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": -0.0162
+      },
+      "difficulty": 0.155
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-b521505363f61a20",
+        "theme_id": 1,
+        "answer": "ЗАЩИТНЫЙ ШЛЕМ",
+        "hint": "Твёрдый головной убор снижает риск травмы при падении",
+        "concept_score": 0.06008997,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-82c88223e8d1929d",
+        "theme_id": 1,
+        "answer": "ШЛЕМ",
+        "hint": "Этот защитный предмет надевают на голову",
+        "concept_score": 0.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": -0.0147
+      },
+      "difficulty": 0.1632
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "ГЛАЗНОЙ ЗРАЧОК",
+        "hint": "Темное отверстие, регулирующее количество входящего света.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-93420be670d532aa"
+      },
+      "canonical_before": {
+        "answer": "ЗРАЧОК",
+        "hint": "Темное отверстие в центре радужной оболочки глаза.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "editorial_revision": "editorial_rebalance_20261004",
+        "entity_type": "word",
+        "id": "ru-bbdf1ae0f6ca0748"
+      },
+      "difficulty": 0.1971
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "КОЛЕННЫЙ СУСТАВ",
+        "hint": "Подвижное соединение ноги между бедром и голенью.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-252da5b19e295084"
+      },
+      "canonical_before": {
+        "answer": "КОЛЕНО",
+        "hint": "Крупный сустав между бедром и голенью.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "editorial_revision": "editorial_rebalance_20261004",
+        "entity_type": "word",
+        "id": "ru-103026a9ed105efd"
+      },
+      "difficulty": 0.1319
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "ЛОКТЕВОЙ СУСТАВ",
+        "hint": "Подвижное соединение руки между плечом и предплечьем.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-93810cfdaf98bf19"
+      },
+      "canonical_before": {
+        "answer": "ЛОКОТЬ",
+        "hint": "Сустав в середине руки, позволяющий ее сгибать.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "editorial_revision": "editorial_rebalance_20261004",
+        "entity_type": "word",
+        "id": "ru-e11ee4553c10cc3c"
+      },
+      "difficulty": 0.1538
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "FRACTION OF A WHOLE",
+        "hint": "A portion of a total quantity.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-97663e784914c9d1"
+      },
+      "canonical_before": {
+        "id": "en-6a9dd704b80ef851",
+        "theme_id": 7,
+        "answer": "FRACTION",
+        "hint": "It represents part of a single unit",
+        "concept_score": 0.06004155,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.2275
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "PERCENT OF A NUMBER",
+        "hint": "A share of a numerical quantity expressed in hundredths.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-dd38c268a23e6874"
+      },
+      "canonical_before": {
+        "id": "en-3d6d3349f78d302f",
+        "theme_id": 7,
+        "answer": "PERCENTAGE",
+        "hint": "A proportion expressed as parts out of one hundred.",
+        "concept_score": 0.36,
+        "assessment": "editorial_expansion_patch09",
+        "difficulty_band": 2
+      },
+      "difficulty": 0.3667
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "OBJECT SHADOW",
+        "hint": "A dark silhouette caused by something blocking rays.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-fc14d511183c35e7"
+      },
+      "canonical_before": {
+        "id": "en-923d815020831433",
+        "theme_id": 7,
+        "answer": "SHADOW",
+        "hint": "A dark area forms behind an object blocking illumination",
+        "concept_score": 0.10008908,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.2261
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "FRICTION FORCE",
+        "hint": "Resistance when one surface slides over another.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-fbc6906ff5690454"
+      },
+      "canonical_before": {
+        "id": "en-4fc65f276fb5352b",
+        "theme_id": 7,
+        "answer": "FRICTION",
+        "hint": "A force resists sliding between touching surfaces",
+        "concept_score": 0.12004083,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.2327
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "WALL SHELF",
+        "hint": "A horizontal storage ledge fixed to a room's vertical surface.",
+        "theme_id": 9,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-ba91249f0a4ef816"
+      },
+      "canonical_before": {
+        "id": "en-6d77120707c645b1",
+        "theme_id": 9,
+        "answer": "SHELF",
+        "hint": "A horizontal surface on a wall holds books and objects",
+        "concept_score": 0.02995851,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.1863
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "HORSE CARRIAGE",
+        "hint": "Passenger transport pulled by equines.",
+        "theme_id": 8,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-eb018b0ab0397a55"
+      },
+      "canonical_before": {
+        "id": "en-3e3c541c9ac5e3f1",
+        "theme_id": 8,
+        "answer": "CARRIAGE",
+        "hint": "A horse-drawn enclosed passenger vehicle common before motorised transport.",
+        "concept_score": 0.16,
+        "assessment": "editorial_expansion_patch09",
+        "difficulty_band": 1
+      },
+      "difficulty": 0.2153
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "WRIST PULSE",
+        "hint": "The felt beats of an artery near the hand.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-ac07e09ea0302666"
+      },
+      "canonical_before": {
+        "answer": "PULSE",
+        "hint": "The rhythmic movement of artery walls with each heartbeat.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "editorial_revision": "editorial_rebalance_20261004",
+        "entity_type": "word",
+        "id": "en-c7dd2bdf925ec1aa"
+      },
+      "difficulty": 0.1975
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "ELBOW JOINT",
+        "hint": "The movable connection between the upper and lower arm.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-8f96111b73c890ba"
+      },
+      "canonical_before": {
+        "answer": "ELBOW",
+        "hint": "The joint in the middle of the arm allowing it to bend.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "editorial_revision": "editorial_rebalance_20261004",
+        "entity_type": "word",
+        "id": "en-4f5f0110d8b82ab3"
+      },
+      "difficulty": 0.199
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "TOOTH ENAMEL",
+        "hint": "The hard outer layer of a chewing organ.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-4e65747f399292fa"
+      },
+      "canonical_before": {
+        "answer": "ENAMEL",
+        "hint": "The very hard tissue covering a tooth's crown.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "editorial_revision": "editorial_rebalance_20261004",
+        "entity_type": "word",
+        "id": "en-28c941eb61544fc7"
+      },
+      "difficulty": 0.1399
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "EGYPTIAN MUMMY",
+        "hint": "A preserved body wrapped in funerary cloth strips.",
+        "theme_id": 8,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-c166c39c38c1add8"
+      },
+      "canonical_before": {
+        "id": "en-5169fa1c088329b6",
+        "theme_id": 8,
+        "answer": "MUMMY",
+        "hint": "A dead body preserved against decay, famously found in ancient Egyptian tombs.",
+        "concept_score": 0.16,
+        "assessment": "editorial_expansion_patch09",
+        "difficulty_band": 1
+      },
+      "difficulty": 0.2293
+    },
+    {
+      "language": "en",
+      "retired": {
+        "id": "en-7879fc2d55215f2c",
+        "theme_id": 6,
+        "answer": "HOMEMADE BISCUIT",
+        "hint": "Small sweet baked treats are prepared from dough in a household kitchen",
+        "concept_score": 0.04010595,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "en-cd5cf4f93d2dcbaf",
+        "theme_id": 6,
+        "answer": "BISCUIT",
+        "hint": "In British English, a small crisp baked treat, often eaten with tea.",
+        "concept_score": 0.02932321,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.1735
+    },
+    {
+      "language": "en",
+      "retired": {
+        "id": "en-79af25654e6e0db5",
+        "theme_id": 9,
+        "answer": "PHONE CHARGER",
+        "hint": "A device that supplies electrical power to replenish a mobile handset's battery.",
+        "concept_score": 0.89597478,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "en-48d310d446df4d4f",
+        "theme_id": 4,
+        "answer": "CHARGER",
+        "hint": "A device restores energy to a phone or battery",
+        "concept_score": 0.04998521,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.19
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "БЕЛАЯ КРОВЯНАЯ КЛЕТКА",
+        "hint": "Микроскопический компонент организма, участвующий в защите от инфекций.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-4e8910eb0635b087"
+      },
+      "canonical_before": {
+        "id": "ru-958f83c6b05f034f",
+        "theme_id": 7,
+        "answer": "ЛЕЙКОЦИТ",
+        "hint": "Белая клетка крови, участвующая в защите организма от инфекций и других угроз.",
+        "concept_score": 0.74,
+        "assessment": "editorial_expansion_patch10",
+        "central_band": "upper"
+      },
+      "difficulty": 0.5959
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-646eaa8711478be7",
+        "theme_id": 2,
+        "answer": "ГОРНЫЙ ЛЕДНИК",
+        "hint": "Многолетняя масса замёрзшей воды, которая под собственным весом медленно спускается по склону.",
+        "concept_score": 0.44000541,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-54353c7fb50f7be3",
+        "theme_id": 2,
+        "answer": "ЛЕДНИК",
+        "hint": "Эта масса многолетнего льда медленно движется под собственной тяжестью",
+        "concept_score": 0.02335545,
+        "assessment": "legacy_calibration",
+        "maximum": 0.18
+      },
+      "difficulty": 0.18
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-1236d3ed3fe7f718",
+        "theme_id": 1,
+        "answer": "ГОСТЕВОЙ МАТЧ",
+        "hint": "Команда проводит встречу на площадке соперника",
+        "concept_score": 0.37998306,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "answer": "ВЫЕЗДНОЙ МАТЧ",
+        "hint": "Встреча на площадке соперника.",
+        "theme_id": 1,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-b91b97913409540e"
+      },
+      "difficulty": 0.2451
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "ЭМАЛЬ",
+        "hint": "Самая твердая ткань зуба, покрывающая его коронку.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "editorial_revision": "editorial_rebalance_20261004",
+        "entity_type": "word",
+        "id": "ru-e58780ef34d6d51f"
+      },
+      "canonical_before": {
+        "answer": "ЗУБНАЯ ЭМАЛЬ",
+        "hint": "Твердый наружный слой органа для пережевывания.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-a612b73ef6681ef5"
+      },
+      "difficulty": 0.2249
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-4a43f0e2a8ded58a",
+        "theme_id": 7,
+        "answer": "ЭЛЕМЕНТ",
+        "hint": "Так называют вид атомов с одинаковым числом протонов",
+        "concept_score": 0.45,
+        "assessment": "individual_chemistry"
+      },
+      "canonical_before": {
+        "id": "ru-a903be264e957593",
+        "theme_id": 7,
+        "answer": "ХИМИЧЕСКИЙ ЭЛЕМЕНТ",
+        "hint": "Вещество состоит из атомов одного вида",
+        "concept_score": 0.06005879,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.2395
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "СИЛА ТРЕНИЯ",
+        "hint": "Сопротивление при скольжении одной поверхности по другой.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-44de7c8f3aec8e52"
+      },
+      "canonical_before": {
+        "id": "ru-3d7308c51de19c97",
+        "theme_id": 7,
+        "answer": "ТРЕНИЕ",
+        "hint": "Сила мешает двум соприкасающимся поверхностям скользить",
+        "concept_score": 0.11999435,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.1731
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-343720a1c7765e32",
+        "theme_id": 3,
+        "answer": "ДИКИЙ КАБАН",
+        "hint": "Мощное всеядное животное с клыками живёт в лесах",
+        "concept_score": 0.40004019,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-031bfcd21f1bfda5",
+        "theme_id": 3,
+        "answer": "КАБАН",
+        "hint": "Дикий родственник свиньи с клыками и жёсткой щетиной",
+        "concept_score": 0.07329195,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.1691
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "ЛЕТНЯЯ ГРОЗА",
+        "hint": "Теплое сезонное ненастье с молниями и громом.",
+        "theme_id": 3,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-d01f44c6f21277cf"
+      },
+      "canonical_before": {
+        "answer": "ГРОЗА",
+        "hint": "Погода с молнией и громом.",
+        "theme_id": 3,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "editorial_revision": "editorial_rebalance_20261004",
+        "entity_type": "word",
+        "id": "ru-5b7351fcb23e23d0"
+      },
+      "difficulty": 0.1931
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "ПЕРВЫЙ ИНЕЙ",
+        "hint": "Начальный за сезон налет ледяных кристаллов на траве.",
+        "theme_id": 3,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-e0bf767e0ecbd687"
+      },
+      "canonical_before": {
+        "id": "ru-93ab465f9af28649",
+        "theme_id": 3,
+        "answer": "ИНЕЙ",
+        "hint": "Тонкие кристаллы льда покрывают поверхности в мороз",
+        "concept_score": 0.05991427,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.1771
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-4a9136bd87fa1968",
+        "theme_id": 6,
+        "answer": "ДОМАШНЕЕ ПЕЧЕНЬЕ",
+        "hint": "Небольшую сладкую выпечку готовят на кухне из теста",
+        "concept_score": 0.04003455,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-87cd06dd00ce587f",
+        "theme_id": 6,
+        "answer": "ПЕЧЕНЬЕ",
+        "hint": "Небольшая сладкая выпечка к чаю",
+        "concept_score": 0.06006017,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.1593
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-f06136ccc608c0e4",
+        "theme_id": 8,
+        "answer": "КНЯЖЕСКАЯ ДРУЖИНА",
+        "hint": "Вооружённые спутники правителя составляли его постоянный отряд",
+        "concept_score": 0.09998383,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-8c2d64f0889903bf",
+        "theme_id": 8,
+        "answer": "ДРУЖИНА",
+        "hint": "Вооружённый отряд при древнерусском князе, помогавший ему воевать и управлять.",
+        "concept_score": 0.56,
+        "assessment": "editorial_expansion_patch10",
+        "central_band": "core"
+      },
+      "difficulty": 0.4808
+    },
+    {
+      "language": "en",
+      "retired": {
+        "id": "en-cc9d0ba071c255b1",
+        "theme_id": 5,
+        "answer": "PRESENTER",
+        "hint": "Leads a programme, introduces guests, and addresses the audience",
+        "concept_score": 0.3798563,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "en-c08c7750fd64e388",
+        "theme_id": 5,
+        "answer": "TV PRESENTER",
+        "hint": "Introduces programmes and speaks directly to viewers",
+        "concept_score": 0.06001517,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.1662
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "BOXING HAND WRAP",
+        "hint": "A strip of fabric wound around a fighter's fist and wrist beneath a glove.",
+        "theme_id": 1,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-5a146b4ebc470c9f"
+      },
+      "canonical_before": {
+        "id": "en-cddd5cc587454336",
+        "theme_id": 1,
+        "answer": "HAND WRAP",
+        "hint": "This long fabric strip supports a boxer’s wrist and knuckles",
+        "concept_score": 0.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": -0.0273
+      },
+      "difficulty": 0.1251
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "CONE",
+        "hint": "The seed-bearing structure of a conifer.",
+        "theme_id": 3,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "editorial_revision": "editorial_rebalance_20261004",
+        "entity_type": "word",
+        "id": "en-6308925f930ec0d2"
+      },
+      "canonical_before": {
+        "id": "en-b4bb0b206dedcd27",
+        "theme_id": 3,
+        "answer": "SEED CONE",
+        "hint": "This woody reproductive structure carries seeds in conifers",
+        "concept_score": 0.03616465,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.127
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "FIRST FROST",
+        "hint": "The season's earliest coating of frozen crystals on grass.",
+        "theme_id": 3,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-5a561c3eab95bd23"
+      },
+      "canonical_before": {
+        "id": "en-ec2ec2ce1270f2bb",
+        "theme_id": 3,
+        "answer": "FROST",
+        "hint": "Fine ice crystals cover surfaces in cold weather",
+        "concept_score": 0.06008155,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.2007
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "BATH TOWEL",
+        "hint": "A large cloth for drying the body after washing.",
+        "theme_id": 9,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-5233233f3bc21d73"
+      },
+      "canonical_before": {
+        "id": "en-358caf019fac1f9a",
+        "theme_id": 9,
+        "answer": "TOWEL",
+        "hint": "Absorbent fabric dries skin after washing",
+        "concept_score": 0.02995731,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.1824
+    },
+    {
+      "language": "en",
+      "retired": {
+        "id": "en-03bec452146e8e86",
+        "theme_id": 6,
+        "answer": "BOILED RICE",
+        "hint": "White grains cook in bubbling water",
+        "concept_score": 0.05992682,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "en-689ecd7e316b37b6",
+        "theme_id": 6,
+        "answer": "RICE",
+        "hint": "Small grains cooked in water and often served with curry.",
+        "concept_score": 0.16,
+        "assessment": "editorial_expansion_patch09",
+        "difficulty_band": 1
+      },
+      "difficulty": 0.2286
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-2653a82372ded9e7",
+        "theme_id": 4,
+        "answer": "МИНИ-ПРОЕКТОР",
+        "hint": "Компактный прибор выводит большое изображение на стену или экран",
+        "concept_score": 0.08334785,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-7974441208632188",
+        "theme_id": 4,
+        "answer": "ПРОЕКТОР",
+        "hint": "В классе или кинозале это устройство выводит большое изображение на экран",
+        "concept_score": 0.10859452,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.1987
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-2107d8aeb1cc8e20",
+        "theme_id": 3,
+        "answer": "ЗИМНЯЯ СПЯЧКА",
+        "hint": "Длительное сезонное снижение активности и обмена веществ, помогающее пережить холод и нехватку пищи.",
+        "concept_score": 0.400038,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-645de6a625c7fd83",
+        "theme_id": 3,
+        "answer": "СПЯЧКА",
+        "hint": "Сезонное состояние животного с сильным снижением активности и обмена веществ.",
+        "concept_score": 0.56,
+        "assessment": "editorial_expansion_patch10",
+        "central_band": "core"
+      },
+      "difficulty": 0.4795
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-cc73cff4f8f089cc",
+        "theme_id": 3,
+        "answer": "СЕЗОННАЯ ЛИНЬКА",
+        "hint": "Животное меняет шерсть или перья в определённое время года",
+        "concept_score": 0.45008884,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-629d297dc7d6ed43",
+        "theme_id": 3,
+        "answer": "ЛИНЬКА",
+        "hint": "Периодическая смена шерсти, перьев или наружного покрова у животного.",
+        "concept_score": 0.56,
+        "assessment": "editorial_expansion_patch10",
+        "central_band": "core"
+      },
+      "difficulty": 0.4692
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "ПЕРЕРЫВ МАТЧА",
+        "hint": "Пауза между двумя главными частями футбольной встречи.",
+        "theme_id": 1,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-89d867ee488352d5"
+      },
+      "canonical_before": {
+        "id": "ru-1af300ddfa05340f",
+        "theme_id": 1,
+        "answer": "ПЕРЕРЫВ",
+        "hint": "Пауза между частями встречи или тренировки",
+        "concept_score": 0.05988472,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.1618
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "РИМСКИЙ АКВЕДУК",
+        "hint": "Древнее сооружение для подачи воды, часто с арками.",
+        "theme_id": 8,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-3566ac7e5e10b3b3"
+      },
+      "canonical_before": {
+        "id": "ru-ef81a6330a3973e2",
+        "theme_id": 8,
+        "answer": "АКВЕДУК",
+        "hint": "По этому сооружению вода приходила в города издалека",
+        "concept_score": 0.16975406,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.2464
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-5107b6bfc9059949",
+        "theme_id": 7,
+        "answer": "ПРЕЛОМЛЕНИЕ СВЕТА",
+        "hint": "Луч меняет направление при переходе между прозрачными средами",
+        "concept_score": 0.49987721,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "answer": "ПРЕЛОМЛЕНИЕ",
+        "hint": "Изменение направления волны при переходе между средами.",
+        "theme_id": 7,
+        "id": "ru-a15147ea59200910",
+        "concept_score": 0.502164,
+        "assessment": "editorial_expansion_20260928",
+        "expansion_band": "medium"
+      },
+      "difficulty": 0.4201
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-b394eece7006ccb0",
+        "theme_id": 1,
+        "answer": "ГРИФ ОЛИМПИЙСКИЙ",
+        "hint": "Этот длинный металлический стержень рассчитан на стандартные диски.",
+        "concept_score": 0.90943834,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-5e0f0693072b1f70",
+        "theme_id": 1,
+        "answer": "ГРИФ",
+        "hint": "На этот металлический стержень надевают диски для сборки штанги",
+        "concept_score": 0.03890531,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.2112
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "BIRCH BARK",
+        "hint": "A white outer stem layer marked with dark lines.",
+        "theme_id": 3,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-b21d94a9a7243334"
+      },
+      "canonical_before": {
+        "answer": "BARK",
+        "hint": "The protective outer layer of a tree trunk.",
+        "theme_id": 3,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "editorial_revision": "editorial_rebalance_20261004",
+        "entity_type": "word",
+        "id": "en-b292b2127ad576bc",
+        "score_adjustment": -0.0373
+      },
+      "difficulty": 0.1729
+    },
+    {
+      "language": "en",
+      "retired": {
+        "id": "en-94c6e5aa9dba50c3",
+        "theme_id": 7,
+        "answer": "LIGHT REFRACTION",
+        "hint": "A ray changes direction when entering a different transparent medium",
+        "concept_score": 0.49990734,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "answer": "REFRACTION",
+        "hint": "A change in wave direction when crossing between materials.",
+        "theme_id": 7,
+        "id": "en-914a9514f3ef302b",
+        "concept_score": 0.5,
+        "assessment": "editorial_expansion_20260928",
+        "expansion_band": "medium"
+      },
+      "difficulty": 0.4645
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "ROMAN AQUEDUCT",
+        "hint": "An ancient water-supply structure often supported by arches.",
+        "theme_id": 8,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-3470b8c87a95b901"
+      },
+      "canonical_before": {
+        "id": "en-7c7425e7664aef72",
+        "theme_id": 8,
+        "answer": "AQUEDUCT",
+        "hint": "Water travelled into ancient cities along this engineered route",
+        "concept_score": 0.06571384,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.2025
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "MORNING MIST",
+        "hint": "A low haze of water droplets early in the day.",
+        "theme_id": 3,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-c2da28e3404b05a1"
+      },
+      "canonical_before": {
+        "id": "en-87f1da6d7ec078a2",
+        "theme_id": 3,
+        "answer": "MIST",
+        "hint": "Tiny water droplets suspended near the ground, reducing visibility.",
+        "concept_score": 0.4,
+        "assessment": "editorial_expansion_patch10",
+        "central_band": "lower"
+      },
+      "difficulty": 0.3801
+    },
+    {
+      "language": "en",
+      "retired": {
+        "id": "en-f550accc230f2b40",
+        "theme_id": 10,
+        "answer": "CARTOON",
+        "hint": "An animated film or programme, often featuring drawn characters.",
+        "concept_score": 0.16,
+        "assessment": "editorial_expansion_patch09",
+        "difficulty_band": 1
+      },
+      "canonical_before": {
+        "id": "en-0f7e03d3acae4818",
+        "theme_id": 10,
+        "answer": "ANIMATED FILM",
+        "hint": "Drawn or computer-made frames create movement on screen",
+        "concept_score": 0.45004871,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.4067
+    },
+    {
+      "language": "en",
+      "retired": {
+        "id": "en-f90a116a337bc7e3",
+        "theme_id": 6,
+        "answer": "COOKIE",
+        "hint": "A small sweet baked treat, often containing chocolate chips.",
+        "concept_score": 0.16,
+        "assessment": "editorial_expansion_patch09",
+        "difficulty_band": 1
+      },
+      "canonical_before": {
+        "id": "en-cd5cf4f93d2dcbaf",
+        "theme_id": 6,
+        "answer": "BISCUIT",
+        "hint": "In British English, a small crisp baked treat, often eaten with tea.",
+        "concept_score": 0.02932321,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.1735
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "MUSCLE",
+        "hint": "The tissue that contracts to produce movement.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "editorial_revision": "editorial_rebalance_20261004",
+        "entity_type": "word",
+        "id": "en-4237f4735d6176d7"
+      },
+      "canonical_before": {
+        "id": "en-1cadd7ac18a653a5",
+        "theme_id": 7,
+        "answer": "MUSCLE TISSUE",
+        "hint": "Its fibres contract to produce movement",
+        "concept_score": 0.4998979,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.4181
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "FILM MUSIC",
+        "hint": "Compositions accompanying a screen story.",
+        "theme_id": 10,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-eb179aed6edfb1eb"
+      },
+      "canonical_before": {
+        "id": "en-d1167d6388e59723",
+        "theme_id": 10,
+        "answer": "SOUNDTRACK",
+        "hint": "Music and songs that accompany a film or game",
+        "concept_score": 0.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": -0.0484
+      },
+      "difficulty": 0.1779
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-8b6734bd44efedb4",
+        "theme_id": 9,
+        "answer": "ПОЧТОВОЕ ОТПРАВЛЕНИЕ",
+        "hint": "Упакованный предмет передают через службу доставки писем",
+        "concept_score": 0.37990671,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-4194e20eb3e543c5",
+        "theme_id": 9,
+        "answer": "ПОСЫЛКА",
+        "hint": "Это упакованное отправление пересылают получателю",
+        "concept_score": 0.00608905,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.1809
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-ffda65cf53b3c8ea",
+        "theme_id": 1,
+        "answer": "МАНЕКЕН БОРЦОВСКИЙ",
+        "hint": "На этом мягком человекообразном снаряде отрабатывают броски и удержания",
+        "concept_score": 1.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": 0.0317
+      },
+      "canonical_before": {
+        "id": "ru-cc054f2d92dcb4c1",
+        "theme_id": 1,
+        "answer": "МАНЕКЕН",
+        "hint": "На этом тренировочном муляже отрабатывают броски или приемы",
+        "concept_score": 0.12562763,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.1873
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "ПУШЕЧНОЕ ЯДРО",
+        "hint": "Тяжелый круглый снаряд старинной артиллерии.",
+        "theme_id": 8,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-8404e218b9ffbc01"
+      },
+      "canonical_before": {
+        "id": "ru-6948f7b2fd9e13a3",
+        "theme_id": 8,
+        "answer": "ЯДРО",
+        "hint": "Тяжёлый шар, которым стреляли из старинной пушки.",
+        "concept_score": 0.16,
+        "assessment": "editorial_expansion_patch09",
+        "difficulty_band": 1
+      },
+      "difficulty": 0.234
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "ТАБЛИЦА ДАННЫХ",
+        "hint": "Запись результатов в строках и столбцах.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-9e62d6d4e2774d55"
+      },
+      "canonical_before": {
+        "id": "ru-2655b348a6df2e69",
+        "theme_id": 9,
+        "answer": "ТАБЛИЦА",
+        "hint": "Данные, расположенные в строках и столбцах.",
+        "concept_score": 0.36,
+        "assessment": "editorial_expansion_patch09",
+        "difficulty_band": 2
+      },
+      "difficulty": 0.3494
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "КАРТА В ТЕЛЕФОНЕ",
+        "hint": "Схема местности на дисплее карманного устройства.",
+        "theme_id": 4,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-393fec364410da2a"
+      },
+      "canonical_before": {
+        "id": "ru-191e367a007c4939",
+        "theme_id": 9,
+        "answer": "КАРТА",
+        "hint": "Рисунок, план какой-либо территории",
+        "concept_score": 0.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": -0.032
+      },
+      "difficulty": 0.0906
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-dbbc932d53f00683",
+        "theme_id": 5,
+        "answer": "ДАТА-АНАЛИТИК",
+        "hint": "Этот специалист исследует данные и объясняет закономерности.",
+        "concept_score": 0.4500004,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-98499638614b62cb",
+        "theme_id": 5,
+        "answer": "АНАЛИТИК",
+        "hint": "Этот специалист исследует данные и помогает принимать решения",
+        "concept_score": 0.04247706,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.1391
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-365dcfb9daa1db71",
+        "theme_id": 9,
+        "answer": "ОБНОВЛЕНИЕ СИСТЕМЫ",
+        "hint": "Новая версия исправляет ошибки устройства",
+        "concept_score": 0.05998088,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-1ddac1a73b06dc43",
+        "theme_id": 9,
+        "answer": "ОБНОВЛЕНИЕ",
+        "hint": "Эта новая версия исправляет или дополняет программу.",
+        "concept_score": 0.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": -0.013
+      },
+      "difficulty": 0.1163
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "SLOW MOTION CAPTURE",
+        "hint": "Recording action at a high frame rate so that normal playback stretches its apparent duration.",
+        "theme_id": 4,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-a233b8981e975d10"
+      },
+      "canonical_before": {
+        "answer": "SLOW MOTION",
+        "hint": "An effect that stretches the apparent duration of an action during playback.",
+        "theme_id": 10,
+        "id": "en-21fe0be8f8b03dc0",
+        "concept_score": 0.84,
+        "assessment": "editorial_expansion_20260928",
+        "expansion_band": "hard"
+      },
+      "difficulty": 0.2202
+    },
+    {
+      "language": "en",
+      "retired": {
+        "id": "en-65b1ce215caa8387",
+        "theme_id": 10,
+        "answer": "FILM PROJECTOR",
+        "hint": "A device throws an enlarged image onto a pale screen",
+        "concept_score": 0.44988586,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "en-ea07fa208a16bb46",
+        "theme_id": 4,
+        "answer": "PROJECTOR",
+        "hint": "In a classroom or cinema, this device throws a large image onto a screen",
+        "concept_score": 0.01869801,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.1868
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "OAK ACORN",
+        "hint": "The nut-like fruit of a lobed-leaved tree, with a small cap.",
+        "theme_id": 3,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-8ec20b6fbd9264b3"
+      },
+      "canonical_before": {
+        "answer": "ACORN",
+        "hint": "The oak fruit resembling a nut in a tiny cap.",
+        "theme_id": 3,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "editorial_revision": "editorial_rebalance_20261004",
+        "entity_type": "word",
+        "id": "en-60a97d4d76aa6080"
+      },
+      "difficulty": 0.1889
+    },
+    {
+      "language": "en",
+      "retired": {
+        "id": "en-4d3cfa0170a26277",
+        "theme_id": 7,
+        "answer": "MASS",
+        "hint": "A physical quantity describes the amount of matter in an object",
+        "concept_score": 0.10007187,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "answer": "BODY MASS",
+        "hint": "The quantity of matter in a person or other object.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-6cdee34f35989711"
+      },
+      "difficulty": 0.1945
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "GRASS COVER",
+        "hint": "A layer of low green vegetation on the ground.",
+        "theme_id": 3,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-8a45ca82c7b3fe02"
+      },
+      "canonical_before": {
+        "answer": "GRASS",
+        "hint": "The low vegetation forming a green lawn.",
+        "theme_id": 3,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "editorial_revision": "editorial_rebalance_20261004",
+        "entity_type": "word",
+        "id": "en-302085ae46ae8df1"
+      },
+      "difficulty": 0.1678
+    },
+    {
+      "language": "en",
+      "retired": {
+        "id": "en-03e039963a4c5e04",
+        "theme_id": 8,
+        "answer": "HISTORY MUSEUM",
+        "hint": "An institution preserves and displays objects from earlier periods",
+        "concept_score": 0.09986675,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "en-649a026717cefe25",
+        "theme_id": 8,
+        "answer": "MUSEUM",
+        "hint": "An institution that preserves and displays historical objects or works of art.",
+        "concept_score": 0.16,
+        "assessment": "editorial_expansion_patch09",
+        "difficulty_band": 1
+      },
+      "difficulty": 0.1863
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "DIGITAL ALARM CLOCK",
+        "hint": "An electronic timepiece that sounds a morning alert.",
+        "theme_id": 4,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-8bc7dc2a67548d2f"
+      },
+      "canonical_before": {
+        "id": "en-686e893c94352d8d",
+        "theme_id": 9,
+        "answer": "ALARM CLOCK",
+        "hint": "This clock sounds a signal at a selected time",
+        "concept_score": 0.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": -0.0166
+      },
+      "difficulty": 0.1386
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-a2dec76c42bbb2c2",
+        "theme_id": 3,
+        "answer": "ВЕСЕННЯЯ ЛИНЬКА",
+        "hint": "После зимы шерсть или перья обновляются",
+        "concept_score": 0.13997344,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-629d297dc7d6ed43",
+        "theme_id": 3,
+        "answer": "ЛИНЬКА",
+        "hint": "Периодическая смена шерсти, перьев или наружного покрова у животного.",
+        "concept_score": 0.56,
+        "assessment": "editorial_expansion_patch10",
+        "central_band": "core"
+      },
+      "difficulty": 0.2523
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-176b8044894f62b7",
+        "theme_id": 8,
+        "answer": "ПЕРВЫЙ ПАРОВОЗ",
+        "hint": "Один из самых ранних локомотивов с котлом и поршневым двигателем для перемещения вагонов.",
+        "concept_score": 0.49999778,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-aab1fb44fe6f9603",
+        "theme_id": 8,
+        "answer": "ПАРОВОЗ",
+        "hint": "Старинная машина с котлом и топкой, которая тянет вагоны.",
+        "concept_score": 0.18,
+        "assessment": "editorial_2026_09",
+        "audience": "A"
+      },
+      "difficulty": 0.2439
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "ПЕРВАЯ ГАЗЕТА",
+        "hint": "Периодическое печатное издание с сообщениями о событиях на заре прессы.",
+        "theme_id": 8,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-1ff1e601b3b8bbb3"
+      },
+      "canonical_before": {
+        "id": "ru-86a460ffe7e38027",
+        "theme_id": 8,
+        "answer": "ГАЗЕТА",
+        "hint": "Периодическое печатное издание с новостями и статьями.",
+        "concept_score": 0.18,
+        "assessment": "editorial_2026_09",
+        "audience": "A"
+      },
+      "difficulty": 0.1742
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "ПОЛКОВОЕ ЗНАМЯ",
+        "hint": "Полотнище, обозначающее отдельную воинскую часть.",
+        "theme_id": 8,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-dc501100b1588fc1"
+      },
+      "canonical_before": {
+        "id": "ru-be1e6e0b73fffe12",
+        "theme_id": 8,
+        "answer": "ЗНАМЯ",
+        "hint": "Полотнище на древке, служившее символом воинского подразделения.",
+        "concept_score": 0.36,
+        "assessment": "editorial_expansion_patch09",
+        "difficulty_band": 2
+      },
+      "difficulty": 0.2134
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-0cfeb075bc146736",
+        "theme_id": 1,
+        "answer": "КОМАНДНАЯ РАЗМИНКА",
+        "hint": "Общие упражнения перед основной нагрузкой",
+        "concept_score": 0.05993581,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-7c8026f74cb090ce",
+        "theme_id": 1,
+        "answer": "РАЗМИНКА",
+        "hint": "Она постепенно готовит мышцы и суставы к основной нагрузке",
+        "concept_score": 0.08110909,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.2108
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-f1edfdbd70400434",
+        "theme_id": 1,
+        "answer": "СУСТАВНАЯ РАЗМИНКА",
+        "hint": "Плавные движения готовят подвижные соединения тела к нагрузке",
+        "concept_score": 0.37996691,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-7c8026f74cb090ce",
+        "theme_id": 1,
+        "answer": "РАЗМИНКА",
+        "hint": "Она постепенно готовит мышцы и суставы к основной нагрузке",
+        "concept_score": 0.08110909,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.2108
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-2db64027f726b3f7",
+        "theme_id": 6,
+        "answer": "ЯГОДНЫЙ КИСЕЛЬ",
+        "hint": "Густое сладкое питьё варят из крахмала и лесных плодов",
+        "concept_score": 0.34995183,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-fd505dae302b5e39",
+        "theme_id": 6,
+        "answer": "КИСЕЛЬ",
+        "hint": "Густой сладкий напиток из ягод или фруктов, который обычно загущают крахмалом.",
+        "concept_score": 0.36,
+        "assessment": "editorial_expansion_patch09",
+        "difficulty_band": 2
+      },
+      "difficulty": 0.3632
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "ОРБИТА ПЛАНЕТЫ",
+        "hint": "Путь крупного небесного тела вокруг звезды.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-4bd28d825e79ece0"
+      },
+      "canonical_before": {
+        "id": "ru-d5ccb211c1664c40",
+        "theme_id": 7,
+        "answer": "ОРБИТА",
+        "hint": "Путь, по которому планета движется вокруг звезды или спутник вокруг планеты.",
+        "concept_score": 0.36,
+        "assessment": "editorial_expansion_patch09",
+        "difficulty_band": 2
+      },
+      "difficulty": 0.3373
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "ИНДИКАТОР КИСЛОТНОСТИ",
+        "hint": "Вещество, меняющее цвет в зависимости от свойств раствора.",
+        "theme_id": 7,
+        "id": "ru-c753e7236850653d",
+        "concept_score": 0.64,
+        "assessment": "editorial_expansion_20260928",
+        "expansion_band": "medium"
+      },
+      "canonical_before": {
+        "id": "ru-d835bf534fb698e7",
+        "theme_id": 7,
+        "answer": "ИНДИКАТОР",
+        "hint": "Это вещество меняет цвет в зависимости от состава среды",
+        "concept_score": 0.45,
+        "assessment": "individual_chemistry"
+      },
+      "difficulty": 0.4065
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-5408db841e14569a",
+        "theme_id": 10,
+        "answer": "МИНИ-СЕРИАЛ",
+        "hint": "История из нескольких эпизодов с заранее завершённым сюжетом",
+        "concept_score": 0.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": -0.0287
+      },
+      "canonical_before": {
+        "id": "ru-dfc0ad2c63b3688c",
+        "theme_id": 10,
+        "answer": "СЕРИАЛ",
+        "hint": "Экранная история, которая выходит отдельными эпизодами.",
+        "concept_score": 0.16,
+        "assessment": "editorial_expansion_patch09",
+        "difficulty_band": 1
+      },
+      "difficulty": 0.2276
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-55b9bcab1c67a66b",
+        "theme_id": 9,
+        "answer": "КЛУБНЫЙ АБОНЕМЕНТ",
+        "hint": "Документ даёт право регулярно посещать занятия или мероприятия организации",
+        "concept_score": 0.37994965,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-2d203c14dc78d051",
+        "theme_id": 9,
+        "answer": "АБОНЕМЕНТ",
+        "hint": "Этот документ или запись даёт право регулярно пользоваться услугой.",
+        "concept_score": 0.06447865,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.1825
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "COPPER SAMOVAR",
+        "hint": "An old tea-water boiler made from a reddish metal.",
+        "theme_id": 8,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-a8e628afc4413c7f"
+      },
+      "canonical_before": {
+        "id": "en-8c05426adc103f4f",
+        "theme_id": 8,
+        "answer": "SAMOVAR",
+        "hint": "A metal urn with a tap, traditionally used to heat water for tea in Russia.",
+        "concept_score": 0.36,
+        "assessment": "editorial_expansion_patch09",
+        "difficulty_band": 2
+      },
+      "difficulty": 0.349
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "KNIGHT HELMET",
+        "hint": "Metal head protection for a medieval mounted warrior.",
+        "theme_id": 8,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-111f9e78ae93fc5a"
+      },
+      "canonical_before": {
+        "id": "en-52ff3da371695587",
+        "theme_id": 8,
+        "answer": "HELMET",
+        "hint": "A hard protective head covering worn by a warrior.",
+        "concept_score": 0.16,
+        "assessment": "editorial_expansion_patch09",
+        "difficulty_band": 1
+      },
+      "difficulty": 0.2163
+    },
+    {
+      "language": "en",
+      "retired": {
+        "id": "en-3fa72fdb03bdd9b3",
+        "theme_id": 6,
+        "answer": "OAT PORRIDGE",
+        "hint": "A warm breakfast dish made by simmering rolled or cut cereal flakes in water or milk.",
+        "concept_score": 0.05993583,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "en-5b72b294ca5cb0e6",
+        "theme_id": 6,
+        "answer": "PORRIDGE",
+        "hint": "Grain is simmered in water or milk until soft",
+        "concept_score": 0.03992018,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.2003
+    },
+    {
+      "language": "en",
+      "retired": {
+        "id": "en-1dc1dad449738df3",
+        "theme_id": 6,
+        "answer": "RICE PORRIDGE",
+        "hint": "White grains simmer in water or milk until soft",
+        "concept_score": 0.34992846,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "en-5b72b294ca5cb0e6",
+        "theme_id": 6,
+        "answer": "PORRIDGE",
+        "hint": "Grain is simmered in water or milk until soft",
+        "concept_score": 0.03992018,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.2003
+    },
+    {
+      "language": "en",
+      "retired": {
+        "id": "en-5d47ce408ee36d5f",
+        "theme_id": 6,
+        "answer": "MILLET PORRIDGE",
+        "hint": "Small yellow grains are simmered until tender",
+        "concept_score": 0.35002431,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "en-5b72b294ca5cb0e6",
+        "theme_id": 6,
+        "answer": "PORRIDGE",
+        "hint": "Grain is simmered in water or milk until soft",
+        "concept_score": 0.03992018,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.2003
+    },
+    {
+      "language": "en",
+      "retired": {
+        "id": "en-c6d69ba2a16b95c2",
+        "theme_id": 6,
+        "answer": "VEGETABLE OMELETTE",
+        "hint": "A beaten egg mixture is cooked with chopped garden produce",
+        "concept_score": 0.3500109,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "en-e4659734cfc67211",
+        "theme_id": 6,
+        "answer": "OMELETTE",
+        "hint": "A beaten egg mixture is cooked quickly until set",
+        "concept_score": 0.04002035,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.1215
+    },
+    {
+      "language": "en",
+      "retired": {
+        "id": "en-758d2fb77ef0fd62",
+        "theme_id": 10,
+        "answer": "MUSICAL FILM",
+        "hint": "Characters express part of the story through songs",
+        "concept_score": 0.44999402,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "en-06050d36297e895d",
+        "theme_id": 10,
+        "answer": "MUSICAL",
+        "hint": "A stage show or film combining dialogue, songs and dancing.",
+        "concept_score": 0.16,
+        "assessment": "editorial_expansion_patch09",
+        "difficulty_band": 1
+      },
+      "difficulty": 0.2713
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "FIELD DAISY",
+        "hint": "A wild bloom with white petals and a yellow centre.",
+        "theme_id": 3,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-001bbf569e50e52b"
+      },
+      "canonical_before": {
+        "id": "en-bf9fd86134fbf170",
+        "theme_id": 3,
+        "answer": "DAISY",
+        "hint": "A small flower with white petals around a yellow centre, often found on lawns.",
+        "concept_score": 0.08,
+        "assessment": "editorial_en_2026_09"
+      },
+      "difficulty": 0.2154
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "VOLUNTEER INTERPRETER",
+        "hint": "Someone who provides unpaid spoken language assistance.",
+        "theme_id": 5,
+        "id": "en-977fa0ed1f66e1d3",
+        "concept_score": 0.64,
+        "assessment": "editorial_expansion_20260928",
+        "expansion_band": "medium"
+      },
+      "canonical_before": {
+        "id": "en-65d7df1ea7517e18",
+        "theme_id": 5,
+        "answer": "INTERPRETER",
+        "hint": "A person who translates spoken or signed language live.",
+        "concept_score": 0.14,
+        "assessment": "editorial_en_2026_09"
+      },
+      "difficulty": 0.2004
+    },
+    {
+      "language": "en",
+      "retired": {
+        "id": "en-7928f9e7974c299a",
+        "theme_id": 1,
+        "answer": "STAGE FINISH",
+        "hint": "Racers cross the line at the end of one section in a multi-day event",
+        "concept_score": 1.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": 0.0014
+      },
+      "canonical_before": {
+        "id": "en-bf9ab966a310f926",
+        "theme_id": 1,
+        "answer": "FINISH",
+        "hint": "The end of a race, marked by a line that competitors cross.",
+        "concept_score": 0.16,
+        "assessment": "editorial_expansion_patch09",
+        "difficulty_band": 1
+      },
+      "difficulty": 0.2195
+    },
+    {
+      "language": "en",
+      "retired": {
+        "id": "en-c277640998ef5d9d",
+        "theme_id": 10,
+        "answer": "LIVE ALBUM",
+        "hint": "This release captures music performed before an audience.",
+        "concept_score": 0.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": -0.086
+      },
+      "canonical_before": {
+        "id": "en-c7d7e7c46f46b2e9",
+        "theme_id": 10,
+        "answer": "ALBUM",
+        "hint": "A musician releases this collection of tracks as one work",
+        "concept_score": 0.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": -0.0907
+      },
+      "difficulty": 0.0958
+    },
+    {
+      "language": "en",
+      "retired": {
+        "id": "en-db7fb9b1a0efd4af",
+        "theme_id": 6,
+        "answer": "VEGETABLE SALAD",
+        "hint": "Fresh garden produce is chopped and mixed with dressing",
+        "concept_score": 0.03997025,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "en-7380afaf7b7bb61a",
+        "theme_id": 6,
+        "answer": "SALAD",
+        "hint": "A cold dish of mixed ingredients, often vegetables, served with a dressing.",
+        "concept_score": 0.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": -0.0111
+      },
+      "difficulty": 0.1172
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-7f8075a347d38075",
+        "theme_id": 1,
+        "answer": "ФУТБОЛЬНЫЕ ВОРОТА",
+        "hint": "Две стойки с перекладиной образуют цель для удара по мячу",
+        "concept_score": 0.38004273,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-b5ec53413d602fa7",
+        "theme_id": 1,
+        "answer": "ВОРОТА",
+        "hint": "В эту рамную цель стараются забить мяч или шайбу",
+        "concept_score": 0.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": -0.0376
+      },
+      "difficulty": 0.0717
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-67f4d9311866c6e6",
+        "theme_id": 10,
+        "answer": "БЫСТРЫЙ ТЕМП",
+        "hint": "Высокая скорость исполнения музыкального произведения.",
+        "concept_score": 0.0599338,
+        "assessment": "editorial_2026_09",
+        "audience": "A"
+      },
+      "canonical_before": {
+        "id": "ru-b3fe6d102ba75128",
+        "theme_id": 10,
+        "answer": "ТЕМП",
+        "hint": "Скорость исполнения музыкального произведения",
+        "concept_score": 0.08000132,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.2083
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-ce71583cce048cd3",
+        "theme_id": 10,
+        "answer": "МЕДЛЕННЫЙ ТЕМП",
+        "hint": "Невысокая скорость исполнения музыкального произведения.",
+        "concept_score": 0.06000069,
+        "assessment": "editorial_2026_09",
+        "audience": "A"
+      },
+      "canonical_before": {
+        "id": "ru-b3fe6d102ba75128",
+        "theme_id": 10,
+        "answer": "ТЕМП",
+        "hint": "Скорость исполнения музыкального произведения",
+        "concept_score": 0.08000132,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.2083
+    },
+    {
+      "language": "ru",
+      "retired": {
+        "id": "ru-ac8478f66c41b9a0",
+        "theme_id": 3,
+        "answer": "ЛЕСНАЯ БЕЛКА",
+        "hint": "Рыжий зверёк прыгает по веткам и запасает орехи",
+        "concept_score": 0.06002095,
+        "assessment": "legacy_calibration"
+      },
+      "canonical_before": {
+        "id": "ru-c61c90ed27ac57a1",
+        "theme_id": 3,
+        "answer": "БЕЛКА",
+        "hint": "Древесный грызун с пушистым хвостом, который запасает орехи и семена.",
+        "concept_score": 0.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": -0.0241
+      },
+      "difficulty": 0.1457
+    },
+    {
+      "language": "en",
+      "retired": {
+        "answer": "GREEK AMPHORA",
+        "hint": "An ancient two-handled vessel for wine or oil.",
+        "theme_id": 8,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-c79445b77403299d"
+      },
+      "canonical_before": {
+        "id": "en-cb6240316005b2ff",
+        "theme_id": 8,
+        "answer": "AMPHORA",
+        "hint": "An ancient pottery jar with two handles and a narrow neck, used to carry wine or oil.",
+        "concept_score": 0.17958926,
+        "assessment": "legacy_calibration"
+      },
+      "difficulty": 0.2494
     }
   ],
   "recalibrations": [
@@ -396,6 +2671,692 @@
       },
       "difficulty": 0.36,
       "concept_score": 0.41316699
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "id": "ru-bfa841f0f266d3ad",
+        "theme_id": 7,
+        "answer": "ИСТОРИЯ",
+        "hint": "Наука о событиях прошлого и жизни людей",
+        "concept_score": 0.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": -0.0719
+      },
+      "concept_score": 7.819e-05,
+      "difficulty": 0.1165
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "id": "ru-a3951023b2035181",
+        "theme_id": 7,
+        "answer": "ТЕМНАЯ МАТЕРИЯ",
+        "hint": "Невидимая субстанция, о существовании которой судят по её гравитационному влиянию",
+        "concept_score": 0.07593133,
+        "assessment": "legacy_calibration"
+      },
+      "concept_score": 0.43668845,
+      "difficulty": 0.35
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "id": "ru-c1af52a399392472",
+        "theme_id": 9,
+        "answer": "ГОЛОСОВОЕ СООБЩЕНИЕ",
+        "hint": "Это записанная речь отправляется в чате вместо текста.",
+        "concept_score": 0.94556441,
+        "assessment": "legacy_calibration"
+      },
+      "concept_score": 0.15114912,
+      "difficulty": 0.23
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "id": "ru-fc5322a48d2ab5f0",
+        "theme_id": 4,
+        "answer": "ЭВАКУАТОР",
+        "hint": "Машина для перевозки сломанных или неправильно припаркованных автомобилей",
+        "concept_score": 0.93205503,
+        "assessment": "legacy_calibration"
+      },
+      "concept_score": 0.17137287,
+      "difficulty": 0.25
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "id": "ru-ef901f280518555b",
+        "theme_id": 7,
+        "answer": "АРИФМЕТИКА",
+        "hint": "Раздел математики о числах и действиях с ними",
+        "concept_score": 0.95485315,
+        "assessment": "legacy_calibration"
+      },
+      "concept_score": 0.33941087,
+      "difficulty": 0.34
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "id": "en-fd181eabbabb3ce5",
+        "theme_id": 7,
+        "answer": "DARK ENERGY",
+        "hint": "The name given to whatever causes the expansion of the universe to speed up.",
+        "concept_score": 0.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": -0.0749
+      },
+      "concept_score": 0.61558351,
+      "difficulty": 0.5
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "id": "en-23bf80c103bc6957",
+        "theme_id": 7,
+        "answer": "MACHINE LEARNING",
+        "hint": "This field builds computer systems that improve performance by learning from data.",
+        "concept_score": 0.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": -0.0699
+      },
+      "concept_score": 0.46290148,
+      "difficulty": 0.43,
+      "hint": "Computers improve at a task by finding patterns in examples."
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "id": "en-31195819317f7915",
+        "theme_id": 7,
+        "answer": "DARK MATTER",
+        "hint": "Hidden material whose pull can be seen around stars and galaxies",
+        "concept_score": 0.0424669,
+        "assessment": "legacy_calibration"
+      },
+      "concept_score": 0.37979824,
+      "difficulty": 0.35
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "id": "en-455fe4f4db9a4ad5",
+        "theme_id": 9,
+        "answer": "VOICE NOTE",
+        "hint": "This recorded speech is sent through a chat instead of text.",
+        "concept_score": 0.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": -0.0564
+      },
+      "concept_score": 0.07979783,
+      "difficulty": 0.16
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "id": "en-5b8a1a336e88ef56",
+        "theme_id": 1,
+        "answer": "PUNCHING BAG",
+        "hint": "A suspended padded target used to practise powerful strikes.",
+        "concept_score": 0.87804213,
+        "assessment": "legacy_calibration"
+      },
+      "concept_score": 0.15915157,
+      "difficulty": 0.28
+    }
+  ],
+  "renames": [
+    {
+      "language": "ru",
+      "canonical_before": {
+        "answer": "КОГТЕТОЧКА ДЛЯ КОШКИ",
+        "hint": "Опора, на которой мурлыка ухаживает за острыми частями лап.",
+        "theme_id": 3,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-115e81fa60809ce1"
+      },
+      "answer": "КОГТЕТОЧКА",
+      "difficulty": 0.2155,
+      "score_adjustment": 0.0368
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "answer": "КОЛЧАН СО СТРЕЛАМИ",
+        "hint": "Чехол для хранения метательных снарядов лучника.",
+        "theme_id": 8,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-c5d14a0f074f05c3"
+      },
+      "answer": "КОЛЧАН",
+      "difficulty": 0.206,
+      "score_adjustment": 0.0153
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "answer": "КОМОД ДЛЯ БЕЛЬЯ",
+        "hint": "Мебель с ящиками для домашнего текстиля.",
+        "theme_id": 9,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-262f4d9684cb813f"
+      },
+      "answer": "КОМОД",
+      "difficulty": 0.1823,
+      "score_adjustment": 0.0325
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "answer": "ЛУЧИНА ДЛЯ СВЕТА",
+        "hint": "Тонкая деревянная щепка, которую жгли для освещения.",
+        "theme_id": 8,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-2d210cd9403455a2"
+      },
+      "answer": "ЛУЧИНА",
+      "difficulty": 0.212,
+      "score_adjustment": 0.0381
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "answer": "СОВОК ДЛЯ МУСОРА",
+        "hint": "Небольшая плоская емкость для собранных веником отходов.",
+        "theme_id": 9,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-7f0b1a3e07141a0b"
+      },
+      "answer": "СОВОК",
+      "difficulty": 0.205,
+      "score_adjustment": 0.0621
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "answer": "ПИНЦЕТ ДЛЯ БРОВЕЙ",
+        "hint": "Парный инструмент для удаления отдельных волосков над глазами.",
+        "theme_id": 9,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-83b7d4b9fe90c85d"
+      },
+      "answer": "ПИНЦЕТ",
+      "difficulty": 0.2307,
+      "score_adjustment": 0.0337
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "answer": "ЗАКОЛКА ДЛЯ ВОЛОС",
+        "hint": "Зажим для удержания прически.",
+        "theme_id": 9,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-00eadffd38ca1337"
+      },
+      "answer": "ЗАКОЛКА",
+      "difficulty": 0.1734,
+      "score_adjustment": 0.027
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "answer": "ЩЕТКА ДЛЯ УНИТАЗА",
+        "hint": "Инструмент для очистки санитарной чаши.",
+        "theme_id": 9,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-a323bf1da47e0c76"
+      },
+      "answer": "ЕРШИК",
+      "difficulty": 0.2071,
+      "score_adjustment": 0.0114
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "answer": "ПАЛАТКА В ПОХОДЕ",
+        "hint": "Переносное укрытие для ночлега на природе.",
+        "theme_id": 1,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-a445be0c95d4c870"
+      },
+      "answer": "ПАЛАТКА",
+      "difficulty": 0.1839,
+      "score_adjustment": 0.0451
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "answer": "УЗЕЛ НА ВЕРЕВКЕ",
+        "hint": "Переплетение шнура для надежного закрепления.",
+        "theme_id": 1,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-9f9b08da48b8a9ac"
+      },
+      "answer": "УЗЕЛ",
+      "difficulty": 0.1615,
+      "score_adjustment": -0.0132
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "answer": "ЛЮК В КРЫШЕ",
+        "hint": "Открывающаяся панель над пассажирами автомобиля.",
+        "theme_id": 4,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-a4193a0682d8717c"
+      },
+      "answer": "АВТОЛЮК",
+      "difficulty": 0.1975,
+      "score_adjustment": -0.0035
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "answer": "ВЕДРО ДЛЯ УБОРКИ",
+        "hint": "Емкость с водой для мытья помещения.",
+        "theme_id": 9,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-042c45749999e2f1"
+      },
+      "answer": "ВЕДРО",
+      "difficulty": 0.209,
+      "score_adjustment": 0.0253
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "answer": "ОСТАТОК ОТ ДЕЛЕНИЯ",
+        "hint": "То, что остается после выделения целых частей.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-b895200a71eea6f8"
+      },
+      "answer": "ОСТАТОК",
+      "difficulty": 0.1802,
+      "score_adjustment": 0.0428,
+      "hint": "Столько единиц не вошло в полные группы при делении."
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "answer": "ДОЛЯ ОТ ЦЕЛОГО",
+        "hint": "Часть общего количества.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-d71037958c13c1ca"
+      },
+      "answer": "ДОЛЯ",
+      "difficulty": 0.1468,
+      "score_adjustment": -0.0237
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "id": "ru-c901ff0d33279aec",
+        "theme_id": 2,
+        "answer": "ГОРОДСКАЯ НАБЕРЕЖНАЯ",
+        "hint": "Прогулочная улица вдоль воды с красивым видом",
+        "concept_score": 0.07985581,
+        "assessment": "legacy_calibration"
+      },
+      "answer": "НАБЕРЕЖНАЯ",
+      "difficulty": 0.23,
+      "score_adjustment": 0.0452
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "answer": "СКАЛОДРОМ В ЗАЛЕ",
+        "hint": "Искусственная поверхность с зацепами для восхождения.",
+        "theme_id": 1,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-7387d05c407c2228"
+      },
+      "answer": "СКАЛОДРОМ",
+      "difficulty": 0.2066,
+      "score_adjustment": 0.0075
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "answer": "СЧЕТ НА ТАБЛО",
+        "hint": "Показанные зрителям цифры забитых голов или набранных очков.",
+        "theme_id": 1,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-2a18d6236d6c286a"
+      },
+      "answer": "СЧЕТ",
+      "difficulty": 0.1816,
+      "score_adjustment": -0.0063
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "id": "en-020185f0be4526c1",
+        "theme_id": 1,
+        "answer": "OFFICIAL SCORE SHEET",
+        "hint": "A document records points, penalties, and the final result",
+        "concept_score": 0.37991031,
+        "assessment": "legacy_calibration"
+      },
+      "answer": "SCORE SHEET",
+      "difficulty": 0.3727,
+      "score_adjustment": 0.0365
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "answer": "INDOOR CLIMBING WALL",
+        "hint": "An artificial surface with holds for ascending inside a building.",
+        "theme_id": 1,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-733f0009122b0592"
+      },
+      "answer": "CLIMBING WALL",
+      "difficulty": 0.2161,
+      "score_adjustment": 0.0109
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "answer": "CHURCH BELL TOWER",
+        "hint": "A tall part of a place of worship holding ringing metal instruments.",
+        "theme_id": 8,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-69f0ad89fee8a262"
+      },
+      "answer": "BELL TOWER",
+      "difficulty": 0.1982,
+      "score_adjustment": 0.0263
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "answer": "ЭФФЕКТ ТУННЕЛИРОВАНИЯ",
+        "hint": "Прохождение частицы через барьер, непреодолимый в классической модели.",
+        "theme_id": 7,
+        "id": "ru-57bb0cead9fe7098",
+        "concept_score": 0.64,
+        "assessment": "editorial_expansion_20260928",
+        "expansion_band": "medium"
+      },
+      "answer": "ТУННЕЛИРОВАНИЕ",
+      "difficulty": 0.5483,
+      "score_adjustment": 0.0363
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "id": "en-ecb548dcf911807c",
+        "theme_id": 7,
+        "answer": "WHITE BLOOD CELL",
+        "hint": "An immune-system component that helps defend the body against infection.",
+        "concept_score": 0.74,
+        "assessment": "editorial_expansion_patch10",
+        "central_band": "upper"
+      },
+      "answer": "LEUKOCYTE",
+      "difficulty": 0.5687,
+      "score_adjustment": -0.0122
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "id": "ru-3bf77c436c22a465",
+        "theme_id": 4,
+        "answer": "ПОСУДОМОЕЧНАЯ МАШИНА",
+        "hint": "Кухонный прибор очищает тарелки и чашки горячей водой",
+        "concept_score": 0.05001784,
+        "assessment": "legacy_calibration"
+      },
+      "answer": "ПОСУДОМОЙКА",
+      "difficulty": 0.2085
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "id": "ru-87ca91fce4b7e749",
+        "theme_id": 1,
+        "answer": "ПЛАВАТЕЛЬНАЯ ШАПОЧКА",
+        "hint": "Плотный головной убор уменьшает сопротивление воды",
+        "concept_score": 0.3800092,
+        "assessment": "legacy_calibration"
+      },
+      "answer": "ШАПОЧКА",
+      "difficulty": 0.3616
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "answer": "ЛЕЖАНКА ДЛЯ СОБАКИ",
+        "hint": "Мягкое место для отдыха четвероногого друга человека.",
+        "theme_id": 3,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-9c73eada5ed29dfe"
+      },
+      "answer": "ЛЕЖАНКА",
+      "difficulty": 0.1706
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "id": "ru-ef45d58d769caa7f",
+        "theme_id": 9,
+        "answer": "ПАССАЖИРСКИЙ БИЛЕТ",
+        "hint": "Документ подтверждает оплату поездки",
+        "concept_score": 0.05999613,
+        "assessment": "legacy_calibration"
+      },
+      "answer": "БИЛЕТ",
+      "difficulty": 0.1989
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "answer": "КОРМУШКА ДЛЯ ПТИЦ",
+        "hint": "Емкость с зерном для пернатых на улице.",
+        "theme_id": 3,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-66b574d987c689f9"
+      },
+      "answer": "КОРМУШКА",
+      "difficulty": 0.2022
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "id": "ru-8e1dd0ed4617c21f",
+        "theme_id": 1,
+        "answer": "КАНАТ ДЛЯ ЛАЗАНИЯ",
+        "hint": "Толстый спортивный снаряд, по которому поднимаются руками и ногами",
+        "concept_score": 1.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": 0.0193
+      },
+      "answer": "КАНАТ",
+      "difficulty": 0.673
+    },
+    {
+      "language": "ru",
+      "canonical_before": {
+        "answer": "СЕНО ДЛЯ КРОЛИКА",
+        "hint": "Высушенная трава для ушастого домашнего зверька.",
+        "theme_id": 3,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-35889deccee9c85a"
+      },
+      "answer": "СЕНО",
+      "difficulty": 0.1527
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "answer": "GARDEN WATERING CAN",
+        "hint": "A spouted container for giving water to cultivated plants.",
+        "theme_id": 3,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-53fe3989494c73e7"
+      },
+      "answer": "WATERING CAN",
+      "difficulty": 0.1991
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "answer": "NEXT DOOR NEIGHBOUR",
+        "hint": "A person living in the home immediately beside yours.",
+        "theme_id": 5,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-f501adbd34e4e12c"
+      },
+      "answer": "NEIGHBOUR",
+      "difficulty": 0.2248
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "answer": "DRIVE IN CINEMA",
+        "hint": "A venue where viewers watch a film from their vehicles.",
+        "theme_id": 10,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-dc3c22e94a69d703"
+      },
+      "answer": "DRIVE-IN",
+      "difficulty": 0.1595
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "id": "en-f11d2faabcfc56ea",
+        "theme_id": 3,
+        "answer": "SCHOOL OF FISH",
+        "hint": "Many aquatic animals move as one coordinated group",
+        "concept_score": 0.40000001,
+        "assessment": "legacy_calibration"
+      },
+      "answer": "SHOAL",
+      "difficulty": 0.3789
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "answer": "NUMBER SUM",
+        "hint": "The result of adding several numerical values.",
+        "theme_id": 7,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "en-41c772f5be237326"
+      },
+      "answer": "SUM",
+      "difficulty": 0.2003
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "id": "en-e2e48592485ec67a",
+        "theme_id": 4,
+        "answer": "LIGHT-EMITTING DIODE",
+        "hint": "A small electronic component glows when current passes",
+        "concept_score": 0.14007394,
+        "assessment": "legacy_calibration"
+      },
+      "answer": "LED",
+      "difficulty": 0.2366
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "id": "en-51bb45c98c7ba38c",
+        "theme_id": 4,
+        "answer": "RANDOM ACCESS MEMORY",
+        "hint": "Fast temporary storage holds data for running software",
+        "concept_score": 0.41998001,
+        "assessment": "legacy_calibration"
+      },
+      "answer": "RAM",
+      "difficulty": 0.3923
+    },
+    {
+      "language": "en",
+      "canonical_before": {
+        "id": "en-785ac8240cc8da09",
+        "theme_id": 7,
+        "answer": "POTENTIAL ENERGY",
+        "hint": "Stored energy, such as that held by a raised weight or a stretched spring.",
+        "concept_score": 0.0,
+        "assessment": "legacy_calibration",
+        "score_adjustment": -0.0923
+      },
+      "answer": "ENERGY",
+      "difficulty": 0.1098,
+      "score_adjustment": -0.0286,
+      "hint": "The ability to do work or cause change."
+    }
+  ],
+  "retirements": [
+    {
+      "language": "ru",
+      "retired": {
+        "answer": "МАГНИТ НА ХОЛОДИЛЬНИК",
+        "hint": "Небольшой сувенир, прилипающий к металлической дверце на кухне.",
+        "theme_id": 9,
+        "concept_score": 0.04,
+        "assessment": "editorial_easy_expansion_20261004",
+        "audience": "A",
+        "id": "ru-b7c5cea2128f6259"
+      }
     }
   ]
 }

@@ -45,13 +45,17 @@ func run() -> void:
 	# instantiating the full campaign or replacing its balance with fixtures.
 	var ui_source: String = FileAccess.get_file_as_string("res://scripts/main_portrait.gd")
 	check(ui_source.contains("PORTRAIT_QUIZ_QUESTION_RECT := Rect2(40.0, 138.0, 400.0, 224.0)"), "Question layout changed; update measurements")
-	check(ui_source.contains("PORTRAIT_QUIZ_ANSWER_BUTTON_SIZE := Vector2(412.0, 68.0)"), "Answer layout changed; update measurements")
+	check(ui_source.contains("PORTRAIT_QUIZ_ANSWER_BUTTON_SIZE := Vector2(412.0,")
+		and ui_source.contains("PORTRAIT_QUIZ_ANSWER_HORIZONTAL_PADDING: float = 18.0"),
+		"Answer width changed; update measurements")
 	for language: String in ["ru", "en"]:
 		database.load_languages("en" if language == "ru" else "ru", language)
 		var added_total: int = 0
 		for theme: int in range(database.get_theme_count()):
 			var pool: Array = database.get_quiz_questions_by_theme_index(theme)
-			check(pool.size() >= 190, "Expanded theme did not load: %s/%d" % [language, theme])
+			# Technology, History and General each lost one pre-expansion duplicate.
+			var expected_minimum: int = 189 if database.get_theme_id(theme) in [4, 8, 9] else 190
+			check(pool.size() >= expected_minimum, "Expanded theme did not load: %s/%d" % [language, theme])
 			var old_history: Dictionary = {"seen_count": {}, "last_seen": {}, "recent": [], "sequence": 0}
 			var added: Array = []
 			var easy_count: int = 0

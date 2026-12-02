@@ -2583,9 +2583,10 @@ func get_single_level_question_slots(lang: String, level_index: int) -> Array:
 	var slots: Array = _single_player_bucket(lang)["level_question_slots"].get(str(level_index), [])
 	return slots.map(func(slot: Variant) -> int: return int(slot))
 
-func set_single_level_question_slots(lang: String, level_index: int, slots: Array) -> void:
+func set_single_level_question_slots(lang: String, level_index: int, slots: Array, persist: bool = true) -> void:
 	_single_player_bucket(lang)["level_question_slots"][str(level_index)] = slots.duplicate()
-	save_game()
+	if persist:
+		save_game()
 
 func convert_single_level_question_slot_to_word(
 	lang: String,

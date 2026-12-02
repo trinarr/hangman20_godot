@@ -36,7 +36,7 @@ python tools/curate_word_database.py --check
 ## Источники актуальных значений
 
 - Баланс, цены, награды и таймеры: `data/game_design_config.json`; доступ из кода — `scripts/core/game_design_config.gd`.
-- Слова/подсказки: редакторские `data/word_catalog_*.json`; `tools/curate_word_database.py --check` проверяет runtime-экспорт, запуск без `--check` записывает его.
+- Слова и подсказки хранятся в `data/word_catalog_*.json`. Ответ содержит от 3 до 20 букв без учёта разделителей. `tools/curate_word_database.py --check` проверяет игровые словари, запуск без `--check` пересобирает их.
 - Викторина: `data/quiz_catalog.json`; `tools/verify_quiz_catalog.py` проверяет runtime, `--write` пересоздаёт его.
 - Переводы UI: `localization/translations.csv`; палитра и шрифты: `scripts/ui/ui_palette.gd`, `scripts/ui/ui_fonts.gd`.
 - Приложение и autoload: `project.godot`; Android-пресет: `export_presets.cfg`; список тестовых сценариев: `--help` соответствующего запускателя.

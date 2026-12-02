@@ -9,6 +9,7 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / 'tools'))
+from word_catalog_merges import catalog_before_edits
 from word_hint_revision import audit_manifest, later_manifest, manifest, release_manifest, snapshot_before_revision, verify
 
 
@@ -64,7 +65,8 @@ class WordHintRevisionTests(unittest.TestCase):
     def test_audit_restores_previous_texts_without_mutating_catalog(self):
         for lang, catalog in self.catalogs.items():
             original = copy.deepcopy(catalog)
-            restored = {e['id']: e for e in snapshot_before_revision(catalog['entries'], lang)}
+            historical = catalog_before_edits(catalog, lang)
+            restored = {e['id']: e for e in snapshot_before_revision(historical['entries'], lang, historical=True)}
             oldest = {r['id']: r['hint'] for r in manifest()['changes'] if r['language'] == lang}
             for row in audit_manifest()['changes']:
                 if row['language'] == lang:

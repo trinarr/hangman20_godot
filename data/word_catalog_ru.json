@@ -2141,14 +2141,6 @@
       "score_adjustment": 0.0474
     },
     {
-      "id": "ru-b394eece7006ccb0",
-      "theme_id": 1,
-      "answer": "ГРИФ ОЛИМПИЙСКИЙ",
-      "hint": "Тяжелоатлетический стержень для стандартных дисков",
-      "concept_score": 0.90943834,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "ru-0fcdd61ad9f5d8cf",
       "theme_id": 1,
       "answer": "ЗАМОК ДЛЯ ГРИФА",
@@ -2175,7 +2167,7 @@
     {
       "id": "ru-8e1dd0ed4617c21f",
       "theme_id": 1,
-      "answer": "КАНАТ ДЛЯ ЛАЗАНИЯ",
+      "answer": "КАНАТ",
       "hint": "Толстый спортивный снаряд, по которому поднимаются руками и ногами",
       "concept_score": 1.0,
       "assessment": "legacy_calibration",
@@ -2221,15 +2213,6 @@
       "hint": "На тренировке бегуну приходится преодолевать сопротивление воздуха позади себя",
       "concept_score": 0.9174034,
       "assessment": "legacy_calibration"
-    },
-    {
-      "id": "ru-ffda65cf53b3c8ea",
-      "theme_id": 1,
-      "answer": "МАНЕКЕН БОРЦОВСКИЙ",
-      "hint": "Снаряд, на котором отрабатывают броски без партнёра",
-      "concept_score": 1.0,
-      "assessment": "legacy_calibration",
-      "score_adjustment": 0.0317
     },
     {
       "id": "ru-165cd9ee78c35d06",
@@ -2471,14 +2454,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "ru-0cfeb075bc146736",
-      "theme_id": 1,
-      "answer": "КОМАНДНАЯ РАЗМИНКА",
-      "hint": "Общие упражнения перед основной нагрузкой",
-      "concept_score": 0.05993581,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "ru-01be1c82d9fda058",
       "theme_id": 1,
       "answer": "ФИНИШНАЯ ЛЕНТА",
@@ -2532,14 +2507,6 @@
       "answer": "СПОРТИВНАЯ ФОРМА",
       "hint": "Одинаковая одежда участников одной команды",
       "concept_score": 0.06003554,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "ru-b521505363f61a20",
-      "theme_id": 1,
-      "answer": "ЗАЩИТНЫЙ ШЛЕМ",
-      "hint": "Твёрдый головной убор снижает риск травмы при падении",
-      "concept_score": 0.06008997,
       "assessment": "legacy_calibration"
     },
     {
@@ -2831,14 +2798,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "ru-7f8075a347d38075",
-      "theme_id": 1,
-      "answer": "ФУТБОЛЬНЫЕ ВОРОТА",
-      "hint": "Две стойки с перекладиной образуют цель для удара по мячу",
-      "concept_score": 0.38004273,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "ru-201a909e147aafdd",
       "theme_id": 1,
       "answer": "БАСКЕТБОЛЬНОЕ КОЛЬЦО",
@@ -2876,14 +2835,6 @@
       "answer": "ЛЫЖНАЯ ТРАССА",
       "hint": "Подготовленный снежный маршрут используют для гонок и прогулок",
       "concept_score": 0.37995792,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "ru-1a34b0fc82d2432c",
-      "theme_id": 1,
-      "answer": "БОКСЕРСКИЙ РИНГ",
-      "hint": "Ограждённая площадка принимает поединки спортсменов в перчатках",
-      "concept_score": 0.38000275,
       "assessment": "legacy_calibration"
     },
     {
@@ -2929,7 +2880,7 @@
     {
       "id": "ru-87ca91fce4b7e749",
       "theme_id": 1,
-      "answer": "ПЛАВАТЕЛЬНАЯ ШАПОЧКА",
+      "answer": "ШАПОЧКА",
       "hint": "Плотный головной убор уменьшает сопротивление воды",
       "concept_score": 0.3800092,
       "assessment": "legacy_calibration"
@@ -2948,22 +2899,6 @@
       "answer": "СПОРТИВНЫЙ РАЗРЯД",
       "hint": "Официальная ступень мастерства подтверждается выполненными нормативами",
       "concept_score": 0.38005752,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "ru-1236d3ed3fe7f718",
-      "theme_id": 1,
-      "answer": "ГОСТЕВОЙ МАТЧ",
-      "hint": "Команда проводит встречу на площадке соперника",
-      "concept_score": 0.37998306,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "ru-f1edfdbd70400434",
-      "theme_id": 1,
-      "answer": "СУСТАВНАЯ РАЗМИНКА",
-      "hint": "Плавные движения готовят подвижные соединения тела к нагрузке",
-      "concept_score": 0.37996691,
       "assessment": "legacy_calibration"
     },
     {
@@ -6091,10 +6026,11 @@
     {
       "id": "ru-c901ff0d33279aec",
       "theme_id": 2,
-      "answer": "ГОРОДСКАЯ НАБЕРЕЖНАЯ",
+      "answer": "НАБЕРЕЖНАЯ",
       "hint": "Прогулочная улица вдоль воды с красивым видом",
       "concept_score": 0.07985581,
-      "assessment": "legacy_calibration"
+      "assessment": "legacy_calibration",
+      "score_adjustment": 0.0452
     },
     {
       "id": "ru-7f278bed3d07292a",
@@ -6320,14 +6256,6 @@
       "answer": "ХОЛОДНОЕ ТЕЧЕНИЕ",
       "hint": "Поток приносит прохладную воду к более тёплым берегам",
       "concept_score": 0.44009361,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "ru-646eaa8711478be7",
-      "theme_id": 2,
-      "answer": "ГОРНЫЙ ЛЕДНИК",
-      "hint": "Многолетняя масса замёрзшей воды, которая под собственным весом медленно спускается по склону",
-      "concept_score": 0.44000541,
       "assessment": "legacy_calibration"
     },
     {
@@ -9499,22 +9427,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "ru-cc73cff4f8f089cc",
-      "theme_id": 3,
-      "answer": "СЕЗОННАЯ ЛИНЬКА",
-      "hint": "Животное меняет шерсть или перья в определённое время года",
-      "concept_score": 0.45008884,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "ru-2107d8aeb1cc8e20",
-      "theme_id": 3,
-      "answer": "ЗИМНЯЯ СПЯЧКА",
-      "hint": "Длительное сезонное снижение активности и обмена веществ, помогающее пережить холод и нехватку пищи",
-      "concept_score": 0.400038,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "ru-8f80b8fb784db51a",
       "theme_id": 3,
       "answer": "БРАЧНЫЙ ПЕРИОД",
@@ -9664,14 +9576,6 @@
       "answer": "ПОЛЕВАЯ МЫШЬ",
       "hint": "Мелкий грызун живёт среди лугов и посевов",
       "concept_score": 0.39985726,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "ru-343720a1c7765e32",
-      "theme_id": 3,
-      "answer": "ДИКИЙ КАБАН",
-      "hint": "Мощное всеядное животное с клыками живёт в лесах",
-      "concept_score": 0.40004019,
       "assessment": "legacy_calibration"
     },
     {
@@ -9877,14 +9781,6 @@
       "concept_score": 0.42,
       "assessment": "editorial_2026_09",
       "audience": "B"
-    },
-    {
-      "id": "ru-ac8478f66c41b9a0",
-      "theme_id": 3,
-      "answer": "ЛЕСНАЯ БЕЛКА",
-      "hint": "Рыжий зверёк прыгает по веткам и запасает орехи",
-      "concept_score": 0.06002095,
-      "assessment": "legacy_calibration"
     },
     {
       "id": "ru-7c6346157dab647b",
@@ -10110,14 +10006,6 @@
       "answer": "ДНЕВНОЕ ЖИВОТНОЕ",
       "hint": "Активно при солнечном свете и спит ночью",
       "concept_score": 0.05993904,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "ru-a2dec76c42bbb2c2",
-      "theme_id": 3,
-      "answer": "ВЕСЕННЯЯ ЛИНЬКА",
-      "hint": "После зимы шерсть или перья обновляются",
-      "concept_score": 0.13997344,
       "assessment": "legacy_calibration"
     },
     {
@@ -10792,7 +10680,7 @@
       "theme_id": 4,
       "answer": "ЭВАКУАТОР",
       "hint": "Машина для перевозки сломанных или неправильно припаркованных автомобилей",
-      "concept_score": 0.93205503,
+      "concept_score": 0.17137287,
       "assessment": "legacy_calibration"
     },
     {
@@ -11569,14 +11457,6 @@
       "answer": "МЕДИАПЛЕЕР",
       "hint": "Это устройство воспроизводит видео, музыку и интернет-трансляции на телевизоре",
       "concept_score": 0.15417111,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "ru-2653a82372ded9e7",
-      "theme_id": 4,
-      "answer": "МИНИ-ПРОЕКТОР",
-      "hint": "Компактный прибор выводит большое изображение на стену или экран",
-      "concept_score": 0.08334785,
       "assessment": "legacy_calibration"
     },
     {
@@ -12542,7 +12422,7 @@
     {
       "id": "ru-3bf77c436c22a465",
       "theme_id": 4,
-      "answer": "ПОСУДОМОЕЧНАЯ МАШИНА",
+      "answer": "ПОСУДОМОЙКА",
       "hint": "Кухонный прибор очищает тарелки и чашки горячей водой",
       "concept_score": 0.05001784,
       "assessment": "legacy_calibration"
@@ -15659,14 +15539,6 @@
       "answer": "БРЕНД-МЕНЕДЖЕР",
       "hint": "Этот специалист развивает образ и позиционирование марки",
       "concept_score": 0.49986746,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "ru-dbbc932d53f00683",
-      "theme_id": 5,
-      "answer": "ДАТА-АНАЛИТИК",
-      "hint": "Этот специалист исследует данные и объясняет закономерности",
-      "concept_score": 0.4500004,
       "assessment": "legacy_calibration"
     },
     {
@@ -19374,14 +19246,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "ru-4a9136bd87fa1968",
-      "theme_id": 6,
-      "answer": "ДОМАШНЕЕ ПЕЧЕНЬЕ",
-      "hint": "Небольшую сладкую выпечку готовят на кухне из теста",
-      "concept_score": 0.04003455,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "ru-e113fa0cf62d7a93",
       "theme_id": 6,
       "answer": "ЯГОДНЫЙ ПИРОГ",
@@ -19782,14 +19646,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "ru-f10b759d3b20d129",
-      "theme_id": 6,
-      "answer": "ЛИМОННЫЙ СОРБЕТ",
-      "hint": "Замороженный десерт готовят из цитрусового сока, сахара и воды",
-      "concept_score": 0.34993331,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "ru-c727daa943c8c944",
       "theme_id": 6,
       "answer": "НАТУРАЛЬНЫЙ ЙОГУРТ",
@@ -19907,14 +19763,6 @@
       "answer": "ИМБИРНЫЙ НАПИТОК",
       "hint": "Пряный корень придаёт горячему питью жгучий аромат",
       "concept_score": 0.34987563,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "ru-2db64027f726b3f7",
-      "theme_id": 6,
-      "answer": "ЯГОДНЫЙ КИСЕЛЬ",
-      "hint": "Густое сладкое питьё варят из крахмала и лесных плодов",
-      "concept_score": 0.34995183,
       "assessment": "legacy_calibration"
     },
     {
@@ -20592,7 +20440,7 @@
       "theme_id": 7,
       "answer": "АРИФМЕТИКА",
       "hint": "Раздел математики о числах и действиях с ними",
-      "concept_score": 0.95485315,
+      "concept_score": 0.33941087,
       "assessment": "legacy_calibration"
     },
     {
@@ -20821,9 +20669,8 @@
       "theme_id": 7,
       "answer": "ИСТОРИЯ",
       "hint": "Наука о событиях прошлого и жизни людей",
-      "concept_score": 0.0,
-      "assessment": "legacy_calibration",
-      "score_adjustment": -0.0719
+      "concept_score": 7.819e-05,
+      "assessment": "legacy_calibration"
     },
     {
       "id": "ru-1144aef5cfc774a7",
@@ -21012,7 +20859,7 @@
       "theme_id": 7,
       "answer": "ТЕМНАЯ МАТЕРИЯ",
       "hint": "Невидимая субстанция, о существовании которой судят по её гравитационному влиянию",
-      "concept_score": 0.07593133,
+      "concept_score": 0.43668845,
       "assessment": "legacy_calibration"
     },
     {
@@ -21742,14 +21589,6 @@
       "hint": "Эта частица состоит из связанных атомов",
       "concept_score": 0.25,
       "assessment": "individual_editorial_2026_09"
-    },
-    {
-      "id": "ru-4a43f0e2a8ded58a",
-      "theme_id": 7,
-      "answer": "ЭЛЕМЕНТ",
-      "hint": "Так называют вид атомов с одинаковым числом протонов",
-      "concept_score": 0.45,
-      "assessment": "individual_chemistry"
     },
     {
       "id": "ru-d6b2119f2c91aea4",
@@ -22781,14 +22620,6 @@
       "answer": "ТОЧКА ЗАМЕРЗАНИЯ",
       "hint": "При этой температуре жидкость становится твёрдой",
       "concept_score": 0.50010247,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "ru-5107b6bfc9059949",
-      "theme_id": 7,
-      "answer": "ПРЕЛОМЛЕНИЕ СВЕТА",
-      "hint": "Луч меняет направление при переходе между прозрачными средами",
-      "concept_score": 0.49987721,
       "assessment": "legacy_calibration"
     },
     {
@@ -25514,14 +25345,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "ru-f06136ccc608c0e4",
-      "theme_id": 8,
-      "answer": "КНЯЖЕСКАЯ ДРУЖИНА",
-      "hint": "Вооружённые спутники правителя составляли его постоянный отряд",
-      "concept_score": 0.09998383,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "ru-fc0cf5325f014c3d",
       "theme_id": 8,
       "answer": "КОРОНАЦИЯ",
@@ -25585,7 +25408,8 @@
       "hint": "Периодическое печатное издание с новостями и статьями",
       "concept_score": 0.18,
       "assessment": "editorial_2026_09",
-      "audience": "A"
+      "audience": "A",
+      "score_adjustment": -0.0444
     },
     {
       "id": "ru-9fdf12de7da05135",
@@ -25779,14 +25603,6 @@
       "concept_score": 0.50014653,
       "assessment": "editorial_2026_09",
       "audience": "B"
-    },
-    {
-      "id": "ru-176b8044894f62b7",
-      "theme_id": 8,
-      "answer": "ПЕРВЫЙ ПАРОВОЗ",
-      "hint": "Один из самых ранних локомотивов с котлом и поршневым двигателем для перемещения вагонов",
-      "concept_score": 0.49999778,
-      "assessment": "legacy_calibration"
     },
     {
       "id": "ru-489951c73daf43e3",
@@ -28813,7 +28629,7 @@
       "theme_id": 9,
       "answer": "ГОЛОСОВОЕ СООБЩЕНИЕ",
       "hint": "Чтобы поделиться репликой в чате, её сначала записывают вслух",
-      "concept_score": 0.94556441,
+      "concept_score": 0.15114912,
       "assessment": "legacy_calibration"
     },
     {
@@ -29185,14 +29001,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "ru-55b9bcab1c67a66b",
-      "theme_id": 9,
-      "answer": "КЛУБНЫЙ АБОНЕМЕНТ",
-      "hint": "Документ даёт право регулярно посещать занятия или мероприятия организации",
-      "concept_score": 0.37994965,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "ru-632de121adfe4826",
       "theme_id": 9,
       "answer": "СЕМЕЙНЫЙ БЮДЖЕТ",
@@ -29336,14 +29144,6 @@
       "concept_score": 0.18,
       "assessment": "editorial_2026_09",
       "audience": "A"
-    },
-    {
-      "id": "ru-8b6734bd44efedb4",
-      "theme_id": 9,
-      "answer": "ПОЧТОВОЕ ОТПРАВЛЕНИЕ",
-      "hint": "Упакованный предмет передают через службу доставки писем",
-      "concept_score": 0.37990671,
-      "assessment": "legacy_calibration"
     },
     {
       "id": "ru-450ecbc188431650",
@@ -29562,7 +29362,7 @@
     {
       "id": "ru-ef45d58d769caa7f",
       "theme_id": 9,
-      "answer": "ПАССАЖИРСКИЙ БИЛЕТ",
+      "answer": "БИЛЕТ",
       "hint": "Документ подтверждает оплату поездки",
       "concept_score": 0.05999613,
       "assessment": "legacy_calibration"
@@ -29728,27 +29528,11 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "ru-c3996244a39d0c2a",
-      "theme_id": 9,
-      "answer": "ЗАЩИТНЫЙ ПАРОЛЬ",
-      "hint": "Секретная комбинация закрывает доступ посторонним",
-      "concept_score": 0.05991415,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "ru-8ed9059436c0b97c",
       "theme_id": 9,
       "answer": "КОД ПОДТВЕРЖДЕНИЯ",
       "hint": "Одноразовые цифры проверяют действие пользователя",
       "concept_score": 0.060052,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "ru-365dcfb9daa1db71",
-      "theme_id": 9,
-      "answer": "ОБНОВЛЕНИЕ СИСТЕМЫ",
-      "hint": "Новая версия исправляет ошибки устройства",
-      "concept_score": 0.05998088,
       "assessment": "legacy_calibration"
     },
     {
@@ -30784,15 +30568,6 @@
       "concept_score": 0.58,
       "assessment": "editorial_2026_09",
       "audience": "B"
-    },
-    {
-      "id": "ru-5408db841e14569a",
-      "theme_id": 10,
-      "answer": "МИНИ-СЕРИАЛ",
-      "hint": "История из нескольких эпизодов с заранее завершённым сюжетом",
-      "concept_score": 0.0,
-      "assessment": "legacy_calibration",
-      "score_adjustment": -0.0287
     },
     {
       "id": "ru-eadd46d97355a1dd",
@@ -32249,14 +32024,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "ru-d380850d95a3e1f8",
-      "theme_id": 10,
-      "answer": "АНИМАЦИОННЫЙ ФИЛЬМ",
-      "hint": "Последовательность нарисованных или созданных компьютером кадров оживает на экране",
-      "concept_score": 0.45005482,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "ru-556202c3612bce4b",
       "theme_id": 10,
       "answer": "ИСТОРИЧЕСКАЯ ДРАМА",
@@ -32716,24 +32483,6 @@
       "hint": "Определяет силу слышимого тона",
       "concept_score": 0.05996886,
       "assessment": "legacy_calibration"
-    },
-    {
-      "id": "ru-67f4d9311866c6e6",
-      "theme_id": 10,
-      "answer": "БЫСТРЫЙ ТЕМП",
-      "hint": "Высокая скорость исполнения музыкального произведения",
-      "concept_score": 0.0599338,
-      "assessment": "editorial_2026_09",
-      "audience": "A"
-    },
-    {
-      "id": "ru-ce71583cce048cd3",
-      "theme_id": 10,
-      "answer": "МЕДЛЕННЫЙ ТЕМП",
-      "hint": "Невысокая скорость исполнения музыкального произведения",
-      "concept_score": 0.06000069,
-      "assessment": "editorial_2026_09",
-      "audience": "A"
     },
     {
       "id": "ru-ad51fda1824fed98",
@@ -36404,7 +36153,8 @@
       "hint": "Полотнище на древке, служившее символом воинского подразделения",
       "concept_score": 0.36,
       "assessment": "editorial_expansion_patch09",
-      "difficulty_band": 2
+      "difficulty_band": 2,
+      "score_adjustment": -0.1546
     },
     {
       "id": "ru-abdd070f6f6b2105",
@@ -38600,7 +38350,8 @@
       "hint": "Периодическая смена шерсти, перьев или наружного покрова у животного",
       "concept_score": 0.56,
       "assessment": "editorial_expansion_patch10",
-      "central_band": "core"
+      "central_band": "core",
+      "score_adjustment": -0.2169
     },
     {
       "id": "ru-b13691f144f0007e",
@@ -47541,13 +47292,14 @@
       "expansion_band": "medium"
     },
     {
-      "answer": "ЭФФЕКТ ТУННЕЛИРОВАНИЯ",
+      "answer": "ТУННЕЛИРОВАНИЕ",
       "hint": "Прохождение частицы через барьер, непреодолимый в классической модели",
       "theme_id": 7,
       "id": "ru-57bb0cead9fe7098",
       "concept_score": 0.64,
       "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
+      "expansion_band": "medium",
+      "score_adjustment": 0.0363
     },
     {
       "answer": "АННИГИЛЯЦИЯ",
@@ -48097,15 +47849,6 @@
       "concept_score": 0.84,
       "assessment": "editorial_expansion_20260928",
       "expansion_band": "hard"
-    },
-    {
-      "answer": "ИНДИКАТОР КИСЛОТНОСТИ",
-      "hint": "Вещество, меняющее цвет в зависимости от свойств раствора",
-      "theme_id": 7,
-      "id": "ru-c753e7236850653d",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
     },
     {
       "answer": "ВОДОРОДНЫЙ ПОКАЗАТЕЛЬ",
@@ -51222,22 +50965,14 @@
       "id": "ru-61b78f5e6bfa5192"
     },
     {
-      "answer": "ПЕРЕРЫВ МАТЧА",
-      "hint": "Пауза между двумя главными частями футбольной встречи",
-      "theme_id": 1,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-89d867ee488352d5"
-    },
-    {
-      "answer": "СЧЕТ НА ТАБЛО",
+      "answer": "СЧЕТ",
       "hint": "Показанные зрителям цифры забитых голов или набранных очков",
       "theme_id": 1,
       "concept_score": 0.04,
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
-      "id": "ru-2a18d6236d6c286a"
+      "id": "ru-2a18d6236d6c286a",
+      "score_adjustment": -0.0063
     },
     {
       "answer": "КРУГ ПО СТАДИОНУ",
@@ -51402,31 +51137,34 @@
       "id": "ru-553b39f76f36b97b"
     },
     {
-      "answer": "СКАЛОДРОМ В ЗАЛЕ",
+      "answer": "СКАЛОДРОМ",
       "hint": "Искусственная поверхность с зацепами для восхождения",
       "theme_id": 1,
       "concept_score": 0.04,
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
-      "id": "ru-7387d05c407c2228"
+      "id": "ru-7387d05c407c2228",
+      "score_adjustment": 0.0075
     },
     {
-      "answer": "УЗЕЛ НА ВЕРЕВКЕ",
+      "answer": "УЗЕЛ",
       "hint": "Переплетение шнура для надежного закрепления",
       "theme_id": 1,
       "concept_score": 0.04,
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
-      "id": "ru-9f9b08da48b8a9ac"
+      "id": "ru-9f9b08da48b8a9ac",
+      "score_adjustment": -0.0132
     },
     {
-      "answer": "ПАЛАТКА В ПОХОДЕ",
+      "answer": "ПАЛАТКА",
       "hint": "Переносное укрытие для ночлега на природе",
       "theme_id": 1,
       "concept_score": 0.04,
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
-      "id": "ru-a445be0c95d4c870"
+      "id": "ru-a445be0c95d4c870",
+      "score_adjustment": 0.0451
     },
     {
       "answer": "РЮКЗАК ТУРИСТА",
@@ -51436,15 +51174,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "ru-fb774cad910cc742"
-    },
-    {
-      "answer": "ДИСК ШТАНГИ",
-      "hint": "Круглый груз, надеваемый на гриф",
-      "theme_id": 1,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-b7f1709e71ff7260"
     },
     {
       "answer": "ЗАМОК ШТАНГИ",
@@ -52203,15 +51932,6 @@
       "id": "ru-74edd38efb2c68c3"
     },
     {
-      "answer": "ПЕРВЫЙ ИНЕЙ",
-      "hint": "Начальный за сезон налет ледяных кристаллов на траве",
-      "theme_id": 3,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-e0bf767e0ecbd687"
-    },
-    {
       "answer": "ЗИМНИЙ ЛЕС",
       "hint": "Деревья в холодный сезон, часто под белым покровом",
       "theme_id": 3,
@@ -52221,16 +51941,7 @@
       "id": "ru-ae9d77bb77810fbc"
     },
     {
-      "answer": "ЛЕТНЯЯ ГРОЗА",
-      "hint": "Теплое сезонное ненастье с молниями и громом",
-      "theme_id": 3,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-d01f44c6f21277cf"
-    },
-    {
-      "answer": "КОРМУШКА ДЛЯ ПТИЦ",
+      "answer": "КОРМУШКА",
       "hint": "Емкость с зерном для пернатых на улице",
       "theme_id": 3,
       "concept_score": 0.04,
@@ -52338,7 +52049,7 @@
       "id": "ru-e8cbee1df1421134"
     },
     {
-      "answer": "СЕНО ДЛЯ КРОЛИКА",
+      "answer": "СЕНО",
       "hint": "Высушенная трава для ушастого домашнего зверька",
       "theme_id": 3,
       "concept_score": 0.04,
@@ -52347,13 +52058,14 @@
       "id": "ru-35889deccee9c85a"
     },
     {
-      "answer": "КОГТЕТОЧКА ДЛЯ КОШКИ",
+      "answer": "КОГТЕТОЧКА",
       "hint": "Опора, на которой мурлыка ухаживает за острыми частями лап",
       "theme_id": 3,
       "concept_score": 0.04,
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
-      "id": "ru-115e81fa60809ce1"
+      "id": "ru-115e81fa60809ce1",
+      "score_adjustment": 0.0368
     },
     {
       "answer": "КОЛЕСО ДЛЯ ХОМЯКА",
@@ -52374,7 +52086,7 @@
       "id": "ru-d7848df64592e339"
     },
     {
-      "answer": "ЛЕЖАНКА ДЛЯ СОБАКИ",
+      "answer": "ЛЕЖАНКА",
       "hint": "Мягкое место для отдыха четвероногого друга человека",
       "theme_id": 3,
       "concept_score": 0.04,
@@ -52444,15 +52156,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "ru-b27ee48aa6424fa9"
-    },
-    {
-      "answer": "ВЛОЖЕНИЕ В ПИСЬМО",
-      "hint": "Файл, отправляемый вместе с электронным сообщением",
-      "theme_id": 4,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-d82f7697be289de7"
     },
     {
       "answer": "ГРУППОВОЙ ЧАТ",
@@ -52644,13 +52347,14 @@
       "id": "ru-3e355cf1d8ed65d6"
     },
     {
-      "answer": "ЛЮК В КРЫШЕ",
+      "answer": "АВТОЛЮК",
       "hint": "Открывающаяся панель над пассажирами автомобиля",
       "theme_id": 4,
       "concept_score": 0.04,
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
-      "id": "ru-a4193a0682d8717c"
+      "id": "ru-a4193a0682d8717c",
+      "score_adjustment": -0.0035
     },
     {
       "answer": "БАГАЖНИК НА КРЫШЕ",
@@ -52687,15 +52391,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "ru-d0e15bd8239254da"
-    },
-    {
-      "answer": "ПЕРЕХОДНИК ДЛЯ КАБЕЛЯ",
-      "hint": "Деталь, соединяющая разные виды разъемов",
-      "theme_id": 4,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-a06405dfff5e0d82"
     },
     {
       "answer": "КЛАВИША ПРОБЕЛА",
@@ -52858,15 +52553,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "ru-56abef141c5c2b85"
-    },
-    {
-      "answer": "КАРТА В ТЕЛЕФОНЕ",
-      "hint": "Схема местности на дисплее карманного устройства",
-      "theme_id": 4,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-393fec364410da2a"
     },
     {
       "answer": "ТРЕКЕР ПОСЫЛКИ",
@@ -53796,15 +53482,6 @@
       "id": "ru-fce60fa8887ab2a0"
     },
     {
-      "answer": "СИЛА ТРЕНИЯ",
-      "hint": "Сопротивление при скольжении одной поверхности по другой",
-      "theme_id": 7,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-44de7c8f3aec8e52"
-    },
-    {
       "answer": "ЦЕНТР МАССЫ",
       "hint": "Средняя точка распределения вещества в теле",
       "theme_id": 7,
@@ -53830,15 +53507,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "ru-660d27be20b401f5"
-    },
-    {
-      "answer": "ТЕНЬ ПРЕДМЕТА",
-      "hint": "Темный силуэт из-за преграды на пути лучей",
-      "theme_id": 7,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-278a52e7eeceecad"
     },
     {
       "answer": "ТЕПЛОПРОВОДНОСТЬ",
@@ -53983,15 +53651,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "ru-b7c4c4ad4a1243f2"
-    },
-    {
-      "answer": "ОРБИТА ПЛАНЕТЫ",
-      "hint": "Путь крупного небесного тела вокруг звезды",
-      "theme_id": 7,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-4bd28d825e79ece0"
     },
     {
       "answer": "ВРАЩЕНИЕ ЗЕМЛИ",
@@ -54165,15 +53824,6 @@
       "id": "ru-12db63d68bc4dc28"
     },
     {
-      "answer": "БЕЛАЯ КРОВЯНАЯ КЛЕТКА",
-      "hint": "Микроскопический компонент организма, участвующий в защите от инфекций",
-      "theme_id": 7,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-4e8910eb0635b087"
-    },
-    {
       "answer": "КОСТНЫЙ МОЗГ",
       "hint": "Мягкая ткань в полостях скелета, где образуются клетки крови",
       "theme_id": 7,
@@ -54190,24 +53840,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "ru-ddcacc4cac520e7a"
-    },
-    {
-      "answer": "КОЛЕННЫЙ СУСТАВ",
-      "hint": "Подвижное соединение ноги между бедром и голенью",
-      "theme_id": 7,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-252da5b19e295084"
-    },
-    {
-      "answer": "ЛОКТЕВОЙ СУСТАВ",
-      "hint": "Подвижное соединение руки между плечом и предплечьем",
-      "theme_id": 7,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-93810cfdaf98bf19"
     },
     {
       "answer": "ЗУБНАЯ ЭМАЛЬ",
@@ -54253,15 +53885,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "ru-a1f8af1426c1a0e7"
-    },
-    {
-      "answer": "ГЛАЗНОЙ ЗРАЧОК",
-      "hint": "Темное отверстие, регулирующее количество входящего света",
-      "theme_id": 7,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-93420be670d532aa"
     },
     {
       "answer": "РАДУЖНАЯ ОБОЛОЧКА",
@@ -54316,15 +53939,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "ru-b9908f89e5b7be88"
-    },
-    {
-      "answer": "ПУЛЬС НА ЗАПЯСТЬЕ",
-      "hint": "Ощутимые толчки артерии возле кисти",
-      "theme_id": 7,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-2f257ef600316d97"
     },
     {
       "answer": "ПОТОВЫЕ ЖЕЛЕЗЫ",
@@ -54489,31 +54103,24 @@
       "id": "ru-9dadafc6ed834316"
     },
     {
-      "answer": "ОСТАТОК ОТ ДЕЛЕНИЯ",
-      "hint": "То, что остается после выделения целых частей",
+      "answer": "ОСТАТОК",
+      "hint": "Столько единиц не вошло в полные группы при делении",
       "theme_id": 7,
       "concept_score": 0.04,
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
-      "id": "ru-b895200a71eea6f8"
+      "id": "ru-b895200a71eea6f8",
+      "score_adjustment": 0.0428
     },
     {
-      "answer": "ДОЛЯ ОТ ЦЕЛОГО",
+      "answer": "ДОЛЯ",
       "hint": "Часть общего количества",
       "theme_id": 7,
       "concept_score": 0.04,
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
-      "id": "ru-d71037958c13c1ca"
-    },
-    {
-      "answer": "ПРОЦЕНТ ОТ ЧИСЛА",
-      "hint": "Доля величины, выраженная в сотых частях",
-      "theme_id": 7,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-9f9fff67d495bed9"
+      "id": "ru-d71037958c13c1ca",
+      "score_adjustment": -0.0237
     },
     {
       "answer": "ПЛОЩАДЬ КРУГА",
@@ -54649,15 +54256,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "ru-e6bae8067972716c"
-    },
-    {
-      "answer": "ТАБЛИЦА ДАННЫХ",
-      "hint": "Запись результатов в строках и столбцах",
-      "theme_id": 7,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-9e62d6d4e2774d55"
     },
     {
       "answer": "СЛУЧАЙНОЕ СОБЫТИЕ",
@@ -54894,15 +54492,6 @@
       "id": "ru-eeafae5887eb56e5"
     },
     {
-      "answer": "КРЕПОСТНАЯ БАШНЯ",
-      "hint": "Высокая часть укрепления для наблюдения и обороны",
-      "theme_id": 8,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-bce9fdf6285f343c"
-    },
-    {
       "answer": "КРЕПОСТНЫЕ ВОРОТА",
       "hint": "Главный защищенный проход внутрь укрепления",
       "theme_id": 8,
@@ -55002,13 +54591,14 @@
       "id": "ru-455ba323f71cedaf"
     },
     {
-      "answer": "КОЛЧАН СО СТРЕЛАМИ",
+      "answer": "КОЛЧАН",
       "hint": "Чехол для хранения метательных снарядов лучника",
       "theme_id": 8,
       "concept_score": 0.04,
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
-      "id": "ru-c5d14a0f074f05c3"
+      "id": "ru-c5d14a0f074f05c3",
+      "score_adjustment": 0.0153
     },
     {
       "answer": "ЩИТ ИЗ ДЕРЕВА",
@@ -55027,15 +54617,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "ru-874343de62434f61"
-    },
-    {
-      "answer": "ПУШЕЧНОЕ ЯДРО",
-      "hint": "Тяжелый круглый снаряд старинной артиллерии",
-      "theme_id": 8,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-8404e218b9ffbc01"
     },
     {
       "answer": "ПУШЕЧНЫЙ ЛАФЕТ",
@@ -55072,24 +54653,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "ru-6dd552df80bdc5a8"
-    },
-    {
-      "answer": "ПОЛКОВОЕ ЗНАМЯ",
-      "hint": "Полотнище, обозначающее отдельную воинскую часть",
-      "theme_id": 8,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-dc501100b1588fc1"
-    },
-    {
-      "answer": "КОРОЛЕВСКИЙ ТРОН",
-      "hint": "Особое кресло правителя как символ власти",
-      "theme_id": 8,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-4236bc3dd3f3aed2"
     },
     {
       "answer": "КОРОЛЕВСКИЙ ГЕРБ",
@@ -55335,13 +54898,14 @@
       "id": "ru-5e3764a0b0067396"
     },
     {
-      "answer": "ЛУЧИНА ДЛЯ СВЕТА",
+      "answer": "ЛУЧИНА",
       "hint": "Тонкая деревянная щепка, которую жгли для освещения",
       "theme_id": 8,
       "concept_score": 0.04,
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
-      "id": "ru-2d210cd9403455a2"
+      "id": "ru-2d210cd9403455a2",
+      "score_adjustment": 0.0381
     },
     {
       "answer": "КАМЕННАЯ ПЕЧЬ",
@@ -55551,15 +55115,6 @@
       "id": "ru-fb411ed2c1cd92dd"
     },
     {
-      "answer": "РИМСКИЙ АКВЕДУК",
-      "hint": "Древнее сооружение для подачи воды, часто с арками",
-      "theme_id": 8,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-3566ac7e5e10b3b3"
-    },
-    {
       "answer": "РИМСКАЯ ДОРОГА",
       "hint": "Древний мощеный путь для легионов и торговли",
       "theme_id": 8,
@@ -55666,15 +55221,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "ru-972ed34e0e42f1ed"
-    },
-    {
-      "answer": "ПЕРВАЯ ГАЗЕТА",
-      "hint": "Периодическое печатное издание с сообщениями о событиях на заре прессы",
-      "theme_id": 8,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-1ff1e601b3b8bbb3"
     },
     {
       "answer": "ПОЛЕВАЯ ПОЧТА",
@@ -55848,22 +55394,14 @@
       "id": "ru-9eccb63df0d72395"
     },
     {
-      "answer": "ВЕШАЛКА ДЛЯ ОДЕЖДЫ",
-      "hint": "Опора с крючком для хранения нарядов в шкафу",
-      "theme_id": 9,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-dd9da07309e56292"
-    },
-    {
-      "answer": "КОМОД ДЛЯ БЕЛЬЯ",
+      "answer": "КОМОД",
       "hint": "Мебель с ящиками для домашнего текстиля",
       "theme_id": 9,
       "concept_score": 0.04,
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
-      "id": "ru-262f4d9684cb813f"
+      "id": "ru-262f4d9684cb813f",
+      "score_adjustment": 0.0325
     },
     {
       "answer": "ЯЩИК ДЛЯ ИГРУШЕК",
@@ -55981,15 +55519,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "ru-5460b61afe3fe962"
-    },
-    {
-      "answer": "МАГНИТ НА ХОЛОДИЛЬНИК",
-      "hint": "Небольшой сувенир, прилипающий к металлической дверце на кухне",
-      "theme_id": 9,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "ru-b7c5cea2128f6259"
     },
     {
       "answer": "ХЛЕБНИЦА",
@@ -56127,22 +55656,24 @@
       "id": "ru-94675afcabf87007"
     },
     {
-      "answer": "СОВОК ДЛЯ МУСОРА",
+      "answer": "СОВОК",
       "hint": "Небольшая плоская емкость для собранных веником отходов",
       "theme_id": 9,
       "concept_score": 0.04,
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
-      "id": "ru-7f0b1a3e07141a0b"
+      "id": "ru-7f0b1a3e07141a0b",
+      "score_adjustment": 0.0621
     },
     {
-      "answer": "ВЕДРО ДЛЯ УБОРКИ",
+      "answer": "ВЕДРО",
       "hint": "Емкость с водой для мытья помещения",
       "theme_id": 9,
       "concept_score": 0.04,
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
-      "id": "ru-042c45749999e2f1"
+      "id": "ru-042c45749999e2f1",
+      "score_adjustment": 0.0253
     },
     {
       "answer": "ТРЯПКА ДЛЯ ПЫЛИ",
@@ -56163,13 +55694,14 @@
       "id": "ru-3b187ab17e9e9580"
     },
     {
-      "answer": "ЩЕТКА ДЛЯ УНИТАЗА",
+      "answer": "ЕРШИК",
       "hint": "Длинная ручка позволяет чистить чашу под ободком",
       "theme_id": 9,
       "concept_score": 0.04,
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
-      "id": "ru-a323bf1da47e0c76"
+      "id": "ru-a323bf1da47e0c76",
+      "score_adjustment": 0.0114
     },
     {
       "answer": "МЫЛЬНИЦА",
@@ -56244,13 +55776,14 @@
       "id": "ru-e4eb4f5adea18c4e"
     },
     {
-      "answer": "ПИНЦЕТ ДЛЯ БРОВЕЙ",
+      "answer": "ПИНЦЕТ",
       "hint": "Парный инструмент для удаления отдельных волосков над глазами",
       "theme_id": 9,
       "concept_score": 0.04,
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
-      "id": "ru-83b7d4b9fe90c85d"
+      "id": "ru-83b7d4b9fe90c85d",
+      "score_adjustment": 0.0337
     },
     {
       "answer": "РЕЗИНКА ДЛЯ ВОЛОС",
@@ -56262,13 +55795,14 @@
       "id": "ru-093419970b362362"
     },
     {
-      "answer": "ЗАКОЛКА ДЛЯ ВОЛОС",
+      "answer": "ЗАКОЛКА",
       "hint": "Зажим для удержания прически",
       "theme_id": 9,
       "concept_score": 0.04,
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
-      "id": "ru-00eadffd38ca1337"
+      "id": "ru-00eadffd38ca1337",
+      "score_adjustment": 0.027
     },
     {
       "answer": "КРЕМ ДЛЯ РУК",
@@ -63365,17 +62899,6 @@
       "editorial_revision": "editorial_rebalance_20261004",
       "entity_type": "word",
       "id": "ru-5f4dce6d053eb195"
-    },
-    {
-      "answer": "ЭМАЛЬ",
-      "hint": "Самая твердая ткань зуба, покрывающая его коронку",
-      "theme_id": 7,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "word",
-      "id": "ru-e58780ef34d6d51f"
     },
     {
       "answer": "ДЕНТИН",

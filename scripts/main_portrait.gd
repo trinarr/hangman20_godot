@@ -2767,8 +2767,8 @@ func _home_profile_restore_quiz_session_data(saved: Dictionary, theme_index: int
 			# A retired fact is not an alias of its replacement. Pick for this
 			# stage normally; do not transfer the old fact's seen status.
 			canonical = _single_player_pick_level_question(
-				level_index, GameState.get_or_create_single_level_seed(Database.current_language, level_index),
-				theme_index, float(data.get("target_difficulty", 0.5)), true, word_slot
+				level_index, theme_index, true, word_slot,
+				_single_player_reserved_quiz_ids(level_index, word_slot)
 			)
 		if canonical.is_empty():
 			return {}
@@ -3571,7 +3571,7 @@ func _start_single_player_question(level_index: int, word_slot: int) -> void:
 	GameState.current_mode = GameState.GameMode.SINGLE_PLAYER
 	_quiz_mode_active = true
 	_quiz_single_player_embedded = true
-	_quiz_single_player_target_difficulty = _single_player_level_question_target_difficulty(level_index, word_slot)
+	_quiz_single_player_target_difficulty = float(question.get("difficulty", 0.5))
 	_quiz_selected_theme_index = theme_index
 	_quiz_current_question = QUIZ_SELECTION.shuffled(question)
 	Analytics.begin_stage(level_index, word_slot, "quiz")
@@ -5273,29 +5273,17 @@ func _on_quiz_fifty_fifty_pressed() -> void:
 			_play_quiz_fifty_fifty_removal(answer_button)
 
 func _quiz_replacement_question() -> Dictionary:
-	var questions: Array = Database.get_quiz_questions_by_theme_index(_quiz_selected_theme_index)
+	var current_id: int = int(_quiz_current_question.get("id", -1))
 	if _quiz_single_player_embedded:
-		var other_ids: Array = []
-		for slot: int in GameState.get_single_level_question_slots(Database.current_language, single_player_active_level_index):
-			if slot != single_player_active_word_slot:
-				other_ids.append(GameState.get_single_level_question_id(Database.current_language, single_player_active_level_index, slot))
-		questions = questions.filter(func(q: Dictionary) -> bool: return not other_ids.has(int(q.get("id", -1))))
-	var target_difficulty: float = (
-		_quiz_single_player_target_difficulty
-		if _quiz_single_player_embedded
-		else float(_quiz_current_question.get("difficulty", 0.5))
-	)
-	var history: Dictionary = (
-		GameState.get_single_player_question_history(Database.current_language, _quiz_selected_theme_index)
-		if _quiz_single_player_embedded else {}
-	)
+		var excluded: Array = _single_player_reserved_quiz_ids(single_player_active_level_index, single_player_active_word_slot)
+		excluded.append(current_id)
+		var queue: Array = _campaign_quiz_queue(_quiz_selected_theme_index, excluded)
+		return {} if queue.is_empty() else queue[0].duplicate(true)
+	var questions: Array = Database.get_quiz_questions_by_theme_index(_quiz_selected_theme_index)
+	var difficulty: float = clampf(float(_quiz_current_question.get("difficulty", 0.5)), 0.0, 1.0)
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
-	return QUIZ_SELECTION.pick(
-		questions, clampf(target_difficulty, 0.0, 1.0),
-		history, rng,
-		int(_quiz_current_question.get("id", -1))
-	)
+	return QUIZ_SELECTION.pick(questions, difficulty, {}, rng, current_id)
 
 func _set_quiz_hint_buttons_temporarily_disabled(disabled: bool) -> void:
 	for hint_index: int in range(_quiz_hint_buttons.size()):
@@ -5386,6 +5374,7 @@ func _on_quiz_replace_question_pressed() -> void:
 		return
 	var next_question: Dictionary = _quiz_replacement_question()
 	if next_question.is_empty():
+		_show_portrait_status_toast(tr("QUIZ_NO_REPLACEMENT"))
 		return
 	if _quiz_question_label == null or !is_instance_valid(_quiz_question_label):
 		return

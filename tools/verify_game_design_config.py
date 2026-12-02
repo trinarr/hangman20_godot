@@ -67,8 +67,6 @@ def validate_difficulty(config: dict[str, Any]) -> None:
     wave = require_list(resolve(config, "difficulty.word_wave_order"), "difficulty.word_wave_order")
     ranks = [require_int(rank, "difficulty.word_wave_order") for rank in wave]
     require(bool(ranks) and sorted(ranks) == list(range(len(ranks))), "Each rank of the word difficulty wave must occur once")
-    quiz_ramp = require_int(resolve(config, "difficulty.quiz_levels_to_maximum"), "difficulty.quiz_levels_to_maximum")
-    require(1 <= quiz_ramp <= 100000, "Invalid quiz difficulty ramp length")
 
 
 def validate_progression(config: dict[str, Any]) -> None:

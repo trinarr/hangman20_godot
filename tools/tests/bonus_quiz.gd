@@ -1,160 +1,153 @@
 extends Node
-class NoQuestionUI extends "res://scripts/main.gd":
-	func _ready() -> void:
-		pass
-	func _single_player_pick_level_question(_level: int, _seed_value: int, _theme: int, _target: float, _persist: bool = true, _slot: int = -1, _excluded: Array = []) -> Dictionary:
-		return {}
+
 var checks: int = 0
 var failures: int = 0
+
 func check(ok: bool, message: String) -> void:
 	checks += 1
 	if not ok:
 		failures += 1
 		push_error(message)
+
 func _process(_delta: float) -> void:
 	if DisplayServer.get_name() == "headless":
 		RenderingServer.frame_post_draw.emit()
+
 func _ready() -> void:
 	call_deferred("run")
+
 func run() -> void:
+	preload("res://tools/tests/mechanics_fixture.gd").apply(GameState)
 	var main: Node = load("res://scenes/Main.tscn").instantiate()
 	add_child(main)
 	await get_tree().process_frame
-	GameState.single_player = {}
-	GameState.active_single_player_session = {}
-	GameState.pending_single_player_reward = {}
-	GameState.single_player_resume_states = {}
-	GameState.word_language = "ru"
-	GameState.interface_language = "ru"
-	Database.load_languages("ru", "ru")
-	for level: int in [9, 19, 29]:
-		GameState._single_player_bucket("ru")["unlocked_level"] = level
-		var count: int = main._single_player_level_word_target(level)
-		var combinations: Dictionary = {}
-		for seed_value: int in range(60):
-			GameState._single_player_bucket("ru")["level_question_slots"].erase(str(level))
-			var slots: Array = main._single_player_level_question_slots(level, seed_value, count)
-			check(slots.size() == 2, "Bonus must contain two quizzes")
-			check(int(slots[0]) > 0 and int(slots[1]) < count - 1, "No endpoint quiz")
-			check(int(slots[1]) - int(slots[0]) > 1, "No adjacent quizzes")
-			check(main._single_player_level_question_slots(level, seed_value + 1, count) == slots, "Saved positions never reroll")
-			combinations[str(slots)] = true
-		check(combinations.size() == (3 if count == 6 else 6), "All legal pairs reachable")
-	# Regular levels retain their current rules.
-	for level: int in [0, 1, 2, 3, 4, 7, 18]:
-		GameState._single_player_bucket("ru")["unlocked_level"] = level
-		var count: int = main._single_player_level_word_target(level)
-		var slots: Array = main._single_player_level_question_slots(level, 123, count)
-		check(slots.size() == (0 if level == 1 else 1), "Regular quiz count unchanged")
-		if level in [0, 2, 3]:
-			check(slots[0] == (0 if level in [0, 2] else 1), "Onboarding position unchanged")
-	# Previously started level shapes and quiz assignments survive the update.
+	for language: String in ["ru", "en"]:
+		GameState.single_player = {}
+		GameState.clear_active_single_player_session(false)
+		GameState.pending_single_player_reward = {}
+		GameState.word_language = language
+		GameState.interface_language = language
+		Database.load_languages(language, language)
+		main._invalidate_single_player_level_cache()
+		check_new_levels(main, language)
+		await check_queue_and_fallback(main, language)
+		check_legacy_level(main, language)
+	main.queue_free()
+	await get_tree().process_frame
+	print("BONUS_QUIZ checks=", checks, " failures=", failures)
+	get_tree().quit(1 if failures else 0)
+
+func check_new_levels(main: Node, language: String) -> void:
+	for level: int in [0, 1, 2, 9, 19, 29]:
+		check(main._single_player_level_word_target(level) == 1, "New crossword uses one stage: " + language)
+		check(main._single_player_level_question_slots(level, 1).is_empty(), "Crossword has no quiz slots: " + language)
+
+func check_queue_and_fallback(main: Node, language: String) -> void:
+	var quiz_level: int = 4
+	var fallback_level: int = 14
+	var theme: int = Database.get_theme_index_by_id(1)
+	var source: Array = Database.get_quiz_questions_by_theme_index(theme)
+	var cache: Dictionary = Database._quiz_questions_by_theme_cache
+	var original_pools: Dictionary = cache.duplicate()
+	var original_sports_by_id: Dictionary = Database._quiz_questions_by_id[1]
+	var fixture: Array = []
+	var questions_by_id: Dictionary = {}
+	for index: int in [6, 4, 2, 1, 5, 3]:
+		var question: Dictionary = source[index].duplicate(true)
+		question.id = 20000 + index
+		question.difficulty = 0.06 if index == 1 else 0.12
+		fixture.append(question)
+		questions_by_id[int(question.id)] = question
+	cache[1] = fixture
+	Database._quiz_questions_by_id[1] = questions_by_id
+	for theme_id: int in original_pools:
+		if theme_id != 1:
+			cache[theme_id] = Array(original_pools[theme_id]).slice(0, 1 + theme_id % 2)
+	GameState.mark_single_player_question_seen(language, theme, 20003, false)
+	GameState._single_player_bucket(language)["unlocked_level"] = quiz_level
+	var initial_history: Dictionary = GameState.get_single_player_question_history(language, theme)
+	check(main._single_player_level_theme_options(quiz_level) == [theme], "Only themes with full chains are offered: " + language)
+	check(GameState.get_single_player_question_history(language, theme) == initial_history, "Preview does not mark a question as seen: " + language)
+	main._confirm_single_player_theme_selection(quiz_level, theme)
+	check(int(main._quiz_current_question.get("id", -1)) == 20001, "The wave starts with its first unseen question: " + language)
+	check(GameState.get_single_level_question_slots(language, quiz_level) == [0, 1, 2], "Full quiz chain assigned: " + language)
+	check(reserved_quiz_ids(language, quiz_level) == [20001, 20005, 20002], "Wave runs before filtering seen IDs: " + language)
+	check(int(main._quiz_replacement_question().get("id", -1)) == 20006, "Replacement skips all reserved IDs and follows the same queue: " + language)
+	GameState.load_game()
+	main._invalidate_single_player_level_cache()
+	check(reserved_quiz_ids(language, quiz_level) == [20001, 20005, 20002], "Whole chain survives reload: " + language)
+	GameState.mark_single_player_question_seen(language, theme, 20006, false)
+	GameState.mark_single_player_question_seen(language, theme, 20004, false)
+	check(main._quiz_replacement_question().is_empty(), "No replacement remains beyond the assigned chain: " + language)
+	var hints_before: int = int(GameState.hint_counts.get(GameState.HINT_QUIZ_REPLACE_QUESTION, 0))
+	var coins_before: int = GameState.get_soft_currency()
+	await get_tree().process_frame
+	main._on_quiz_replace_question_pressed()
+	var expected_status: String = "Нет других вопросов для замены" if language == "ru" else "No other questions available"
+	check(is_instance_valid(main._portrait_ad_toast) and main._portrait_ad_toast._message_label.text == expected_status.to_upper(),
+		"Unavailable replacement shows the localized status: " + language)
+	check(GameState.get_soft_currency() == coins_before and int(GameState.hint_counts.get(GameState.HINT_QUIZ_REPLACE_QUESTION, 0)) == hints_before,
+		"Unavailable replacement does not spend coins or inventory: " + language)
+
+	GameState.clear_active_single_player_session(false)
+	GameState._single_player_bucket(language)["unlocked_level"] = fallback_level
+	main._invalidate_single_player_level_cache()
+	check(main._single_player_level_word_count(fallback_level) == 1, "One or two questions in each theme yield a single stage: " + language)
+	var fallback_options: Array = main._single_player_level_theme_options(fallback_level)
+	check(!fallback_options.is_empty(), "Themes with words remain available for crossword fallback: " + language)
+	if fallback_options.is_empty():
+		return
+	var fallback_theme: int = int(fallback_options[0])
+	var before_fallback: Dictionary = GameState.get_single_player_question_history(language, fallback_theme)
+	main._confirm_single_player_theme_selection(fallback_level, fallback_theme)
+	await get_tree().process_frame
+	check(str(GameState.get_active_single_player_session().get("kind", "")) == "word", "Fallback starts a crossword: " + language)
+	check(GameSession.crossword != null and GameSession.is_active, "Fallback crossword is playable: " + language)
+	check(GameState.has_single_level_question_slots_assignment(language, fallback_level)
+		and GameState.get_single_level_question_slots(language, fallback_level).is_empty(),
+		"Fallback persists an explicit crossword assignment: " + language)
+	check(GameState.get_single_player_question_history(language, fallback_theme) == before_fallback,
+		"Fallback leaves the remaining questions in the queue: " + language)
+	for theme_id: int in original_pools:
+		cache[theme_id] = original_pools[theme_id]
+	Database._quiz_questions_by_id[1] = original_sports_by_id
+	GameState.load_game()
+	main._invalidate_single_player_level_cache()
+	check(main._single_player_level_word_count(fallback_level) == 1 and !main._single_player_stage_is_quiz(fallback_level, 0),
+		"Fallback remains one crossword after load: " + language)
+	GameState.prepare_crossword_retry(language, fallback_level)
+	check(main._single_player_level_word_count(fallback_level) == 1,
+		"Crossword retry keeps its format even when new questions are available: " + language)
+	var result: Dictionary = main._single_player_mark_current_word_finished({}, true)
+	check(bool(result.get("single_player_level_completed", false))
+		and int(result.get("single_player_total_count", 0)) == 1
+		and int(result.get("single_player_stage_reward_amount", 0)) > 0,
+		"Fallback finishes after one win and uses the ordinary crossword prize: " + language)
+	GameSession.discard_current_round()
+	main._clear()
+
+func reserved_quiz_ids(language: String, level: int) -> Array:
+	var ids: Array = []
+	for slot: int in GameState.get_single_level_question_slots(language, level):
+		ids.append(GameState.get_single_level_question_id(language, level, slot))
+	return ids
+
+func check_legacy_level(main: Node, language: String) -> void:
 	for legacy: Dictionary in [
 		{"level": 0, "count": 1, "slots": []},
 		{"level": 1, "count": 2, "slots": [0]},
 		{"level": 2, "count": 3, "slots": [1]},
 	]:
 		GameState.single_player = {}
-		GameState.active_single_player_session = {}
-		GameState._single_player_bucket("ru")["unlocked_level"] = legacy.level
-		GameState.select_single_level_theme("ru", legacy.level, 0, legacy.count)
-		GameState.set_single_level_question_slots("ru", legacy.level, legacy.slots)
-		GameState.save_game()
+		GameState.clear_active_single_player_session(false)
+		GameState._single_player_bucket(language)["unlocked_level"] = legacy.level
+		GameState.select_single_level_theme(language, legacy.level, 0, legacy.count)
+		GameState.set_single_level_question_slots(language, legacy.level, legacy.slots)
 		GameState.load_game()
 		main._invalidate_single_player_level_cache()
-		check(main._single_player_level_word_target(legacy.level) == legacy.count, "Started legacy level retains its stage count")
-		check(main._single_player_level_question_slots(legacy.level, 123, legacy.count) == legacy.slots, "Started legacy level retains its quiz order")
-		check(GameState.ensure_single_level_progress("ru", legacy.level, main._single_player_level_word_target(legacy.level)).size() == legacy.count, "Reading legacy progress never truncates its stages")
-		GameState.reset_single_level_attempt("ru", legacy.level)
-		check(main._single_player_level_word_target(legacy.level) == (2 if legacy.level == 2 else 1), "New attempt adopts the current campaign count")
-	# A quiz-only level lazily selects its replacement word if no question exists.
-	GameState.single_player = {}
-	GameState.active_single_player_session = {}
-	GameState.pending_single_player_reward = {}
-	GameState.select_single_level_theme("ru",0,Database.get_theme_index_by_id(9),1)
-	var fallback_ui := NoQuestionUI.new()
-	var fallback_data: Dictionary = fallback_ui._single_player_level_data(0)
-	check(fallback_data.question_slots.is_empty() and fallback_data.words.size()==1, "Unavailable quiz-only content still produces its playable Hangman fallback")
-	check(GameState.has_single_level_question_slots_assignment("ru",0) and GameState.get_single_level_question_slots("ru",0).is_empty(), "Quiz-only fallback persists the explicit word assignment")
-	fallback_ui.free()
-	for level: int in [9, 19]:
-		GameState.single_player = {}
-		GameState.active_single_player_session = {}
-		GameState.pending_single_player_reward = {}
-		GameState._single_player_bucket("ru")["unlocked_level"] = level
-		var count: int = main._single_player_level_word_target(level)
-		GameState.select_single_level_theme("ru", level, 0, count)
-		main._invalidate_single_player_level_cache()
-		var data: Dictionary = main._single_player_level_data(level)
-		var slots: Array = data.question_slots.duplicate()
-		check(data.questions.size() == 2, "Both quizzes have content")
-		check(data.questions[str(slots[0])].id != data.questions[str(slots[1])].id, "Questions differ")
-		for slot: int in slots:
-			check(GameState.get_single_level_question_id("ru", level, slot) == -1, "Preview not committed")
-		var previous: int = -1
-		for quiz_slot: int in slots:
-			for slot: int in range(previous + 1, quiz_slot):
-				GameState.mark_single_level_word_played("ru", level, slot, count, true, true, -1, false, false)
-			main._invalidate_single_player_level_cache()
-			main._start_single_player_question(level, quiz_slot)
-			var id: int = int(main._quiz_current_question.id)
-			check(GameState.get_single_level_question_id("ru", level, quiz_slot) == id, "Own stage ID committed")
-			check(main._single_player_stage_reward_currency(level, quiz_slot, count) == GameState.STAGE_REWARD_COINS, "Both quizzes pay quiz rewards")
-			var seen: Dictionary = GameState.get_single_player_question_history("ru", 0).duplicate(true)
-			GameState.save_game()
-			GameState.load_game()
-			main._invalidate_single_player_level_cache()
-			main._resume_saved_single_player_level()
-			check(int(main._quiz_current_question.id) == id, "Resume restores correct quiz")
-			check(main.single_player_active_word_slot == quiz_slot, "Resume restores correct stage")
-			var restored_history: Dictionary = GameState.get_single_player_question_history("ru", 0)
-			check(int(restored_history.seen_sequence) == int(seen.seen_sequence) and int(restored_history.seen_count[str(id)]) == int(seen.seen_count[str(id)]) and restored_history.recent == seen.recent, "Resume does not count another presentation")
-			check(GameState.get_single_level_question_slots("ru", level) == slots, "Positions survive reload")
-			var other_slot: int = int(slots[1]) if quiz_slot == int(slots[0]) else int(slots[0])
-			var other_id: int = GameState.get_single_level_question_id("ru", level, other_slot)
-			var replacement: Dictionary = main._quiz_replacement_question()
-			check(not replacement.is_empty() and int(replacement.id) != id and int(replacement.id) != other_id, "Replacement excludes current and other assigned quiz")
-			GameState.set_single_level_question_id("ru", level, int(replacement.id), false, quiz_slot)
-			check(GameState.get_single_level_question_id("ru", level, other_slot) == other_id, "Replacement leaves other assignment intact")
-			GameState.mark_single_level_word_played("ru", level, quiz_slot, count, true, true, -1, false, false)
-			previous = quiz_slot
-		GameState.reset_single_level_attempt("ru", level, true, true, false)
-		check(GameState.get_single_level_question_slots("ru", level).is_empty(), "Retry clears quiz positions")
-		check(GameState.get_single_level_question_id("ru", level, int(slots[0])) == -1 and GameState.get_single_level_question_id("ru", level, int(slots[1])) == -1, "Retry clears both question IDs")
-
-	# A quiz with no selectable/restorable content becomes Hangman permanently.
-	# The explicit empty slot assignment must survive cache rebuilds instead of
-	# generating a fresh quiz position on the next query.
-	GameState.single_player = {}
-	GameState.active_single_player_session = {}
-	GameState.pending_single_player_reward = {}
-	var fallback_level: int = 2
-	var fallback_count: int = main._single_player_level_word_target(fallback_level)
-	GameState._single_player_bucket("ru")["unlocked_level"] = fallback_level
-	GameState.select_single_level_theme("ru", fallback_level, 0, fallback_count)
-	var fallback_slots: Array = main._single_player_level_question_slots(fallback_level, 777, fallback_count)
-	check(fallback_slots.size() == 1, "Fallback fixture must start as quiz")
-	var fallback_slot: int = int(fallback_slots[0])
-	GameState.set_single_level_question_id("ru", fallback_level, 123456, false, fallback_slot)
-	GameState.set_active_single_player_session({
-		"kind": "quiz", "language": "ru", "level_index": fallback_level,
-		"word_slot": fallback_slot, "theme_id": Database.get_theme_id(0),
-		"data": {"question": {"id": 123456}},
-	}, false)
-	check(main._single_player_convert_quiz_slot_to_word(fallback_level, fallback_slot, "test", false), "Quiz fallback conversion failed")
-	check(GameState.has_single_level_question_slots_assignment("ru", fallback_level), "Empty fallback assignment was not persisted")
-	check(GameState.get_single_level_question_slots("ru", fallback_level).is_empty(), "Converted quiz slot still persisted")
-	check(GameState.get_single_level_question_id("ru", fallback_level, fallback_slot) == -1, "Converted quiz ID was not cleared")
-	check(GameState.get_active_single_player_session().is_empty(), "Obsolete quiz resume snapshot was not cleared")
-	GameState.save_game()
-	GameState.load_game()
-	check(GameState.has_single_level_question_slots_assignment("ru", fallback_level), "Empty fallback assignment did not survive reload")
-	check(GameState.get_single_level_question_slots("ru", fallback_level).is_empty(), "Reload regenerated a converted quiz slot")
-	main._invalidate_single_player_level_cache()
-	check(main._single_player_level_question_slots(fallback_level, 778, fallback_count).is_empty(), "Converted quiz regenerated after cache rebuild")
-	check(!main._single_player_stage_is_quiz(fallback_level, fallback_slot), "Converted stage still reports quiz type")
-	check(main._single_player_stage_reward_currency(fallback_level, fallback_slot, fallback_count) == GameState.STAGE_REWARD_STARS, "Converted stage did not switch to Hangman reward")
-	main.queue_free()
-	await get_tree().process_frame
-	print("BONUS_QUIZ checks=", checks, " failures=", failures)
-	get_tree().quit(1 if failures else 0)
+		var count: int = main._single_player_level_word_count(legacy.level)
+		check(count == legacy.count, "Started legacy level retains its stage count: " + language)
+		check(main._single_player_level_question_slots(legacy.level, count) == legacy.slots,
+			"Started legacy level retains its quiz slots: " + language)
+		GameState.reset_single_level_attempt(language, legacy.level)
+		check(main._single_player_level_word_target(legacy.level) == 1, "New attempt uses the current crossword layout: " + language)

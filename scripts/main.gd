@@ -52,11 +52,6 @@ var SINGLE_PLAYER_EXTRA_ATTEMPT_COUNT_STEP_INTERVAL: int = GAME_DESIGN.get_int_r
 	1000000
 )
 var HEART_REFILL_COST: int = GAME_DESIGN.get_int("economy.hearts.refill_cost")
-var SINGLE_PLAYER_CHAIN_DIFFICULTY_SPREAD: float = GAME_DESIGN.get_float_range(
-	"difficulty.chain_spread",
-	0.0,
-	1.0
-)
 const DIFFICULTY_HARD_NORMAL_TINT := UI_PALETTE.CHALLENGE_NORMAL
 const DIFFICULTY_HARD_PRESSED_TINT := UI_PALETTE.CHALLENGE_PRESSED
 const DIFFICULTY_HARD_SELECTED_TINT := UI_PALETTE.CHALLENGE_SELECTED
@@ -950,7 +945,14 @@ func _single_player_level_word_target(level_index: int) -> int:
 	if started_count > 0:
 		return started_count
 	var level_number: int = maxi(level_index + 1, 1)
-	return GAME_DESIGN.level_stage_count(level_number)
+	if GAME_DESIGN.is_quiz_level(level_number):
+		var language: String = Database.current_language
+		var quiz_count: int = GAME_DESIGN.level_stage_count(level_number)
+		if GameState.has_single_level_question_slots_assignment(language, level_index):
+			return 1 if GameState.get_single_level_question_slots(language, level_index).is_empty() else quiz_count
+		if !_single_player_quiz_theme_indices(quiz_count).is_empty():
+			return quiz_count
+	return 1
 
 func _single_player_is_bonus_level(level_index: int) -> bool:
 	var level_number: int = level_index + 1
@@ -1014,8 +1016,8 @@ func _campaign_used_words(level_index: int) -> Dictionary:
 				used[_campaign_word_key(answer)] = true
 	return used
 
-func _campaign_word_queue(theme_index: int, used: Dictionary) -> Array:
-	var ordered: Array = Database.get_words_by_index(theme_index, 0).duplicate()
+func _campaign_content_queue(entries: Array) -> Array:
+	var ordered: Array = entries.duplicate()
 	ordered.sort_custom(func(a: Dictionary, b: Dictionary) -> bool:
 		if a.difficulty == b.difficulty:
 			return a.id < b.id
@@ -1026,19 +1028,55 @@ func _campaign_word_queue(theme_index: int, used: Dictionary) -> Array:
 	for offset: int in range(0, ordered.size(), wave.size()):
 		for rank: int in wave:
 			if offset + rank < ordered.size():
-				var candidate: Dictionary = ordered[offset + rank]
-				if !used.has(_campaign_word_key(candidate.text)):
-					queue.append(candidate)
+				queue.append(ordered[offset + rank])
 	return queue
 
+func _campaign_word_queue(theme_index: int, used: Dictionary) -> Array:
+	return _campaign_content_queue(Database.get_words_by_index(theme_index, 0)).filter(
+		func(word: Dictionary) -> bool: return !used.has(_campaign_word_key(word.text))
+	)
+
+func _campaign_quiz_queue(theme_index: int, excluded_ids: Array = []) -> Array:
+	var history: Dictionary = GameState.get_single_player_question_history(Database.current_language, theme_index)
+	var seen: Dictionary = history.get("seen_count", {})
+	return _campaign_content_queue(Database.get_quiz_questions_by_theme_index(theme_index)).filter(
+		func(question: Dictionary) -> bool:
+			var id: int = int(question.id)
+			return int(seen.get(str(id), 0)) == 0 and !excluded_ids.has(id)
+	)
+
+func _single_player_quiz_theme_indices(question_count: int) -> Array:
+	var available_ids: Array[int] = GameState.get_unlocked_theme_ids(Database.current_language)
+	var eligible: Array = []
+	for theme_index: int in range(Database.get_theme_count()):
+		if !available_ids.has(Database.get_theme_id(theme_index)):
+			continue
+		var history: Dictionary = GameState.get_single_player_question_history(Database.current_language, theme_index)
+		var seen: Dictionary = history.get("seen_count", {})
+		var remaining: int = 0
+		for question: Dictionary in Database.get_quiz_questions_by_theme_index(theme_index):
+			if int(seen.get(str(int(question.id)), 0)) == 0:
+				remaining += 1
+				if remaining == question_count:
+					eligible.append(theme_index)
+					break
+	return eligible
+
 func _single_player_available_theme_indices(word_count: int = 1, level_index: int = -1) -> Array:
+	if level_index >= 0 and GAME_DESIGN.is_quiz_level(level_index + 1):
+		var language: String = Database.current_language
+		var slots_assigned: bool = GameState.has_single_level_question_slots_assignment(language, level_index)
+		if !slots_assigned or !GameState.get_single_level_question_slots(language, level_index).is_empty():
+			var quiz_themes: Array = _single_player_quiz_theme_indices(GAME_DESIGN.level_stage_count(level_index + 1))
+			if !quiz_themes.is_empty():
+				return quiz_themes
 	var available_ids: Array[int] = GameState.get_unlocked_theme_ids(Database.current_language)
 	var eligible: Array = []
 	var used: Dictionary = _campaign_used_words(level_index) if level_index >= 0 else {}
 	for theme_index: int in range(Database.get_theme_count()):
 		if !available_ids.has(Database.get_theme_id(theme_index)):
 			continue
-		if level_index < 0 or GAME_DESIGN.is_quiz_level(level_index + 1):
+		if level_index < 0:
 			if Database.get_words_by_index(theme_index, 0).size() >= word_count:
 				eligible.append(theme_index)
 		elif Database.get_words_by_index(theme_index, 0).any(
@@ -1088,21 +1126,6 @@ func _single_player_theme_options(level_index: int, level_seed: int, word_count:
 		eligible.push_front(first_offer_theme)
 	eligible.resize(mini(SINGLE_PLAYER_THEME_OPTIONS_PER_LEVEL, eligible.size()))
 	return eligible
-
-func _single_player_slot_difficulty(target_difficulty: float, word_slot: int, word_count: int) -> float:
-	if word_count <= 1:
-		return target_difficulty
-	var chain_progress: float = float(word_slot) / float(word_count - 1)
-	var offset: float = lerpf(
-		-SINGLE_PLAYER_CHAIN_DIFFICULTY_SPREAD,
-		SINGLE_PLAYER_CHAIN_DIFFICULTY_SPREAD,
-		chain_progress
-	)
-	return clampf(
-		target_difficulty + offset,
-		GameState.SINGLE_PLAYER_DIFFICULTY_MIN,
-		GameState.SINGLE_PLAYER_DIFFICULTY_MAX
-	)
 
 func _single_player_first_unplayed_slot(level_index: int, word_count: int) -> int:
 	for slot: int in range(word_count):
@@ -1195,16 +1218,23 @@ func _single_player_level_question_slots(level_index: int, word_count: int) -> A
 	GameState.set_single_level_question_slots(Database.current_language, level_index, slots)
 	return slots
 
+func _single_player_reserved_quiz_ids(level_index: int, excluded_slot: int = -1) -> Array:
+	var language: String = Database.current_language
+	var reserved: Array = []
+	for slot: int in GameState.get_single_level_question_slots(language, level_index):
+		if slot != excluded_slot:
+			var id: int = GameState.get_single_level_question_id(language, level_index, slot)
+			if id >= 0:
+				reserved.append(id)
+	return reserved
+
 func _single_player_pick_level_question(
 	level_index: int,
-	level_seed: int,
 	theme_index: int,
-	target_difficulty: float,
 	persist_selection: bool = true,
 	word_slot: int = -1,
 	excluded_ids: Array = []
 ) -> Dictionary:
-	var resolved_target_difficulty: float = clampf(target_difficulty, 0.0, 1.0)
 	var saved_question_id: int = GameState.get_single_level_question_id(
 		Database.current_language,
 		level_index, word_slot
@@ -1214,21 +1244,10 @@ func _single_player_pick_level_question(
 		if !saved_question.is_empty():
 			return saved_question
 
-	var questions: Array = Database.get_quiz_questions_by_theme_index(theme_index).filter(
-		func(question: Dictionary) -> bool: return not excluded_ids.has(int(question.get("id", -1)))
-	)
-	if questions.is_empty():
+	var queue: Array = _campaign_quiz_queue(theme_index, excluded_ids)
+	if queue.is_empty():
 		return {}
-	var rng := RandomNumberGenerator.new()
-	rng.seed = _single_player_seed(level_index, level_seed, theme_index + 809 + maxi(word_slot, 0) * 97)
-	var picked_question: Dictionary = QUIZ_SELECTION.pick(
-		questions,
-		resolved_target_difficulty,
-		GameState.get_single_player_question_history(Database.current_language, theme_index),
-		rng, -1
-	)
-	if picked_question.is_empty():
-		return {}
+	var picked_question: Dictionary = queue[0]
 	var picked_id: int = int(picked_question.get("id", -1))
 	if picked_id >= 0 and persist_selection:
 		GameState.set_single_level_question_id(
@@ -1236,7 +1255,7 @@ func _single_player_pick_level_question(
 			level_index,
 			picked_id, true, word_slot
 		)
-	return picked_question
+	return picked_question.duplicate(true)
 
 func _single_player_has_active_quiz_snapshot(level_index: int, word_slot: int) -> bool:
 	var session: Dictionary = GameState.get_active_single_player_session()
@@ -1291,12 +1310,11 @@ func _single_player_level_data(level_index: int) -> Dictionary:
 		single_player_level_cache_unlocked_theme_count = unlocked_theme_count
 	var level_key := str(level_index)
 	if single_player_level_definitions_cache.has(level_key):
-		var cached: Variant = single_player_level_definitions_cache[level_key]
-		if cached is Dictionary and int(cached.get("selection_stage", -1)) == _single_player_first_unplayed_slot(level_index, _single_player_level_word_target(level_index)):
+		var cached: Dictionary = single_player_level_definitions_cache[level_key]
+		if int(cached["selection_stage"]) == _single_player_first_unplayed_slot(level_index, _single_player_level_word_target(level_index)):
 			return cached
 	if theme_count <= 0:
 		return {}
-	var target_difficulty: float = GAME_DESIGN.campaign_quiz_difficulty(level_index)
 	var word_count: int = _single_player_level_word_target(level_index)
 	var level_seed: int = GameState.get_or_create_single_level_seed(language, level_index)
 	var options: Array = _single_player_theme_options(level_index, level_seed, word_count)
@@ -1320,25 +1338,18 @@ func _single_player_level_data(level_index: int) -> Dictionary:
 		else:
 			options[0] = selected_theme
 	var questions: Dictionary = {}
-	var question_targets: Dictionary = {}
 	var question_slots: Array = []
 	if selected_theme >= 0:
 		question_slots = _single_player_level_question_slots(level_index, word_count)
 		var resolved_question_slots: Array = question_slots.duplicate()
 		var first_unplayed_slot: int = _single_player_first_unplayed_slot(level_index, word_count)
-		var reserved_ids: Array = []
+		var reserved_ids: Array = _single_player_reserved_quiz_ids(level_index)
 		for slot: int in question_slots:
-			var saved_id: int = GameState.get_single_level_question_id(language, level_index, slot)
-			if saved_id >= 0:
-				reserved_ids.append(saved_id)
-		for slot: int in question_slots:
-			var target: float = _single_player_slot_difficulty(target_difficulty, slot, word_count)
 			var question: Dictionary = _single_player_pick_level_question(
-				level_index, level_seed, selected_theme, target,
+				level_index, selected_theme,
 				slot <= first_unplayed_slot, slot, reserved_ids)
 			if not question.is_empty():
 				questions[str(slot)] = question
-				question_targets[str(slot)] = target
 				reserved_ids.append(int(question["id"]))
 				continue
 			# Never rewrite metadata for an already-finished quiz: its durable result
@@ -1371,8 +1382,6 @@ func _single_player_level_data(level_index: int) -> Dictionary:
 		"words": words,
 		"question_slots": question_slots,
 		"questions": questions,
-		"question_targets": question_targets,
-		"target_difficulty": target_difficulty,
 		"is_bonus_level": _single_player_is_bonus_level(level_index),
 	}
 	single_player_level_definitions_cache[level_key] = level_data
@@ -1392,13 +1401,6 @@ func _single_player_level_question(level_index: int, word_slot: int = -1) -> Dic
 	if word_slot < 0 and not data.get("question_slots", []).is_empty():
 		word_slot = int(data["question_slots"][0])
 	return Dictionary(data.get("questions", {}).get(str(word_slot), {})).duplicate(true)
-
-func _single_player_level_question_target_difficulty(level_index: int, word_slot: int = -1) -> float:
-	var data: Dictionary = _single_player_level_data(level_index)
-	if word_slot < 0 and not data.get("question_slots", []).is_empty():
-		word_slot = int(data["question_slots"][0])
-	return float(data.get("question_targets", {}).get(str(word_slot),
-		GAME_DESIGN.campaign_quiz_difficulty(level_index)))
 
 func _single_player_level_word_count(level_index: int) -> int:
 	# The level definition takes this same configured count. Reading it must not
@@ -1747,19 +1749,28 @@ func _confirm_single_player_theme_selection(level_index: int, theme_index: int) 
 	var options: Array = _single_player_level_theme_options(level_index)
 	if !options.has(theme_index):
 		return
-	var existing_theme: int = GameState.get_single_level_selected_theme(Database.current_language, level_index)
+	var language: String = Database.current_language
+	var existing_theme: int = GameState.get_single_level_selected_theme(language, level_index)
 	if existing_theme != theme_index:
 		if existing_theme >= 0:
 			# A saved choice identifies the current chain, not a permanent UI lock.
 			# Keep the offered cards stable while replacing that chain with the
 			# newly confirmed category.
-			GameState.reset_single_level_attempt(Database.current_language, level_index, false)
-		GameState.select_single_level_theme(
-			Database.current_language,
-			level_index,
-			theme_index,
-			_single_player_level_word_count(level_index)
-		)
+			GameState.reset_single_level_attempt(language, level_index, false, true, false)
+		var word_count: int = 1
+		var level_number: int = level_index + 1
+		if GAME_DESIGN.is_quiz_level(level_number):
+			var queue: Array = _campaign_quiz_queue(theme_index)
+			var quiz_count: int = GAME_DESIGN.level_stage_count(level_number)
+			var slots: Array = []
+			if queue.size() >= quiz_count:
+				word_count = quiz_count
+				slots = range(quiz_count)
+				for slot: int in slots:
+					GameState.set_single_level_question_id(language, level_index, int(queue[slot].id), false, slot)
+			GameState.set_single_level_question_slots(language, level_index, slots, false)
+		# Commit the format, theme and reserved IDs in the same save.
+		GameState.select_single_level_theme(language, level_index, theme_index, word_count)
 	_invalidate_single_player_level_cache()
 	single_player_active_level_index = level_index
 	single_player_active_word_slot = -1

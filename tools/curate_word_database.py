@@ -142,7 +142,7 @@ def validate(catalog: dict) -> None:
         assert entry["theme_id"] in range(1, 11), eid
         assert word == word.upper() and word == word.strip(), word
         letters = [c for c in word.replace("Ё", "Е") if c.isalpha()]
-        assert 4 <= len(letters) <= 20, (eid, word, len(letters))
+        assert 3 <= len(letters) <= 20, (eid, word, len(letters))
         assert all(c in alphabet for c in letters), word
         assert not (set(word) & TYPOGRAPHIC_APOSTROPHES), (
             "Use ASCII apostrophe (') in answer", eid, word

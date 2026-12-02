@@ -64,10 +64,6 @@ static func single_stage_reward(word_count: int) -> Dictionary:
 static func level_stage_count(level_number: int) -> int:
 	return get_int_range("progression.quiz.questions_per_level", 1, 12) if is_quiz_level(level_number) else 1
 
-static func campaign_quiz_difficulty(level_index: int) -> float:
-	var ramp_length: int = get_int_range("difficulty.quiz_levels_to_maximum", 1, 100000)
-	return lerpf(get_float("difficulty.default"), get_float("difficulty.maximum"), clampf(float(level_index) / ramp_length, 0.0, 1.0))
-
 static func level_crossword_word_count(level_number: int) -> int:
 	var count: int = _level_stage_range_value(level_number, "crossword_words")
 	if is_bonus_level(level_number):
@@ -177,7 +173,6 @@ static func _validate_loaded_config() -> void:
 		if rank < 0 or rank >= wave.size() or ranks.has(rank):
 			_fatal_config_error("difficulty.word_wave_order must contain each rank once")
 		ranks[rank] = true
-	get_int_range("difficulty.quiz_levels_to_maximum", 1, 100000)
 	if get_int("progression.bonus_level.every_levels") <= 0:
 		_fatal_config_error("progression.bonus_level.every_levels must be greater than zero")
 	get_int_range("progression.quiz.level_interval", 1, 1000)
