@@ -30,11 +30,12 @@ class AndroidExportPlugin extends EditorExportPlugin:
 
 
 	func _get_android_dependencies(platform, debug):
-		return PackedStringArray(["com.yandex.android:mobileads-mediation:8.6.0.0"])
+		return PackedStringArray(["com.yandex.android:mobileads-mediation:8.7.0.0"])
 
 
 	func _get_android_dependencies_maven_repos(platform, debug):
 		return PackedStringArray([
+			"https://ads.maven.yandex.net/",
 			"https://android-sdk.is.com/",
 			"https://artifact.bytedance.com/repository/pangle",
 			"https://sdk.tapjoy.com/",

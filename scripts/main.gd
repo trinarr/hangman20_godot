@@ -312,6 +312,9 @@ func _prewarm_runtime_assets() -> void:
 func show_menu() -> void:
 	pass
 
+func _show_portrait_status_toast(_message: String, _is_success: bool = false) -> void:
+	pass
+
 func show_result_screen(_is_win: bool, _data: Dictionary = {}) -> void:
 	pass
 
@@ -1133,79 +1136,54 @@ func _single_player_first_unplayed_slot(level_index: int, word_count: int) -> in
 			return slot
 	return word_count
 
-func _single_player_words_for_theme(
+func _single_player_word_assignments_for_slot(
 	level_index: int,
 	theme_index: int,
-	word_count: int
+	word_slot: int,
+	question_slots: Array
 ) -> Array:
-	var candidates: Array = Database.get_words_by_index(theme_index, 0).duplicate()
-	if candidates.is_empty():
-		return []
+	var words: Array = GameState.get_single_level_word_assignments(Database.current_language, level_index)
+	words.resize(word_slot + 1)
+	for quiz_slot: int in question_slots:
+		if quiz_slot >= 0 and quiz_slot < words.size():
+			words[quiz_slot] = null
+	var candidates: Array = Database.get_words_by_index(theme_index, 0)
+	var previous: Variant = words[word_slot]
+	if previous is Dictionary and int(previous.get("theme_index", -1)) == theme_index:
+		# A saved crossword survives a retry and row reordering.
+		var previous_id: String = str(previous.get("id", ""))
+		var previous_key: String = _campaign_word_key(str(previous.get("text", "")))
+		for candidate: Dictionary in candidates:
+			if (!previous_id.is_empty() and candidate.id == previous_id) or _campaign_word_key(candidate.text) == previous_key:
+				previous["word_index"] = candidate.index
+				previous["text"] = candidate.text
+				previous["id"] = candidate.id
+				return words
+
+	var picked: Dictionary = {}
 	var opening_words: Array = _campaign_opening_words(level_index, theme_index)
-	var opening_word: String = opening_words[0] if !opening_words.is_empty() else ""
-	var opening_quiz_slots: Array = []
-	if !opening_word.is_empty():
-		opening_quiz_slots = GameState.get_single_level_question_slots(Database.current_language, level_index)
-	var used: Dictionary = _campaign_used_words(level_index)
-	var queue: Array = _campaign_word_queue(theme_index, used)
-	var words: Array = []
-	var saved: Array = GameState.get_single_level_word_assignments(Database.current_language, level_index)
-	var first_unplayed: int = _single_player_first_unplayed_slot(level_index, word_count)
-	for word_slot in range(mini(word_count, candidates.size())):
-		# A saved assignment survives cache invalidation, a restart, and row reordering.
-		if word_slot < saved.size() and saved[word_slot] is Dictionary:
-			var previous: Dictionary = saved[word_slot]
-			if int(previous.get("theme_index", -1)) == theme_index:
-				var found: int = -1
-				for candidate_index: int in range(candidates.size()):
-					var candidate: Dictionary = candidates[candidate_index]
-					if (
-						(!str(previous.get("id", "")).is_empty() and candidate.get("id", "") == previous.get("id"))
-						or Database.word_progress_key_from_text(str(candidate.get("text", ""))) == Database.word_progress_key_from_text(str(previous.get("text", "")))
-					):
-						found = candidate_index
-						break
-				if found >= 0:
-					var candidate: Dictionary = candidates[found]
-					previous["word_index"] = candidate["index"]
-					previous["text"] = candidate["text"]
-					previous["id"] = candidate.get("id", "")
-					candidates.remove_at(found)
-					queue.erase(candidate)
-					words.append(previous)
-					continue
-				elif word_slot < first_unplayed:
-					# Completed history may contain a word removed in a content update.
-					words.append(previous)
-					continue
-		var picked: Dictionary = {}
-		if !opening_word.is_empty() and !opening_quiz_slots.has(word_slot):
-			for candidate: Dictionary in candidates:
-				if candidate.text == opening_word:
-					picked = candidate
-					break
-		if picked.is_empty():
-			while !queue.is_empty():
-				var candidate: Dictionary = queue.pop_front()
-				if !used.has(_campaign_word_key(candidate.text)) and candidate.text != opening_word:
-					picked = candidate
-					break
-		if picked.is_empty():
-			break
-		used[_campaign_word_key(picked.text)] = true
-		queue.erase(picked)
-		candidates.erase(picked)
-		words.append({
-			"id": str(picked.get("id", "")),
-			"theme_index": theme_index,
-			"word_index": int(picked.get("index", 0)),
-			"text": str(picked.get("text", "")),
-			"difficulty": float(picked.get("difficulty", 0.0)),
-			"target_difficulty": float(picked.get("difficulty", 0.0)),
-		})
-	var committed: Array = words.slice(0, mini(first_unplayed + 1, words.size()))
-	if committed != saved:
-		GameState.set_single_level_word_assignments(Database.current_language, level_index, committed)
+	if !opening_words.is_empty():
+		for candidate: Dictionary in candidates:
+			if candidate.text == opening_words[0]:
+				picked = candidate
+				break
+	if picked.is_empty():
+		var used: Dictionary = _campaign_used_words(level_index)
+		for earlier: Variant in words.slice(0, word_slot):
+			if earlier is Dictionary:
+				used[_campaign_word_key(str(earlier.get("text", "")))] = true
+		var queue: Array = _campaign_word_queue(theme_index, used)
+		if queue.is_empty():
+			return []
+		picked = queue[0]
+	words[word_slot] = {
+		"id": str(picked.get("id", "")),
+		"theme_index": theme_index,
+		"word_index": int(picked.get("index", 0)),
+		"text": str(picked.get("text", "")),
+		"difficulty": float(picked.get("difficulty", 0.0)),
+		"target_difficulty": float(picked.get("difficulty", 0.0)),
+	}
 	return words
 
 func _single_player_level_question_slots(level_index: int, word_count: int) -> Array:
@@ -1220,12 +1198,14 @@ func _single_player_level_question_slots(level_index: int, word_count: int) -> A
 
 func _single_player_reserved_quiz_ids(level_index: int, excluded_slot: int = -1) -> Array:
 	var language: String = Database.current_language
+	var word_count: int = _single_player_level_word_target(level_index)
 	var reserved: Array = []
 	for slot: int in GameState.get_single_level_question_slots(language, level_index):
-		if slot != excluded_slot:
-			var id: int = GameState.get_single_level_question_id(language, level_index, slot)
-			if id >= 0:
-				reserved.append(id)
+		if slot == excluded_slot or GameState.get_single_level_word_status(language, level_index, slot, word_count) != 0:
+			continue
+		var id: int = GameState.get_single_level_question_id(language, level_index, slot)
+		if id >= 0:
+			reserved.append(id)
 	return reserved
 
 func _single_player_pick_level_question(
@@ -1256,42 +1236,6 @@ func _single_player_pick_level_question(
 			picked_id, true, word_slot
 		)
 	return picked_question.duplicate(true)
-
-func _single_player_has_active_quiz_snapshot(level_index: int, word_slot: int) -> bool:
-	var session: Dictionary = GameState.get_active_single_player_session()
-	if (
-		str(session.get("kind", "")) != "quiz"
-		or str(session.get("language", "")) != Database.current_language
-		or int(session.get("level_index", -1)) != level_index
-		or int(session.get("word_slot", -1)) != word_slot
-	):
-		return false
-	var data_variant: Variant = session.get("data", {})
-	if !(data_variant is Dictionary):
-		return false
-	var question_variant: Variant = Dictionary(data_variant).get("question", {})
-	return question_variant is Dictionary and !Dictionary(question_variant).is_empty()
-
-func _single_player_convert_quiz_slot_to_word(
-	level_index: int,
-	word_slot: int,
-	reason: String = "quiz content unavailable",
-	persist: bool = true
-) -> bool:
-	var changed: bool = GameState.convert_single_level_question_slot_to_word(
-		Database.current_language, level_index, word_slot, persist
-	)
-	if !changed:
-		return false
-	# The reward type, resume path and next-stage routing all derive from the
-	# persisted quiz-slot list. Drop this level's cached definition immediately so
-	# every subsequent query observes the Hangman stage atomically.
-	single_player_level_definitions_cache.erase(str(level_index))
-	push_warning(
-		"[SinglePlayer] Quiz slot %d on level %d downgraded to Hangman: %s"
-		% [word_slot, level_index + 1, reason]
-	)
-	return true
 
 func _single_player_level_data(level_index: int) -> Dictionary:
 	if level_index < 0:
@@ -1339,47 +1283,25 @@ func _single_player_level_data(level_index: int) -> Dictionary:
 			options[0] = selected_theme
 	var questions: Dictionary = {}
 	var question_slots: Array = []
+	var first_unplayed_slot: int = _single_player_first_unplayed_slot(level_index, word_count)
 	if selected_theme >= 0:
 		question_slots = _single_player_level_question_slots(level_index, word_count)
-		var resolved_question_slots: Array = question_slots.duplicate()
-		var first_unplayed_slot: int = _single_player_first_unplayed_slot(level_index, word_count)
 		var reserved_ids: Array = _single_player_reserved_quiz_ids(level_index)
 		for slot: int in question_slots:
+			if GameState.get_single_level_word_status(language, level_index, slot, word_count) != 0:
+				continue
 			var question: Dictionary = _single_player_pick_level_question(
 				level_index, selected_theme,
-				slot <= first_unplayed_slot, slot, reserved_ids)
+				slot == first_unplayed_slot, slot, reserved_ids)
 			if not question.is_empty():
 				questions[str(slot)] = question
 				reserved_ids.append(int(question["id"]))
-				continue
-			# Never rewrite metadata for an already-finished quiz: its durable result
-			# and reward snapshot may still need that stage type during resume. An active
-			# quiz snapshot is also allowed to restore itself before we decide it has no
-			# usable content. Only an unplayed, unresolved slot is downgraded.
-			var stage_status: int = GameState.get_single_level_word_status(
-				language, level_index, slot, word_count
-			)
-			if stage_status != 0 or _single_player_has_active_quiz_snapshot(level_index, slot):
-				continue
-			if _single_player_convert_quiz_slot_to_word(
-				level_index, slot, "no eligible quiz question", true
-			):
-				resolved_question_slots.erase(slot)
-		question_slots = resolved_question_slots
-	var words: Array = []
-	if selected_theme >= 0 and question_slots.size() < word_count:
-		words = _single_player_words_for_theme(
-			level_index,
-			selected_theme,
-			word_count
-		)
 	var level_data := {
 		"index": level_index,
-		"selection_stage": _single_player_first_unplayed_slot(level_index, word_count),
+		"selection_stage": first_unplayed_slot,
 		"theme_options": options,
 		"selected_theme_index": selected_theme,
 		"word_count": word_count,
-		"words": words,
 		"question_slots": question_slots,
 		"questions": questions,
 		"is_bonus_level": _single_player_is_bonus_level(level_index),
@@ -1392,9 +1314,6 @@ func _single_player_level_theme_options(level_index: int) -> Array:
 
 func _single_player_level_selected_theme(level_index: int) -> int:
 	return int(_single_player_level_data(level_index).get("selected_theme_index", -1))
-
-func _single_player_level_words(level_index: int) -> Array:
-	return Array(_single_player_level_data(level_index).get("words", []))
 
 func _single_player_level_question(level_index: int, word_slot: int = -1) -> Dictionary:
 	var data: Dictionary = _single_player_level_data(level_index)
@@ -1920,13 +1839,7 @@ func _single_player_embedded_question_active() -> bool:
 	return false
 
 func _start_single_player_question(level_index: int, word_slot: int) -> void:
-	# Landscape/base implementations do not provide the embedded quiz UI. Convert
-	# the stage itself, not just its screen, so rewards/resume/progress all agree
-	# that this slot is now ordinary Hangman.
-	_single_player_convert_quiz_slot_to_word(
-		level_index, word_slot, "embedded quiz UI unavailable", true
-	)
-	_start_single_player_word(level_index, word_slot)
+	_start_single_player_word(level_index, word_slot, [], true)
 
 func _start_next_single_player_word(level_index: int, retry_entries: Array = []) -> void:
 	if _single_player_level_selected_theme(level_index) < 0:
@@ -1947,11 +1860,24 @@ func _start_next_single_player_word(level_index: int, retry_entries: Array = [])
 	else:
 		_start_single_player_word(level_index, next_slot, retry_entries)
 
-func _start_single_player_word(level_index: int, word_slot: int, retry_entries: Array = []) -> void:
-	var words: Array = _single_player_level_words(level_index)
-	if word_slot < 0 or word_slot >= words.size():
+func _start_single_player_word(
+	level_index: int,
+	word_slot: int,
+	retry_entries: Array = [],
+	quiz_fallback: bool = false
+) -> void:
+	if level_index < 0 or word_slot < 0 or word_slot >= _single_player_level_word_count(level_index):
 		return
 	if _single_player_level_word_status(level_index, word_slot) != 0:
+		return
+	var language: String = Database.current_language
+	var theme_index: int = _single_player_level_selected_theme(level_index)
+	var question_slots: Array = GameState.get_single_level_question_slots(language, level_index)
+	if theme_index < 0 or (question_slots.has(word_slot) and !quiz_fallback):
+		return
+	var words: Array = _single_player_word_assignments_for_slot(level_index, theme_index, word_slot, question_slots)
+	if words.is_empty():
+		_show_portrait_status_toast(tr("CAMPAIGN_WORDS_EXHAUSTED"))
 		return
 	GameState.activate_ads_for_level(level_index)
 	var word_info: Dictionary = words[word_slot]
@@ -1977,6 +1903,10 @@ func _start_single_player_word(level_index: int, word_slot: int, retry_entries: 
 	GameSession.start_round(word, GAME_DESIGN.level_crossword_word_count(level_index + 1),
 		opening_words, upcoming_words.slice(0, GameSession.WORD_CROSSWORD.PREFERRED_CANDIDATES), retry_entries)
 	_starting_campaign_crossword = false
+	# Save the stage type, word assignment and playable snapshot together.
+	if quiz_fallback and GameState.convert_single_level_question_slot_to_word(language, level_index, word_slot, false):
+		single_player_level_definitions_cache.erase(str(level_index))
+	GameState.set_single_level_word_assignments(language, level_index, words, false)
 	_remember_campaign_crossword_words()
 	_persist_active_single_player_word_session()
 	Analytics.begin_stage(level_index, word_slot, "word")

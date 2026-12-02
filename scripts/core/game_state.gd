@@ -2644,17 +2644,17 @@ func convert_single_level_question_slot_to_word(
 		save_game()
 	return true
 
-# Only the completed prefix and the currently offered stage are committed.
-# Later stages are selected again using the latest shared adaptive difficulty.
+# Word assignments are indexed by stage; quiz positions can be null.
 func get_single_level_word_assignments(lang: String, level_index: int) -> Array:
 	var bucket := _single_player_bucket(lang)
 	var source: Variant = bucket["level_word_assignments"].get(str(level_index), [])
 	return Array(source).duplicate(true) if source is Array else []
 
-func set_single_level_word_assignments(lang: String, level_index: int, words: Array) -> void:
+func set_single_level_word_assignments(lang: String, level_index: int, words: Array, persist: bool = true) -> void:
 	var bucket := _single_player_bucket(lang)
 	bucket["level_word_assignments"][str(level_index)] = words.duplicate(true)
-	save_game()
+	if persist:
+		save_game()
 
 func get_single_level_question_id(lang: String, level_index: int, word_slot: int = -1) -> int:
 	if level_index < 0:

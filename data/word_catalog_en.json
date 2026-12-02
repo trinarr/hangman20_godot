@@ -4577,7 +4577,7 @@
       "id": "en-82d1e37ccccf7765",
       "theme_id": 2,
       "answer": "WATER TABLE",
-      "hint": "Below this level, the spaces in soil and rock are filled with water",
+      "hint": "A shallow well fills naturally to this underground level",
       "concept_score": 0.14589331,
       "assessment": "legacy_calibration"
     },
@@ -18511,7 +18511,7 @@
       "id": "en-47c57768f3340a96",
       "theme_id": 7,
       "answer": "NEUTRON STAR",
-      "hint": "A dense core left behind when a massive star collapses",
+      "hint": "A collapsed core that can outweigh the Sun despite being only about 20 kilometres wide",
       "concept_score": 0.94698722,
       "assessment": "legacy_calibration"
     },

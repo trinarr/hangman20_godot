@@ -66,7 +66,8 @@ func run() -> void:
 		main._invalidate_single_player_level_cache()
 		var level: Dictionary = main._single_player_level_data(level_index)
 		check(level.question_slots[0] >= 0 and !level.questions[str(level.question_slots[0])].is_empty(), "Missing campaign quiz fixture")
-		check(level.words.is_empty(), "A quiz level does not preselect crossword words: " + language)
+		check(GameState.get_single_level_word_assignments(language, level_index).is_empty(),
+			"A quiz level does not preselect crossword words: " + language)
 		var snapshot: Dictionary = {"question": level.questions[str(level.question_slots[0])], "target_difficulty": .84,
 			"fifty_fifty_used": false, "hidden_indices": [], "replace_question_used": false}
 		var restored: Dictionary = main._restore_quiz_session_data(snapshot, 0, level_index)

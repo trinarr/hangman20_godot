@@ -2,7 +2,17 @@ pluginManagement {
     repositories { google(); mavenCentral(); gradlePluginPortal() }
 }
 dependencyResolutionManagement {
-    repositories { google(); mavenCentral() }
+    repositories {
+        google()
+        mavenCentral()
+        maven {
+            url = uri('https://ads.maven.yandex.net/')
+            content {
+                includeGroup('com.yandex.android')
+                includeGroupAndSubgroups('com.yandex.ads')
+            }
+        }
+    }
 }
 rootProject.name = 'HangmanAndroidPlugins'
 include ':firebase', ':yandex'

@@ -2970,14 +2970,7 @@ func _home_profile_resume_saved_single_player_level() -> void:
 					Analytics.resume_stage(level_index, word_slot, "quiz")
 					_show_quiz_game_screen()
 					return
-			# The saved quiz itself is no longer restorable and no replacement question
-			# could be selected. Permanently downgrade this unplayed slot before opening
-			# the replacement word so reward type and future resumes cannot drift back.
-			_single_player_convert_quiz_slot_to_word(
-				level_index, word_slot, "saved quiz could not be restored", true
-			)
-			GameSession.discard_current_round()
-			_start_single_player_word(level_index, word_slot)
+			_start_single_player_word(level_index, word_slot, [], true)
 			return
 		"next":
 			if !GameState.repair_legacy_single_stage_loss_reward():
@@ -3553,12 +3546,7 @@ func _start_single_player_question(level_index: int, word_slot: int) -> void:
 		_start_single_player_word(level_index, word_slot)
 		return
 	if question.is_empty() or theme_index < 0:
-		_single_player_convert_quiz_slot_to_word(
-			level_index, word_slot,
-			"quiz question unavailable at stage start" if question.is_empty() else "quiz theme unavailable",
-			true
-		)
-		_start_single_player_word(level_index, word_slot)
+		_start_single_player_word(level_index, word_slot, [], true)
 		return
 
 	GameSession.discard_current_round()
@@ -5091,10 +5079,16 @@ func _on_quiz_continue_pressed() -> void:
 	if _quiz_single_player_embedded:
 		if !game_finished:
 			return
+		var finished_quiz_screen: Control = content
 		_quiz_single_player_embedded = false
 		_quiz_mode_active = false
 		_quiz_screen_active = false
 		_show_single_player_reward_chain_screen()
+		# An unavailable next stage leaves the finished quiz visible for retry.
+		if is_instance_valid(finished_quiz_screen) and content == finished_quiz_screen:
+			_quiz_single_player_embedded = true
+			_quiz_mode_active = true
+			_quiz_screen_active = true
 		return
 	var questions: Array = Database.get_quiz_questions_by_theme_index(_quiz_selected_theme_index)
 	if questions.is_empty():

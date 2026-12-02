@@ -31,6 +31,9 @@ func run() -> void:
 		main._invalidate_single_player_level_cache()
 		check_new_levels(main, language)
 		await check_queue_and_fallback(main, language)
+		check_completed_quiz_reservations(main, language)
+		await check_late_crossword_fallback(main, language, true)
+		await check_late_crossword_fallback(main, language, false)
 		check_legacy_level(main, language)
 	main.queue_free()
 	await get_tree().process_frame
@@ -131,6 +134,119 @@ func reserved_quiz_ids(language: String, level: int) -> Array:
 	for slot: int in GameState.get_single_level_question_slots(language, level):
 		ids.append(GameState.get_single_level_question_id(language, level, slot))
 	return ids
+
+func check_completed_quiz_reservations(main: Node, language: String) -> void:
+	var level: int = 4
+	var theme: int = Database.get_theme_index_by_id(8)
+	GameState.single_player = {}
+	var queue: Array = main._campaign_quiz_queue(theme)
+	var available_id: int = int(queue[0].id)
+	var next_id: int = int(queue[1].id)
+	var final_id: int = int(queue[2].id)
+	# Check both a once-valid retired ID and a question previously assigned by the bug.
+	for completed_id: int in [262, available_id]:
+		GameState.single_player = {}
+		GameState.clear_active_single_player_session(false)
+		GameState._single_player_bucket(language)["unlocked_level"] = level
+		GameState.select_single_level_theme(language, level, theme, 3)
+		GameState.set_single_level_question_slots(language, level, [0, 1, 2], false)
+		GameState.set_single_level_question_id(language, level, completed_id, false, 0)
+		GameState.set_single_level_question_id(language, level, next_id, false, 1)
+		GameState.set_single_level_question_id(language, level, final_id, false, 2)
+		GameState.mark_single_player_question_seen(language, theme, 262, false)
+		GameState.ensure_single_level_progress(language, level, 3)[0] = 1
+		GameState.save_game()
+		GameState.load_game()
+		main._invalidate_single_player_level_cache()
+		main._start_single_player_question(level, 1)
+		check(int(main._quiz_replacement_question().get("id", -1)) == available_id,
+			"Completed slots do not use an unseen replacement: " + language)
+		GameState.load_game()
+		check(reserved_quiz_ids(language, level) == [completed_id, next_id, final_id]
+			and GameState.get_single_level_word_status(language, level, 0, 3) == 1,
+			"Completed slot keeps its saved ID and status on reload: " + language)
+
+func check_late_crossword_fallback(main: Node, language: String, resume_quiz: bool) -> void:
+	var level: int = 4
+	var theme: int = Database.get_theme_index_by_id(8)
+	var theme_id: int = Database.get_theme_id(theme)
+	var scenario: String = language + (" resume" if resume_quiz else " continue")
+	GameState.single_player = {}
+	GameState.clear_active_single_player_session(false)
+	GameSession.discard_current_round()
+	GameState._single_player_bucket(language)["unlocked_level"] = level
+	GameState.select_single_level_theme(language, level, theme, 3)
+	GameState.set_single_level_question_slots(language, level, [0, 1, 2], false)
+	var questions: Array = Database.get_quiz_questions_by_theme_index(theme)
+	for slot: int in [0, 1]:
+		GameState.set_single_level_question_id(language, level, int(questions[slot].id), false, slot)
+		GameState.ensure_single_level_progress(language, level, 3)[slot] = 1
+	GameState.set_single_level_question_id(language, level, 262, false, 2)
+	for question: Dictionary in questions:
+		GameState.mark_single_player_question_seen(language, theme, int(question.id), false)
+	var words: Array = Database.get_words_by_index(theme, 0)
+	for word: Dictionary in words:
+		GameState.mark_single_player_word_shown(language, theme, int(word.index), 0, word.text, false)
+	var old_session: Dictionary = {
+		"kind": "quiz" if resume_quiz else "next", "language": language, "level_index": level,
+		"word_slot": 2 if resume_quiz else 1, "theme_id": theme_id,
+		"data": {"question": {"id": 262}} if resume_quiz else {},
+	}
+	GameState.set_active_single_player_session(old_session)
+	GameState.load_game()
+	var loaded_session: Dictionary = GameState.get_active_single_player_session()
+	var advance: Callable = main._resume_saved_single_player_level
+	if !resume_quiz:
+		main.single_player_active_level_index = level
+		main.single_player_active_word_slot = 1
+		main._quiz_selected_theme_index = theme
+		main._quiz_single_player_embedded = true
+		main._quiz_mode_active = true
+		main._quiz_current_question = main.QUIZ_SELECTION.shuffled(questions[1])
+		main._show_quiz_game_screen()
+		main.game_finished = true
+		main.last_result_is_win = true
+		main.last_result_data = {"single_player_level_index": level, "single_player_word_slot": 1}
+		advance = main._on_quiz_continue_pressed
+	main._invalidate_single_player_level_cache()
+	advance.call()
+	check(reserved_quiz_ids(language, level) == [int(questions[0].id), int(questions[1].id), 262]
+		and !loaded_session.is_empty() and GameState.get_active_single_player_session() == loaded_session,
+		"Exhausted fallback keeps the original quiz slot and resume snapshot: " + scenario)
+	var expected_status: String = "Новые слова пока закончились" if language == "ru" else "You've played all available words"
+	check(is_instance_valid(main._portrait_ad_toast) and main._portrait_ad_toast._message_label.text == expected_status.to_upper(),
+		"Exhausted fallback shows the localized status: " + scenario)
+
+	var remaining: Dictionary = words[0]
+	var history: Dictionary = GameState.ensure_single_player_theme_progress(language, theme, 0)
+	var key: String = Database.word_progress_key_from_text(remaining.text)
+	history.seen_count.erase(key)
+	history.played.erase(key)
+	GameState.save_game()
+	GameState.load_game()
+	main._invalidate_single_player_level_cache()
+	advance.call()
+	await get_tree().process_frame
+	check(GameSession.is_active and GameSession.get_full_word() == remaining.text
+		and main.single_player_active_word_slot == 2,
+		"The only unseen word starts in the third stage: " + scenario)
+	GameState.load_game()
+	main._invalidate_single_player_level_cache()
+	var assignments: Array = GameState.get_single_level_word_assignments(language, level)
+	var session: Dictionary = GameState.get_active_single_player_session()
+	check(assignments.size() == 3 and assignments[0] == null and assignments[1] == null
+		and assignments[2].get("id", "") == remaining.id,
+		"Fallback word and empty quiz positions survive reload: " + scenario)
+	check(GameState.get_single_level_question_slots(language, level) == [0, 1]
+		and GameState.get_single_level_played_count(language, level, 3) == 2
+		and session.get("kind", "") == "word" and int(session.get("word_slot", -1)) == 2,
+		"Reload preserves completed quizzes and resumes the converted slot as a word: " + scenario)
+	GameSession.discard_current_round()
+	main._resume_saved_single_player_level()
+	check(GameSession.is_active and GameSession.get_full_word() == remaining.text,
+		"Converted crossword can be resumed after reload: " + scenario)
+	GameSession.discard_current_round()
+	main._clear()
 
 func check_legacy_level(main: Node, language: String) -> void:
 	for legacy: Dictionary in [

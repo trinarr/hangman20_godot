@@ -1,11 +1,12 @@
 # Godot Android Yandex Ads — project fork
 
 This addon is based on `noctisalamandra/godot-yandex-ads-android` (MIT) and is
-adapted for Godot 4.7 and Yandex Mobile Ads SDK 8.6.0.
+adapted for Godot 4.7 and Yandex Mobile Ads SDK 8.7.0.
 
 Android export connects the unified Easy Monetization dependency
-`com.yandex.android:mobileads-mediation:8.6.0.0` and its Maven repositories.
-The bridge itself compiles against the matching base SDK API 8.6.0.
+`com.yandex.android:mobileads-mediation:8.7.0.0` and its Maven repositories.
+The bridge compiles against the matching base SDK API 8.7.0. Both builds use
+the Yandex Maven repository at `https://ads.maven.yandex.net/`.
 After installing the Android template, run `python tools/prepare_yandex_android.py`
 to select AGP 8.10.1 (Gradle 8.11.1, JDK 17, SDK 36).
 For RuStore, the Easy Monetization manager confirmed that Google App ID is not
