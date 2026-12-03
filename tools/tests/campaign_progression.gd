@@ -38,6 +38,7 @@ func ready_when(predicate: Callable, message: String) -> bool:
 
 func run() -> void:
 	Engine.time_scale = 6.0
+	check(is_equal_approx(DESIGN.get_float("timings.animations.quiz.feedback_hold_seconds"), 1.0), "The result holds for 1 second before exiting")
 	for level: int in range(1, 31):
 		check(DESIGN.is_bonus_level(level) == (level % 10 == 0), "Every tenth level is hard")
 		check(DESIGN.level_stage_count(level) == (3 if level % 10 == 5 else 1), "Only levels ending in five have three questions")
@@ -80,9 +81,9 @@ func run() -> void:
 					check(main.content.find_child("StageCoinLargeReward", true, false) != null, "A normal crossword goes directly to the coin prize")
 				else:
 					var prize: Node = main.content.find_child("LevelCompletionRewardPrize", true, false)
-					check(prize != null and prize.has_node("ChestClosedVisual" if level_index == 9 else "CoinPackVisual"), "Continue opens the correct level prize")
+					check(prize != null and prize.has_node("ChestClosedVisual"), "Quiz and hard crossword levels open a chest")
 					check(int(GameState.get_pending_single_player_reward().get("stars_amount", -1)) == 0, "The level prize has no extra stars")
-					if level_index == 9 and language == "ru" and dimensions.x == 960:
+					if language == "ru" and dimensions.x == 960:
 						var before: int = GameState.get_soft_currency()
 						var pending: Dictionary = GameState.get_pending_single_player_reward()
 						main._clear()
@@ -90,7 +91,16 @@ func run() -> void:
 						GameState.interface_language = language
 						main._resume_saved_single_player_level()
 						check(GameState.get_pending_single_player_reward().get("claim_id") == pending.get("claim_id") and GameState.get_soft_currency() == before, "An unclaimed chest survives a restart without paying early")
+						var restored_prize: Node = main.content.find_child("LevelCompletionRewardPrize", true, false)
+						check(restored_prize != null and restored_prize.has_node("ChestClosedVisual"), "Restart restores the chest presentation")
 						if await ready_when(func(): return is_instance_valid(main._portrait_final_reward_continue_button) and !main._portrait_final_reward_continue_button.get("button_disabled"), "Restored chest reaches Continue"):
+							if level_index == 4 and restored_prize != null:
+								var chest_open := restored_prize.get_node_or_null("ChestOpenVisual") as Control
+								check(chest_open != null and chest_open.is_visible_in_tree(), "The quiz chest opens before Continue")
+								var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
+								if !directory.is_empty():
+									await RenderingServer.frame_post_draw
+									get_viewport().get_texture().get_image().save_png(directory.path_join("quiz_chest_ru_960.png"))
 							main._portrait_final_reward_continue_button.pressed.emit()
 							check(GameState.get_soft_currency() == before + int(pending.amount), "The chest pays its coin amount once")
 							check(GameState.claim_pending_single_player_reward() == 0, "Claiming the chest again adds no coins")
@@ -104,6 +114,13 @@ func play_quizzes(main: TestUI, language: String, width: int) -> void:
 	check(GameState.get_single_level_word_assignments(language, 4).is_empty(), "Quiz-only levels do not select crosswords")
 	var ids: Dictionary = {}
 	for slot: int in range(3):
+		var question_card := main.content.find_child("StageQuestionCard", true, false) as Control
+		var progress := main.content.find_child("QuizLevelProgress", true, false) as Control
+		if slot == 0:
+			check(question_card != null and progress != null and progress.get_parent() == question_card, "The progress strip belongs to the moving question card")
+			check(progress != null and is_zero_approx(progress.self_modulate.a) and is_zero_approx(progress._segments[0].self_modulate.a), "The progress strip starts hidden with the question card")
+			var reward_icon := progress.find_child("QuizLevelReward", true, false) as TextureRect if progress != null else null
+			check(reward_icon != null and reward_icon.texture == main._reward_chest_closed_texture(), "The progress strip shows the same closed chest as the level prize")
 		if !await ready_when(func(): return main._quiz_question_ready_at_msec > 0, "Question becomes interactive"):
 			return
 		check(main.single_player_active_word_slot == slot, "Questions follow each other in order")
@@ -112,35 +129,85 @@ func play_quizzes(main: TestUI, language: String, width: int) -> void:
 		check(title != null and title.text == expected_title and title.get_theme_color("font_color") == Color.WHITE, "Quiz uses the localized crossword title in white")
 		check(title != null and title.get_theme_font("font") == main.UI_FONTS.keyboard_font() and is_equal_approx(title.get_global_rect().get_center().x, main.get_viewport_rect().size.x * 0.5), "Quiz uses the centered crossword title font")
 		check(!is_instance_valid(main._portrait_attempt_indicators) and main._portrait_top_bar_content.find_child("CrosswordAttempts", true, false) == null, "Quiz title has no attempts row")
-		var question_card := main.content.find_child("StageQuestionCard", true, false)
 		check(question_card != null and question_card.find_child("StageQuestionThemeTitle", true, false) == null, "The question card has no duplicate theme title")
+		if slot == 0 and question_card != null and progress != null:
+			var strip_rect: Rect2 = progress.get_global_rect()
+			var card_rect: Rect2 = question_card.get_global_rect()
+			var first_answer: Rect2 = main._quiz_answer_buttons[0].get_global_rect()
+			var second_answer: Rect2 = main._quiz_answer_buttons[1].get_global_rect()
+			var last_answer: Rect2 = main._quiz_answer_buttons.back().get_global_rect()
+			var hint: Rect2 = main._quiz_hint_buttons[0].get_global_rect()
+			var reward_icon := progress.find_child("QuizLevelReward", true, false) as TextureRect
+			var fit: float = main.PORTRAIT_STAGE_LAYOUT.fit_scale(main.get_viewport_rect().size)
+			check(strip_rect.size.x < card_rect.size.x * 0.5 and is_equal_approx(strip_rect.get_center().y, card_rect.end.y), "The compact strip stays centered on the bottom edge")
+			var top_gap: float = first_answer.position.y - reward_icon.get_global_rect().end.y
+			var bottom_gap: float = hint.position.y - last_answer.end.y
+			var total_gap: float = top_gap + bottom_gap
+			var expected_top_gap: float = minf(total_gap * 0.65, maxf(12.0 * fit, total_gap - 16.0 * fit))
+			check(top_gap > 0.0 and bottom_gap > 0.0 and absf(top_gap - expected_top_gap) <= fit, "The quiz puts 65% of the clearance above the answers where space permits")
+			check(first_answer.size.y > 60.0 * fit and second_answer.position.y > first_answer.end.y, "The answers keep their height and stay separated")
+			var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
+			if !directory.is_empty():
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png(directory.path_join("quiz_question_%s_%d.png" % [language, width]))
 		ids[main._quiz_current_question.id] = true
 		var index: int = main._quiz_correct_answer_index()
 		var wrong_answer: bool = slot == 1 or (slot == 2 and width == 690)
+		var reload_answer: bool = width == 960 and ((slot == 0 and language == "ru") or (slot == 2 and language == "en"))
+		var watch_answer_exit: bool = slot < 2 and !reload_answer
+		var previous_time_scale: float = Engine.time_scale
+		if watch_answer_exit:
+			Engine.time_scale = 1.0
 		main._on_quiz_answer_selected((index + 1) % main._quiz_answer_buttons.size() if wrong_answer else index)
-		var progress: Node = main.content.find_child("QuizLevelProgress", true, false)
 		var expected: Color = PALETTE.ERROR_SOFT if wrong_answer else PALETTE.SUCCESS_BORDER
 		check(progress != null and progress._segments.size() == 3 and progress._segments[slot].get_theme_stylebox("panel").bg_color == expected, "The progress strip marks an answer with the correct color")
 		check(GameState.get_active_single_player_stage_reward().is_empty(), "No per-question prize is created")
-		if !await ready_when(func(): return is_instance_valid(main._quiz_continue_button) and main._quiz_continue_button.visible, "Quiz result exposes Continue"):
-			return
+		check(!main._quiz_continue_button.visible, "The answer starts feedback without a Continue button")
 		if slot == 1:
 			await RenderingServer.frame_post_draw
 			var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 			if !directory.is_empty():
 				get_viewport().get_texture().get_image().save_png(directory.path_join("quiz_%s_%d.png" % [language, width]))
-		var reload_answer: bool = width == 960 and ((slot == 0 and language == "ru") or (slot == 2 and language == "en"))
+		var outgoing_screen: Control = main.content
+		var outgoing_answer: Control = main._quiz_answer_buttons[0]
+		if watch_answer_exit:
+			var exit_started: bool = await ready_when(
+				func(): return main._quiz_advance_slide_out != null,
+				"The answer slide starts during result feedback"
+			)
+			var fade_name: String = "QuizWrongFeedbackVisual" if wrong_answer else "QuizCorrectFeedbackFade"
+			var result_fade: Control = outgoing_screen.find_child(fade_name, true, false) as Control
+			if exit_started and main._quiz_advance_slide_out.is_valid():
+				main._quiz_advance_slide_out.custom_step(0.05)
+			check(exit_started and result_fade != null and float(result_fade.get("opacity")) > 0.0
+				and outgoing_answer.position.x < 0.0 and main.single_player_active_word_slot == slot, "The answers slide left while the result is still fading out")
+			Engine.time_scale = previous_time_scale
 		if reload_answer:
 			main._clear()
 			GameState.load_game()
 			GameState.interface_language = language
 			main._resume_saved_single_player_level()
-		else:
-			main._on_quiz_continue_pressed()
 		if slot < 2:
-			check(main._quiz_screen_active and main.content.find_child("SinglePlayerRewardChain", true, false) == null, "Continue opens the next question directly")
+			if !await ready_when(func(): return main._quiz_screen_active and main.single_player_active_word_slot == slot + 1, "The next question opens after feedback or restart"):
+				return
+			check(main.content.find_child("SinglePlayerRewardChain", true, false) == null, "Questions advance directly through the chain")
+			if !reload_answer:
+				check(main.content == outgoing_screen and main.content.find_child("StageQuestionCard", true, false) == question_card
+					and main.content.find_child("QuizLevelProgress", true, false) == progress
+					and main._quiz_answer_buttons[0] == outgoing_answer, "The swap keeps the question card, progress and answer controls")
+				check(main._quiz_question_replacing and main._quiz_question_ready_at_msec == 0 and outgoing_answer.get("disabled"), "The new question waits for its incoming animation before accepting input")
+				var snapshot: Dictionary = GameState.get_active_single_player_session()
+				check(snapshot.get("kind") == "quiz" and snapshot.get("word_slot") == slot + 1, "The next question is saved before its animation")
+				var slid_right := false
+				var swap_deadline: int = Time.get_ticks_msec() + 5000
+				while main._quiz_question_replacing and is_instance_valid(outgoing_answer) and Time.get_ticks_msec() < swap_deadline:
+					slid_right = slid_right or outgoing_answer.position.x > 1.0
+					await get_tree().process_frame
+				check(slid_right, "The next answers slide in from the right")
 		else:
-			check(main.content.find_child("LevelCompletionRewardPrize", true, false) != null and !main.game_screen_visible, "The final quiz answer opens the prize directly")
+			if !await ready_when(func(): return main.content.find_child("LevelCompletionRewardPrize", true, false) != null, "The final quiz answer opens the prize automatically"):
+				return
+			check(!main.game_screen_visible, "The final quiz answer opens the prize directly")
 			check(main.content.get_node_or_null("PortraitBlueBackground") != null and !main.content.get_children().any(func(child: Node) -> bool: return child.get_script() == main.PORTRAIT_PAPER_BACKGROUND_SCRIPT), "The quiz prize has a blue backdrop in its first frame")
 	check(ids.size() == 3, "All three quiz questions are distinct")
 

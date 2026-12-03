@@ -320,6 +320,8 @@ func test_crossword() -> void:
 						await click_control(root._tiles[cell])
 						selected_other = root._selected_word != previous_word and root._selected_word == word_index
 						if selected_other:
+							if root._comment_tween != null and root._comment_tween.is_valid():
+								root._comment_tween.custom_step(1.0)
 							check(comment.visible and comment.text == expected_comment, "Clicking another word switches to its own comment")
 							check(comment.get_visible_line_count() == comment.get_line_count(), "The changed comment fits the whole text")
 							break
@@ -536,21 +538,33 @@ func test_crossword_selection() -> void:
 	check(grid._selected_word == 0 and grid.selected_cell == first, "Clicking a selected non-crossing cell keeps its word")
 	await click_control(grid._tiles[shared_start])
 	check(grid._selected_word == 0 and grid.selected_cell == shared_start, "Selecting a new crossing cell keeps the current word")
+	grid.select_cell(shared_start)
+	var comment_transition: Tween = grid._comment_tween
+	check(comment_transition != null and grid._comment_label.text == "First word comment", "Changing focus keeps the old comment while it fades")
+	if comment_transition != null:
+		comment_transition.pause()
+		comment_transition.custom_step(grid._comment_fade_duration * 0.5)
+		check(grid._comment_fade.opacity > 0.0 and grid._comment_fade.opacity < 1.0, "The outgoing comment has intermediate opacity")
+	grid.select_cell(shared_start)
+	check(comment_transition != null and !comment_transition.is_valid(), "Rapid reselection cancels the pending comment swap")
+	if grid._comment_tween != null:
+		grid._comment_tween.custom_step(1.0)
+	check(grid._comment_label.text == "First word comment" and is_equal_approx(grid._comment_fade.opacity, 1.0), "The latest selection restores its comment at full opacity")
 	await click_control(grid._tiles[shared_start])
-	check(grid._selected_word == 1 and grid.selected_cell == shared_start and grid._comment_label.text == "Second word comment", "Clicking the selected crossing cell switches word and comment")
+	check(grid._selected_word == 1 and grid.selected_cell == shared_start and grid._target_comment == "Second word comment", "Clicking the selected crossing cell switches word and comment")
 	await click_control(grid._tiles[shared_start])
-	check(grid._selected_word == 0 and grid.selected_cell == shared_start and grid._comment_label.text == "First word comment", "Clicking the crossing again switches back")
+	check(grid._selected_word == 0 and grid.selected_cell == shared_start and grid._target_comment == "First word comment", "Clicking the crossing again switches back")
 	await click_control(grid._tiles[first])
 	await swipe_comment(grid, Vector2(5, 0))
 	await swipe_comment(grid, Vector2(15, 100), true)
 	await swipe_comment(grid, Vector2(-100, 0), true, true)
 	check(grid._selected_word == 0, "A tap, vertical drag or canceled gesture does not switch words")
 	await swipe_comment(grid, Vector2(-100, 0), true)
-	check(grid._selected_word == 1 and grid.selected_cell == shared_start and grid._comment_label.text == "Second word comment", "A left swipe selects the next word even at a crossing")
+	check(grid._selected_word == 1 and grid.selected_cell == shared_start and grid._target_comment == "Second word comment", "A left swipe selects the next word even at a crossing")
 	await swipe_comment(grid, Vector2(100, 0))
 	check(grid._selected_word == 0 and grid.selected_cell == first, "A right drag returns to the previous word")
 	await swipe_comment(grid, Vector2(100, 0), true)
-	check(grid._selected_word == 2 and !grid._comment_label.visible, "A right swipe wraps to a word without a comment")
+	check(grid._selected_word == 2 and grid._target_comment.is_empty(), "A right swipe wraps to a word without a comment")
 	await swipe_comment(grid, Vector2(-100, 0))
 	check(grid._selected_word == 0 and grid.selected_cell == first, "A left drag on the empty comment area wraps to the first word")
 	var key := InputEventKey.new()
@@ -594,7 +608,10 @@ func test_crossword_selection() -> void:
 	check(grid.selected_cell == shared_start and grid._comment_label.text == "First word comment", "The old focus remains while the last letter is still bouncing")
 	wave.custom_step(1.0)
 	check(grid._glyphs[first].scale == Vector2.ONE and grid._glyphs[last].scale == Vector2.ONE, "The wave restores each letter to its resting size")
-	check(grid.selected_cell == next_cell and grid._comment_label.text == "Second word comment", "The finished wave selects the first hidden cell of the next word and shows its comment")
+	check(grid.selected_cell == next_cell and grid._target_comment == "Second word comment", "The finished wave selects the first hidden cell of the next word and starts its comment transition")
+	if grid._comment_tween != null:
+		grid._comment_tween.custom_step(grid._comment_fade_duration * 1.5)
+	check(grid._comment_label.text == "Second word comment" and grid._comment_fade.opacity > 0.0 and grid._comment_fade.opacity < 1.0, "The new comment appears after the previous text has faded out")
 	check(grid._tiles[first].get_theme_stylebox("panel").bg_color == Color.WHITE, "A revealed cell outside the active word returns to white")
 	check(grid._tiles[shared_start].get_theme_stylebox("panel").bg_color == main.PORTRAIT_UI_PALETTE.CROSSWORD_ACTIVE_WORD_FILL, "A revealed crossing uses only the active word's pale fill")
 	await swipe_comment(grid, Vector2(100, 0), true)

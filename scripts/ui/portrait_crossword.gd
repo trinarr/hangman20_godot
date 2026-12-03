@@ -37,6 +37,9 @@ var selected_cell: int = -1
 var _selected_word: int = 0
 var _comments := PackedStringArray()
 var _comment_label: Label
+var _comment_fade: FADE
+var _comment_tween: Tween
+var _target_comment: String = ""
 var _comment_swipe_area: Control
 var _comment_swipe_pointer: int = SWIPE_NO_POINTER
 var _comment_swipe_start: Vector2
@@ -63,6 +66,7 @@ var _pattern_material: ShaderMaterial
 var _grid: Control
 var _grid_bottom: float
 var _paper_bottom: float
+var _comment_fade_duration: float = DESIGN.get_float("timings.animations.crossword.comment_fade_seconds")
 var _bounce_peak: Vector2 = Vector2.ONE * DESIGN.get_float("timings.animations.word_letters.peak_scale")
 var _bounce_grow: float = DESIGN.get_float("timings.animations.word_letters.grow_seconds")
 var _bounce_settle: float = DESIGN.get_float("timings.animations.word_letters.settle_seconds")
@@ -105,6 +109,7 @@ func build(
 	_comment_label.add_theme_color_override("font_color", PALETTE.TEXT_DARK)
 	_comment_label.hide()
 	add_child(_comment_label)
+	_comment_fade = FADE.wrap(_comment_label) as FADE
 	_comment_swipe_area = Control.new()
 	_comment_swipe_area.name = "CrosswordCommentSwipeArea"
 	_comment_swipe_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -236,6 +241,9 @@ func _should_transpose_board() -> bool:
 	return longest_length > 0 and !longest_is_vertical
 
 func _exit_tree() -> void:
+	if _comment_tween != null:
+		_comment_tween.kill()
+		_comment_tween = null
 	if _word_wave != null:
 		_word_wave.kill()
 		_word_wave = null
@@ -403,11 +411,30 @@ func _select_cell(index: int, word_index: int) -> void:
 
 func _sync_comment() -> void:
 	var comment: String = _comments[_selected_word] if selected_cell >= 0 and _selected_word < _comments.size() else ""
-	if _comment_label.text != comment:
-		_comment_label.text = comment
-		_fit_comment(STAGE.fit_scale(get_viewport_rect().size))
-	_comment_label.visible = !comment.is_empty()
 	_sync_comment_swipe()
+	if comment == _target_comment and selected_cell >= 0:
+		return
+	_target_comment = comment
+	if _comment_tween != null:
+		_comment_tween.kill()
+		_comment_tween = null
+	if selected_cell < 0:
+		_set_comment_text("")
+		return
+	_comment_tween = create_tween().set_trans(Tween.TRANS_SINE)
+	if !_comment_label.visible:
+		_comment_fade.opacity = 0.0
+		_set_comment_text(comment)
+	elif _comment_label.text != comment:
+		_comment_tween.tween_property(_comment_fade, "opacity", 0.0, _comment_fade_duration)
+		_comment_tween.tween_callback(_set_comment_text.bind(comment))
+	if !comment.is_empty():
+		_comment_tween.tween_property(_comment_fade, "opacity", 1.0, _comment_fade_duration)
+
+func _set_comment_text(comment: String) -> void:
+	_comment_label.text = comment
+	_fit_comment(STAGE.fit_scale(get_viewport_rect().size))
+	_comment_label.visible = !comment.is_empty()
 
 func _fit_comment(fit: float) -> void:
 	if _comment_label.text.is_empty():

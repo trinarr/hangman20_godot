@@ -30,10 +30,10 @@ func copy_fits(text: String, context: String) -> void:
 	label.add_theme_font_override("font", FONTS.question_comment_font())
 	label.add_theme_font_size_override("font_size", 25)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.size = Vector2(400.0, 224.0)
+	label.size = Vector2(400.0, 244.0)
 	label.text = text
 	root.add_child(label)
-	check(label.get_minimum_size().y <= 224.0, "Portrait copy overflow: " + context)
+	check(label.get_minimum_size().y <= 244.0, "Portrait copy overflow: " + context)
 	label.free()
 
 func run() -> void:
@@ -44,8 +44,8 @@ func run() -> void:
 	# Assert the measurements still match the actual shipped UI, without
 	# instantiating the full campaign or replacing its balance with fixtures.
 	var ui_source: String = FileAccess.get_file_as_string("res://scripts/main_portrait.gd")
-	check(ui_source.contains("PORTRAIT_QUIZ_QUESTION_RECT := Rect2(40.0, 138.0, 400.0, 224.0)"), "Question layout changed; update measurements")
-	check(ui_source.contains("PORTRAIT_QUIZ_ANSWER_BUTTON_SIZE := Vector2(412.0,")
+	check(ui_source.contains("PORTRAIT_QUIZ_QUESTION_RECT := Rect2(40.0, 113.0, 400.0, 244.0)"), "Question layout changed; update measurements")
+	check(ui_source.contains("PORTRAIT_QUIZ_ANSWER_BUTTON_SIZE := Vector2(432.0,")
 		and ui_source.contains("PORTRAIT_QUIZ_ANSWER_HORIZONTAL_PADDING: float = 18.0"),
 		"Answer width changed; update measurements")
 	for language: String in ["ru", "en"]:
@@ -73,8 +73,8 @@ func run() -> void:
 				check(!explanation.is_empty(), "New explanation unavailable")
 				copy_fits(explanation, "%s/%d explanation" % [language, id])
 				for answer: String in q.answers:
-					var width: float = FONTS.regular_font().get_string_size(answer, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 20).x
-					check(width <= 376.01, "Portrait answer overflow: %s/%d %.2fpx %s" % [language, id, width, answer])
+					var width: float = FONTS.keyboard_font().get_string_size(answer, HORIZONTAL_ALIGNMENT_LEFT, -1.0, 20).x
+					check(width <= 396.01, "Portrait answer overflow: %s/%d %.2fpx %s" % [language, id, width, answer])
 			check(added.size() == 60 and easy_count == 40, "New quotas differ: %s/%d" % [language, theme])
 			added_total += added.size()
 			# Old save history marks only old IDs: all forty new easy facts

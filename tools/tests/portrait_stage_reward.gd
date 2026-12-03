@@ -130,6 +130,10 @@ func check_first_level_reward() -> void:
 			check(paper != null and paper.material.get_shader_parameter("paper_base_color") == Color("#F0EFF6"), "The campaign reward uses the shared Whatman base color")
 			check(main.content.find_child("SinglePlayerRewardChain", true, false) == null, "One-stage level never constructs an intermediate chain")
 			check(is_instance_valid(main.content.find_child("StageCoinLargeReward", true, false)), "One-stage level directly constructs the shared coin prize")
+			var progress_stage := main.content.find_child("ThemeUnlockProgressStage", true, false) as Control
+			check(progress_stage != null and progress_stage.get("stage_rect") == main._portrait_level_theme_progress_rect(main.PORTRAIT_LEVEL_THEME_PROGRESS_SIZE), "One-stage coin reward uses the theme progress slot under the level title")
+			var initial_progress := main.content.find_child("ThemeUnlockProgress", true, false) as Control
+			check(initial_progress != null and !initial_progress.visible and initial_progress.get_node("UnlockBar").value == 0.0, "Theme progress starts hidden at the pre-level value")
 			check(!bool(GameState.get_active_single_player_stage_reward().get("presentation_started", false)), "Hidden first prize has no presentation marker")
 			if language == "ru" and dimensions.x == 960:
 				await check_direct_prize_flight()
@@ -144,6 +148,8 @@ func check_first_level_reward() -> void:
 			check(is_instance_valid(prize) and prize.find_child("CoinPackVisual", true, false) != null, "The single tile opens the shared large coin prize")
 			var button: Control = main._portrait_stage_reward.action
 			check(!button.button_disabled and GameState.soft_currency == before + expected and GameState.stars == attempt_stars, "The only first-level reward pays coins once and preserves only remaining-attempt stars")
+			var restored_progress := main.content.find_child("ThemeUnlockProgress", true, false) as Control
+			check(restored_progress != null and restored_progress.is_visible_in_tree() and restored_progress.get_node("UnlockBar").value == 1.0, "Restored coin reward reveals and advances theme progress by one level")
 			GameState.claim_active_single_player_stage_reward()
 			check(GameState.soft_currency == before + expected and GameState.stars == attempt_stars, "Repeated stage claim cannot pay coins twice or grant stage stars")
 			var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
@@ -322,6 +328,20 @@ func run() -> void:
 	# Legacy coin-paying single-stage snapshots still use the same stage offer.
 	fixture(false, true, 1)
 	check(main.content.find_child("StageCoinLargeReward", true, false) != null, "one-stage level uses large stage reward")
+	main._clear()
+	# Older saves can also hold a separate coin completion reward for a one-stage level.
+	GameState.active_single_player_session = {}
+	GameState.pending_single_player_reward = GameState._normalize_pending_single_player_reward({
+		"language": Database.current_language, "level_index": 0, "word_count": 1,
+		"amount": 35, "stars_amount": 0})
+	main.last_result_data = {"single_player_level_index": 0, "single_player_word_slot": 0,
+		"single_player_total_count": 1, "single_player_level_completed": true, "single_player_level_summary_view": true}
+	main._portrait_single_reward_resume_without_intro = true
+	main._show_single_player_reward_chain_screen()
+	var legacy_progress := main.content.find_child("ThemeUnlockProgress", true, false) as Control
+	check(legacy_progress != null, "Legacy coin completion reward builds theme progress without a star award")
+	if legacy_progress != null:
+		await campaign_wait(func() -> bool: return legacy_progress.is_visible_in_tree(), "Legacy coin completion reward reveals its saved progress")
 	main._clear()
 	# Level rewards use the shared prize visuals too: keep their claim sequence intact.
 	GameState.active_single_player_session = {}

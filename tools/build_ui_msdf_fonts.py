@@ -185,6 +185,10 @@ def build():
             cleaned = pathops.simplify(path, fix_winding=True,
                                       keep_starting_points=True, clockwise=True)
             glyph = ttfGlyphFromSkPath(cleaned)
+            if profile == (600, 25, -30, 80, 80) and name in ('uni0063', 'uni0441'):
+                # A one-unit slant at the upper terminal creates a stray MSDF stroke.
+                terminal = list(glyph.coordinates).index((860, 690))
+                glyph.coordinates[terminal] = (859, 690)
             font['glyf'][name] = glyph
             if glyph.numberOfContours > 0:
                 width, _lsb = font['hmtx'].metrics[name]

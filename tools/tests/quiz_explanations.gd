@@ -13,6 +13,8 @@ func check(ok: bool, message: String) -> void:
 func _process(_delta: float) -> void:
 	if DisplayServer.get_name() == "headless":
 		RenderingServer.frame_post_draw.emit()
+	elif OS.get_environment("HANGMAN_TEST_HIDE_WINDOW") == "1":
+		RenderingServer.force_draw(false)
 
 func _ready() -> void:
 	call_deferred("run")
@@ -32,9 +34,7 @@ func run() -> void:
 	await get_tree().create_timer(1.8).timeout
 	check(Database._quiz_explanations_by_language.is_empty(), "Showing a question loaded explanations")
 	var label: Label = main._quiz_question_label
-	var initial_text: String = label.text
-	main._show_quiz_continue_button(false)
-	check(label.text == initial_text and !main._quiz_continue_button.visible, "Unanswered question exposed its explanation")
+	check(label.text == main._quiz_current_question.question and !main._quiz_continue_button.visible, "An unanswered quiz shows the question")
 	for language: String in ["ru", "en"]:
 		# Content language must be independent of interface language.
 		Database.load_languages("en" if language == "ru" else "ru", language)
@@ -66,18 +66,15 @@ func run() -> void:
 		await exercise_answer(main, false, main.PORTRAIT_QUIZ_SPEED_NONE, false)
 		await exercise_answer(main, true, main.PORTRAIT_QUIZ_SPEED_LIGHTNING, true)
 		await exercise_answer(main, false, main.PORTRAIT_QUIZ_SPEED_NONE, true)
-	# Missing optional content preserves the question and allows progression.
+	# A deferred advance must not replace a screen the player has left.
 	main._start_quiz_theme(0)
 	await get_tree().create_timer(1.8).timeout
-	initial_text = main._quiz_question_label.text
-	main._quiz_current_question["id"] = 999999
+	var initial_question: Dictionary = main._quiz_current_question.duplicate(true)
 	main._quiz_answer_locked = true
-	main._show_quiz_continue_button(false)
-	check(main._quiz_question_label.text == initial_text and main._quiz_continue_button.visible, "Missing text blocked Continue or erased question")
+	main._queue_quiz_advance()
 	main._quiz_screen_active = false
-	main._quiz_continue_button.visible = false
-	main._show_quiz_continue_button(false)
-	check(!main._quiz_continue_button.visible, "Stale callback changed a closed quiz")
+	await get_tree().process_frame
+	check(main._quiz_current_question == initial_question, "Stale callback changed a closed quiz")
 	main.queue_free()
 	await get_tree().process_frame
 	print("Quiz explanations: ", checks, " checks, ", failures.size(), " failures")
@@ -107,24 +104,19 @@ func exercise_answer(main: Node, correct: bool, tier: int, campaign: bool) -> vo
 		main._quiz_question_ready_at_msec = 0
 	var answer: int = int(question.correct_index)
 	main._on_quiz_answer_selected(answer if correct else (answer + 1) % 4)
-	check(main._quiz_question_label.text != explanation and !main._quiz_continue_button.visible, "Explanation appeared before feedback/reward collection")
+	check(main._quiz_current_question == question and !main._quiz_continue_button.visible, "Feedback starts on the original question")
 	var deadline: int = Time.get_ticks_msec() + 10000
-	while !main._quiz_continue_button.visible and Time.get_ticks_msec() < deadline:
+	var showed_explanation := false
+	while (main._quiz_answer_locked or main._quiz_question_replacing) and Time.get_ticks_msec() < deadline:
+		showed_explanation = showed_explanation or main._quiz_question_label.text == explanation
 		await get_tree().process_frame
-	check(main._quiz_continue_button.visible, "Result did not reach Continue")
-	check(main._quiz_question_label.text == explanation and main._quiz_question_label.visible, "Result did not show explanation")
-	check(main._quiz_current_question == question, "Explanation changed saved question data")
+	check(!showed_explanation, "Feedback must not display the answer explanation")
+	check(!main._quiz_answer_locked and !main._quiz_question_replacing and main._quiz_current_question.id != question.id, "Feedback automatically advances to the next question")
+	check(main._quiz_question_label.text == main._quiz_current_question.question and !main._quiz_continue_button.visible,
+		"The next question replaces the result without Continue")
 	var expected: int = old_balance + (main._quiz_speed_reward_amount(tier) if correct else 0)
-	check(GameState.get_stars() == expected, "Explanation changed star award")
+	check(GameState.get_stars() == expected, "The speed reward is credited once")
 	for balance_label: Node in get_tree().get_nodes_in_group("stars_balance_label"):
 		if balance_label is Label and balance_label.is_visible_in_tree():
-			check(balance_label.text == str(expected), "Explanation appeared before final HUD balance")
-	main._restore_quiz_answer_result_state()
-	check(main._quiz_question_label.text == explanation and GameState.get_stars() == expected, "Restoring result lost explanation or awarded twice")
-	# Let Continue's existing fade finish before replacing its control.
-	await get_tree().create_timer(0.4).timeout
-	if !campaign:
-		main._on_quiz_continue_pressed()
-		check(!main._quiz_answer_locked and main._quiz_question_label.text == main._quiz_current_question.question,
-			"Next question retained result text")
+			check(balance_label.text == str(expected), "The next question shows the final HUD balance")
 	print("Answer flow ", Database.current_language, " correct=", correct, " tier=", tier, " campaign=", campaign)

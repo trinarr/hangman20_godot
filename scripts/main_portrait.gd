@@ -14,6 +14,7 @@ var _profile_leaderboard: Control
 
 const LEADERBOARD_SCREEN = preload("res://scripts/ui/portrait_leaderboard.gd")
 const QUIZ_CARD_STYLE = preload("res://scripts/ui/quiz_answer_card_style.gd")
+const QUIZ_LEVEL_PROGRESS = preload("res://scripts/ui/quiz_level_progress.gd")
 const COMPOSITED_FADE = preload("res://scripts/ui/composited_fade.gd")
 var _portrait_leaderboard: Control
 
@@ -545,18 +546,22 @@ var PORTRAIT_WORD_LETTER_BOUNCE_START_SCALE: Vector2 = Vector2.ONE * PORTRAIT_GA
 # Quiz mode reuses the standard portrait paper, top resource bar, category cards
 # and the game's blue button language. The complete answer/hint block is bottom
 # attached so its spacing stays consistent on tall devices.
-const PORTRAIT_QUIZ_QUESTION_PANEL_RECT := Rect2(22.0, 120.0, 436.0, 260.0)
-const PORTRAIT_QUIZ_QUESTION_RECT := Rect2(40.0, 138.0, 400.0, 224.0)
-const PORTRAIT_QUIZ_ANSWER_BUTTON_SIZE := Vector2(412.0, 60.0)
+const PORTRAIT_QUIZ_QUESTION_PANEL_RECT := Rect2(22.0, 95.0, 436.0, 280.0)
+const PORTRAIT_QUIZ_QUESTION_RECT := Rect2(40.0, 113.0, 400.0, 244.0)
+const PORTRAIT_QUIZ_PROGRESS_SIZE := Vector2(162.0, 24.0)
+const PORTRAIT_QUIZ_ANSWER_BUTTON_SIZE := Vector2(432.0, 66.0)
 const PORTRAIT_QUIZ_ANSWER_HORIZONTAL_PADDING: float = 18.0
-const PORTRAIT_QUIZ_ANSWER_BUTTON_X: float = 34.0
-const PORTRAIT_QUIZ_ANSWER_STEP_Y: float = 72.0
-const PORTRAIT_QUIZ_ANSWER_HINT_GAP: float = 24.0
-const PORTRAIT_QUIZ_QUESTION_ANSWER_GAP: float = 24.0
+const PORTRAIT_QUIZ_ANSWER_BUTTON_X: float = (PORTRAIT_STAGE_SIZE.x - PORTRAIT_QUIZ_ANSWER_BUTTON_SIZE.x) * 0.5
+const PORTRAIT_QUIZ_ANSWER_GAP: float = 16.0
+const PORTRAIT_QUIZ_ANSWER_HINT_GAP: float = 16.0
+const PORTRAIT_QUIZ_QUESTION_ANSWER_GAP: float = 12.0
+const PORTRAIT_QUIZ_ANSWER_TOP_GAP_RATIO: float = 0.65
 const PORTRAIT_QUIZ_HINT_GAP: float = 22.0
-const PORTRAIT_QUIZ_ACTION_BOTTOM_MARGIN: float = 91.0
+const PORTRAIT_QUIZ_MIN_ACTION_BOTTOM_MARGIN: float = 10.0
+const PORTRAIT_QUIZ_ACTION_BOTTOM_MARGIN: float = 105.0
 const PORTRAIT_QUIZ_ANSWER_CORRECT_COLOR := PORTRAIT_UI_PALETTE.SUCCESS_SOFT
 const PORTRAIT_QUIZ_ANSWER_WRONG_COLOR := PORTRAIT_UI_PALETTE.ERROR_SOFT
+var UI_QUIZ_ANSWER_FONT: Font = UI_FONTS.keyboard_font()
 const PORTRAIT_QUIZ_ENTRANCE_PANEL_OFFSET: float = 32.0
 const PORTRAIT_QUIZ_SPEED_NONE: int = 0
 const PORTRAIT_QUIZ_SPEED_FAST: int = 1
@@ -617,9 +622,6 @@ var PORTRAIT_QUIZ_FEEDBACK_EXIT_GROW_DURATION: float = PORTRAIT_GAME_DESIGN.get_
 )
 var PORTRAIT_QUIZ_FEEDBACK_EXIT_HIDE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
 	"timings.animations.quiz.feedback_exit_hide_seconds"
-)
-var PORTRAIT_QUIZ_QUESTION_RESTORE_FADE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.quiz.question_restore_fade_seconds"
 )
 const PORTRAIT_QUIZ_FAST_REWARD_ICON_SIZE: float = 42.0
 
@@ -828,6 +830,7 @@ var _quiz_retry_mistake: bool = false
 var _quiz_fifty_fifty_hidden_indices: Array = []
 var _quiz_replace_question_used: bool = false
 var _quiz_question_replacing: bool = false
+var _quiz_advance_slide_out: Tween
 var _quiz_question_label: Label = null
 var _quiz_single_player_embedded: bool = false
 var _quiz_single_player_target_difficulty: float = 0.5
@@ -1144,6 +1147,8 @@ func _clear(preserved_content: Control = null) -> void:
 	if is_instance_valid(_resource_counter_presentation):
 		_resource_counter_presentation.stop()
 	_quiz_screen_active = false
+	_quiz_question_replacing = false
+	_quiz_advance_slide_out = null
 	_quiz_question_ready_at_msec = 0
 	_quiz_consent_pause_at_msec = 0
 	_quiz_answer_buttons.clear()
@@ -3549,6 +3554,11 @@ func _start_single_player_question(level_index: int, word_slot: int) -> void:
 		_start_single_player_word(level_index, word_slot, [], true)
 		return
 
+	var reuse_quiz_screen: bool = (
+		_quiz_single_player_embedded and _quiz_answer_locked and game_finished
+		and level_index == single_player_active_level_index and word_slot != single_player_active_word_slot
+		and theme_index == _quiz_selected_theme_index and _can_swap_quiz_question_in_place(question)
+	)
 	GameSession.discard_current_round()
 	single_player_active_level_index = level_index
 	single_player_active_word_slot = word_slot
@@ -3579,7 +3589,10 @@ func _start_single_player_question(level_index: int, word_slot: int) -> void:
 			false
 		)
 	_persist_active_single_player_quiz_session()
-	_show_quiz_game_screen()
+	if reuse_quiz_screen:
+		_animate_quiz_question_swap(true)
+	else:
+		_show_quiz_game_screen()
 
 func _record_single_player_quiz_result(is_win: bool, persist: bool = true) -> void:
 	if !_quiz_single_player_embedded or game_finished:
@@ -3649,8 +3662,11 @@ func _quiz_question_font_size(_question_text: String) -> int:
 	# Quiz questions and word comments share their own lighter body-copy style.
 	return 25
 
-func _quiz_answer_font_size(_answer_text: String) -> int:
-	# Answers are edited to fit one line at the same readable size in both languages.
+func _quiz_answer_font_size(answer_text: String) -> int:
+	var available_width: float = PORTRAIT_QUIZ_ANSWER_BUTTON_SIZE.x - 2.0 * PORTRAIT_QUIZ_ANSWER_HORIZONTAL_PADDING
+	for font_size: int in [22, 21]:
+		if UI_QUIZ_ANSWER_FONT.get_string_size(answer_text, HORIZONTAL_ALIGNMENT_LEFT, -1.0, font_size).x <= available_width:
+			return font_size
 	return 20
 
 func _stage_quiz_answer_button(rect: Rect2, text: String, font_size: int) -> Button:
@@ -3706,7 +3722,7 @@ func _stage_quiz_answer_button(rect: Rect2, text: String, font_size: int) -> But
 	answer_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	answer_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	answer_label.clip_text = true
-	answer_label.add_theme_font_override("font", UI_BUTTON_FONT)
+	answer_label.add_theme_font_override("font", UI_QUIZ_ANSWER_FONT)
 	answer_label.add_theme_font_size_override("font_size", font_size)
 	answer_label.add_theme_color_override("font_color", PORTRAIT_UI_PALETTE.TEXT_DARK)
 	button.add_child(answer_label)
@@ -3861,49 +3877,29 @@ func _finalize_quiz_hint_button_hide(hint_button: Control) -> void:
 	hint_button.set("disabled", true)
 	hint_button.set_meta(&"quiz_hint_hide_active", false)
 
-func _set_quiz_answer_explanation() -> void:
-	if !_quiz_screen_active or !_quiz_answer_locked or !is_instance_valid(_quiz_question_label):
-		return
-	var explanation: String = Database.get_quiz_answer_explanation(
-		int(_quiz_current_question.get("id", -1))
-	)
-	if !explanation.is_empty():
-		_quiz_question_label.text = explanation
+func _queue_quiz_advance() -> void:
+	_on_quiz_continue_trigger_pressed.call_deferred(_quiz_answer_feedback_generation)
 
-func _show_quiz_continue_button(animated: bool) -> void:
-	if !_quiz_screen_active or !_quiz_answer_locked:
-		return
-	# Also covers result restoration and feedback paths without a question fade.
-	_set_quiz_answer_explanation()
+func _show_quiz_continue_retry() -> void:
+	if _quiz_advance_slide_out != null:
+		if _quiz_advance_slide_out.is_valid():
+			_quiz_advance_slide_out.kill()
+		_quiz_advance_slide_out = null
+		for answer_control: Control in _quiz_answer_buttons:
+			var answer_button := answer_control as Button
+			if !is_instance_valid(answer_button):
+				continue
+			answer_button.position.x = 0.0
+			var shadow := _quiz_answer_shadow(answer_button)
+			if is_instance_valid(shadow):
+				shadow.position.x = 0.0
 	if is_instance_valid(_quiz_question_label):
 		_quiz_question_label.visible = true
 		COMPOSITED_FADE.set_opacity(_quiz_question_label, 1.0)
-	_hide_quiz_hint_buttons(animated)
-	if _quiz_continue_button == null or !is_instance_valid(_quiz_continue_button):
-		return
-	_quiz_continue_button.visible = true
-	_quiz_continue_button.set("attention_bounce_enabled", false)
-	if !animated:
+	if is_instance_valid(_quiz_continue_button):
+		_quiz_continue_button.visible = true
 		COMPOSITED_FADE.set_opacity(_quiz_continue_button, 1.0)
 		_quiz_continue_button.set("attention_bounce_enabled", true)
-		return
-	COMPOSITED_FADE.set_opacity(_quiz_continue_button, 0.0)
-	var fade_tween := _quiz_continue_button.create_tween()
-	fade_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	fade_tween.tween_property(
-		COMPOSITED_FADE.branch(_quiz_continue_button), "opacity",
-		1.0,
-		PORTRAIT_INLINE_RESULT_CONTINUE_GROW_DURATION
-	)
-	fade_tween.finished.connect(
-		Callable(self, "_enable_quiz_continue_attention"),
-		CONNECT_ONE_SHOT
-	)
-
-func _enable_quiz_continue_attention() -> void:
-	if _quiz_continue_button == null or !is_instance_valid(_quiz_continue_button):
-		return
-	_quiz_continue_button.set("attention_bounce_enabled", true)
 
 func _quiz_correct_feedback_text(speed_tier: int) -> String:
 	if speed_tier == PORTRAIT_QUIZ_SPEED_LIGHTNING:
@@ -4022,7 +4018,7 @@ func _finish_quiz_fast_answer_star_collection() -> void:
 		float(GameState.get_stars()),
 		GameState.STAGE_REWARD_STARS
 	)
-	_show_quiz_continue_button(true)
+	_queue_quiz_advance()
 
 func _play_quiz_fast_answer_star_collection(
 	source_visual: Control,
@@ -4080,8 +4076,6 @@ func _finish_quiz_correct_question_feedback(
 		)
 		return
 
-	_quiz_question_label.visible = true
-	COMPOSITED_FADE.set_opacity(_quiz_question_label, 1.0)
 	if speed_tier != PORTRAIT_QUIZ_SPEED_NONE:
 		_play_quiz_fast_answer_star_collection(
 			reward_source,
@@ -4089,7 +4083,7 @@ func _finish_quiz_correct_question_feedback(
 			final_balance
 		)
 	else:
-		_show_quiz_continue_button(true)
+		_queue_quiz_advance()
 	if feedback_root != null and is_instance_valid(feedback_root):
 		feedback_root.queue_free()
 
@@ -4115,7 +4109,7 @@ func _play_quiz_correct_question_feedback(
 		if speed_tier != PORTRAIT_QUIZ_SPEED_NONE:
 			_finish_quiz_fast_answer_star_collection()
 		else:
-			_show_quiz_continue_button(true)
+			_queue_quiz_advance()
 		return
 
 	var feedback_tween := feedback_label.create_tween()
@@ -4146,8 +4140,7 @@ func _play_quiz_correct_question_feedback(
 		reward_fade.set_trans(Tween.TRANS_SINE)
 		reward_fade.set_ease(Tween.EASE_OUT)
 	feedback_tween.tween_interval(PORTRAIT_QUIZ_FEEDBACK_HOLD_DURATION)
-	# Pop only the green feedback text out before showing the explanation. The
-	# static +N/star row keeps its authored scale throughout this exit bounce.
+	# The static +N/star row keeps its scale throughout the exit bounce.
 	var exit_grow := feedback_tween.tween_property(
 		feedback_label,
 		"scale",
@@ -4168,6 +4161,7 @@ func _play_quiz_correct_question_feedback(
 	)
 	exit_hide.set_trans(Tween.TRANS_BACK)
 	exit_hide.set_ease(Tween.EASE_IN)
+	feedback_tween.parallel().tween_callback(_start_quiz_advance_slide_out)
 	var feedback_exit_fade := feedback_tween.parallel().tween_property(
 		feedback_fade,
 		"opacity",
@@ -4185,17 +4179,6 @@ func _play_quiz_correct_question_feedback(
 		)
 		reward_exit_fade.set_trans(Tween.TRANS_SINE)
 		reward_exit_fade.set_ease(Tween.EASE_IN)
-	# Swap while transparent: the original question must never fade back in.
-	# Continue still waits for any subsequent star collection to finish.
-	feedback_tween.tween_callback(Callable(self, "_set_quiz_answer_explanation"))
-	var question_restore := feedback_tween.tween_property(
-		COMPOSITED_FADE.branch(_quiz_question_label),
-		"opacity",
-		1.0,
-		PORTRAIT_QUIZ_QUESTION_RESTORE_FADE_DURATION
-	)
-	question_restore.set_trans(Tween.TRANS_SINE)
-	question_restore.set_ease(Tween.EASE_OUT)
 	feedback_tween.tween_callback(
 		Callable(self, "_finish_quiz_correct_question_feedback").bind(
 			feedback_root,
@@ -4268,9 +4251,7 @@ func _finish_quiz_wrong_question_feedback(feedback_root: Control) -> void:
 		and _quiz_question_label != null
 		and is_instance_valid(_quiz_question_label)
 	):
-		_quiz_question_label.visible = true
-		COMPOSITED_FADE.set_opacity(_quiz_question_label, 1.0)
-		_show_quiz_continue_button(true)
+		_queue_quiz_advance()
 	if feedback_root != null and is_instance_valid(feedback_root):
 		feedback_root.queue_free()
 
@@ -4287,7 +4268,7 @@ func _play_quiz_wrong_question_feedback() -> void:
 		if _quiz_question_label != null and is_instance_valid(_quiz_question_label):
 			_quiz_question_label.visible = true
 			COMPOSITED_FADE.set_opacity(_quiz_question_label, 1.0)
-		_show_quiz_continue_button(true)
+		_queue_quiz_advance()
 		return
 
 	var feedback_tween := feedback_visual.create_tween()
@@ -4335,6 +4316,7 @@ func _play_quiz_wrong_question_feedback() -> void:
 	)
 	exit_hide.set_trans(Tween.TRANS_BACK)
 	exit_hide.set_ease(Tween.EASE_IN)
+	feedback_tween.parallel().tween_callback(_start_quiz_advance_slide_out)
 	var exit_fade := feedback_tween.parallel().tween_property(
 		feedback_visual,
 		"opacity",
@@ -4343,17 +4325,6 @@ func _play_quiz_wrong_question_feedback() -> void:
 	)
 	exit_fade.set_trans(Tween.TRANS_SINE)
 	exit_fade.set_ease(Tween.EASE_IN)
-	# Swap while transparent: the original question must never fade back in.
-	# Continue still waits for any subsequent star collection to finish.
-	feedback_tween.tween_callback(Callable(self, "_set_quiz_answer_explanation"))
-	var question_restore := feedback_tween.tween_property(
-		COMPOSITED_FADE.branch(_quiz_question_label),
-		"opacity",
-		1.0,
-		PORTRAIT_QUIZ_QUESTION_RESTORE_FADE_DURATION
-	)
-	question_restore.set_trans(Tween.TRANS_SINE)
-	question_restore.set_ease(Tween.EASE_OUT)
 	feedback_tween.tween_callback(
 		Callable(self, "_finish_quiz_wrong_question_feedback").bind(feedback_root)
 	)
@@ -4551,7 +4522,7 @@ func _finish_quiz_answer_feedback(generation: int, button: Button, show_continue
 	if !snapshot.is_empty():
 		_on_quiz_statistics_ready(str(snapshot["key"]), snapshot["counts"])
 	if show_continue:
-		_show_quiz_continue_button(true)
+		_queue_quiz_advance()
 
 func _reveal_quiz_correct_answer(
 	correct_index: int,
@@ -4572,14 +4543,14 @@ func _reveal_quiz_correct_answer(
 			feedback_generation, correct_button, show_continue_after_bounce
 		)
 	elif show_continue_after_bounce:
-		finished_callback = Callable(self, "_show_quiz_continue_button").bind(true)
+		finished_callback = _queue_quiz_advance
 	_play_quiz_correct_answer_bounce(
 		correct_button,
 		finished_callback
 	)
 
 func _on_quiz_answer_selected(answer_index: int) -> void:
-	if _quiz_answer_locked or !_quiz_screen_active or _quiz_consent_pause_at_msec > 0 or (_quiz_single_player_embedded and game_finished):
+	if _quiz_answer_locked or _quiz_question_replacing or !_quiz_screen_active or _quiz_consent_pause_at_msec > 0 or (_quiz_single_player_embedded and game_finished):
 		return
 	var correct_index: int = _quiz_correct_answer_index()
 	if (
@@ -4789,36 +4760,49 @@ func _restore_quiz_answer_result_state() -> void:
 		var correct_button := _quiz_answer_buttons[correct_index] as Button
 		if correct_button != null and is_instance_valid(correct_button):
 			_set_quiz_answer_fill(correct_button, PORTRAIT_QUIZ_ANSWER_CORRECT_COLOR)
-	_show_quiz_continue_button(false)
+	_hide_quiz_hint_buttons(false)
 	_request_quiz_statistics()
 
-func _portrait_quiz_answer_start_y(answer_count: int) -> float:
-	# Keep the whole answer stack tied to the hint row. Because answers and hints
-	# are rendered in the same bottom-attached group, their gap stays fixed on tall screens.
-	var visible_answer_count: int = clampi(answer_count, 0, 4)
-	if visible_answer_count <= 0:
-		return _portrait_quiz_hint_button_y()
-	var answer_block_height: float = (
-		PORTRAIT_QUIZ_ANSWER_BUTTON_SIZE.y
-		+ float(visible_answer_count - 1) * PORTRAIT_QUIZ_ANSWER_STEP_Y
-	)
-	return (
-		_portrait_quiz_hint_button_y()
-		- PORTRAIT_QUIZ_ANSWER_HINT_GAP
-		- answer_block_height
-	)
-
 func _portrait_quiz_hint_button_y() -> float:
-	return PORTRAIT_STAGE_SIZE.y - PORTRAIT_GAME_BOTTOM_ACTION_MARGIN - PORTRAIT_GAME_HINT_BUTTON_SIZE.y
+	return PORTRAIT_STAGE_SIZE.y - PORTRAIT_QUIZ_MIN_ACTION_BOTTOM_MARGIN - PORTRAIT_GAME_HINT_BUTTON_SIZE.y
 
-func _position_quiz_answer_group(group: Control, answer_count: int) -> void:
+func _position_quiz_answer_group(group: Control, buttons: Array[Button], reward_overhang: float) -> void:
 	var viewport_size: Vector2 = get_viewport_rect().size
-	var question_bottom: float = PORTRAIT_QUIZ_QUESTION_PANEL_RECT.end.y + PORTRAIT_STAGE_LAYOUT.safe_top_stage(viewport_size)
-	var first_answer_y: float = _portrait_quiz_answer_start_y(answer_count) + PORTRAIT_STAGE_LAYOUT.extra_stage_height(viewport_size)
-	# On shorter viewports leave room for the question card and its progress strip.
-	var available_lift: float = maxf(0.0, first_answer_y - question_bottom - PORTRAIT_QUIZ_QUESTION_ANSWER_GAP)
-	var desired_lift: float = PORTRAIT_QUIZ_ACTION_BOTTOM_MARGIN - PORTRAIT_GAME_BOTTOM_ACTION_MARGIN
-	group.position.y = -minf(desired_lift, available_lift) * PORTRAIT_STAGE_LAYOUT.fit_scale(viewport_size)
+	var extra_height: float = PORTRAIT_STAGE_LAYOUT.extra_stage_height(viewport_size)
+	var answer_top: float = (
+		PORTRAIT_QUIZ_QUESTION_PANEL_RECT.end.y + reward_overhang
+		+ PORTRAIT_STAGE_LAYOUT.safe_top_stage(viewport_size) + PORTRAIT_QUIZ_QUESTION_ANSWER_GAP
+	)
+	var answer_bottom: float = _portrait_quiz_hint_button_y() + extra_height - PORTRAIT_QUIZ_ANSWER_HINT_GAP
+	var answer_count: int = buttons.size()
+	var gap_count: int = maxi(0, answer_count - 1)
+	var ideal_height: float = PORTRAIT_QUIZ_ANSWER_BUTTON_SIZE.y * answer_count + PORTRAIT_QUIZ_ANSWER_GAP * gap_count
+	var desired_lift: float = PORTRAIT_QUIZ_ACTION_BOTTOM_MARGIN - PORTRAIT_QUIZ_MIN_ACTION_BOTTOM_MARGIN
+	var lift: float = clampf(answer_bottom - answer_top - ideal_height, 0.0, desired_lift)
+	group.position.y = -lift * PORTRAIT_STAGE_LAYOUT.fit_scale(viewport_size)
+	if answer_count == 0:
+		return
+
+	# On compact screens reduce the gaps first, then the card height if needed.
+	var available_height: float = maxf(1.0, answer_bottom - lift - answer_top)
+	var button_height: float = minf(PORTRAIT_QUIZ_ANSWER_BUTTON_SIZE.y, available_height / answer_count)
+	var gap: float = minf(PORTRAIT_QUIZ_ANSWER_GAP, maxf(0.0, available_height - button_height * answer_count) / maxi(1, gap_count))
+	var stack_height: float = button_height * answer_count + gap * gap_count
+	var spare_height: float = maxf(0.0, available_height - stack_height)
+	var total_clearance: float = spare_height + PORTRAIT_QUIZ_QUESTION_ANSWER_GAP + PORTRAIT_QUIZ_ANSWER_HINT_GAP
+	var top_padding: float = clampf(
+		total_clearance * PORTRAIT_QUIZ_ANSWER_TOP_GAP_RATIO - PORTRAIT_QUIZ_QUESTION_ANSWER_GAP,
+		0.0, spare_height
+	)
+	var y: float = answer_top + top_padding - extra_height + lift
+	for button: Button in buttons:
+		var holder := button.get_meta(&"quiz_answer_holder") as FlashStageControl
+		holder.custom_minimum_size.y = button_height
+		holder.stage_rect = Rect2(PORTRAIT_QUIZ_ANSWER_BUTTON_X, y, PORTRAIT_QUIZ_ANSWER_BUTTON_SIZE.x, button_height)
+		button.pivot_offset = holder.size * 0.5
+		var shadow := _quiz_answer_shadow(button)
+		shadow.pivot_offset = button.pivot_offset - Vector2(0.0, shadow.position.y)
+		y += button_height + gap
 
 func _stage_portrait_quiz_hint_counter(button: Control, hint_key: String) -> void:
 	if button == null or !is_instance_valid(button):
@@ -5019,47 +5003,21 @@ func _return_to_quiz_from_coin_store() -> void:
 		if !hint_key.is_empty():
 			_refresh_portrait_quiz_hint_counter(hint_button, hint_key)
 
-func _refresh_quiz_question_in_place() -> bool:
-	if (
-		!_quiz_screen_active
-		or _quiz_question_label == null
-		or !is_instance_valid(_quiz_question_label)
-		or _quiz_continue_button == null
-		or !is_instance_valid(_quiz_continue_button)
-	):
-		return false
-	var answers_variant: Variant = _quiz_current_question.get("answers", [])
-	if !(answers_variant is Array):
-		return false
-	var answers: Array = Array(answers_variant)
-	var visible_answer_count: int = mini(4, answers.size())
-	if visible_answer_count != _quiz_answer_buttons.size():
-		return false
-
-	QuizStatistics.prefetch_question(_quiz_current_question, _quiz_selected_theme_index)
-	_quiz_entrance_generation += 1
-	var question_text: String = str(
-		_quiz_current_question.get("question", "")
-	).strip_edges()
-	_quiz_question_label.text = question_text
-	_quiz_question_label.add_theme_font_size_override(
-		"font_size",
-		_quiz_question_font_size(question_text)
+func _can_swap_quiz_question_in_place(question: Dictionary) -> bool:
+	var answers: Variant = question.get("answers", [])
+	return (
+		_quiz_screen_active and is_instance_valid(_quiz_question_label)
+		and answers is Array and mini(4, answers.size()) == _quiz_answer_buttons.size()
 	)
-	COMPOSITED_FADE.set_opacity(_quiz_question_label, 1.0)
 
-	for answer_index in range(visible_answer_count):
-		var answer_button := _quiz_answer_buttons[answer_index] as Button
-		if answer_button == null or !is_instance_valid(answer_button):
-			return false
-		var answer_text: String = str(answers[answer_index]).strip_edges()
-		_prepare_quiz_answer_for_replacement(answer_button, answer_text, 0.0)
-		answer_button.disabled = false
-		answer_button.mouse_filter = Control.MOUSE_FILTER_STOP
-
+func _restore_quiz_controls_after_advance() -> void:
 	_quiz_continue_button.visible = false
-	COMPOSITED_FADE.set_opacity(_quiz_continue_button, 1.0)
 	_quiz_continue_button.set("attention_bounce_enabled", false)
+	if is_instance_valid(_quiz_exit_button):
+		_quiz_exit_button.visible = true
+		_quiz_exit_button.mouse_filter = Control.MOUSE_FILTER_STOP
+		_quiz_exit_button.set("button_disabled", false)
+		_portrait_back_button_visible = true
 	for hint_button: Control in _quiz_hint_buttons:
 		if hint_button == null or !is_instance_valid(hint_button):
 			continue
@@ -5067,31 +5025,33 @@ func _refresh_quiz_question_in_place() -> bool:
 		hint_button.modulate = Color.WHITE
 		hint_button.mouse_filter = Control.MOUSE_FILTER_STOP
 		var hint_key: String = str(hint_button.get_meta(&"quiz_hint_key", ""))
-		hint_button.set("button_disabled", _portrait_hint_progression_locked(hint_key))
 		if !hint_key.is_empty():
 			_refresh_portrait_quiz_hint_counter(hint_button, hint_key)
-	_mark_quiz_question_ready()
-	return true
+			_set_portrait_hint_button_badge_alpha(hint_button, 1.0)
+			_set_portrait_hint_button_badge_shader_effects_enabled(hint_button, true)
 
-func _on_quiz_continue_pressed() -> void:
+func _on_quiz_continue_pressed(generation: int = -1) -> void:
 	if !_quiz_screen_active or _quiz_selected_theme_index < 0:
+		return
+	if generation >= 0 and (generation != _quiz_answer_feedback_generation or !_quiz_answer_locked):
 		return
 	if _quiz_single_player_embedded:
 		if !game_finished:
 			return
 		var finished_quiz_screen: Control = content
-		_quiz_single_player_embedded = false
-		_quiz_mode_active = false
-		_quiz_screen_active = false
+		var finished_slot: int = single_player_active_word_slot
+		_quiz_continue_button.hide()
 		_show_single_player_reward_chain_screen()
 		# An unavailable next stage leaves the finished quiz visible for retry.
-		if is_instance_valid(finished_quiz_screen) and content == finished_quiz_screen:
-			_quiz_single_player_embedded = true
-			_quiz_mode_active = true
-			_quiz_screen_active = true
+		if is_instance_valid(finished_quiz_screen) and content == finished_quiz_screen and single_player_active_word_slot == finished_slot:
+			_show_quiz_continue_retry()
+		elif !_quiz_screen_active:
+			_quiz_single_player_embedded = false
+			_quiz_mode_active = false
 		return
 	var questions: Array = Database.get_quiz_questions_by_theme_index(_quiz_selected_theme_index)
 	if questions.is_empty():
+		_show_quiz_continue_retry()
 		return
 
 	# Prefer a different question from the current theme. Only fall back to the
@@ -5124,21 +5084,28 @@ func _on_quiz_continue_pressed() -> void:
 	_quiz_fifty_fifty_hidden_indices.clear()
 	_quiz_replace_question_used = false
 	_quiz_question_replacing = false
-	if !_refresh_quiz_question_in_place():
+	if _can_swap_quiz_question_in_place(next_question):
+		_animate_quiz_question_swap(true)
+	else:
 		_show_quiz_game_screen()
 
-func _on_quiz_continue_trigger_pressed() -> void:
+func _on_quiz_continue_trigger_pressed(generation: int = -1) -> void:
+	if !_quiz_screen_active or !_quiz_answer_locked:
+		return
+	if generation >= 0 and generation != _quiz_answer_feedback_generation:
+		return
+	var advance := _on_quiz_continue_pressed.bind(_quiz_answer_feedback_generation)
 	var correct_answer_selected: bool = (
 		_quiz_selected_answer_index >= 0
 		and _quiz_selected_answer_index == _quiz_correct_answer_index()
 	)
 	if correct_answer_selected:
 		_run_action_after_interstitial_if_ready(
-			Callable(self, "_on_quiz_continue_pressed"),
+			advance,
 			&"quiz_correct"
 		)
 	else:
-		_on_quiz_continue_pressed()
+		advance.call()
 
 func _finish_quiz_fifty_fifty_removal(button: Button, shadow_panel: Panel) -> void:
 	if button != null and is_instance_valid(button):
@@ -5227,7 +5194,7 @@ func _quiz_fifty_fifty_wrong_indices(correct_index: int) -> Array:
 	return wrong_indices
 
 func _on_quiz_fifty_fifty_pressed() -> void:
-	if _quiz_answer_locked or _quiz_fifty_fifty_used or !_quiz_screen_active:
+	if _quiz_answer_locked or _quiz_question_replacing or _quiz_fifty_fifty_used or !_quiz_screen_active:
 		return
 	var correct_index: int = _quiz_correct_answer_index()
 	if correct_index < 0 or correct_index >= _quiz_answer_buttons.size():
@@ -5333,6 +5300,8 @@ func _prepare_quiz_answer_for_replacement(
 	button.disabled = true
 	button.scale = Vector2.ONE
 	button.modulate = Color.WHITE
+	if button.has_meta(&"composited_fade"):
+		COMPOSITED_FADE.set_opacity(button, 1.0)
 	button.position.x = right_offset
 	_set_quiz_answer_fill(button, Color.WHITE)
 	var answer_label := _quiz_answer_label(button)
@@ -5383,9 +5352,7 @@ func _on_quiz_replace_question_pressed() -> void:
 		replace_hint_button,
 		GameState.HINT_QUIZ_REPLACE_QUESTION
 	)
-	_quiz_question_replacing = true
 	_quiz_current_question = QUIZ_SELECTION.shuffled(next_question)
-	QuizStatistics.prefetch_question(_quiz_current_question, _quiz_selected_theme_index)
 	# Save one consistent new question before the first animation await.
 	# The old 50/50 applied to the replaced question, not its new answer order.
 	_quiz_fifty_fifty_used = false
@@ -5409,16 +5376,32 @@ func _on_quiz_replace_question_pressed() -> void:
 		_persist_active_single_player_quiz_session()
 	else:
 		GameState.save_game()
-	_set_quiz_hint_buttons_temporarily_disabled(true)
-	for answer_control: Control in _quiz_answer_buttons:
-		var answer_button := answer_control as Button
-		if answer_button != null and is_instance_valid(answer_button):
-			answer_button.disabled = true
+	_animate_quiz_question_swap()
 
+func _start_quiz_advance_slide_out() -> void:
+	if !_quiz_screen_active or !_quiz_answer_locked or !is_instance_valid(_quiz_question_label):
+		return
+	if _quiz_single_player_embedded:
+		var level_index: int = single_player_active_level_index
+		var next_slot: int = _single_player_next_unplayed_word_slot(level_index)
+		if (
+			(!last_result_is_win and GameState.get_hearts() <= 0)
+			or next_slot < 0
+			or !_single_player_stage_is_quiz(level_index, next_slot)
+			or _single_player_level_selected_theme(level_index) != _quiz_selected_theme_index
+			or !_can_swap_quiz_question_in_place(_single_player_level_question(level_index, next_slot))
+		):
+			return
+	else:
+		var questions: Array = Database.get_quiz_questions_by_theme_index(_quiz_selected_theme_index)
+		if questions.is_empty() or !questions.all(_can_swap_quiz_question_in_place):
+			return
+	_quiz_advance_slide_out = _play_quiz_question_slide_out(maxf(get_viewport_rect().size.x, 480.0))
+
+func _play_quiz_question_slide_out(slide_distance: float) -> Tween:
 	# Fade the old question out while the current answers travel off-screen to
 	# the left. Hidden 50/50 answers simply stay hidden until the new set arrives.
-	var slide_distance: float = maxf(get_viewport_rect().size.x, 480.0)
-	var outgoing := create_tween()
+	var outgoing := _quiz_question_label.create_tween()
 	outgoing.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	outgoing.set_parallel(true)
 	var question_fade_out := outgoing.tween_property(
@@ -5455,9 +5438,28 @@ func _on_quiz_replace_question_pressed() -> void:
 			shadow_out.set_trans(Tween.TRANS_QUAD)
 			shadow_out.set_ease(Tween.EASE_IN)
 		outgoing_answer_order += 1
-	await outgoing.finished
-	if !_quiz_screen_active or _quiz_question_label == null or !is_instance_valid(_quiz_question_label):
-		_quiz_question_replacing = false
+	return outgoing
+
+func _animate_quiz_question_swap(advance_stage: bool = false) -> void:
+	_quiz_question_replacing = true
+	_quiz_question_ready_at_msec = 0
+	_quiz_entrance_generation += 1
+	var generation: int = _quiz_entrance_generation
+	QuizStatistics.prefetch_question(_quiz_current_question, _quiz_selected_theme_index)
+	_set_quiz_hint_buttons_temporarily_disabled(true)
+	for answer_control: Control in _quiz_answer_buttons:
+		var answer_button := answer_control as Button
+		if is_instance_valid(answer_button):
+			answer_button.disabled = true
+
+	var slide_distance: float = maxf(get_viewport_rect().size.x, 480.0)
+	var outgoing: Tween = _quiz_advance_slide_out
+	_quiz_advance_slide_out = null
+	if outgoing == null:
+		outgoing = _play_quiz_question_slide_out(slide_distance)
+	if outgoing.is_valid():
+		await outgoing.finished
+	if !_quiz_entrance_is_current(generation):
 		return
 
 	_quiz_answer_locked = false
@@ -5465,6 +5467,7 @@ func _on_quiz_replace_question_pressed() -> void:
 
 	var new_question_text: String = str(_quiz_current_question.get("question", "")).strip_edges()
 	_quiz_question_label.text = new_question_text
+	_quiz_question_label.visible = true
 	_quiz_question_label.add_theme_font_size_override(
 		"font_size",
 		_quiz_question_font_size(new_question_text)
@@ -5488,7 +5491,7 @@ func _on_quiz_replace_question_pressed() -> void:
 
 	# Bring the new answers in from the right while the replacement question fades
 	# back in. The panel itself stays fixed so the transition reads as content swap.
-	var incoming := create_tween()
+	var incoming := _quiz_question_label.create_tween()
 	incoming.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	incoming.set_parallel(true)
 	var question_fade_in := incoming.tween_property(
@@ -5516,15 +5519,17 @@ func _on_quiz_replace_question_pressed() -> void:
 			shadow_in.set_ease(Tween.EASE_OUT)
 		incoming_answer_order += 1
 	await incoming.finished
-	if !_quiz_screen_active:
-		_quiz_question_replacing = false
+	if !_quiz_entrance_is_current(generation):
 		return
 
 	for answer_control: Control in _quiz_answer_buttons:
 		var answer_button := answer_control as Button
 		if answer_button != null and is_instance_valid(answer_button) and answer_button.visible:
 			answer_button.disabled = false
+			answer_button.mouse_filter = Control.MOUSE_FILTER_STOP
 	_quiz_question_replacing = false
+	if advance_stage:
+		_restore_quiz_controls_after_advance()
 	_set_quiz_hint_buttons_temporarily_disabled(false)
 	_mark_quiz_question_ready()
 
@@ -5604,7 +5609,11 @@ func _stage_portrait_quiz_continue_button() -> Control:
 
 func _finish_restored_quiz_cover(cover: Node, generation: int) -> void:
 	await cover.reveal(PORTRAIT_QUIZ_ENTRANCE_BACKGROUND_FADE_DURATION).finished
-	if _quiz_entrance_is_current(generation) and !_quiz_answer_locked:
+	if !_quiz_entrance_is_current(generation):
+		return
+	if _quiz_answer_locked:
+		_queue_quiz_advance()
+	else:
 		_mark_quiz_question_ready()
 
 func _quiz_entrance_is_current(generation: int) -> bool:
@@ -5891,17 +5900,21 @@ func _home_profile_show_quiz_game_screen() -> void:
 	var question_card := _stage_portrait_question_card(PORTRAIT_QUIZ_QUESTION_PANEL_RECT)
 	var question_panel: Control = question_card[0]
 	var question_shadow: Control = question_card[1]
+	var reward_overhang: float = 0.0
 	if _quiz_single_player_embedded and GameState.is_single_player_quiz_chain(
 		Database.current_language, single_player_active_level_index, _single_player_level_word_count(single_player_active_level_index)
 	):
-		var card_rect: Rect2 = PORTRAIT_QUIZ_QUESTION_PANEL_RECT
-		var holder := _stage_holder(Rect2(card_rect.get_center().x - 150.0, card_rect.end.y - 12.0, 300.0, 24.0), Control.MOUSE_FILTER_IGNORE)
-		holder.z_index = 3
-		var progress := preload("res://scripts/ui/quiz_level_progress.gd").new()
+		reward_overhang = QUIZ_LEVEL_PROGRESS.REWARD_ICON_SIZE * 0.5 + QUIZ_LEVEL_PROGRESS.REWARD_ICON_OFFSET_Y
+		var progress := QUIZ_LEVEL_PROGRESS.new()
 		progress.name = "QuizLevelProgress"
-		holder.add_child(progress)
-		progress.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		progress.setup(_single_player_level_word_count(single_player_active_level_index), SOFT_CURRENCY_COIN_TEXTURE)
+		progress.z_index = 2
+		question_panel.add_child(progress)
+		progress.set_anchors_preset(Control.PRESET_CENTER_BOTTOM)
+		progress.offset_left = -PORTRAIT_QUIZ_PROGRESS_SIZE.x * 0.5
+		progress.offset_right = PORTRAIT_QUIZ_PROGRESS_SIZE.x * 0.5
+		progress.offset_top = -PORTRAIT_QUIZ_PROGRESS_SIZE.y * 0.5
+		progress.offset_bottom = PORTRAIT_QUIZ_PROGRESS_SIZE.y * 0.5
+		progress.setup(_single_player_level_word_count(single_player_active_level_index), _reward_chest_closed_texture())
 		_refresh_quiz_level_progress()
 
 	var question_text: String = str(_quiz_current_question.get("question", "")).strip_edges()
@@ -5925,21 +5938,14 @@ func _home_profile_show_quiz_game_screen() -> void:
 	var visible_answer_count: int = mini(4, answers.size())
 	# Keep answers, hints and Continue together when the stage grows taller.
 	var answer_hint_group_content: Control = _portrait_begin_bottom_attached_group()
-	content.resized.connect(_position_quiz_answer_group.bind(content, visible_answer_count))
-	_position_quiz_answer_group(content, visible_answer_count)
-	var answer_start_y: float = _portrait_quiz_answer_start_y(visible_answer_count)
+	var layout_buttons: Array[Button] = []
 	_quiz_answer_buttons.clear()
 	_quiz_hint_buttons.clear()
 	_quiz_continue_button = null
 	for answer_index in range(visible_answer_count):
 		var answer_text: String = str(answers[answer_index]).strip_edges()
 		var answer_button := _stage_quiz_answer_button(
-			Rect2(
-				PORTRAIT_QUIZ_ANSWER_BUTTON_X,
-				answer_start_y + float(answer_index) * PORTRAIT_QUIZ_ANSWER_STEP_Y,
-				PORTRAIT_QUIZ_ANSWER_BUTTON_SIZE.x,
-				PORTRAIT_QUIZ_ANSWER_BUTTON_SIZE.y
-			),
+			Rect2(Vector2.ZERO, PORTRAIT_QUIZ_ANSWER_BUTTON_SIZE),
 			answer_text,
 			_quiz_answer_font_size(answer_text)
 		)
@@ -5949,11 +5955,14 @@ func _home_profile_show_quiz_game_screen() -> void:
 			Callable(self, "_on_quiz_answer_selected").bind(answer_index)
 		)
 		_quiz_answer_buttons.append(answer_button)
+		layout_buttons.append(answer_button)
 
 	QuizStatistics.prefetch_question(_quiz_current_question, _quiz_selected_theme_index)
 	_apply_quiz_fifty_fifty_hidden_state()
 	_stage_portrait_quiz_hint_buttons()
 	_quiz_continue_button = _stage_portrait_quiz_continue_button()
+	content.resized.connect(_position_quiz_answer_group.bind(content, layout_buttons, reward_overhang))
+	_position_quiz_answer_group(content, layout_buttons, reward_overhang)
 	_portrait_end_adaptive_group(answer_hint_group_content)
 	var should_animate_quiz_intro: bool = (
 		!_quiz_answer_locked
@@ -5974,7 +5983,9 @@ func _home_profile_show_quiz_game_screen() -> void:
 	_restore_quiz_answer_result_state()
 	if !should_animate_quiz_intro and quiz_cover.has_source:
 		_finish_restored_quiz_cover(quiz_cover, _quiz_entrance_generation)
-	elif !should_animate_quiz_intro and !_quiz_answer_locked:
+	elif _quiz_answer_locked:
+		_queue_quiz_advance()
+	elif !should_animate_quiz_intro:
 		if is_instance_valid(_home_transition) and _home_transition.get_script() == HOME_BLUE_TRANSITION_SCRIPT:
 			# A restored question with used hints skips the regular quiz intro.
 			# Its speed bonus clock must start only after Home stops covering it.
@@ -11272,6 +11283,18 @@ func _level_theme_unlock_progress() -> Dictionary:
 	var after: int = int(last_result_data.get("theme_unlock_after", completed))
 	return GameState.get_theme_unlock_reward_progress(before, after)
 
+func _stage_level_theme_unlock_progress() -> Control:
+	var progress: Dictionary = _level_theme_unlock_progress()
+	if progress.is_empty():
+		return null
+	var rect: Rect2 = _portrait_level_theme_progress_rect(PORTRAIT_LEVEL_THEME_PROGRESS_SIZE)
+	var stage := _stage_holder(rect, Control.MOUSE_FILTER_IGNORE)
+	stage.name = "ThemeUnlockProgressStage"
+	stage.z_index = 24
+	var holder := _create_theme_unlock_progress(stage, Rect2(Vector2.ZERO, rect.size), progress)
+	holder.hide()
+	return holder
+
 func _create_theme_unlock_progress(parent: Control, rect: Rect2, progress: Dictionary) -> Control:
 	if progress.is_empty():
 		return null
@@ -13630,7 +13653,6 @@ func _home_profile_show_single_player_reward_chain_screen() -> void:
 	if bool(last_result_data.get("single_player_retry_crossword", false)):
 		_retry_crossword_level(level_index)
 		return
-	Analytics.screen("rewards")
 	var is_failure_reward: bool = !last_result_is_win
 
 	var word_count: int = maxi(
@@ -13678,6 +13700,7 @@ func _home_profile_show_single_player_reward_chain_screen() -> void:
 			return
 		_persist_single_player_level_summary_view()
 		is_level_summary = true
+	Analytics.screen("rewards")
 	var is_final_reward: bool = (
 		is_level_summary
 		and maxi(int(pending_level_reward.get("amount", 0)), 0) > 0
@@ -14143,6 +14166,12 @@ func _home_profile_show_single_player_reward_chain_screen() -> void:
 			_prepare_final_reward_rewarded_ad()
 			_portrait_final_reward_double_button = presentation.action
 		if direct_single_stage_prize:
+			if prize_currency == GameState.STAGE_REWARD_COINS:
+				var theme_progress := _stage_level_theme_unlock_progress()
+				if theme_progress != null:
+					presentation.claim_peak.connect(func(_source: Control) -> void:
+						_start_level_theme_progress_reveal(theme_progress)
+					)
 			final_reward_completion = Callable(presentation, "begin_direct").bind(title_panel)
 		else:
 			final_reward_completion = Callable(presentation,
@@ -14157,8 +14186,12 @@ func _home_profile_show_single_player_reward_chain_screen() -> void:
 			int(pending_level_reward.get("amount", 0)),
 			0
 		)
-		# The reward art follows the level type, independently of its stage count.
-		var use_completion_chest: bool = _single_player_is_bonus_level(level_index)
+		# A quiz level can finish with a fallback crossword after earlier questions.
+		var quiz_level_reward: bool = quiz_summary or (
+			PORTRAIT_GAME_DESIGN.is_quiz_level(level_index + 1)
+			and !GameState.get_single_level_question_slots(Database.current_language, level_index).is_empty()
+		)
+		var use_completion_chest: bool = quiz_level_reward or _single_player_is_bonus_level(level_index)
 		var prize_rect: Rect2 = _portrait_final_reward_center_rect(
 			(
 				PORTRAIT_LEVEL_COMPLETION_CHEST_SIZE
@@ -14211,26 +14244,8 @@ func _home_profile_show_single_player_reward_chain_screen() -> void:
 				level_star_reward_amount,
 				_portrait_level_star_award_rect(prize_rect, use_completion_chest, level_star_reward_amount)
 			)
-			var theme_progress_data: Dictionary = _level_theme_unlock_progress()
-			if !theme_progress_data.is_empty():
-				# Theme progress has its own top slot directly under the completed-level
-				# header, independent from the centered main-reward/star composition.
-				var theme_progress_rect: Rect2 = _portrait_level_theme_progress_rect(
-					PORTRAIT_LEVEL_THEME_PROGRESS_SIZE
-				)
-				var theme_progress_stage := _stage_holder(
-					theme_progress_rect,
-					Control.MOUSE_FILTER_IGNORE
-				)
-				theme_progress_stage.name = "ThemeUnlockProgressStage"
-				theme_progress_stage.z_index = 24
-				theme_unlock_progress_control = _create_theme_unlock_progress(
-					theme_progress_stage,
-					Rect2(Vector2.ZERO, theme_progress_rect.size),
-					theme_progress_data
-				)
-				if theme_unlock_progress_control != null:
-					theme_unlock_progress_control.visible = false
+		if is_final_reward and (has_level_star_reward or quiz_level_reward or !use_completion_chest):
+			theme_unlock_progress_control = _stage_level_theme_unlock_progress()
 
 		if is_final_reward:
 			var final_reward_content: Control = _portrait_begin_bottom_attached_group()
@@ -14298,10 +14313,9 @@ func _home_profile_show_single_player_reward_chain_screen() -> void:
 					action_reveal_callback
 				)
 			else:
-				pack_peak_callback = Callable(
-					self,
-					"_play_early_final_reward_coin_claim"
-				).bind(transition_pack)
+				pack_peak_callback = func() -> void:
+					_play_early_final_reward_coin_claim(transition_pack)
+					_start_level_theme_progress_reveal(theme_unlock_progress_control)
 			var reward_sparkles_callback := Callable()
 			if collect_holder != null and is_instance_valid(collect_holder):
 				reward_sparkles_callback = Callable(

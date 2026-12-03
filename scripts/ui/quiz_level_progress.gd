@@ -3,6 +3,8 @@ extends Control
 const PALETTE = preload("res://scripts/ui/ui_palette.gd")
 const ICONS = preload("res://scripts/ui/portrait_icon_extrusion.gd")
 const COUNTER_STYLE = preload("res://scripts/ui/resource_counter_style.gd")
+const REWARD_ICON_SIZE: float = 38.4
+const REWARD_ICON_OFFSET_Y: float = -2.0
 
 var _segments: Array[Panel] = []
 
@@ -33,10 +35,11 @@ func setup(count: int, reward_texture: Texture2D) -> void:
 	reward.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(reward)
 	reward.set_anchors_and_offsets_preset(Control.PRESET_CENTER_RIGHT)
-	reward.offset_left = -20.0
-	reward.offset_right = 12.0
-	reward.offset_top = -16.0
-	reward.offset_bottom = 16.0
+	var half_size: float = REWARD_ICON_SIZE * 0.5
+	reward.offset_left = -half_size
+	reward.offset_right = half_size
+	reward.offset_top = -half_size + REWARD_ICON_OFFSET_Y
+	reward.offset_bottom = half_size + REWARD_ICON_OFFSET_Y
 	ICONS._add_portrait_icon_with_extrusion_to_holder(reward, reward_texture, "QuizLevelReward", 1, COUNTER_STYLE.ICON_SHADOW_ALPHA)
 
 func set_statuses(statuses: PackedInt32Array) -> void:

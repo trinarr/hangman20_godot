@@ -3,7 +3,7 @@ extends Node
 var failures: Array[String] = []
 var checks: int = 0
 
-const QUIZ_ANSWER_CONTENT_WIDTH: float = 376.0
+const QUIZ_ANSWER_CONTENT_WIDTH: float = 396.0
 
 func check(ok: bool, message: String) -> void:
 	checks += 1
@@ -53,7 +53,7 @@ func run() -> void:
 				for answer: String in question.answers:
 					check_answer_fits_one_line(
 						answer,
-						main.UI_REGULAR_FONT,
+						main.UI_QUIZ_ANSWER_FONT,
 						main._quiz_answer_font_size(answer),
 						quiz_answer_content_width,
 						"%s/%d answer: %s" % [language, question.id, answer]

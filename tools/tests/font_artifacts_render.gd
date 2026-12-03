@@ -39,6 +39,10 @@ func run() -> void:
 	for index in range(profiles.size()):
 		for font_size: int in [32, 48]:
 			await check_profile(profiles[index], characters, font_size, 4 if font_size == 48 else 0, "%s_%d_%d" % [language, index, font_size])
+	var keyboard: FontVariation = FONTS.keyboard_font()
+	check(keyboard.base_font.multichannel_signed_distance_field, "Roboto Flex 600 loads its MSDF profile")
+	for font_size: int in [22, 48]:
+		await check_profile(keyboard, "сc", font_size, 0, "weight_600_lowercase_c_%d" % font_size, 16)
 	check(FONTS.button_font().spacing_glyph == 0, "Button captions retain native glyph spacing")
 	await check_input_profiles()
 	print("FONT_ARTIFACTS_RENDER checks=", checks, " profiles=", profiles.size(), " failures=", failures)
@@ -87,7 +91,7 @@ func check_input_profiles() -> void:
 		check(!is_instance_valid(input), "Leaving the input during a bounce releases its owner")
 	check(FONTS._msdf_warning_paths.size() == warnings_before, "Word and nickname fitting never requests a removed MSDF profile")
 
-func check_profile(font: FontVariation, characters: String, font_size: int, outline: int, name: String) -> void:
+func check_profile(font: FontVariation, characters: String, font_size: int, outline: int, name: String, max_outside: int = 64) -> void:
 	var labels: Array[Label] = []
 	var bitmap := font.duplicate() as FontVariation
 	var source := font.base_font.duplicate() as FontFile
@@ -134,7 +138,7 @@ func check_profile(font: FontVariation, characters: String, font_size: int, outl
 					break
 			if !near_outline:
 				outside += 1
-	check(ink > 0 and outside <= 64, "MSDF fill/outline matches raster reference %s: ink=%d unexpected=%d" % [name, ink, outside])
+	check(ink > 0 and outside <= max_outside, "MSDF fill/outline matches raster reference %s: ink=%d unexpected=%d" % [name, ink, outside])
 	for label: Label in labels:
 		label.queue_free()
 	await get_tree().process_frame

@@ -245,6 +245,14 @@ func check_late_crossword_fallback(main: Node, language: String, resume_quiz: bo
 	main._resume_saved_single_player_level()
 	check(GameSession.is_active and GameSession.get_full_word() == remaining.text,
 		"Converted crossword can be resumed after reload: " + scenario)
+	main.game_finished = true
+	main.last_result_is_win = true
+	main.last_result_data = main._single_player_mark_current_word_finished({}, true, true, true)
+	main._show_single_player_reward_chain_screen()
+	var prize: Node = main.content.find_child("LevelCompletionRewardPrize", true, false)
+	check(prize != null and prize.has_node("ChestClosedVisual"),
+		"A quiz level still awards its chest after a fallback crossword: " + scenario)
+	GameState.clear_pending_single_player_reward(false)
 	GameSession.discard_current_round()
 	main._clear()
 
