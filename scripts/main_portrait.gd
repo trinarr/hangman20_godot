@@ -325,6 +325,12 @@ var PORTRAIT_SINGLE_REWARD_TITLE_SETTLE_DURATION: float = PORTRAIT_GAME_DESIGN.g
 var PORTRAIT_SINGLE_REWARD_TITLE_MOVE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
 	"timings.animations.reward_chain.title_move_seconds"
 )
+var PORTRAIT_CROSSWORD_REWARD_TITLE_DURATION_MULTIPLIER: float = PORTRAIT_GAME_DESIGN.get_float(
+	"timings.animations.reward_chain.crossword_title_duration_multiplier"
+)
+var PORTRAIT_CROSSWORD_REWARD_TITLE_HOLD_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
+	"timings.animations.reward_chain.crossword_title_hold_seconds"
+)
 var PORTRAIT_SINGLE_REWARD_BODY_FADE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
 	"timings.animations.reward_chain.body_fade_seconds"
 )
@@ -9221,7 +9227,7 @@ func _advance_portrait_word_feedback() -> void:
 
 func _finish_crossword_victory(generation: int) -> void:
 	if generation == result_transition_generation and game_screen_visible:
-		_continue_single_player_result()
+		_show_single_player_reward_chain_screen(content)
 
 func _play_portrait_word_letter_bounce(
 	label_id: int,
@@ -12173,7 +12179,8 @@ func _start_single_player_reward_intro_deferred(
 	reward_currency: String,
 	completion_callback: Callable = Callable(),
 	skip_title_intro: bool = false,
-	stage_finished_callback: Callable = Callable()
+	stage_finished_callback: Callable = Callable(),
+	crossword_cover: SCREEN_COVER_TRANSITION = null
 ) -> void:
 	await get_tree().process_frame
 	if !is_inside_tree():
@@ -12245,6 +12252,8 @@ func _start_single_player_reward_intro_deferred(
 		)
 		var title_tween := title_visual.create_tween()
 		title_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		if is_instance_valid(crossword_cover):
+			title_tween.set_speed_scale(1.0 / PORTRAIT_CROSSWORD_REWARD_TITLE_DURATION_MULTIPLIER)
 		title_tween.tween_property(
 			COMPOSITED_FADE.branch(title_block), "opacity",
 			1.0,
@@ -12269,11 +12278,15 @@ func _start_single_player_reward_intro_deferred(
 		await title_tween.finished
 		var move_tween := title_block.create_tween()
 		move_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		var move_duration: float = PORTRAIT_SINGLE_REWARD_TITLE_MOVE_DURATION
+		if is_instance_valid(crossword_cover):
+			move_tween.tween_interval(PORTRAIT_CROSSWORD_REWARD_TITLE_HOLD_DURATION)
+			move_duration *= PORTRAIT_CROSSWORD_REWARD_TITLE_DURATION_MULTIPLIER
 		var move_rect := move_tween.tween_property(
 			title_block,
 			"stage_rect",
 			PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_TOP_RECT,
-			PORTRAIT_SINGLE_REWARD_TITLE_MOVE_DURATION
+			move_duration
 		)
 		move_rect.set_trans(Tween.TRANS_QUAD)
 		move_rect.set_ease(Tween.EASE_OUT)
@@ -12284,10 +12297,15 @@ func _start_single_player_reward_intro_deferred(
 			),
 			PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_CENTER_RECT,
 			PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_TOP_RECT,
-			PORTRAIT_SINGLE_REWARD_TITLE_MOVE_DURATION
+			move_duration
 		)
 		move_mask.set_trans(Tween.TRANS_QUAD)
 		move_mask.set_ease(Tween.EASE_OUT)
+		if is_instance_valid(crossword_cover):
+			move_tween.parallel().tween_property(
+				crossword_cover, "coverage", 1.0, move_duration
+			).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			move_tween.tween_callback(crossword_cover.finish)
 		await move_tween.finished
 
 	if reward_body == null or !is_instance_valid(reward_body) or !reward_body.is_inside_tree():
@@ -12514,7 +12532,7 @@ func _start_single_player_level_summary_transition_deferred(
 
 	if title_panel != null and is_instance_valid(title_panel):
 		var title_style := title_panel.get_theme_stylebox("panel") as StyleBoxFlat
-		if title_style != null:
+		if title_style != null and title_style.bg_color != PORTRAIT_BLUE:
 			var title_tween := title_panel.create_tween()
 			title_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 			var title_fade := title_tween.tween_method(
@@ -12530,7 +12548,8 @@ func _start_single_player_level_summary_transition_deferred(
 
 	if background_overlay != null and is_instance_valid(background_overlay):
 		var cover: Node = background_overlay.get_node("ScreenCoverTransition")
-		await cover.reveal(PORTRAIT_QUIZ_ENTRANCE_BACKGROUND_FADE_DURATION).finished
+		if !cover.complete:
+			await cover.reveal(PORTRAIT_QUIZ_ENTRANCE_BACKGROUND_FADE_DURATION).finished
 		if (
 			transition_prize == null
 			or !is_instance_valid(transition_prize)
@@ -13628,10 +13647,10 @@ func _restore_level_reward_header(retained: Dictionary) -> void:
 	]:
 		set(property, retained[property])
 
-func _show_single_player_reward_chain_screen() -> void:
-	_home_profile_show_single_player_reward_chain_screen()
+func _show_single_player_reward_chain_screen(crossword_source: Control = null) -> void:
+	_home_profile_show_single_player_reward_chain_screen(crossword_source)
 
-func _home_profile_show_single_player_reward_chain_screen() -> void:
+func _home_profile_show_single_player_reward_chain_screen(crossword_source: Control = null) -> void:
 	# Startup guided-resume can call the reward chain directly while Home is still
 	# alive. Mirror show_game_screen(): route that first reveal through the same
 	# paper transition so the blue pieces visibly open onto the restored chain
@@ -13763,7 +13782,7 @@ func _home_profile_show_single_player_reward_chain_screen() -> void:
 		_portrait_reward_double_context = &""
 	var header_color: Color = PORTRAIT_BLUE
 	var accent_color: Color = StageLetterButton.CIRCLED_COLOR
-	var resume_without_intro: bool = _portrait_single_reward_resume_without_intro
+	var resume_without_intro: bool = _portrait_single_reward_resume_without_intro and crossword_source == null
 	_portrait_single_reward_resume_without_intro = false
 	var result_title_color: Color = PORTRAIT_SINGLE_REWARD_SUCCESS_TITLE_COLOR
 	if is_failure_reward and !final_stage_completed:
@@ -13772,12 +13791,22 @@ func _home_profile_show_single_player_reward_chain_screen() -> void:
 	var source_frame: Texture2D = _capture_reward_chain_frame() if is_level_summary else null
 	var quiz_summary: bool = is_level_summary and _single_player_stage_is_quiz(level_index, current_slot)
 	var keep_header_static: bool = resume_without_intro and is_level_summary
+	if !(is_level_summary or direct_single_stage_prize):
+		crossword_source = null
 	var retained_header: Dictionary = {}
 	if keep_header_static:
 		retained_header = _retain_level_reward_header(level_index)
-	_clear(retained_header.get("content") as Control)
-	# The reward overlay fades in. A quiz summary needs a blue backdrop from the first frame.
-	_portrait_screen(PORTRAIT_HEADER_HEIGHT, -1.0, PORTRAIT_BLUE, !quiz_summary)
+	var crossword_background: Control = null
+	if crossword_source != null:
+		_clear(crossword_source)
+		_portrait_create_top_bar_group()
+		crossword_background = _stage_horizontal_fill(0.0, PORTRAIT_STAGE_SIZE.y, PORTRAIT_BLUE)
+		crossword_background.name = "PortraitBlueBackground"
+		crossword_background.z_index = -2
+	else:
+		_clear(retained_header.get("content") as Control)
+		# A quiz summary needs a blue backdrop from the first frame.
+		_portrait_screen(PORTRAIT_HEADER_HEIGHT, -1.0, PORTRAIT_BLUE, !quiz_summary)
 	if !retained_header.is_empty():
 		_restore_level_reward_header(retained_header)
 	var reward_screen_content: Control = content
@@ -13803,12 +13832,13 @@ func _home_profile_show_single_player_reward_chain_screen() -> void:
 		title_visual.size = PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_CENTER_RECT.size
 		title_visual.pivot_offset = title_visual.size * 0.5
 		title_block.add_child(title_visual)
+		var title_color: Color = PORTRAIT_BLUE if crossword_source != null else PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_COLOR
 		title_panel = _portrait_hint_local_panel(
 			title_visual,
 			Rect2(Vector2.ZERO, title_visual.size),
-			PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_COLOR,
+			title_color,
 			0.0,
-			PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_COLOR,
+			title_color,
 			0.0
 		)
 		title_panel.name = "RewardTitlePanel"
@@ -13863,7 +13893,8 @@ func _home_profile_show_single_player_reward_chain_screen() -> void:
 		title_visual.add_child(reward_subtitle)
 	_portrait_top_bar_content.set_meta(&"reward_level_index", level_index)
 	_portrait_top_bar_content.set_meta(&"reward_title_block", title_block)
-	if keep_header_static or direct_single_stage_prize:
+	var skip_title_intro: bool = keep_header_static or (direct_single_stage_prize and crossword_source == null)
+	if skip_title_intro:
 		# Set the resting state now, not in next frame's deferred intro.
 		title_block.set("stage_rect", PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_TOP_RECT)
 		title_block.modulate.a = 1.0
@@ -13874,17 +13905,24 @@ func _home_profile_show_single_player_reward_chain_screen() -> void:
 	# Reward content itself is revealed only after the title finishes its first
 	# bounce, making the success/failure title the first screen element shown.
 	var final_reward_background_overlay: Control = null
+	var crossword_cover: SCREEN_COVER_TRANSITION = null
 	if is_level_summary or show_stage_prize:
 		# Reuse the same backdrop treatment as Home and quiz gameplay. The main
 		# reward differs only by repeating the mono icon of the rewarded topic.
+		if crossword_background != null:
+			content = crossword_background
 		final_reward_background_overlay = _stage_horizontal_fill(
 			PORTRAIT_HEADER_HEIGHT,
 			PORTRAIT_STAGE_SIZE.y - PORTRAIT_HEADER_HEIGHT,
 			PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_COLOR
 		)
+		content = reward_screen_content
 		final_reward_background_overlay.name = "FinalRewardBackgroundOverlay"
-		final_reward_background_overlay.modulate.a = 1.0 if direct_single_stage_prize else 0.0
-		final_reward_background_overlay.z_index = -1
+		if is_level_summary or direct_single_stage_prize:
+			final_reward_background_overlay.set("follows_safe_top_inset", true)
+		if crossword_background == null:
+			final_reward_background_overlay.modulate.a = 1.0 if direct_single_stage_prize else 0.0
+			final_reward_background_overlay.z_index = -1
 		var final_reward_pattern_texture: Texture2D = _theme_icon_mono_texture(reward_theme_index)
 		if final_reward_pattern_texture != null:
 			_add_multi_theme_pattern(
@@ -13904,7 +13942,12 @@ func _home_profile_show_single_player_reward_chain_screen() -> void:
 			PORTRAIT_UI_PALETTE.with_alpha(PORTRAIT_DARK_BLUE, 0.7),
 			"FinalRewardBackgroundGradient"
 		)
-		if is_level_summary:
+		if crossword_source != null:
+			crossword_cover = SCREEN_COVER_TRANSITION.new()
+			final_reward_background_overlay.add_child(crossword_cover)
+			crossword_cover.prepare_live(crossword_background, [crossword_source])
+			crossword_cover.finished.connect(crossword_source.queue_free, CONNECT_ONE_SHOT)
+		elif is_level_summary:
 			var cover := SCREEN_COVER_TRANSITION.new()
 			final_reward_background_overlay.add_child(cover)
 			cover.prepare(final_reward_background_overlay, source_frame)
@@ -14477,8 +14520,9 @@ func _home_profile_show_single_player_reward_chain_screen() -> void:
 		continue_button,
 		current_reward_currency,
 		final_reward_completion,
-		keep_header_static or direct_single_stage_prize,
-		stage_finished_callback
+		skip_title_intro,
+		stage_finished_callback,
+		crossword_cover
 		]
 	)
 

@@ -75,7 +75,7 @@ func run() -> void:
 				else:
 					if (level_index == 5 and dimensions.x == 960) or (level_index == 9 and dimensions.x == 690):
 						await check_failed_crossword_retry(main, language, level_index)
-					await play_crossword(main)
+					await play_crossword(main, dimensions.x)
 				check(main.content.find_child("SinglePlayerRewardChain", true, false) == null, "No separate stage chain between gameplay and prize")
 				if level_index not in [4, 9]:
 					check(main.content.find_child("StageCoinLargeReward", true, false) != null, "A normal crossword goes directly to the coin prize")
@@ -420,7 +420,7 @@ func check_exit_popup_actions(popup: Node, context: String, show_close_button: b
 	check(has_actions, context + " offers Continue and Exit")
 	return has_actions and close_buttons.size() == int(show_close_button)
 
-func play_crossword(main: TestUI) -> void:
+func play_crossword(main: TestUI, width: int) -> void:
 	if !await ready_when(func(): return GameSession.is_active and !main._portrait_game_entrance_active, "Crossword becomes interactive"):
 		return
 	var grid: Control = main._portrait_crossword
@@ -463,5 +463,66 @@ func play_crossword(main: TestUI) -> void:
 			continue
 		check(grid._tiles[index].get_theme_stylebox("panel").bg_color == PALETTE.MARKER_SUCCESS and grid._glyphs[index].scale.x > 1.0, "All letters bounce together on green cells")
 	check(main.game_screen_visible, "The reward waits for the victory bounce to finish")
+	var old_screen: Control = main.content
+	var time_scale: float = Engine.time_scale
+	Engine.time_scale = 1.0
 	victory_bounce.custom_step(1.0)
-	await ready_when(func(): return !main.game_screen_visible, "The game opens the reward without Continue")
+	if await ready_when(func(): return !main.game_screen_visible, "The game opens the reward without Continue"):
+		await check_crossword_reward_cover(main, old_screen, grid, width)
+	Engine.time_scale = time_scale
+	if main.single_player_active_level_index == 1:
+		var action: Control = main._portrait_stage_reward.action if is_instance_valid(main._portrait_stage_reward) else null
+		await ready_when(func(): return is_instance_valid(action) and !action.get("button_disabled"), "The live transition reaches the coin prize Continue button")
+
+func check_crossword_reward_cover(main: TestUI, old_screen: Control, grid: Control, width: int) -> void:
+	var cover: Node = main.content.find_child("ScreenCoverTransition", true, false)
+	var title: Label = main.content.find_child("RewardTitle", true, false) as Label
+	check(cover != null and cover.uses_live_source() and cover._snapshot == null, "The reward cover uses the live crossword")
+	check(title != null and title.text == main.tr("LEVEL_COMPLETED_TITLE"), "The live crossword gets the localized level completion title")
+	if cover == null or !cover.uses_live_source() or title == null:
+		return
+	var old_screen_id: int = old_screen.get_instance_id()
+	var title_block: Control = main._portrait_top_bar_content.get_meta(&"reward_title_block") as Control
+	if !await ready_when(func(): return main.COMPOSITED_FADE.get_opacity(title_block) > 0.99, "The completion banner appears"):
+		return
+	check(is_instance_valid(old_screen) and old_screen.is_inside_tree() and grid.is_visible_in_tree()
+		and is_zero_approx(cover.coverage), "The solved crossword stays visible behind the banner before the background fades in")
+	var title_panel := main.content.find_child("RewardTitlePanel", true, false) as Panel
+	check(title_panel != null and title_panel.get_theme_stylebox("panel").bg_color == main.PORTRAIT_BLUE,
+		"The crossword completion banner starts with the final dark blue fill")
+	check(main.content.find_child("SinglePlayerRewardChain", true, false) == null, "The live crossword transitions directly to its prize")
+	var settle_duration: float = main.PORTRAIT_SINGLE_REWARD_TITLE_SETTLE_DURATION * main.PORTRAIT_CROSSWORD_REWARD_TITLE_DURATION_MULTIPLIER
+	await get_tree().create_timer(settle_duration + 0.05).timeout
+	check(title_block.get("stage_rect") == main.PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_CENTER_RECT
+		and is_zero_approx(cover.coverage), "The settled completion banner holds before the move and backdrop fade")
+	var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
+	var capture_prefix: String = "crossword_reward_%s_%d_level_%d" % [
+		Database.current_language, width, main.single_player_active_level_index + 1
+	]
+	if !directory.is_empty():
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(directory.path_join(capture_prefix + "_title.png"))
+	if !await ready_when(func(): return cover.coverage > 0.15, "The blue patterned background starts covering the grid"):
+		return
+	var banner_rect: Rect2 = title_block.get("stage_rect")
+	var top_rect: Rect2 = main.PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_TOP_RECT
+	check(banner_rect.position.y > top_rect.position.y
+		and banner_rect.position.y < main.PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_CENTER_RECT.position.y,
+		"The backdrop fades in while the completion banner is moving up")
+	check(cover.coverage < 1.0 and is_instance_valid(grid) and grid.is_visible_in_tree(), "The live crossword stays behind the partially opaque background")
+	if !directory.is_empty():
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(directory.path_join(capture_prefix + "_cover.png"))
+	if !await ready_when(func(): return title_block.get("stage_rect") == top_rect, "The completion banner reaches the top"):
+		return
+	check(is_equal_approx(cover.coverage, 1.0), "The backdrop is fully opaque when the banner reaches the top")
+	var backdrop := main.content.find_child("FinalRewardBackgroundOverlay", true, false) as FlashStageHorizontalFill
+	check(backdrop != null and backdrop.follows_safe_top_inset
+		and is_equal_approx(backdrop.global_position.y, title_block.global_position.y),
+		"The dark top bar extends to the banner below the resource counters")
+	for counter: Control in [main._portrait_currency_counter_visual, main._portrait_star_counter_visual]:
+		check(is_instance_valid(counter) and backdrop != null and counter.get_global_rect().end.y <= backdrop.global_position.y,
+			"The resource counter stays entirely above the theme pattern")
+	if !await ready_when(func(): return cover.complete and !is_instance_id_valid(old_screen_id), "The fully opaque background releases the old crossword screen"):
+		return
+	check(title.is_visible_in_tree() and main.content.find_child("FinalRewardThemePattern", true, false) != null, "The same completion banner stays above the patterned reward screen")
