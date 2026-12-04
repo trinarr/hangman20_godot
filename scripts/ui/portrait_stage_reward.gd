@@ -27,7 +27,6 @@ var deferred_coin_amount: int = 0
 var coin_content_builder: Callable
 var collect_rect_builder: Callable
 var button_gap_stage: float = -1.0
-const COLLECT_WIDTH_SCALE: float = 0.85
 
 func _portrait_final_reward_center_rect(size: Vector2) -> Rect2:
 	var rect: Rect2 = super._portrait_final_reward_center_rect(size)
@@ -43,7 +42,7 @@ func _sync_final_reward_double_button_content(button: Control) -> void:
 	super._sync_final_reward_double_button_content(button)
 	if !_meter_enabled:
 		return
-	button.set("button_text", "%s %d" % [tr("REWARD_GET"), roundi(base_amount * selected_multiplier())])
+	_set_reward_coin_amount(button, roundi(base_amount * selected_multiplier()))
 	button.set("trailing_icon_stage_size", Vector2(28, 28))
 
 func stop() -> void:
@@ -87,13 +86,9 @@ func build(parent: Control, reward_amount: int, source_rect: Rect2, ads_enabled:
 	reward_currency = currency
 	ads_enabled = ads_enabled and reward_currency == "coins"
 	_meter_enabled = ads_enabled and level_number >= PORTRAIT_GAME_DESIGN.get_int("economy.rewards.stage_ad_multipliers_from_level")
-	var collect_rect := Rect2(Vector2(90, PORTRAIT_FINAL_REWARD_COLLECT_RECT.position.y + 24), PORTRAIT_STAGE_LAYOUT.POPUP_COIN_BUTTON_SIZE)
+	var collect_rect: Rect2
 	if _meter_enabled:
-		if collect_rect_builder.is_valid():
-			collect_rect = collect_rect_builder.call(collect_rect)
-		var collect_center_x: float = collect_rect.get_center().x
-		collect_rect.size.x *= COLLECT_WIDTH_SCALE
-		collect_rect.position.x = collect_center_x - collect_rect.size.x * 0.5
+		collect_rect = coin_reward_collect_rect(PORTRAIT_FINAL_REWARD_COLLECT_RECT.position.y, collect_rect_builder)
 	var target_coin_rect: Rect2 = _portrait_final_reward_center_rect(
 		PORTRAIT_FINAL_REWARD_COIN_SIZE
 	)
@@ -182,20 +177,8 @@ func build(parent: Control, reward_amount: int, source_rect: Rect2, ads_enabled:
 		action_button.set_meta(&"single_shine_after_reveal", true)
 		_configure_final_reward_double_button(action_button)
 		if _meter_enabled:
-			collect_holder = _stage_main_button(
-				collect_rect,
-				Callable(self, "_request_continue"), "", 18, true, 0.32, false, false, false, LONG_BUTTON_COLOR_BLUE)
-			collect_holder.name = "StageCoinRewardCollect"
-			collect_holder.z_index = 120
-			collect_holder.set("drop_shadow_enabled", true)
-			if coin_content_builder.is_valid():
-				var row: Dictionary = coin_content_builder.call(collect_holder, tr("REWARD_GET"), reward_amount)
-				var price: Label = row["price"]
-				price.remove_from_group(&"portrait_coin_price_badge_label")
-			else:
-				collect_holder.set("button_text", "%s %d" % [tr("REWARD_GET"), reward_amount])
-				collect_holder.set("trailing_icon_texture", SOFT_CURRENCY_COIN_TEXTURE)
-			FADE.set_opacity(collect_holder, 0.0)
+			collect_holder = _stage_coin_reward_collect_button(collect_rect, _request_continue,
+				reward_amount, "StageCoinRewardCollect", coin_content_builder)
 		else:
 			var collect_controls: Dictionary = _stage_final_reward_collect_text(
 				PORTRAIT_FINAL_REWARD_COLLECT_RECT, -1, Callable(self, "_request_continue"))
@@ -450,19 +433,7 @@ func _reveal_stage_reward(transition_pack: Control, glow: Control, amount_label:
 func _update_ad_amount() -> void:
 	if is_instance_valid(action):
 		# Icons, fonts and shadows are configured once when the offer is built.
-		var caption := "%s %d" % [tr("REWARD_GET"), roundi(base_amount * selected_multiplier())]
-		if str(action.get("button_text")) != caption.to_upper():
-			action.set("button_text", caption)
-
-func _reveal_final_reward_actions(double_button: Control, holder: Control, hit: Button) -> void:
-	if !_meter_enabled:
-		super._reveal_final_reward_actions(double_button, holder, hit)
-		return
-	super._reveal_final_reward_actions(double_button, null, null)
-	_schedule_final_reward_collect(holder, _reveal_native_collect.bind(holder))
-
-func _reveal_native_collect(holder: Control) -> void:
-	super._reveal_final_reward_actions(holder, null, null)
+		_set_reward_coin_amount(action, roundi(base_amount * selected_multiplier()))
 
 func defers_coin_collection() -> bool:
 	return _meter_enabled

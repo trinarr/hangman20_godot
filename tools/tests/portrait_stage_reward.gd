@@ -356,24 +356,35 @@ func run() -> void:
 	main.ads_enabled = false
 	main._portrait_single_reward_resume_without_intro = true
 	main._show_single_player_reward_chain_screen()
-	var saw_star_plaque := false
+	var saw_payout := false
+	var saw_chest_fade := false
 	var saw_pressure_flash := false
 	var summary_deadline: int = Time.get_ticks_msec() + 7000
 	while Time.get_ticks_msec() < summary_deadline:
-		var plaque: Control = main.content.find_child("SinglePlayerLevelStarAward", true, false)
+		var coins := main.content.find_child("ChestCoinPayout", true, false) as Control
+		var stars := main.content.find_child("ChestStarPayout", true, false) as Control
 		var chest: Control = main.content.find_child("LevelCompletionRewardPrize", true, false)
 		var flash: Control = main._reward_chest_flash_overlay(chest)
-		saw_star_plaque = saw_star_plaque or (plaque.is_visible_in_tree() and plaque.self_modulate.a * plaque.modulate.a > 0.5)
+		var chest_alpha: float = main.COMPOSITED_FADE.get_opacity(chest)
+		if !saw_chest_fade and chest.get_node("ChestOpenVisual").visible and chest_alpha > 0.15 and chest_alpha < 0.8:
+			saw_chest_fade = true
+			var capture_dir: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
+			if !capture_dir.is_empty() and DisplayServer.get_name() != "headless":
+				await RenderingServer.frame_post_draw
+				get_viewport().get_texture().get_image().save_png(capture_dir.path_join("chest_payout_transition.png"))
+		saw_payout = saw_payout or (coins != null and stars != null and main.COMPOSITED_FADE.get_opacity(coins) > 0.9
+			and main.COMPOSITED_FADE.get_opacity(stars) > 0.9)
 		saw_pressure_flash = saw_pressure_flash or (flash.is_visible_in_tree() and flash.self_modulate.a * flash.modulate.a > 0.5 and chest.get_meta("reward_chest_closed_visual").visible)
 		await get_tree().process_frame
-	check(saw_star_plaque, "level summary shows earned-star plaque during payout")
+	check(saw_chest_fade and saw_payout, "The open chest fades into the coin and star prizes")
 	check(saw_pressure_flash, "closed chest visibly whitens before opening")
-	for shadow: TextureRect in main.content.find_child("LevelCompletionRewardPrize", true, false).get_meta("main_reward_icon_shadow_layers"):
-		check(shadow.self_modulate.a > 0.99, "chest extrusion appears after white flash finishes")
 	check(GameState.get_soft_currency() == coins_before_summary + 35 and GameState.get_stars() == stars_before_summary + 10, "shared visuals preserve level coin/star grants")
 	check(bool(GameState.pending_single_player_reward.get("claimed", false)) and bool(GameState.pending_single_player_reward.get("stars_claimed", false)), "level claim flags stay durable")
 	check(main.content.find_child("SinglePlayerRewardHeroViewport", true, false) == null, "level summary still omits hero viewport")
-	check(main.content.find_child("LevelCompletionRewardPrize", true, false).self_modulate.a > 0.99, "level summary prize restores visible alpha")
+	check(!main.content.find_child("LevelCompletionRewardPrize", true, false).visible, "The faded chest stays hidden")
+	var star_amount := main.content.find_child("ChestStarPayout", true, false).find_child("PayoutAmount", true, false) as Label
+	check(star_amount.text == "x10" and is_equal_approx(main.COMPOSITED_FADE.wrap(star_amount).get("opacity"), 1.0),
+		"The final star amount is visible after the prizes separate")
 	check(main.content.find_child("FinalRewardContinueButton", true, false).self_modulate.a > 0.99, "level summary action restores visible alpha")
 	check(main.content.find_child("FinalRewardGlow", true, false).self_modulate.a > 0.1, "level summary glow restores visible alpha")
 	main._clear()

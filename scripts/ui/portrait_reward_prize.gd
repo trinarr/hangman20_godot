@@ -44,6 +44,8 @@ const PORTRAIT_PRIMARY_BOTTOM_BUTTON_WIDTH: float = (
 )
 
 const PORTRAIT_FINAL_REWARD_AMOUNT_SIZE := Vector2(300.0, 58.0)
+const CHEST_PAYOUT_ICON_SIZE := Vector2(116.0, 116.0)
+const CHEST_PAYOUT_HORIZONTAL_OFFSET: float = 76.0
 
 var PORTRAIT_FINAL_REWARD_GLOW_ROTATION_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
 	"timings.animations.final_reward.glow_rotation_seconds"
@@ -213,6 +215,31 @@ func _reveal_final_reward_collect_action(
 		PORTRAIT_FINAL_REWARD_ACTION_REVEAL_DURATION
 	)
 
+static func coin_reward_collect_rect(text_y: float, rect_builder: Callable) -> Rect2:
+	var rect := Rect2(Vector2(90.0, text_y + 24.0), PORTRAIT_STAGE_LAYOUT.POPUP_COIN_BUTTON_SIZE)
+	if rect_builder.is_valid():
+		rect = rect_builder.call(rect)
+	var center_x: float = rect.get_center().x
+	rect.size.x *= 0.85
+	rect.position.x = center_x - rect.size.x * 0.5
+	return rect
+
+func _stage_coin_reward_collect_button(rect: Rect2, on_pressed: Callable, amount: int, button_name: String, coin_content_builder: Callable) -> Control:
+	var button := _stage_main_button(
+		rect, on_pressed, "", 18, true, 0.32, false, false, false, LONG_BUTTON_COLOR_BLUE)
+	button.name = button_name
+	button.z_index = 120
+	button.set("drop_shadow_enabled", true)
+	if coin_content_builder.is_valid():
+		var row: Dictionary = coin_content_builder.call(button, tr("REWARD_GET"), amount)
+		var price: Label = row["price"]
+		price.remove_from_group(&"portrait_coin_price_badge_label")
+	else:
+		button.set("button_text", "%s %d" % [tr("REWARD_GET"), amount])
+		button.set("trailing_icon_texture", SOFT_CURRENCY_COIN_TEXTURE)
+	FADE.set_opacity(button, 0.0)
+	return button
+
 func _reveal_final_reward_actions(
 	double_button: Control,
 	collect_holder: Control,
@@ -242,14 +269,10 @@ func _reveal_final_reward_actions(
 		Callable(self, "_finish_final_reward_action_reveal").bind(double_button),
 		CONNECT_ONE_SHOT
 	)
-	if (
-		collect_holder != null
-		and is_instance_valid(collect_holder)
-		and collect_holder.is_inside_tree()
-		and collect_button != null
-		and is_instance_valid(collect_button)
-		and collect_button.is_inside_tree()
-	):
+	if collect_holder is StageLongButton:
+		_schedule_final_reward_collect(collect_holder,
+			_reveal_final_reward_actions.bind(collect_holder, null, null))
+	elif is_instance_valid(collect_button) and collect_button.is_inside_tree():
 		_schedule_final_reward_collect(collect_holder,
 			_reveal_final_reward_collect_action.bind(collect_holder, collect_button))
 
@@ -293,6 +316,10 @@ func _stage_main_reward_resource_transition(rect: Rect2, texture: Texture2D, out
 	var holder := _stage_holder(rect, Control.MOUSE_FILTER_IGNORE)
 	holder.name = "SingleStageLevelCoinReward"
 	holder.z_index = 20
+	_build_reward_resource_visual(holder, texture, outline_pixels)
+	return holder
+
+func _build_reward_resource_visual(holder: Control, texture: Texture2D, outline_pixels: float) -> void:
 	_attach_main_reward_icon_shadow(
 		holder,
 		texture,
@@ -309,7 +336,67 @@ func _stage_main_reward_resource_transition(rect: Rect2, texture: Texture2D, out
 	holder.add_child(visual)
 	visual.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visual.z_index = 0
-	return holder
+
+func stage_chest_payout(center: Vector2, coins: int, stars: int, star_texture: Texture2D) -> Array[Control]:
+	var offset: float = CHEST_PAYOUT_HORIZONTAL_OFFSET if stars > 0 else 0.0
+	var coin_prize := _stage_chest_resource(center - Vector2(offset, 0.0), COIN_PACK_04_TEXTURE, coins, "ChestCoinPayout")
+	var rewards: Array[Control] = [coin_prize]
+	if stars > 0:
+		rewards.append(_stage_chest_resource(center + Vector2(offset, 0.0), star_texture, stars, "ChestStarPayout"))
+	return rewards
+
+func _stage_chest_resource(center: Vector2, texture: Texture2D, amount: int, reward_name: String) -> Control:
+	var rect := Rect2(center - CHEST_PAYOUT_ICON_SIZE * 0.5, CHEST_PAYOUT_ICON_SIZE)
+	var reward := _stage_holder(rect, Control.MOUSE_FILTER_IGNORE)
+	reward.name = reward_name
+	reward.z_index = 24
+	var visual := Control.new()
+	visual.name = "PayoutVisual"
+	visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	visual.size = rect.size
+	visual.pivot_offset = rect.size * 0.5
+	reward.add_child(visual)
+	_build_reward_resource_visual(visual, texture, PORTRAIT_ICON_EXTRUSION.OUTLINE.LARGE_REWARD_PIXELS)
+	var label := Label.new()
+	label.name = "PayoutAmount"
+	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	label.position = Vector2(0.0, rect.size.y + 4.0)
+	label.size = Vector2(rect.size.x, 44.0)
+	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	label.add_theme_font_override("font", UI_FONTS.display_font())
+	label.add_theme_font_size_override("font_size", 44)
+	label.text = _single_player_reward_chain_count_text(amount)
+	BUTTON_TEXT_STYLE_SCRIPT.apply_display(label)
+	visual.add_child(label)
+	FADE.wrap(label).set("opacity", 0.0)
+	FADE.set_opacity(reward, 0.0)
+	return reward
+
+func reveal_chest_payout(chest: Control, rewards: Array[Control]) -> void:
+	var origin_rect: Rect2 = chest.get("stage_rect")
+	var transition := _tween(chest).set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel(true)
+	transition.tween_property(FADE.branch(chest), "opacity", 0.0, PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SETTLE_DURATION
+	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	for reward: Control in rewards:
+		var visual := reward.get_node("PayoutVisual") as Control
+		var amount_label := visual.find_child("PayoutAmount", true, false) as Label
+		var destination: Rect2 = reward.get("stage_rect")
+		reward.set("stage_rect", Rect2(origin_rect.get_center() - destination.size * 0.5, destination.size))
+		visual.scale = Vector2.ONE / PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SCALE
+		transition.tween_property(FADE.branch(reward), "opacity", 1.0, PORTRAIT_FINAL_REWARD_PACK_BOUNCE_GROW_DURATION)
+		transition.tween_property(FADE.wrap(amount_label), "opacity", 1.0, PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SETTLE_DURATION
+		).set_delay(PORTRAIT_FINAL_REWARD_PACK_BOUNCE_GROW_DURATION)
+		transition.tween_property(reward, "stage_rect", destination,
+			PORTRAIT_FINAL_REWARD_PACK_BOUNCE_GROW_DURATION + PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SETTLE_DURATION
+		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		transition.tween_property(visual, "scale", Vector2.ONE * PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SCALE,
+			PORTRAIT_FINAL_REWARD_PACK_BOUNCE_GROW_DURATION).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		transition.tween_property(visual, "scale", Vector2.ONE, PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SETTLE_DURATION
+		).set_delay(PORTRAIT_FINAL_REWARD_PACK_BOUNCE_GROW_DURATION).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+	await transition.finished
+	if is_instance_valid(chest):
+		chest.hide()
 
 func _attach_main_reward_icon_shadow(
 	holder: Control,
@@ -419,6 +506,11 @@ func _portrait_final_reward_amount_rect(coin_rect: Rect2) -> Rect2:
 		),
 		PORTRAIT_FINAL_REWARD_AMOUNT_SIZE
 	)
+
+func _set_reward_coin_amount(button: Control, amount: int) -> void:
+	var caption := "%s %d" % [tr("REWARD_GET"), amount]
+	if str(button.get("button_text")) != caption.to_upper():
+		button.set("button_text", caption)
 
 func _sync_final_reward_double_button_content(button: Control) -> void:
 	if button == null or !is_instance_valid(button):

@@ -1223,6 +1223,10 @@ func _portrait_primary_bottom_button_rect(rect: Rect2) -> Rect2:
 	resized_rect.size.x = PORTRAIT_PRIMARY_BOTTOM_BUTTON_WIDTH
 	return resized_rect
 
+func _portrait_reward_button_gap() -> float:
+	return POPUP_COMPONENT.attempt_offer_layout(
+		_portrait_popup_style(), true, _portrait_popup_extra_bottom_space())["button_gap"]
+
 func _portrait_begin_bottom_attached_group() -> Control:
 	var previous_content: Control = content
 	var bottom_group := Control.new()
@@ -12525,10 +12529,10 @@ func _start_single_player_level_summary_transition_deferred(
 	actions_reveal_callback: Callable = Callable(),
 	bounce_peak_callback: Callable = Callable(),
 	use_chest_animation: bool = true,
-	bounce_finished_callback: Callable = Callable()
+	bounce_finished_callback: Callable = Callable(),
+	chest_payouts: Array[Control] = []
 ) -> void:
-	# The closed chest uses the large-reward flight and bounce, then opens at the
-	# pressure peak together with its amount and payout callback.
+	# The chest opens at the pressure peak, then gives way to the displayed payout.
 
 	if title_panel != null and is_instance_valid(title_panel):
 		var title_style := title_panel.get_theme_stylebox("panel") as StyleBoxFlat
@@ -12582,9 +12586,15 @@ func _start_single_player_level_summary_transition_deferred(
 		await _play_level_completion_chest_pressure_burst(
 			transition_prize,
 			glow,
-			amount_label,
-			bounce_peak_callback
+			null
 		)
+		if !is_instance_valid(transition_prize) or !transition_prize.is_inside_tree():
+			return
+		await _ensure_reward_prize_visuals().reveal_chest_payout(transition_prize, chest_payouts)
+		if !is_instance_valid(transition_prize) or !transition_prize.is_inside_tree():
+			return
+		if bounce_peak_callback.is_valid():
+			bounce_peak_callback.call()
 	else:
 		var reveal_at_peak := Callable(
 			self,
@@ -13414,7 +13424,6 @@ func _play_early_final_reward_coin_claim(
 	source_visual: Control,
 	finished_callback: Callable = Callable()
 ) -> void:
-	var generation: int = result_transition_generation
 	var previous_balance: int = GameState.get_soft_currency()
 	var credited_reward_amount: int = _complete_single_player_final_reward(
 		1,
@@ -13425,24 +13434,35 @@ func _play_early_final_reward_coin_claim(
 		if finished_callback.is_valid():
 			finished_callback.call()
 		return
+	_play_level_reward_collection(source_visual, GameState.STAGE_REWARD_COINS,
+		previous_balance, credited_reward_amount, finished_callback)
+
+func _play_chest_level_reward_claim(payouts: Array[Control], theme_progress: Control) -> void:
+	_play_early_final_reward_coin_claim(payouts[0])
+	if payouts.size() > 1:
+		var previous_balance: int = GameState.get_stars()
+		var credited_stars: int = GameState.claim_pending_single_player_level_stars(true)
+		if credited_stars > 0:
+			_play_level_reward_collection(payouts[1], GameState.STAGE_REWARD_STARS, previous_balance, credited_stars)
+	_start_level_theme_progress_reveal(theme_progress)
+
+func _play_level_reward_collection(
+	source_visual: Control,
+	currency: String,
+	previous_balance: int,
+	credited_reward_amount: int,
+	finished_callback: Callable = Callable()
+) -> void:
+	var generation: int = result_transition_generation
 	var final_balance: int = previous_balance + credited_reward_amount
-	_set_stage_reward_animated_balance(
-		float(previous_balance),
-		GameState.STAGE_REWARD_COINS
-	)
-	_play_single_player_reward_coin_collection(
-		source_visual,
-		null,
-		finished_callback
-	)
+	_set_stage_reward_animated_balance(float(previous_balance), currency)
+	_play_single_player_reward_resource_collection(source_visual, currency, null, finished_callback)
 	if generation != result_transition_generation:
 		return
 	var count_tween := _create_reward_presentation_tween()
 	count_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	var roll := count_tween.tween_method(
-		Callable(self, "_set_stage_reward_animated_balance").bind(
-			GameState.STAGE_REWARD_COINS
-		),
+		Callable(self, "_set_stage_reward_animated_balance").bind(currency),
 		float(previous_balance),
 		float(final_balance),
 		_single_player_reward_collection_duration()
@@ -14209,12 +14229,11 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 			_prepare_final_reward_rewarded_ad()
 			_portrait_final_reward_double_button = presentation.action
 		if direct_single_stage_prize:
-			if prize_currency == GameState.STAGE_REWARD_COINS:
-				var theme_progress := _stage_level_theme_unlock_progress()
-				if theme_progress != null:
-					presentation.claim_peak.connect(func(_source: Control) -> void:
-						_start_level_theme_progress_reveal(theme_progress)
-					)
+			var theme_progress := _stage_level_theme_unlock_progress()
+			if theme_progress != null:
+				presentation.claim_peak.connect(func(_source: Control) -> void:
+					_start_level_theme_progress_reveal(theme_progress)
+				)
 			final_reward_completion = Callable(presentation, "begin_direct").bind(title_panel)
 		else:
 			final_reward_completion = Callable(presentation,
@@ -14260,44 +14279,50 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 			)
 		transition_pack.name = "LevelCompletionRewardPrize"
 		COMPOSITED_FADE.set_opacity(transition_pack, 0.0)
-		var completion_amount_label := _stage_label(
-			(
-				_portrait_level_completion_amount_rect(prize_rect)
-				if use_completion_chest
-				else _portrait_final_reward_amount_rect(prize_rect)
-			),
-			_single_player_reward_chain_count_text(completion_reward_amount),
-			int(round(float(PORTRAIT_FINAL_REWARD_COUNT_FONT_SIZE) * 1.20)),
-			Color.WHITE,
-			HORIZONTAL_ALIGNMENT_CENTER
-		)
-		completion_amount_label.name = "LevelCompletionRewardAmount"
-		completion_amount_label.add_theme_font_override("font", UI_DISPLAY_FONT)
-		completion_amount_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-		completion_amount_label.clip_text = false
-		BUTTON_TEXT_STYLE_SCRIPT.apply_display(completion_amount_label)
-		completion_amount_label.modulate.a = 0.0
-		completion_amount_label.z_index = 24
-		COMPOSITED_FADE.wrap(completion_amount_label)
+		var completion_amount_label: Label = null
+		var chest_payouts: Array[Control] = []
+		if use_completion_chest:
+			chest_payouts = _ensure_reward_prize_visuals().stage_chest_payout(
+				prize_rect.get_center(), completion_reward_amount, level_star_reward_amount, STAR_CURRENCY_TEXTURE)
+		else:
+			completion_amount_label = _stage_label(
+				_portrait_final_reward_amount_rect(prize_rect),
+				_single_player_reward_chain_count_text(completion_reward_amount),
+				int(round(float(PORTRAIT_FINAL_REWARD_COUNT_FONT_SIZE) * 1.20)),
+				Color.WHITE,
+				HORIZONTAL_ALIGNMENT_CENTER
+			)
+			completion_amount_label.name = "LevelCompletionRewardAmount"
+			completion_amount_label.add_theme_font_override("font", UI_DISPLAY_FONT)
+			completion_amount_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+			completion_amount_label.clip_text = false
+			BUTTON_TEXT_STYLE_SCRIPT.apply_display(completion_amount_label)
+			completion_amount_label.modulate.a = 0.0
+			completion_amount_label.z_index = 24
+			COMPOSITED_FADE.wrap(completion_amount_label)
 
 		var star_award_panel: Control = null
-		var theme_unlock_progress_control: Control = null
-		if is_final_reward and has_level_star_reward:
+		var show_star_panel: bool = has_level_star_reward and !use_completion_chest
+		if show_star_panel:
 			star_award_panel = _stage_single_player_level_star_award_panel(
 				level_star_reward_amount,
 				_portrait_level_star_award_rect(prize_rect, use_completion_chest, level_star_reward_amount)
 			)
-		if is_final_reward and (has_level_star_reward or quiz_level_reward or !use_completion_chest):
-			theme_unlock_progress_control = _stage_level_theme_unlock_progress()
-
 		if is_final_reward:
+			var theme_unlock_progress_control := _stage_level_theme_unlock_progress()
 			var final_reward_content: Control = _portrait_begin_bottom_attached_group()
 			var final_action_button: Control
 			var collect_holder: Control = null
 			var collect_button: Button = null
 			if _portrait_ads_enabled():
+				var action_rect := _portrait_primary_bottom_button_rect(PORTRAIT_FINAL_REWARD_DOUBLE_BUTTON_RECT)
+				var collect_rect: Rect2
+				if use_completion_chest:
+					collect_rect = REWARD_PRIZE_COMPONENT.coin_reward_collect_rect(
+						PORTRAIT_FINAL_REWARD_COLLECT_RECT.position.y, _portrait_popup_button_rect)
+					action_rect.position.y = collect_rect.position.y - action_rect.size.y - _portrait_reward_button_gap()
 				final_action_button = _stage_main_button(
-					_portrait_primary_bottom_button_rect(PORTRAIT_FINAL_REWARD_DOUBLE_BUTTON_RECT),
+					action_rect,
 					Callable(self, "_on_final_reward_double_pressed"),
 					tr("REWARD_GET_X2"),
 					22,
@@ -14312,12 +14337,16 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 				final_action_button.set_meta(&"single_shine_after_reveal", true)
 				_configure_final_reward_double_button(final_action_button)
 				_portrait_final_reward_double_button = final_action_button
-				var collect_controls: Dictionary = _stage_final_reward_collect_text(
-					PORTRAIT_FINAL_REWARD_COLLECT_RECT,
-					-1
-				)
-				collect_holder = collect_controls.get("holder") as Control
-				collect_button = collect_controls.get("button") as Button
+				if use_completion_chest:
+					var prize_visuals := _ensure_reward_prize_visuals()
+					prize_visuals._set_reward_coin_amount(final_action_button, 2 * completion_reward_amount)
+					collect_holder = prize_visuals._stage_coin_reward_collect_button(
+						collect_rect, _claim_single_player_final_reward, completion_reward_amount,
+						"FinalRewardCollectButton", _stage_portrait_popup_coin_purchase_content)
+				else:
+					var collect_controls: Dictionary = _stage_final_reward_collect_text(PORTRAIT_FINAL_REWARD_COLLECT_RECT)
+					collect_holder = collect_controls.get("holder") as Control
+					collect_button = collect_controls.get("button") as Button
 			else:
 				final_action_button = _stage_main_button(
 					_portrait_primary_bottom_button_rect(PORTRAIT_FINAL_REWARD_DOUBLE_BUTTON_RECT),
@@ -14345,7 +14374,9 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 				"_reveal_final_reward_actions"
 			).bind(final_action_button, collect_holder, collect_button)
 			var pack_peak_callback := Callable()
-			if has_level_star_reward:
+			if use_completion_chest:
+				pack_peak_callback = _play_chest_level_reward_claim.bind(chest_payouts, theme_unlock_progress_control)
+			elif show_star_panel:
 				pack_peak_callback = Callable(
 					self,
 					"_start_level_summary_coin_and_star_sequence"
@@ -14364,7 +14395,7 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 				reward_sparkles_callback = Callable(
 					self,
 					"_play_reward_coin_sparkles"
-				).bind(transition_pack)
+				).bind(chest_payouts[0] if use_completion_chest else transition_pack)
 			final_reward_completion = Callable(
 				self,
 				"_start_single_player_level_summary_transition_deferred"
@@ -14374,10 +14405,11 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 				title_panel,
 				glow,
 				completion_amount_label,
-				Callable() if has_level_star_reward else action_reveal_callback,
+				Callable() if show_star_panel else action_reveal_callback,
 				pack_peak_callback,
 				use_completion_chest,
-				reward_sparkles_callback
+				reward_sparkles_callback,
+				chest_payouts
 			)
 		else:
 			var reward_content: Control = _portrait_begin_bottom_attached_group()
@@ -14875,8 +14907,7 @@ func _create_stage_reward_component(parent: Control, amount: int, source_rect: R
 	var level_index: int = int(last_result_data.get("single_player_level_index", single_player_active_level_index))
 	_portrait_stage_reward.coin_content_builder = _stage_portrait_popup_coin_purchase_content
 	_portrait_stage_reward.collect_rect_builder = _portrait_popup_button_rect
-	_portrait_stage_reward.button_gap_stage = POPUP_COMPONENT.attempt_offer_layout(
-		_portrait_popup_style(), true, _portrait_popup_extra_bottom_space())["button_gap"]
+	_portrait_stage_reward.button_gap_stage = _portrait_reward_button_gap()
 	_portrait_stage_reward.build(parent, amount, source_rect, offer_double and _portrait_ads_enabled(), level_index + 1, currency)
 	return _portrait_stage_reward
 

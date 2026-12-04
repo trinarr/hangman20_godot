@@ -76,7 +76,8 @@ func fixture(level_number: int = 5) -> void:
 	ui.last_result_is_win = true
 	ui.single_player_active_level_index = level_number - 1
 	ui.single_player_active_word_slot = 0
-	ui.last_result_data = {"single_player_level_index": level_number - 1, "single_player_word_slot": 0, "single_player_total_count": 2, "single_player_level_completed": false}
+	# The ordinary coin prize follows a completed one-stage crossword.
+	ui.last_result_data = {"single_player_level_index": level_number - 1, "single_player_word_slot": 0, "single_player_total_count": 1, "single_player_level_completed": true}
 	ui._show_single_player_reward_chain_screen()
 	var initial_collect: Control = ui._portrait_stage_reward.collect if level_number >= 5 else ui.find_child("FinalRewardCollectButton", true, false) as Control
 	check(initial_collect != null and bool(initial_collect.get("button_disabled" if level_number >= 5 else "disabled")), "No Thanks remains unavailable during the original introduction delay")

@@ -1680,17 +1680,12 @@ func _create_pending_single_player_reward(
 	word_slot: int,
 	word_count: int,
 	theme_id: int,
-	amount: int
+	amount: int,
+	stars_amount: int = 0
 ) -> void:
 	if level_index < 0 or word_count <= 0 or amount <= 0:
 		return
 	var language: String = _normalize_language(lang)
-	var guessed_count: int = get_single_level_guessed_count(language, level_index, word_count)
-	var stars_amount: int = (
-		_single_player_level_completion_stars(level_index, guessed_count)
-		if word_count > 1 and !is_single_player_quiz_chain(language, level_index, word_count)
-		else 0
-	)
 	pending_single_player_reward = {
 		"claim_id": "%s:%d:%d" % [language, level_index, word_slot],
 		"language": language,
@@ -3033,6 +3028,7 @@ func mark_single_level_word_played(
 	var failed: bool = is_single_level_failed(lang, level_index, word_count, difficulty)
 	var unlocked_next: bool = false
 	var completion_bonus: int = 0
+	var completion_stars: int = 0
 	var lang_key := _normalize_language(lang)
 	var bucket := _single_player_bucket(lang_key)
 	var unlocked_level: int = int(bucket.get("unlocked_level", 0))
@@ -3052,8 +3048,10 @@ func mark_single_level_word_played(
 			difficulty
 		)
 		completion_bonus = _single_player_level_completion_bonus(level_index, guessed_count, word_count)
+		completion_stars = _single_player_level_completion_stars(level_index, guessed_count)
 		if award_completion_bonus:
 			add_soft_currency(completion_bonus, false, "gameplay", "level_reward")
+			add_stars(completion_stars, false, "gameplay", "level_reward")
 	if was_unplayed and completed and level_index >= unlocked_level:
 		bucket["unlocked_level"] = level_index + 1
 		unlocked_next = true
@@ -3063,9 +3061,7 @@ func mark_single_level_word_played(
 	# Score the committed result, before reward/HUD animations or later claims.
 	if was_unplayed:
 		var earned_stars: int = maxi(stage_stars, 0) if is_win else 0
-		if completed and word_count > 1 and !quiz_chain:
-			earned_stars += _single_player_level_completion_stars(
-				level_index, get_single_level_guessed_count(lang, level_index, word_count, difficulty))
+		earned_stars += completion_stars
 		PROFILE_STATISTICS.record(profile_statistics, is_win, get_single_level_question_slots(lang, level_index).has(word_slot), completed, GAME_DESIGN.is_bonus_level(level_index + 1), earned_stars)
 		record_tournament_stars(earned_stars)
 	if was_unplayed and completed and !award_completion_bonus and completion_bonus > 0:
@@ -3078,7 +3074,8 @@ func mark_single_level_word_played(
 			word_slot,
 			word_count,
 			selected_theme_id,
-			completion_bonus
+			completion_bonus,
+			completion_stars
 		)
 	if persist:
 		save_game()

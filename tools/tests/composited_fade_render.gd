@@ -289,6 +289,7 @@ func check_level_summary_sequence(main: Node) -> void:
 		TranslationServer.set_locale(language)
 		GameState.current_mode = GameState.GameMode.SINGLE_PLAYER
 		GameState.active_single_player_session = {}
+		GameState.set_single_level_question_slots(language, 4, [0, 1, 2], false)
 		GameState.pending_single_player_reward = GameState._normalize_pending_single_player_reward({
 			"language": language, "level_index": 4, "word_count": 3,
 			"amount": 35, "stars_amount": 10})
@@ -300,13 +301,13 @@ func check_level_summary_sequence(main: Node) -> void:
 		main._portrait_single_reward_resume_without_intro = false
 		main._show_single_player_reward_chain_screen()
 		var saw_flash := false
-		var saw_plaque := false
+		var saw_payout := false
 		var deadline: int = Time.get_ticks_msec() + 8500
 		while Time.get_ticks_msec() < deadline:
 			await RenderingServer.frame_post_draw
 			var chest: Control = main.content.find_child("LevelCompletionRewardPrize", true, false)
 			var flash: Control = main._reward_chest_flash_overlay(chest)
-			var plaque: Control = main.content.find_child("SinglePlayerLevelStarAward", true, false)
+			var stars := main.content.find_child("ChestStarPayout", true, false) as Control
 			if !saw_flash and flash.is_visible_in_tree() and flash.self_modulate.a * flash.modulate.a > 0.55 and chest.get_meta("reward_chest_closed_visual").visible:
 				saw_flash = true
 				var pair: Array = await frozen_visual_pair(flash)
@@ -322,21 +323,19 @@ func check_level_summary_sequence(main: Node) -> void:
 				var captures := OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 				if !captures.is_empty():
 					pair[1].save_png(captures.path_join("level_summary_flash_" + language + ".png"))
-			if !saw_plaque and plaque.is_visible_in_tree() and plaque.self_modulate.a * plaque.modulate.a > 0.8:
-				saw_plaque = true
-				var pair: Array = await frozen_visual_pair(plaque)
-				check(pixel_error(pair[1], pair[0], pair[0], 0.0) > 0.1, "Earned-star plaque renders during actual payout in " + language)
-				check(same_z_band(FADE.wrap(plaque.find_child("StarAwardLabel", true, false))._group), "Star caption retains grouped glyph layers in " + language)
-				check(same_z_band(FADE.wrap(plaque.get_meta("level_star_value_label"))._group), "Changing star counter retains grouped glyph layers in " + language)
+			if !saw_payout and stars != null and FADE.get_opacity(stars) > 0.8:
+				saw_payout = true
+				var pair: Array = await frozen_visual_pair(stars)
+				check(pixel_error(pair[1], pair[0], pair[0], 0.0) > 0.1, "Earned-star prize renders during the actual payout in " + language)
+				check(same_z_band(FADE.wrap(stars.find_child("PayoutAmount", true, false))._group), "Star amount retains grouped glyph layers in " + language)
 				var captures := OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 				if !captures.is_empty():
 					pair[1].save_png(captures.path_join("level_summary_stars_" + language + ".png"))
 		check(saw_flash, "Actual level summary reaches visible pressure flash in " + language)
-		check(saw_plaque, "Actual level summary reaches visible earned-star plaque in " + language)
+		check(saw_payout, "Actual level summary reaches visible stars in " + language)
 		var chest: Control = main.content.find_child("LevelCompletionRewardPrize", true, false)
 		check(!main._reward_chest_flash_overlay(chest).visible, "White flash disappears after opening in " + language)
-		for shadow: TextureRect in chest.get_meta("main_reward_icon_shadow_layers"):
-			check(shadow.self_modulate.a > 0.99, "Chest shadow appears after white flash in " + language)
+		check(!chest.visible, "Chest stays hidden after the star and coin prizes appear in " + language)
 		main._clear()
 		await get_tree().process_frame
 
