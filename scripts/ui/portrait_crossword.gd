@@ -8,7 +8,6 @@ const FADE = preload("res://scripts/ui/composited_fade.gd")
 const PALETTE = preload("res://scripts/ui/ui_palette.gd")
 const ICON_EXTRUSION = preload("res://scripts/ui/portrait_icon_extrusion.gd")
 const WORD_CROSSWORD = preload("res://scripts/core/word_crossword.gd")
-const PAPER_STYLE = preload("res://scripts/ui/portrait_paper_style.gd")
 const PAPER_SHADER = preload("res://shaders/crossword_paper.gdshader")
 const PATTERN = preload("res://scripts/ui/portrait_theme_pattern.gd")
 const PATTERN_SHADER = preload("res://shaders/crossword_paper_pattern.gdshader")
@@ -25,7 +24,11 @@ const CELL_SHADOW_LAYERS := [0.25, 0.55, 0.80, 1.0]
 const COMMENT_SIDE_MARGIN: float = 24.0
 const COMMENT_HEIGHT: float = 76.0
 const COMMENT_BOTTOM_PADDING: float = 14.0
+const COMMENT_LOWER_OFFSET: float = 6.0
+const COMMENT_BACKDROP_HEIGHT: float = 104.0
 const COMMENT_GRID_GAP: float = 8.0
+const COMMENT_HINT_GAP: float = 12.0
+const COMMENT_HINT_RIGHT_MARGIN: float = 18.0
 const COMMENT_SWIPE_THRESHOLD: float = 36.0
 const SWIPE_NO_POINTER: int = -2
 const SWIPE_MOUSE_POINTER: int = -1
@@ -43,6 +46,7 @@ var _target_comment: String = ""
 var _comment_swipe_area: Control
 var _comment_swipe_pointer: int = SWIPE_NO_POINTER
 var _comment_swipe_start: Vector2
+var _comment_hint_size: Vector2
 var _input_enabled: bool = false
 var _word_cells: Array[PackedInt32Array] = []
 var _completed_words: Dictionary = {}
@@ -61,6 +65,7 @@ var _letter_block_width: float
 var _field: FlashStagePanel
 var _paper: ColorRect
 var _paper_material: ShaderMaterial
+var _comment_backdrop: TextureRect
 var _pattern_clip: Control
 var _pattern_material: ShaderMaterial
 var _grid: Control
@@ -75,12 +80,13 @@ var _wave_max_travel: float = DESIGN.get_float("timings.animations.word_letters.
 
 func build(
 	board: RefCounted, field: FlashStagePanel, paper_bottom: float, comments: PackedStringArray,
-	pattern_texture: Texture2D = null
+	pattern_texture: Texture2D = null, comment_hint_size: Vector2 = Vector2.ZERO
 ) -> void:
 	model = board
 	_field = field
 	_grid_bottom = paper_bottom - COMMENT_BOTTOM_PADDING - COMMENT_HEIGHT - COMMENT_GRID_GAP
 	_comments = comments
+	_comment_hint_size = comment_hint_size
 	_paper_bottom = paper_bottom
 	_paper = ColorRect.new()
 	_paper.name = "CrosswordPaper"
@@ -98,6 +104,21 @@ func build(
 		_pattern_clip = PATTERN.add_screen_pattern(self, [pattern_texture], "CrosswordPaperPattern", _pattern_material, 0, false)
 		_pattern_clip.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
 		move_child(_pattern_clip, _paper.get_index() + 1)
+	_comment_backdrop = TextureRect.new()
+	_comment_backdrop.name = "CrosswordCommentBackdrop"
+	_comment_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_comment_backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	var backdrop_gradient := Gradient.new()
+	backdrop_gradient.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
+	backdrop_gradient.colors = PackedColorArray([Color("#569cdb00"), Color("#569cdb16"), Color("#569cdb48")])
+	var backdrop_texture := GradientTexture2D.new()
+	backdrop_texture.gradient = backdrop_gradient
+	backdrop_texture.width = 4
+	backdrop_texture.height = 256
+	backdrop_texture.fill_from = Vector2.ZERO
+	backdrop_texture.fill_to = Vector2.DOWN
+	_comment_backdrop.texture = backdrop_texture
+	add_child(_comment_backdrop)
 	_comment_label = Label.new()
 	_comment_label.name = "CrosswordComment"
 	_comment_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -172,16 +193,8 @@ func build(
 		glyph.hide()
 		_glyphs[index] = glyph
 		tile.gui_input.connect(_on_tile_input.bind(index))
-	for entry: Dictionary in board.entries:
-		var start := Vector2i(entry.x, entry.y)
-		var direction: Vector2i = Vector2i.DOWN if entry.vertical else Vector2i.RIGHT
-		var word: String = entry.text
-		var word_cells := PackedInt32Array()
-		for offset: int in range(word.length()):
-			var index: int = board.cells[start + direction * offset]
-			if _glyphs[index] != null:
-				word_cells.append(index)
-		_word_cells.append(word_cells)
+	for word_index: int in range(board.entries.size()):
+		_word_cells.append(board.word_cell_indices(word_index))
 	get_viewport().size_changed.connect(_layout)
 	_layout()
 
@@ -289,6 +302,9 @@ func _sync_selection() -> void:
 
 func letter_glyph(cell: int) -> Label:
 	return _glyphs[cell]
+
+func selected_word_index() -> int:
+	return _selected_word if selected_cell >= 0 else -1
 
 func show_wrong_guess(cell: int, letter: String) -> FADE:
 	var tile: Panel = _tiles[cell]
@@ -481,9 +497,16 @@ func _on_tile_input(event: InputEvent, index: int) -> void:
 	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
 		select_cell(index)
 
+func comment_hint_position() -> Vector2:
+	return Vector2(
+		STAGE.BASE_SIZE.x - COMMENT_HINT_RIGHT_MARGIN - _comment_hint_size.x,
+		_paper_bottom - COMMENT_BOTTOM_PADDING + COMMENT_LOWER_OFFSET - (COMMENT_HEIGHT + _comment_hint_size.y) * 0.5
+	)
+
 func set_bottom(bottom: float) -> void:
 	_grid_bottom = bottom
 	_paper_bottom = bottom
+	_comment_hint_size = Vector2.ZERO
 	_layout()
 
 func _layout() -> void:
@@ -499,16 +522,24 @@ func _layout() -> void:
 	_paper.scale = Vector2.ONE * fit
 	_paper.size = Vector2(viewport_size.x / fit, top + paper_height)
 	var comment_width: float = STAGE.BASE_SIZE.x - 2.0 * COMMENT_SIDE_MARGIN
-	_comment_label.size = Vector2(comment_width, COMMENT_HEIGHT) * fit
+	var show_comment_backdrop: bool = _comment_hint_size.x > 0.0
+	var hint_space: float = 0.0
+	if show_comment_backdrop:
+		hint_space = _comment_hint_size.x + COMMENT_HINT_GAP + COMMENT_HINT_RIGHT_MARGIN - COMMENT_SIDE_MARGIN
+	var comment_top: float = _paper.size.y - COMMENT_BOTTOM_PADDING - COMMENT_HEIGHT
+	if show_comment_backdrop:
+		comment_top += COMMENT_LOWER_OFFSET
+	_comment_label.size = Vector2(comment_width - hint_space, COMMENT_HEIGHT) * fit
 	_comment_label.position = Vector2(
-		(_paper.size.x - comment_width) * 0.5, _paper.size.y - COMMENT_BOTTOM_PADDING - COMMENT_HEIGHT
+		(_paper.size.x - comment_width) * 0.5, comment_top
 	) * fit
+	_comment_backdrop.visible = show_comment_backdrop
+	_comment_backdrop.position = Vector2(0.0, _paper.size.y - COMMENT_BACKDROP_HEIGHT) * fit
+	_comment_backdrop.size = Vector2(_paper.size.x, COMMENT_BACKDROP_HEIGHT) * fit
 	_comment_swipe_area.position = _comment_label.position
 	_comment_swipe_area.size = _comment_label.size
 	_fit_comment(fit)
-	_paper_material.set_shader_parameter("paper_size", _paper.size)
 	_paper_material.set_shader_parameter("paper_pixel_size", _paper.size * fit)
-	_paper_material.set_shader_parameter("paper_unit", STAGE.adaptive_ui_scale(viewport_size, PAPER_STYLE.MAX_PAPER_SCALE))
 	if _pattern_material != null:
 		_pattern_material.set_shader_parameter("tear_fade_y", Vector2(_paper.size.y - 62.0, _paper.size.y - 14.0) * fit)
 		_pattern_clip.size = viewport_size

@@ -452,7 +452,7 @@ func test_shared_placement_cache() -> void:
 		if complete_load:
 			ads._on_rewarded_video_ad_loaded()
 			ads._on_interstitial_loaded()
-		for placement: StringName in [&"stage_coin", &"hint_open", &"coin_refill", &"heart_refill", &"extra_attempt", &"theme_reroll", &"hint_remove", &"final"]:
+		for placement: StringName in [&"stage_coin", &"hint_open", &"coin_refill", &"heart_refill", &"extra_attempt", &"theme_reroll", &"final"]:
 			check(ads._rewarded_id_for_placement(placement) == "R-M-20326744-4", "shared production RW id: " + placement)
 			check(ads.prepare_rewarded_placement(placement), "RW placement rejected: " + placement)
 			check(!ads._discard_rewarded_load, "RW placement discards an in-flight shared load")

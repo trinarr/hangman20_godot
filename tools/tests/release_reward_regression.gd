@@ -4,6 +4,9 @@ extends Node
 class TestUI:
 	extends "res://scripts/main_portrait.gd"
 	var test_ads: Node
+	var hint_word_index: int
+	func _open_letter_hint_word_index() -> int:
+		return hint_word_index
 	func _portrait_ads_service() -> Node:
 		return test_ads
 	func _portrait_ads_enabled() -> bool:
@@ -121,6 +124,18 @@ func run_tests() -> void:
 	ui._on_action_request_rewarded(request_id, "", 1)
 	check(GameState.get_hint_count(GameState.HINT_OPEN_LETTER) == hints_before + 1, "inventory grant is idempotent")
 
+	var legacy_hints: int = GameState.get_hint_count(GameState.HINT_REMOVE_WRONG)
+	hints_before = GameState.get_hint_count(GameState.HINT_OPEN_LETTER)
+	request_id = GameState.begin_rewarded_action_request("hint_remove", {})
+	GameState.rewarded_action_requests[request_id]["earned"] = true
+	GameState.save_game()
+	GameState.load_game()
+	ui._retry_action_rewards()
+	ui._on_action_request_rewarded(request_id, "", 1)
+	check(GameState.get_hint_count(GameState.HINT_OPEN_LETTER) == hints_before + 1
+		and GameState.get_hint_count(GameState.HINT_REMOVE_WRONG) == legacy_hints
+		and !GameState.rewarded_action_requests.has(request_id), "Old earned ad saves one reveal-letter hint and cannot pay twice")
+
 	var before_coins: int = GameState.get_soft_currency()
 
 	var coin_refill_reward: int = ui.PORTRAIT_COIN_REFILL_REWARDED_AMOUNT
@@ -189,7 +204,8 @@ func run_tests() -> void:
 	ads._rewarded_loaded = true
 	ui.test_ads = ads
 	GameState.current_mode = GameState.GameMode.SINGLE_PLAYER
-	GameSession.start_round(fixture_word())
+	GameSession.start_round(fixture_word(), 3)
+	ui.hint_word_index = 1
 	GameSession.open_hint_used = true
 	GameSession.open_hint_ad_reuse_available = true
 	var origin := Control.new()
@@ -198,7 +214,9 @@ func run_tests() -> void:
 	GameState._single_player_bucket(Database.current_language)["unlocked_level"] = 0
 	check(!ui._show_portrait_rewarded_action(&"hint_open") and native.rewarded_shows == 1, "locked hint cannot show a cached ad")
 	GameState._single_player_bucket(Database.current_language)["unlocked_level"] = GameState.GAME_DESIGN.get_int("progression.hints.all_unlocked_from_level") - 1
-	check(GameSession.can_use_open_letter_hint_ad(), "hint fixture meets production eligibility before showing")
+	check(GameSession.can_use_open_letter_hint_ad(1), "hint fixture meets production eligibility before showing")
+	var hint_cells: PackedInt32Array = GameSession.crossword.word_cell_indices(1)
+	var revealed_before_ad: Array = GameSession.revealed.duplicate()
 	check(ui._show_portrait_rewarded_action(&"hint_open"), "UI creates tagged rewarded request")
 	var first_request: String = ui._portrait_rewarded_request_id
 	if ads.is_rewarded_request_pending(first_request):
@@ -208,9 +226,15 @@ func run_tests() -> void:
 	ads._fullscreen_poll_after_ms = 0
 	ads._poll_fullscreen_show()
 	check(ui._portrait_rewarded_request_id.is_empty() and !GameState._fullscreen_ad_active, "recovered hint releases UI")
+	ui.hint_word_index = 0
 	ads._on_rewarded_for_request(first_request, "", 1)
 	check(!GameSession.open_hint_ad_reuse_available, "tagged late callback reaches original hint")
 	var after_hint: Array = GameSession.revealed.duplicate()
+	var new_cells: Array[int] = []
+	for index: int in range(after_hint.size()):
+		if after_hint[index] and !revealed_before_ad[index]:
+			new_cells.append(index)
+	check(new_cells.size() == 1 and hint_cells.has(new_cells[0]), "A late ad reveals one cell in the word selected when it was requested")
 	ads._on_rewarded_for_request(first_request, "", 1)
 	check(GameSession.revealed == after_hint, "tagged duplicate cannot reveal another letter")
 

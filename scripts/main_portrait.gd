@@ -363,9 +363,6 @@ var PORTRAIT_FINAL_REWARD_GLOW_ROTATION_DURATION: float = PORTRAIT_GAME_DESIGN.g
 var PORTRAIT_FINAL_REWARD_ACTION_REVEAL_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
 	"timings.animations.final_reward.action_reveal_seconds"
 )
-var PORTRAIT_FINAL_REWARD_COLLECT_DELAY: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.final_reward.collect_delay_seconds"
-)
 const PORTRAIT_FINAL_REWARD_GLOW_ALPHA: float = 0.7
 var PORTRAIT_COIN_REFILL_REWARDED_AMOUNT: int = PORTRAIT_GAME_DESIGN.get_int(
 	"economy.rewards.coin_refill_ad_coins"
@@ -429,7 +426,6 @@ const PORTRAIT_GAME_HERO_SCALE_MULTIPLIER: float = PORTRAIT_HERO_BASE_SCALE_MULT
 const PORTRAIT_BACK_ARROW_ICON: Texture2D = preload("res://flash_assets/portrait_back_arrow_icon.png")
 const PORTRAIT_HINT_LOCKED_ICON: Texture2D = preload("res://flash_assets/hint_locked_doodle.png")
 const PORTRAIT_HINT_REVEAL_LETTER_ICON: Texture2D = preload("res://flash_assets/hint_reveal_letter_doodle.png")
-const PORTRAIT_HINT_REMOVE_WRONG_ICON: Texture2D = preload("res://flash_assets/hint_remove_wrong_doodle.png")
 const PORTRAIT_QUIZ_HINT_FIFTY_FIFTY_ICON: Texture2D = preload("res://flash_assets/hint_quiz_fifty_fifty_doodle.png")
 const PORTRAIT_QUIZ_HINT_REPLACE_QUESTION_ICON: Texture2D = preload("res://flash_assets/hint_quiz_replace_question_doodle.png")
 const PORTRAIT_HINT_ICON_SHADOW_ALPHA: float = PORTRAIT_ICON_EXTRUSION.ACTION_SHADOW_ALPHA
@@ -522,12 +518,9 @@ var PORTRAIT_SINGLE_PLAYER_THEME_SELECTION_DURATION: float = PORTRAIT_GAME_DESIG
 )
 const PORTRAIT_GAME_HINT_BUTTON_SIZE := Vector2.ONE * (PORTRAIT_ROUND_BUTTON_SIZE * 1.144)
 const PORTRAIT_GAME_HINT_BUTTON_SCALE: float = 0.88
-const PORTRAIT_GAME_HINT_BUTTON_GAP: float = 12.0
+const PORTRAIT_CROSSWORD_LETTER_HINT_SIZE := Vector2.ONE * 60.0
+const PORTRAIT_CROSSWORD_LETTER_HINT_LOCAL_SIZE: Vector2 = PORTRAIT_CROSSWORD_LETTER_HINT_SIZE / PORTRAIT_GAME_HINT_BUTTON_SCALE
 const PORTRAIT_GAME_RETRY_BUTTON_SIZE := Vector2(PORTRAIT_LONG_BUTTON_SIZE.x, PORTRAIT_LONG_BUTTON_SIZE.y)
-const PORTRAIT_CROSSWORD_HINT_ROW_Y: float = (
-	PORTRAIT_STAGE_SIZE.y - PORTRAIT_GAME_BOTTOM_ACTION_MARGIN
-	- PORTRAIT_GAME_HINT_BUTTON_SIZE.y * PORTRAIT_GAME_HINT_BUTTON_SCALE
-)
 const PORTRAIT_GAME_WORD_TO_ACTION_TOP: float = 109.0
 const PORTRAIT_GAME_ACTION_TOP_ABOVE_KEYBOARD: float = PORTRAIT_GAME_HINT_BUTTON_SIZE.y + 12.0
 const PORTRAIT_GAME_HINT_ART_SIZE := Vector2(50.0, 50.0)
@@ -4841,7 +4834,8 @@ func _stage_portrait_quiz_hint_counter(button: Control, hint_key: String) -> voi
 		"ad_rect": free_rect,
 		"free_rect": free_rect,
 		"price": GameState.get_hint_cost(hint_key),
-		"price_font": UI_REGULAR_FONT,
+		"price_font": UI_FONTS.gameplay_letter_font(),
+		"free_font": UI_FONTS.gameplay_letter_font(),
 		"panel_shader_shadow": true,
 		"panel_shadow_enabled": false,
 		"regular_display_text_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
@@ -9014,8 +9008,10 @@ func _refresh_game_screen() -> void:
 	content = screen_content
 	_portrait_crossword.build(GameSession.crossword, crossword_field, keyboard_metrics["paper_bottom"],
 		GameSession.get_crossword_comments(),
-		_theme_icon_mono_texture(GameSession.theme_id))
+		_theme_icon_mono_texture(GameSession.theme_id),
+		PORTRAIT_CROSSWORD_LETTER_HINT_SIZE)
 	_portrait_crossword.word_wave_finished.connect(_advance_portrait_word_feedback)
+	_portrait_crossword.word_wave_finished.connect(_refresh_portrait_game_hints_if_needed)
 	_portrait_crossword.set_input_enabled(GameSession.is_active and !GameSession.has_deferred_loss())
 	_portrait_crossword.refresh(GameSession.revealed)
 
@@ -9113,17 +9109,13 @@ func _refresh_portrait_game_keyboard() -> void:
 		entry["rest_disabled"] = disabled_value
 
 func _portrait_game_hint_state_signature() -> String:
-	return "%d:%d:%d:%d:%d:%d:%d:%d:%d:%d" % [
+	return "%d:%d:%d:%d:%d:%d" % [
 		int(_portrait_ads_enabled()),
 		int(GameSession.is_active),
 		int(GameSession.open_hint_used),
-		int(GameSession.remove_wrong_hint_used),
 		GameState.get_hint_count(GameState.HINT_OPEN_LETTER),
-		GameState.get_hint_count(GameState.HINT_REMOVE_WRONG),
-		int(GameSession.can_use_open_letter_hint()),
-		int(GameSession.can_use_remove_wrong_hint()),
-		int(GameSession.can_use_open_letter_hint_ad()),
-		int(GameSession.can_use_remove_wrong_hint_ad()),
+		int(GameSession.can_use_open_letter_hint(_open_letter_hint_word_index())),
+		int(GameSession.can_use_open_letter_hint_ad(_open_letter_hint_word_index())),
 	]
 
 func _refresh_portrait_game_hints_if_needed() -> void:
@@ -9213,7 +9205,7 @@ func _play_portrait_hint_spend_animation_if_needed(
 	# one-shot hint as used. Keep that request alive while the free-count badge
 	# rolls to zero; otherwise the old active orange button survives indefinitely.
 	_portrait_hint_counter_refresh_requested = true
-	if hint_key in [GameState.HINT_OPEN_LETTER, GameState.HINT_REMOVE_WRONG]:
+	if hint_key == GameState.HINT_OPEN_LETTER:
 		var used_button: Control = _portrait_game_hint_button_for_key(hint_key)
 		if used_button != null and is_instance_valid(used_button):
 			used_button.set("disabled", true)
@@ -9311,37 +9303,19 @@ func _stage_portrait_hint_buttons() -> void:
 	# Called while the shared game-input bottom group is active. Badges are
 	# children of the buttons, so keyboard + hints + badges translate together.
 	var open_locked: bool = _portrait_hint_progression_locked(GameState.HINT_OPEN_LETTER)
-	var remove_locked: bool = _portrait_hint_progression_locked(GameState.HINT_REMOVE_WRONG)
 	var open_hint_used: bool = GameSession.open_hint_used
-	var remove_hint_used: bool = GameSession.remove_wrong_hint_used
 	var open_hint_ad_available: bool = (
-		_portrait_ads_enabled() and GameSession.can_use_open_letter_hint_ad()
-	)
-	var remove_hint_ad_available: bool = (
-		_portrait_ads_enabled() and GameSession.can_use_remove_wrong_hint_ad()
+		_portrait_ads_enabled() and GameSession.can_use_open_letter_hint_ad(_open_letter_hint_word_index())
 	)
 	var round_inactive: bool = !GameSession.is_active
 	var open_hint_disabled: bool = (
 		open_locked or round_inactive
-		or (!open_hint_ad_available if open_hint_used else !GameSession.can_use_open_letter_hint())
+		or (!open_hint_ad_available if open_hint_used else !GameSession.can_use_open_letter_hint(_open_letter_hint_word_index()))
 	)
-	var remove_hint_disabled: bool = (
-		remove_locked or round_inactive
-		or (!remove_hint_ad_available if remove_hint_used else !GameSession.can_use_remove_wrong_hint())
-	)
-	var hint_width: float = PORTRAIT_GAME_HINT_BUTTON_SIZE.x * PORTRAIT_GAME_HINT_BUTTON_SCALE
-	var hint_step: float = hint_width + PORTRAIT_GAME_HINT_BUTTON_GAP
-	var row_width: float = hint_width + hint_step
-	var open_rect := Rect2(
-		Vector2((PORTRAIT_STAGE_SIZE.x - row_width) * 0.5, PORTRAIT_CROSSWORD_HINT_ROW_Y),
-		PORTRAIT_GAME_HINT_BUTTON_SIZE
-	)
-	var remove_rect := Rect2(open_rect.position + Vector2(hint_step, 0.0), open_rect.size)
-
 	# Use the standard round-button component for all hint actions. The doodle art
 	# remains a separate child so badges and state changes can be reused unchanged.
 	var open_button := _stage_round_button(
-		open_rect,
+		Rect2(_portrait_crossword.comment_hint_position(), PORTRAIT_CROSSWORD_LETTER_HINT_LOCAL_SIZE),
 		Callable(self, "_use_open_hint"),
 		"",
 		open_hint_disabled,
@@ -9349,37 +9323,20 @@ func _stage_portrait_hint_buttons() -> void:
 		0.0,
 		LONG_BUTTON_COLOR_ORANGE
 	)
-	var remove_button := _stage_round_button(
-		remove_rect,
-		Callable(self, "_use_remove_hint"),
-		"",
-		remove_hint_disabled,
-		false,
-		0.0,
-		LONG_BUTTON_COLOR_ORANGE
-	)
-	for hint_button: Control in [open_button, remove_button]:
-		# Temporarily hide crossword hints while keeping their layout for relocation.
-		hint_button.hide()
-		hint_button.set("stage_scale_multiplier", PORTRAIT_GAME_HINT_BUTTON_SCALE)
-		hint_button.set("drop_shadow_enabled", true)
-		hint_button.set("disabled_visual_opacity", 1.0)
+	open_button.visible = GameSession.is_active
+	open_button.set("stage_scale_multiplier", PORTRAIT_GAME_HINT_BUTTON_SCALE)
+	open_button.set("drop_shadow_enabled", true)
+	open_button.set("disabled_visual_opacity", 1.0)
 
 	_portrait_game_hint_buttons.clear()
 	open_button.set_meta(&"portrait_hint_key", GameState.HINT_OPEN_LETTER)
-	remove_button.set_meta(&"portrait_hint_key", GameState.HINT_REMOVE_WRONG)
 	_portrait_game_hint_buttons.append(open_button)
-	_portrait_game_hint_buttons.append(remove_button)
 
 	_stage_portrait_hint_art(
 		open_button,
 		PORTRAIT_HINT_LOCKED_ICON if open_locked else PORTRAIT_HINT_REVEAL_LETTER_ICON,
-		false
-	)
-	_stage_portrait_hint_art(
-		remove_button,
-		PORTRAIT_HINT_LOCKED_ICON if remove_locked else PORTRAIT_HINT_REMOVE_WRONG_ICON,
-		false
+		false,
+		PORTRAIT_GAME_HINT_ART_SIZE * (PORTRAIT_CROSSWORD_LETTER_HINT_LOCAL_SIZE.x / PORTRAIT_GAME_HINT_BUTTON_SIZE.x)
 	)
 
 	# Prices and inventory badges only describe actions that still consume a hint.
@@ -9390,12 +9347,6 @@ func _stage_portrait_hint_buttons() -> void:
 		_stage_portrait_hint_ad_counter(open_button)
 	elif !open_locked and !open_hint_used:
 		_stage_portrait_hint_counter(open_button, GameState.HINT_OPEN_LETTER)
-	if remove_hint_ad_available:
-		_prepare_portrait_rewarded_placement(&"hint_remove")
-		Analytics.watch_ad_offer(remove_button, "hint_remove", GameSession.round_id)
-		_stage_portrait_hint_ad_counter(remove_button)
-	elif !remove_locked and !remove_hint_used:
-		_stage_portrait_hint_counter(remove_button, GameState.HINT_REMOVE_WRONG)
 	_portrait_game_hint_signature = _portrait_game_hint_state_signature()
 
 func _create_portrait_rounded_panel_extrusion_layers(
@@ -9460,18 +9411,15 @@ func _stage_portrait_hint_art(
 	button: Control,
 	texture: Texture2D,
 	grayscale: bool = false,
-	y_offset: float = 0.0
+	art_size: Vector2 = PORTRAIT_GAME_HINT_ART_SIZE
 ) -> void:
 	if button == null:
 		return
 	var art_holder := Control.new()
 	art_holder.name = "HintArtHolder"
 	art_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	art_holder.position = Vector2(
-		(button.size.x - PORTRAIT_GAME_HINT_ART_SIZE.x) * 0.5,
-		(button.size.y - PORTRAIT_GAME_HINT_ART_SIZE.y) * 0.5 + y_offset
-	)
-	art_holder.size = PORTRAIT_GAME_HINT_ART_SIZE
+	art_holder.position = (button.size - art_size) * 0.5
+	art_holder.size = art_size
 	art_holder.z_index = 3
 	button.add_child(art_holder)
 	var art := _add_portrait_icon_with_extrusion_to_holder(
@@ -9599,6 +9547,7 @@ func _create_portrait_button_badge(button: Control, config: Dictionary = {}) -> 
 		"count": int(config.get("count", 0)),
 		"price_font_size": int(config.get("price_font_size", 16)),
 		"price_font": config.get("price_font", UI_REGULAR_FONT),
+		"free_font": config.get("free_font", UI_REGULAR_FONT),
 		"free_font_size": int(config.get("free_font_size", 17)),
 		"ad_icon_scale": float(config.get("ad_icon_scale", 1.0)),
 		"price_color": config.get("price_color", PORTRAIT_BLUE),
@@ -9748,7 +9697,7 @@ func _set_portrait_button_badge_state(
 		PORTRAIT_BUTTON_BADGE_STATE_FREE:
 			_apply_portrait_panel_style(badge, PORTRAIT_FREE_HINT_BADGE_GREEN, rect.size.x * 0.5)
 			label.visible = true
-			label.add_theme_font_override("font", UI_REGULAR_FONT)
+			label.add_theme_font_override("font", component.get("free_font", UI_REGULAR_FONT))
 			label.position = Vector2.ZERO
 			label.size = rect.size
 			label.text = str(maxi(int(component.get("count", 0)), 0))
@@ -9977,15 +9926,9 @@ func _create_portrait_hint_counter_badge_label(parent: Control, text: String) ->
 	label.text = text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_override("font", UI_REGULAR_FONT)
+	label.add_theme_font_override("font", UI_FONTS.gameplay_letter_font())
 	label.add_theme_font_size_override("font_size", 17)
 	label.add_theme_color_override("font_color", Color.WHITE)
-	label.add_theme_color_override("font_shadow_color", Color(0.0, 0.0, 0.0, 0.0))
-	label.add_theme_constant_override("shadow_offset_x", 0)
-	label.add_theme_constant_override("shadow_offset_y", 0)
-	label.add_theme_constant_override("shadow_outline_size", 0)
-	label.add_theme_color_override("font_outline_color", Color(0.0, 0.0, 0.0, 0.0))
-	label.add_theme_constant_override("outline_size", 0)
 	label.z_index = 1
 	parent.add_child(label)
 	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(label)
@@ -10032,6 +9975,7 @@ func _stage_portrait_hint_counter(button: Control, hint_key: String) -> void:
 		"ad_rect": badge_rect,
 		"free_rect": badge_rect,
 		"count": count,
+		"free_font": UI_FONTS.gameplay_letter_font(),
 		"panel_shader_shadow": true,
 		"panel_shadow_enabled": false,
 		"regular_display_text_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
@@ -10057,7 +10001,7 @@ func _stage_portrait_hint_price(button: Control, price: int) -> void:
 		"ad_rect": badge_rect,
 		"free_rect": badge_rect,
 		"price": price,
-		"price_font": UI_REGULAR_FONT,
+		"price_font": UI_FONTS.gameplay_letter_font(),
 		"panel_shader_shadow": true,
 		"panel_shadow_enabled": false,
 		"state": PORTRAIT_BUTTON_BADGE_STATE_COINS,
@@ -10745,7 +10689,6 @@ func _set_level_star_award_remaining(value: float, value_label: Label) -> void:
 func _start_level_summary_coin_and_star_sequence(
 	transition_pack: Control,
 	star_panel: Control,
-	theme_progress: Control,
 	actions_reveal_callback: Callable
 ) -> void:
 	var pending: Dictionary = GameState.get_pending_single_player_reward()
@@ -10762,7 +10705,6 @@ func _start_level_summary_coin_and_star_sequence(
 				Callable(),
 				Callable(self, "_on_level_star_initial_bounce_finished").bind(
 					star_panel,
-					theme_progress,
 					actions_reveal_callback
 				)
 			)
@@ -10770,39 +10712,37 @@ func _start_level_summary_coin_and_star_sequence(
 		transition_pack,
 		Callable(self, "_on_level_summary_coin_collection_finished").bind(
 			star_panel,
-			theme_progress,
 			actions_reveal_callback
 		)
 	)
 
 func _on_level_star_initial_bounce_finished(
 	star_panel: Control,
-	theme_progress: Control,
 	actions_reveal_callback: Callable
 ) -> void:
 	if star_panel == null or !is_instance_valid(star_panel):
 		return
 	star_panel.set_meta(&"initial_bounce_finished", true)
-	_try_start_level_summary_star_sequence(star_panel, theme_progress, actions_reveal_callback)
+	_try_start_level_summary_star_sequence(star_panel, actions_reveal_callback)
 
 func _on_level_summary_coin_collection_finished(
 	star_panel: Control,
-	theme_progress: Control,
 	actions_reveal_callback: Callable
 ) -> void:
 	if star_panel == null or !is_instance_valid(star_panel):
-		_show_level_theme_progress_then_actions(theme_progress, actions_reveal_callback)
+		if actions_reveal_callback.is_valid():
+			actions_reveal_callback.call()
 		return
 	star_panel.set_meta(&"coin_collection_finished", true)
-	_try_start_level_summary_star_sequence(star_panel, theme_progress, actions_reveal_callback)
+	_try_start_level_summary_star_sequence(star_panel, actions_reveal_callback)
 
 func _try_start_level_summary_star_sequence(
 	star_panel: Control,
-	theme_progress: Control,
 	actions_reveal_callback: Callable
 ) -> void:
 	if star_panel == null or !is_instance_valid(star_panel):
-		_show_level_theme_progress_then_actions(theme_progress, actions_reveal_callback)
+		if actions_reveal_callback.is_valid():
+			actions_reveal_callback.call()
 		return
 	if bool(star_panel.get_meta(&"star_sequence_started", false)):
 		return
@@ -10815,14 +10755,14 @@ func _try_start_level_summary_star_sequence(
 	var stars_amount: int = maxi(int(pending.get("stars_amount", 0)), 0)
 	if stars_amount <= 0 or bool(pending.get("stars_claimed", false)):
 		star_panel.visible = false
-		_show_level_theme_progress_then_actions(theme_progress, actions_reveal_callback)
+		if actions_reveal_callback.is_valid():
+			actions_reveal_callback.call()
 		return
 	_play_level_star_award_panel_bounce(
 		star_panel,
 		false,
 		Callable(self, "_launch_level_summary_star_collection").bind(
 			star_panel,
-			theme_progress,
 			actions_reveal_callback
 		),
 		Callable(),
@@ -10867,31 +10807,28 @@ func _reset_level_star_award_panel_after_source_empty(star_panel: Control) -> vo
 
 func _launch_level_summary_star_collection(
 	star_panel: Control,
-	theme_progress: Control,
 	actions_reveal_callback: Callable
 ) -> void:
 	if star_panel == null or !is_instance_valid(star_panel) or !star_panel.is_inside_tree():
-		_show_level_theme_progress_then_actions(theme_progress, actions_reveal_callback)
+		if actions_reveal_callback.is_valid():
+			actions_reveal_callback.call()
 		return
 	var value_label := star_panel.get_meta(&"level_star_value_label", null) as Label
 	if value_label == null or !is_instance_valid(value_label):
-		_show_level_theme_progress_then_actions(theme_progress, actions_reveal_callback)
+		if actions_reveal_callback.is_valid():
+			actions_reveal_callback.call()
 		return
 	var previous_balance: int = GameState.get_stars()
 	var credited_amount: int = GameState.claim_pending_single_player_level_stars(true)
 	if credited_amount < 0:
 		_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
 	if _queue_campaign_reward_on_home(_reward_level_index(), GameState.STAGE_REWARD_STARS, credited_amount):
-		_start_level_theme_progress_reveal(theme_progress)
 		if actions_reveal_callback.is_valid():
 			actions_reveal_callback.call()
 		return
 	if credited_amount <= 0:
-		_finish_level_summary_star_award(star_panel, theme_progress, actions_reveal_callback)
+		_finish_level_summary_star_award(star_panel, actions_reveal_callback)
 		return
-	# Theme progress starts together with the actual star payout, while the star
-	# plaque is held at its peak and the first flying stars leave the source.
-	_start_level_theme_progress_reveal(theme_progress)
 	value_label.text = str(credited_amount)
 	_layout_level_star_award_value(value_label)
 	var final_balance: int = previous_balance + credited_amount
@@ -10904,7 +10841,6 @@ func _launch_level_summary_star_collection(
 		null,
 		Callable(self, "_finish_level_summary_star_award").bind(
 			star_panel,
-			theme_progress,
 			actions_reveal_callback
 		)
 	)
@@ -10936,11 +10872,11 @@ func _launch_level_summary_star_collection(
 
 func _finish_level_summary_star_award(
 	star_panel: Control,
-	theme_progress: Control,
 	actions_reveal_callback: Callable
 ) -> void:
 	if star_panel == null or !is_instance_valid(star_panel) or !star_panel.is_inside_tree():
-		_show_level_theme_progress_then_actions(theme_progress, actions_reveal_callback)
+		if actions_reveal_callback.is_valid():
+			actions_reveal_callback.call()
 		return
 	# In the normal payout path the plaque has already faded while settling from
 	# its bounce peak. Do not add a second shrink/fade after the flying stars land.
@@ -10958,7 +10894,8 @@ func _finish_level_summary_star_award(
 		await hide_tween.finished
 	if star_panel != null and is_instance_valid(star_panel):
 		star_panel.visible = false
-	_show_level_theme_progress_then_actions(theme_progress, actions_reveal_callback)
+	if actions_reveal_callback.is_valid():
+		actions_reveal_callback.call()
 
 func _start_level_theme_progress_reveal(theme_progress: Control) -> void:
 	if theme_progress == null or !is_instance_valid(theme_progress) or !theme_progress.is_inside_tree():
@@ -10968,60 +10905,6 @@ func _start_level_theme_progress_reveal(theme_progress: Control) -> void:
 	theme_progress.set_meta(&"theme_progress_reveal_started", true)
 	theme_progress.visible = true
 	COMPOSITED_FADE.set_opacity(theme_progress, 0.0)
-	var reveal_tween := theme_progress.create_tween()
-	reveal_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	var fade := reveal_tween.tween_property(
-		COMPOSITED_FADE.branch(theme_progress), "opacity",
-		1.0,
-		PORTRAIT_FINAL_REWARD_ACTION_REVEAL_DURATION
-	)
-	fade.set_trans(Tween.TRANS_SINE)
-	fade.set_ease(Tween.EASE_OUT)
-	await reveal_tween.finished
-	if theme_progress == null or !is_instance_valid(theme_progress) or !theme_progress.is_inside_tree():
-		return
-	_animate_theme_unlock_progress(theme_progress)
-
-func _show_level_theme_progress_then_actions(
-	theme_progress: Control,
-	actions_reveal_callback: Callable
-) -> void:
-	if theme_progress == null or !is_instance_valid(theme_progress) or !theme_progress.is_inside_tree():
-		if actions_reveal_callback.is_valid():
-			actions_reveal_callback.call()
-		return
-	# During the normal merged-reward flow theme progress already starts together
-	# with star payout. When stars finish, reveal only the final actions and never
-	# replay/re-fade the progress block.
-	if bool(theme_progress.get_meta(&"theme_progress_reveal_started", false)):
-		if actions_reveal_callback.is_valid():
-			actions_reveal_callback.call()
-		return
-	# Fallback for reward states without an active star payout: keep the existing
-	# final-action-driven theme reveal timing.
-	# Reveal the final x2/continue action first. Theme progress starts only after
-	# the button has finished its reveal/back-bounce animation, so the two focal
-	# animations no longer compete for attention.
-	theme_progress.visible = false
-	COMPOSITED_FADE.set_opacity(theme_progress, 0.0)
-	if actions_reveal_callback.is_valid():
-		actions_reveal_callback.call()
-	# On ad-enabled reward screens, show theme progress at the same moment as
-	# “No, thanks”: after the x2 button has revealed, played its one-off shine and
-	# reached the existing collect-action delay. Without ads, keep the old reveal
-	# timing because there is no secondary collect action to synchronize with.
-	var progress_reveal_delay: float = PORTRAIT_FINAL_REWARD_ACTION_REVEAL_DURATION
-	if _portrait_ads_enabled():
-		progress_reveal_delay += PORTRAIT_FINAL_REWARD_COLLECT_DELAY
-	await get_tree().create_timer(
-		progress_reveal_delay,
-		true,
-		false,
-		true
-	).timeout
-	if theme_progress == null or !is_instance_valid(theme_progress) or !theme_progress.is_inside_tree():
-		return
-	theme_progress.visible = true
 	var reveal_tween := theme_progress.create_tween()
 	reveal_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	var fade := reveal_tween.tween_property(
@@ -12208,13 +12091,6 @@ func _configure_final_reward_double_button(button: Control) -> void:
 	_ensure_reward_prize_visuals()._configure_final_reward_double_button(button)
 
 
-func _reveal_final_reward_actions(
-	double_button: Control,
-	collect_button: Control
-) -> void:
-	_ensure_reward_prize_visuals()._reveal_final_reward_actions(double_button, collect_button)
-
-
 func _stop_final_reward_continue_attention() -> void:
 	if (
 		_portrait_final_reward_continue_button == null
@@ -12391,7 +12267,7 @@ func _connect_portrait_rewarded_action_signals(ads_service: Node) -> void:
 			ads_service.connect(signal_name, callback)
 
 func _action_reward_context(action: StringName, level_index: int) -> Dictionary:
-	return {
+	var context := {
 		"round_id": GameSession.round_id,
 		"language": Database.current_language,
 		"level_index": level_index,
@@ -12399,6 +12275,9 @@ func _action_reward_context(action: StringName, level_index: int) -> Dictionary:
 		"cost": _single_player_extra_attempt_cost() if action == &"extra_attempt" else SINGLE_PLAYER_THEME_REFRESH_COST,
 		"attempts": _single_player_extra_attempt_count(),
 	}
+	if action == &"hint_open":
+		context["hint_word_index"] = _open_letter_hint_word_index()
+	return context
 
 func _action_reward_origin(action: StringName) -> WeakRef:
 	var group_name: StringName = &""
@@ -12430,9 +12309,7 @@ func _action_reward_context_matches(action: StringName, context: Dictionary) -> 
 	if action == &"extra_attempt":
 		return GameSession.has_deferred_loss()
 	if action == &"hint_open":
-		return GameSession.can_use_open_letter_hint_ad()
-	if action == &"hint_remove":
-		return GameSession.can_use_remove_wrong_hint_ad()
+		return GameSession.can_use_open_letter_hint_ad(int(context.get("hint_word_index", -1)))
 	return false
 
 func _action_request_can_show(request_id: String) -> bool:
@@ -12492,14 +12369,17 @@ func _deliver_action_request(request_id: String) -> void:
 			_remove_single_player_last_chance_popup()
 			GameSession.grant_deferred_attempt(int(context.get("attempts", SINGLE_PLAYER_EXTRA_ATTEMPT_COUNT)))
 			single_player_extra_attempt_claim_in_progress = false
+		elif action == &"hint_open":
+			GameSession.use_open_letter_hint_ad(int(context["hint_word_index"]))
 		else:
 			_grant_portrait_rewarded_action(action, int(context.get("level_index", -1)))
 			theme_rerolled = action == &"theme_reroll" and _single_player_theme_ad_reroll_used
 	else:
 		# A late reward must not change an unrelated word. Preserve its value:
 		# hints enter inventory; attempts/theme reroll use the captured coin price.
+		# A confirmed legacy remove-letter ad is delivered as a reveal-letter hint.
 		if action in [&"hint_open", &"hint_remove"]:
-			var hint_key: String = GameState.HINT_OPEN_LETTER if action == &"hint_open" else GameState.HINT_REMOVE_WRONG
+			var hint_key: String = GameState.HINT_OPEN_LETTER
 			GameState.hint_counts[hint_key] = GameState.get_hint_count(hint_key) + 1
 		elif action in [&"extra_attempt", &"theme_reroll"]:
 			if action == &"extra_attempt":
@@ -12527,10 +12407,8 @@ func _deliver_action_request(request_id: String) -> void:
 		elif action == &"extra_attempt":
 			amount = int(context.get("attempts", SINGLE_PLAYER_EXTRA_ATTEMPT_COUNT))
 			currency = "attempts"
-		elif action == &"hint_open":
+		elif action in [&"hint_open", &"hint_remove"]:
 			currency = GameState.HINT_OPEN_LETTER
-		elif action == &"hint_remove":
-			currency = GameState.HINT_REMOVE_WRONG
 		elif action == &"theme_reroll" and !theme_rerolled:
 			amount = 0
 		Analytics.economy(amount, currency, "rewarded", purpose, false, str(action))
@@ -12588,10 +12466,6 @@ func _set_portrait_rewarded_action_control_enabled(
 			var open_button: Control = _portrait_game_hint_button_for_key(GameState.HINT_OPEN_LETTER)
 			if open_button != null and is_instance_valid(open_button):
 				open_button.set("button_disabled", !enabled)
-		&"hint_remove":
-			var remove_button: Control = _portrait_game_hint_button_for_key(GameState.HINT_REMOVE_WRONG)
-			if remove_button != null and is_instance_valid(remove_button):
-				remove_button.set("button_disabled", !enabled)
 		&"theme_reroll":
 			if level_index == single_player_popup_level_index:
 				_update_single_player_theme_reroll_button_state()
@@ -12664,12 +12538,6 @@ func _retry_pending_refill_ad_rewards() -> void:
 
 func _grant_portrait_rewarded_action(action: StringName, level_index: int) -> void:
 	match action:
-		&"hint_open":
-			if GameSession.can_use_open_letter_hint_ad():
-				GameSession.use_open_letter_hint_ad()
-		&"hint_remove":
-			if GameSession.can_use_remove_wrong_hint_ad():
-				GameSession.use_remove_wrong_hint_ad()
 		&"theme_reroll":
 			if (
 				level_index == single_player_popup_level_index
@@ -13045,7 +12913,7 @@ func _play_early_final_reward_coin_claim(
 	_play_level_reward_collection(source_visual, GameState.STAGE_REWARD_COINS,
 		previous_balance, credited_reward_amount, finished_callback)
 
-func _play_chest_level_reward_claim(payouts: Array[Control], theme_progress: Control) -> void:
+func _play_chest_level_reward_claim(payouts: Array[Control]) -> void:
 	_play_early_final_reward_coin_claim(payouts[0])
 	if payouts.size() > 1:
 		var previous_balance: int = GameState.get_stars()
@@ -13056,7 +12924,6 @@ func _play_chest_level_reward_claim(payouts: Array[Control], theme_progress: Con
 			_reward_level_index(), GameState.STAGE_REWARD_STARS, credited_stars
 		):
 			_play_level_reward_collection(payouts[1], GameState.STAGE_REWARD_STARS, previous_balance, credited_stars)
-	_start_level_theme_progress_reveal(theme_progress)
 
 func _play_level_reward_collection(
 	source_visual: Control,
@@ -13752,10 +13619,7 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 			_portrait_final_reward_double_button = presentation.action
 		if direct_single_stage_prize:
 			var theme_progress := _stage_level_theme_unlock_progress()
-			if theme_progress != null:
-				presentation.claim_peak.connect(func(_source: Control) -> void:
-					_start_level_theme_progress_reveal(theme_progress)
-				)
+			presentation.on_collect_reveal = _start_level_theme_progress_reveal.bind(theme_progress)
 			final_reward_completion = Callable(presentation, "begin_direct").bind(title_panel)
 		else:
 			final_reward_completion = Callable(presentation,
@@ -13851,13 +13715,12 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 					_claim_single_player_final_reward, "FinalRewardContinueButton", false)
 				_portrait_final_reward_continue_button = final_action_button
 			content = final_reward_content
-			var action_reveal_callback := Callable(
-				self,
-				"_reveal_final_reward_actions"
-			).bind(final_action_button, collect_button)
+			var action_reveal_callback: Callable = prize_visuals._reveal_final_reward_actions.bind(
+				final_action_button, collect_button, _start_level_theme_progress_reveal.bind(theme_unlock_progress_control)
+			)
 			var pack_peak_callback := Callable()
 			if use_completion_chest:
-				pack_peak_callback = _play_chest_level_reward_claim.bind(chest_payouts, theme_unlock_progress_control)
+				pack_peak_callback = _play_chest_level_reward_claim.bind(chest_payouts)
 			elif show_star_panel:
 				pack_peak_callback = Callable(
 					self,
@@ -13865,13 +13728,10 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 				).bind(
 					transition_pack,
 					star_award_panel,
-					theme_unlock_progress_control,
 					action_reveal_callback
 				)
 			else:
-				pack_peak_callback = func() -> void:
-					_play_early_final_reward_coin_claim(transition_pack)
-					_start_level_theme_progress_reveal(theme_unlock_progress_control)
+				pack_peak_callback = _play_early_final_reward_coin_claim.bind(transition_pack)
 			var reward_sparkles_callback := Callable()
 			if is_instance_valid(collect_button):
 				reward_sparkles_callback = Callable(
@@ -14127,11 +13987,14 @@ func _retry_crossword_level(level_index: int) -> void:
 func _continue_single_player_result() -> void:
 	_show_single_player_reward_chain_screen()
 
+func _open_letter_hint_word_index() -> int:
+	return _portrait_crossword.selected_word_index() if is_instance_valid(_portrait_crossword) else -1
+
 func _use_open_hint() -> void:
 	if _portrait_hint_progression_locked(GameState.HINT_OPEN_LETTER):
 		return
 	if GameSession.open_hint_used:
-		if GameSession.can_use_open_letter_hint_ad():
+		if GameSession.can_use_open_letter_hint_ad(_open_letter_hint_word_index()):
 			_show_portrait_rewarded_action(&"hint_open")
 		return
 	var previous_count: int = GameState.get_hint_count(GameState.HINT_OPEN_LETTER)
@@ -14145,26 +14008,6 @@ func _use_open_hint() -> void:
 		GameState.HINT_OPEN_LETTER,
 		previous_count,
 		GameState.get_hint_count(GameState.HINT_OPEN_LETTER)
-	)
-
-func _use_remove_hint() -> void:
-	if _portrait_hint_progression_locked(GameState.HINT_REMOVE_WRONG):
-		return
-	if GameSession.remove_wrong_hint_used:
-		if GameSession.can_use_remove_wrong_hint_ad():
-			_show_portrait_rewarded_action(&"hint_remove")
-		return
-	var previous_count: int = GameState.get_hint_count(GameState.HINT_REMOVE_WRONG)
-	if previous_count > 0:
-		_portrait_hint_counter_animation_active = true
-		_portrait_hint_counter_refresh_requested = false
-	super._use_remove_hint()
-	if previous_count > 0 and GameState.get_hint_count(GameState.HINT_REMOVE_WRONG) >= previous_count:
-		_portrait_hint_counter_animation_active = false
-	_play_portrait_hint_spend_animation_if_needed(
-		GameState.HINT_REMOVE_WRONG,
-		previous_count,
-		GameState.get_hint_count(GameState.HINT_REMOVE_WRONG)
 	)
 
 func _hide_portrait_hints_for_round_end(animated: bool) -> void:

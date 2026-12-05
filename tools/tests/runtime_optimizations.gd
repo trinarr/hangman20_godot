@@ -224,12 +224,18 @@ func test_crossword() -> void:
 			check(root.find_child("GameThemeCaption", true, false) == null and root.find_child("GameThemeName", true, false) == null, "The crossword does not have theme labels")
 			check(comment.visible and comment.text == GameSession.get_crossword_comments()[root._selected_word], "Initial selection shows the matching catalog comment")
 			check(comment.get_theme_font("font") == main.UI_QUESTION_COMMENT_FONT and comment.mouse_filter == Control.MOUSE_FILTER_IGNORE, "The comment uses the question font and passes input through")
-			check(paper_rect.encloses(comment_rect) and is_equal_approx(comment_rect.get_center().x, paper_rect.get_center().x), "The comment is centered on the paper")
-			check(is_equal_approx(comment_rect.position.y - panel_rect.end.y, root.COMMENT_GRID_GAP * fit), "The grid keeps clearance above the comment")
+			var hint: Control = main._portrait_game_hint_button_for_key(GameState.HINT_OPEN_LETTER)
+			var hint_rect: Rect2 = hint.get_global_rect()
+			var stage_left: float = main.PORTRAIT_STAGE_LAYOUT.horizontal_offset(get_viewport().get_visible_rect().size)
+			check(paper_rect.encloses(comment_rect) and comment.horizontal_alignment == HORIZONTAL_ALIGNMENT_CENTER,
+				"The comment is centered in its block on the paper")
+			check(is_equal_approx(comment_rect.position.y - panel_rect.end.y, (root.COMMENT_GRID_GAP + root.COMMENT_LOWER_OFFSET) * fit), "The grid keeps clearance above the comment")
 			check(comment.get_visible_line_count() == comment.get_line_count(), "The whole word comment fits")
 			var swipe_area: Control = root._comment_swipe_area
 			check(swipe_area.get_global_rect().is_equal_approx(comment_rect) and swipe_area.mouse_filter == Control.MOUSE_FILTER_STOP, "The full comment block handles swipes")
-			check(is_equal_approx(comment_rect.size.x, (main.PORTRAIT_STAGE_SIZE.x - 48.0) * fit), "The comment uses the full text width")
+			check(is_equal_approx(comment_rect.position.x - stage_left, root.COMMENT_SIDE_MARGIN * fit)
+				and is_equal_approx(hint_rect.position.x - comment_rect.end.x, root.COMMENT_HINT_GAP * fit),
+				"The comment fills the space from the left inset to the hint")
 			check(card.stage_rect.size.x == main.PORTRAIT_QUIZ_QUESTION_PANEL_RECT.size.x and card.stage_rect.size.y > main.PORTRAIT_QUIZ_QUESTION_PANEL_RECT.size.y, "Crossword card uses the quiz width and extends farther down")
 			check(card.fill_color == Color.TRANSPARENT and root.find_child("StageQuestionCard", true, false) == null, "Crossword replaces the blue quiz card with paper")
 			check(absf(paper.global_position.x) < 0.01 and is_equal_approx(paper.get_global_rect().size.x, get_viewport().get_visible_rect().size.x) and paper.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Paper spans the viewport without receiving input")
@@ -296,11 +302,11 @@ func test_crossword() -> void:
 				paper_pattern.show()
 				var comment_paper: Color = plain.get_pixel(3, int(comment_rect.get_center().y))
 				var base_paper := Color("#F0EFF6")
-				check(absf(comment_paper.r - base_paper.r) < 0.08 and absf(comment_paper.g - base_paper.g) < 0.08
-					and absf(comment_paper.b - base_paper.b) < 0.08, "Whatman paper reaches the comment on GPU")
+				check(comment_paper.r < base_paper.r - 0.02 and absf(comment_paper.b - base_paper.b) < 0.08,
+					"Blue comment backdrop tints the Whatman paper on GPU")
 				check(frame.get_region(field).get_data() != plain.get_region(field).get_data(), "Blue theme pattern contributes visible pixels over the Whatman paper")
 				check(frame.get_region(header).get_data() != plain.get_region(header).get_data(), "Blue theme pattern continues behind the upper bar")
-				check(frame.get_region(blue).get_data() == plain.get_region(blue).get_data(), "The paper pattern contributes no pixels below the torn edge")
+				check(frame.get_region(blue).get_data() == plain.get_region(blue).get_data(), "The paper pattern contributes no pixels below the straight edge")
 				if !directory.is_empty():
 					frame.save_png(directory.path_join("crossword_%s_%d.png" % [language, size.x]))
 			check(root._selected_word == 0 and root.selected_cell == initial_revealed.find(false), "A new campaign crossword focuses the first hidden cell of its primary word")

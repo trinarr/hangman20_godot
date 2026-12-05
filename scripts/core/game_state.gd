@@ -31,7 +31,7 @@ const LEGAL_DOCUMENTS_VERSION: int = 3
 const SINGLE_PLAYER_LEVEL_HISTORY_LIMIT: int = 64
 const SINGLE_PLAYER_MAX_SAVED_LEVEL_SLOTS: int = 16
 const HINT_OPEN_LETTER: String = "open_letter"
-const HINT_REMOVE_WRONG: String = "remove_wrong"
+const HINT_REMOVE_WRONG: String = "remove_wrong" # Reserved saved inventory key.
 const HINT_COMMENT: String = "comment"
 const HINT_QUIZ_FIFTY_FIFTY: String = "quiz_fifty_fifty"
 const HINT_QUIZ_REPLACE_QUESTION: String = "quiz_replace_question"
@@ -145,7 +145,6 @@ const SINGLE_LEVEL_THEME_REROLL_COIN_USED: int = 1
 const SINGLE_LEVEL_THEME_REROLL_AD_USED: int = 2
 var HINT_COSTS: Dictionary = {
 	HINT_OPEN_LETTER: GAME_DESIGN.get_int("economy.hints.costs.open_letter"),
-	HINT_REMOVE_WRONG: GAME_DESIGN.get_int("economy.hints.costs.remove_wrong"),
 	HINT_COMMENT: GAME_DESIGN.get_int("economy.hints.costs.comment"),
 	HINT_QUIZ_FIFTY_FIFTY: GAME_DESIGN.get_int("economy.hints.costs.quiz_fifty_fifty"),
 	HINT_QUIZ_REPLACE_QUESTION: GAME_DESIGN.get_int("economy.hints.costs.quiz_replace_question"),
@@ -242,7 +241,7 @@ var _save_batch_depth: int = 0
 var _save_retry_pending: bool = false
 var hint_counts: Dictionary = {
 	HINT_OPEN_LETTER: DEFAULT_HINT_COUNT,
-	HINT_REMOVE_WRONG: DEFAULT_HINT_COUNT,
+	HINT_REMOVE_WRONG: 0,
 	HINT_COMMENT: DEFAULT_HINT_COUNT,
 	HINT_QUIZ_FIFTY_FIFTY: DEFAULT_HINT_COUNT,
 	HINT_QUIZ_REPLACE_QUESTION: DEFAULT_HINT_COUNT,
@@ -690,11 +689,11 @@ func _load_hint_counts_from_save(parsed: Dictionary) -> void:
 	if !(stored_counts is Dictionary):
 		# A malformed save must not refill a spent inventory. A genuinely new player
 		# keeps DEFAULT_HINT_COUNT because load_game() returns when no save exists.
-		for hint_key in HINT_COSTS.keys():
+		for hint_key in hint_counts.keys():
 			hint_counts[hint_key] = 0
 		return
 
-	for hint_key in HINT_COSTS.keys():
+	for hint_key in hint_counts.keys():
 		hint_counts[hint_key] = maxi(int(stored_counts.get(hint_key, 0)), 0)
 
 func _load_hearts_from_save(parsed: Dictionary) -> void:
@@ -2325,9 +2324,11 @@ func spend_stars(amount: int, persist: bool = true, purpose: String = "purchase"
 	return true
 
 func is_single_player_hint_unlocked(lang: String, hint_key: String) -> bool:
+	if hint_key == HINT_REMOVE_WRONG:
+		return false
 	if hint_key == HINT_QUIZ_FIFTY_FIFTY:
 		return get_single_player_unlocked_level(lang) + 1 >= GAME_DESIGN.get_int_range("progression.hints.quiz_fifty_fifty_unlocked_from_level", 1, 1000000)
-	if hint_key not in [HINT_OPEN_LETTER, HINT_REMOVE_WRONG, HINT_QUIZ_REPLACE_QUESTION]:
+	if hint_key not in [HINT_OPEN_LETTER, HINT_QUIZ_REPLACE_QUESTION]:
 		return true
 	var unlock_level: int = GAME_DESIGN.get_int_range("progression.hints.all_unlocked_from_level", 1, 1000000)
 	return get_single_player_unlocked_level(lang) + 1 >= unlock_level
@@ -2336,12 +2337,16 @@ func get_hint_cost(hint_key: String) -> int:
 	return maxi(int(HINT_COSTS.get(hint_key, 0)), 0)
 
 func can_pay_for_hint(hint_key: String) -> bool:
+	if !HINT_COSTS.has(hint_key):
+		return false
 	if get_hint_count(hint_key) > 0:
 		return true
 	var cost: int = get_hint_cost(hint_key)
 	return cost > 0 and get_soft_currency() >= cost
 
 func pay_for_hint(hint_key: String, persist: bool = true) -> int:
+	if !HINT_COSTS.has(hint_key):
+		return HintPayment.FAILED
 	var free_count: int = get_hint_count(hint_key)
 	if free_count > 0:
 		hint_counts[hint_key] = free_count - 1

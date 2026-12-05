@@ -34,6 +34,7 @@ var is_active: bool = false
 var loss_deferred: bool = false
 var mode: int = GameState.GameMode.SINGLE_PLAYER
 var open_hint_used: bool = false
+# Preserve consumed hints and their disabled letters in existing round snapshots.
 var remove_wrong_hint_used: bool = false
 var open_hint_ad_reuse_available: bool = false
 var remove_wrong_hint_ad_reuse_available: bool = false
@@ -266,11 +267,15 @@ func guess_cell(index: int, letter: String, defer_loss: bool = false) -> bool:
 		return false
 	if letters[index] != letter:
 		return _record_wrong_guess(letter, defer_loss)
-	revealed[index] = true
-	if !correct_letters.has(letter):
-		correct_letters.append(letter)
+	_reveal_cell(index)
 	_publish_correct_guess()
 	return true
+
+func _reveal_cell(index: int) -> void:
+	revealed[index] = true
+	var letter: String = letters[index]
+	if !correct_letters.has(letter):
+		correct_letters.append(letter)
 
 func get_hidden_letter_counts() -> Dictionary:
 	var counts: Dictionary = {}
@@ -345,45 +350,26 @@ func _reveal_letter(letter: String) -> bool:
 		correct_letters.append(letter)
 	return found
 
-func can_use_open_letter_hint() -> bool:
+func can_use_open_letter_hint(word_index: int = 0) -> bool:
 	return (
 		is_active
+		and !loss_deferred
 		and (mode != GameState.GameMode.SINGLE_PLAYER
 			or GameState.is_single_player_hint_unlocked(Database.current_language, GameState.HINT_OPEN_LETTER))
 		and !open_hint_used
-		and _has_hidden_letter()
+		and !_open_letter_hint_candidates(word_index).is_empty()
 		and _hints_allowed()
 	)
 
-func can_use_remove_wrong_hint() -> bool:
+func can_use_open_letter_hint_ad(word_index: int = 0) -> bool:
 	return (
 		is_active
-		and (mode != GameState.GameMode.SINGLE_PLAYER
-			or GameState.is_single_player_hint_unlocked(Database.current_language, GameState.HINT_REMOVE_WRONG))
-		and !remove_wrong_hint_used
-		and _has_removable_wrong_letter()
-		and _hints_allowed()
-	)
-
-func can_use_open_letter_hint_ad() -> bool:
-	return (
-		is_active
+		and !loss_deferred
 		and (mode != GameState.GameMode.SINGLE_PLAYER
 			or GameState.is_single_player_hint_unlocked(Database.current_language, GameState.HINT_OPEN_LETTER))
 		and open_hint_used
 		and open_hint_ad_reuse_available
-		and _has_hidden_letter()
-		and _hints_allowed()
-	)
-
-func can_use_remove_wrong_hint_ad() -> bool:
-	return (
-		is_active
-		and (mode != GameState.GameMode.SINGLE_PLAYER
-			or GameState.is_single_player_hint_unlocked(Database.current_language, GameState.HINT_REMOVE_WRONG))
-		and remove_wrong_hint_used
-		and remove_wrong_hint_ad_reuse_available
-		and _has_removable_wrong_letter()
+		and !_open_letter_hint_candidates(word_index).is_empty()
 		and _hints_allowed()
 	)
 
@@ -405,136 +391,42 @@ func _hints_allowed() -> bool:
 	# Hints belong to database-backed rounds.
 	return theme_id >= 0
 
-func _has_hidden_letter() -> bool:
-	for i in range(letters.size()):
-		if !bool(revealed[i]) and !_is_separator(letters[i]):
-			return true
-	return false
+func _open_letter_hint_candidates(word_index: int) -> PackedInt32Array:
+	var candidates := PackedInt32Array()
+	if crossword != null:
+		for index: int in crossword.word_cell_indices(word_index):
+			if !revealed[index]:
+				candidates.append(index)
+	return candidates
 
-func _has_removable_wrong_letter() -> bool:
-	var alphabet := Database.get_alphabet()
-	for letter in alphabet:
-		if !letters.has(letter) and !wrong_letters.has(letter) and !removed_wrong_letters.has(letter):
-			return true
-	return false
-
-func use_open_letter_hint() -> bool:
-	if !can_use_open_letter_hint():
+func use_open_letter_hint(word_index: int = 0) -> bool:
+	if !can_use_open_letter_hint(word_index):
 		return false
-	var candidates: Array = []
-	for i in range(letters.size()):
-		if !bool(revealed[i]) and !_is_separator(letters[i]):
-			candidates.append(i)
-	if candidates.is_empty():
-		return false
-	var payment: int = GameState.pay_for_hint(
-		GameState.HINT_OPEN_LETTER,
-		false
-	)
+	var candidates := _open_letter_hint_candidates(word_index)
+	var payment: int = GameState.pay_for_hint(GameState.HINT_OPEN_LETTER, false)
 	if payment == GameState.HintPayment.FAILED:
 		return false
 	open_hint_used = true
-	# The first activation may come either from the player's free inventory or
-	# from coins. In both cases, allow exactly one additional activation via a
-	# rewarded ad for this round.
 	open_hint_ad_reuse_available = true
-	var index: int = candidates[randi() % candidates.size()]
-	var selected_letter: String = letters[index]
-	_reveal_letter(selected_letter)
-	if mode != GameState.GameMode.SINGLE_PLAYER:
-		GameState.save_game()
-	emit_signal("hint_letters_selected", PackedStringArray([selected_letter]), true)
-	hint_activated.emit(GameState.HINT_OPEN_LETTER, "inventory" if payment == GameState.HintPayment.FREE_HINT else "coins")
-	if is_word_completed():
-		is_active = false
-		emit_signal("changed")
-		emit_signal("round_won")
-	else:
-		emit_signal("changed")
+	var source := "inventory" if payment == GameState.HintPayment.FREE_HINT else "coins"
+	_apply_open_letter_hint(candidates, source)
 	return true
 
-func use_open_letter_hint_ad() -> bool:
-	if !can_use_open_letter_hint_ad():
-		return false
-	var candidates: Array = []
-	for i in range(letters.size()):
-		if !bool(revealed[i]) and !_is_separator(letters[i]):
-			candidates.append(i)
-	if candidates.is_empty():
+func use_open_letter_hint_ad(word_index: int = 0) -> bool:
+	if !can_use_open_letter_hint_ad(word_index):
 		return false
 	open_hint_ad_reuse_available = false
-	var index: int = candidates[randi() % candidates.size()]
-	var selected_letter: String = letters[index]
-	_reveal_letter(selected_letter)
-	emit_signal("hint_letters_selected", PackedStringArray([selected_letter]), true)
-	hint_activated.emit(GameState.HINT_OPEN_LETTER, "rewarded")
-	if is_word_completed():
-		is_active = false
-		emit_signal("changed")
-		emit_signal("round_won")
-	else:
-		emit_signal("changed")
+	_apply_open_letter_hint(_open_letter_hint_candidates(word_index), "rewarded")
 	return true
 
-func use_remove_wrong_hint() -> bool:
-	if !can_use_remove_wrong_hint():
-		return false
-	var alphabet := Database.get_alphabet()
-	var candidates: Array = []
-	for letter in alphabet:
-		if !letters.has(letter) and !wrong_letters.has(letter) and !removed_wrong_letters.has(letter):
-			candidates.append(letter)
-	if candidates.is_empty():
-		return false
-	var payment: int = GameState.pay_for_hint(
-		GameState.HINT_REMOVE_WRONG,
-		false
-	)
-	if payment == GameState.HintPayment.FAILED:
-		return false
-	remove_wrong_hint_used = true
-	# Free-counter and coin activations both unlock one rewarded-ad reuse.
-	remove_wrong_hint_ad_reuse_available = true
-	# Remove exactly three unavailable keyboard letters in every language. They
-	# are selected without replacement and never count as mistakes.
-	var remove_count: int = 3
-	var selected_letters := PackedStringArray()
-	for _index in range(mini(remove_count, candidates.size())):
-		var candidate_index: int = randi() % candidates.size()
-		var selected_letter: String = str(candidates[candidate_index])
-		removed_wrong_letters.append(selected_letter)
-		selected_letters.append(selected_letter)
-		candidates.remove_at(candidate_index)
-	if mode != GameState.GameMode.SINGLE_PLAYER:
+func _apply_open_letter_hint(candidates: PackedInt32Array, source: String) -> void:
+	var index: int = candidates[randi_range(0, candidates.size() - 1)]
+	_reveal_cell(index)
+	if source != "rewarded" and mode != GameState.GameMode.SINGLE_PLAYER:
 		GameState.save_game()
-	emit_signal("hint_letters_selected", selected_letters, false)
-	hint_activated.emit(GameState.HINT_REMOVE_WRONG, "inventory" if payment == GameState.HintPayment.FREE_HINT else "coins")
-	emit_signal("changed")
-	return true
-
-func use_remove_wrong_hint_ad() -> bool:
-	if !can_use_remove_wrong_hint_ad():
-		return false
-	var alphabet := Database.get_alphabet()
-	var candidates: Array = []
-	for letter in alphabet:
-		if !letters.has(letter) and !wrong_letters.has(letter) and !removed_wrong_letters.has(letter):
-			candidates.append(letter)
-	if candidates.is_empty():
-		return false
-	remove_wrong_hint_ad_reuse_available = false
-	var remove_count: int = 3
-	var selected_letters := PackedStringArray()
-	for _index in range(mini(remove_count, candidates.size())):
-		var candidate_index: int = randi() % candidates.size()
-		var selected_letter: String = str(candidates[candidate_index])
-		removed_wrong_letters.append(selected_letter)
-		selected_letters.append(selected_letter)
-		candidates.remove_at(candidate_index)
-	emit_signal("hint_letters_selected", selected_letters, false)
-	hint_activated.emit(GameState.HINT_REMOVE_WRONG, "rewarded")
-	emit_signal("changed")
-	return true
+	hint_letters_selected.emit(PackedStringArray([letters[index]]), true)
+	hint_activated.emit(GameState.HINT_OPEN_LETTER, source)
+	_publish_correct_guess()
 
 func unlock_comment_hint() -> bool:
 	if comment_hint_unlocked:

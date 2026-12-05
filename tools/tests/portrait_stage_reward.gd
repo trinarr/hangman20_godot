@@ -144,13 +144,15 @@ func check_first_level_reward() -> void:
 			check_blue_reward_background("The restored coin prize starts with a full blue background")
 			check(is_instance_valid(main._portrait_stage_reward) and GameState.soft_currency == before, "Restart before visibility reopens the first prize without paying it early")
 			await check_direct_prize_flight()
+			var button: Control = main._portrait_stage_reward.action
+			var restored_progress := main.content.find_child("ThemeUnlockProgress", true, false) as Control
+			await campaign_wait(func() -> bool: return !button.button_disabled or restored_progress.visible, "First level begins revealing progress and Continue")
+			check(!button.button_disabled and restored_progress.visible, "The first level reveals theme progress and Continue in the same frame")
 			await get_tree().create_timer(3.0).timeout
 			check(get_tree().get_nodes_in_group("single_player_theme_popup").is_empty(), "First prize waits for its Continue before opening theme selection")
 			var prize: Control = main.content.find_child("StageCoinLargeReward", true, false)
 			check(is_instance_valid(prize) and prize.find_child("CoinPackVisual", true, false) != null, "The single tile opens the shared large coin prize")
-			var button: Control = main._portrait_stage_reward.action
 			check(!button.button_disabled and GameState.soft_currency == before + expected and GameState.stars == attempt_stars, "The only first-level reward pays coins once and preserves only remaining-attempt stars")
-			var restored_progress := main.content.find_child("ThemeUnlockProgress", true, false) as Control
 			check(restored_progress != null and restored_progress.is_visible_in_tree() and restored_progress.get_node("UnlockBar").value == 1.0, "Restored coin reward reveals and advances theme progress by one level")
 			GameState.claim_active_single_player_stage_reward()
 			check(GameState.soft_currency == before + expected and GameState.stars == attempt_stars, "Repeated stage claim cannot pay coins twice or grant stage stars")

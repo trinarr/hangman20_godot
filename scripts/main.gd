@@ -2240,16 +2240,15 @@ func _press_letter_at(letter: String, cell_index: int = -1, on_resolved: Callabl
 		_play_hero_correct_guess_animation()
 
 func _use_open_hint() -> void:
-	if !_can_activate_hint(GameState.HINT_OPEN_LETTER, GameSession.can_use_open_letter_hint()):
+	var word_index := _open_letter_hint_word_index()
+	if !_can_activate_hint(GameState.HINT_OPEN_LETTER, GameSession.can_use_open_letter_hint(word_index)):
 		return
 	# If the hint reveals the final letter, keep the gameplay screen visible long
 	# enough for the standard key feedback to finish.
-	GameSession.use_open_letter_hint()
+	GameSession.use_open_letter_hint(word_index)
 
-func _use_remove_hint() -> void:
-	if !_can_activate_hint(GameState.HINT_REMOVE_WRONG, GameSession.can_use_remove_wrong_hint()):
-		return
-	GameSession.use_remove_wrong_hint()
+func _open_letter_hint_word_index() -> int:
+	return 0
 
 func _can_activate_hint(hint_key: String, hint_is_available: bool) -> bool:
 	if !hint_is_available:

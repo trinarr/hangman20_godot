@@ -9,6 +9,8 @@ signal claim_peak(source: Control)
 signal double_requested
 signal continue_requested
 
+var on_collect_reveal: Callable
+
 var prize: Control
 var prize_glow: Control
 var prize_amount: Label
@@ -377,7 +379,7 @@ func _reveal_stage_reward(transition_pack: Control, glow: Control, amount_label:
 	_fade_main_reward_icon_shadow_in(transition_pack)
 	if collect_holder != null and is_instance_valid(collect_holder):
 		_play_reward_coin_sparkles(transition_pack)
-	_reveal_final_reward_actions(double_button, collect_holder)
+	_reveal_final_reward_actions(double_button, collect_holder, on_collect_reveal)
 	if is_instance_valid(multiplier_meter):
 		multiplier_meter.running = true
 		var meter_reveal := _tween(multiplier_meter)

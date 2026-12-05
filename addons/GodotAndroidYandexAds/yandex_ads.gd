@@ -27,7 +27,7 @@ const GAME_DESIGN = preload("res://scripts/core/game_design_config.gd")
 # identify the action independently of the advertising unit.
 const REWARDED_PLACEMENTS: Array[StringName] = [
 	&"stage_coin", &"hint_open", &"coin_refill", &"heart_refill",
-	&"extra_attempt", &"theme_reroll", &"hint_remove", &"final",
+	&"extra_attempt", &"theme_reroll", &"final",
 ]
 const INTERSTITIAL_PLACEMENTS: Array[StringName] = [
 	&"word_success", &"quiz_correct", &"forfeit",

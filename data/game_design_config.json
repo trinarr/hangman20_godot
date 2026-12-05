@@ -86,7 +86,6 @@
       "starting_count": 2,
       "costs": {
         "open_letter": 35,
-        "remove_wrong": 25,
         "comment": 35,
         "quiz_fifty_fifty": 35,
         "quiz_replace_question": 30

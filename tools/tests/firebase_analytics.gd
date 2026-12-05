@@ -251,13 +251,10 @@ func _check_word_hints(native: Native) -> void:
 	var candidates: Array = Database.get_words_by_index(0).filter(func(item: Dictionary) -> bool: return str(item.text).length() >= 6)
 	var entry: Dictionary = candidates[0]
 	var word := WordData.new(str(entry.text), float(entry.difficulty), 0, int(entry.index), str(entry.id))
-	for hint: String in [GameState.HINT_OPEN_LETTER, GameState.HINT_REMOVE_WRONG, GameState.HINT_COMMENT]:
+	for hint: String in [GameState.HINT_OPEN_LETTER, GameState.HINT_COMMENT]:
 		var activate: Callable = GameSession.use_open_letter_hint
 		var repeat_ad: Callable = GameSession.use_open_letter_hint_ad
-		if hint == GameState.HINT_REMOVE_WRONG:
-			activate = GameSession.use_remove_wrong_hint
-			repeat_ad = GameSession.use_remove_wrong_hint_ad
-		elif hint == GameState.HINT_COMMENT:
+		if hint == GameState.HINT_COMMENT:
 			activate = GameSession.unlock_comment_hint
 		for inventory: bool in [true, false]:
 			GameSession.start_round(word)

@@ -192,7 +192,8 @@ static func style_reward_heading(label: Label, color: Color) -> void:
 
 func _reveal_final_reward_actions(
 	double_button: Control,
-	collect_button: Control = null
+	collect_button: Control = null,
+	on_collect_reveal: Callable = Callable()
 ) -> void:
 	if double_button == null or !is_instance_valid(double_button) or !double_button.is_inside_tree():
 		return
@@ -219,7 +220,9 @@ func _reveal_final_reward_actions(
 		CONNECT_ONE_SHOT
 	)
 	if is_instance_valid(collect_button):
-		_schedule_final_reward_collect(collect_button, _reveal_final_reward_actions.bind(collect_button))
+		_schedule_final_reward_collect(collect_button, _reveal_final_reward_actions.bind(collect_button, null, on_collect_reveal))
+	elif on_collect_reveal.is_valid():
+		on_collect_reveal.call()
 
 func _schedule_final_reward_collect(holder: Control, reveal: Callable) -> void:
 	if !is_instance_valid(holder) or !holder.is_inside_tree():

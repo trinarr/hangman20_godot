@@ -1,7 +1,7 @@
 {
   "scale": 2,
   "algorithm": "Lanczos, premultiplied alpha, lossless PNG; native 2x button slices preserved",
-  "file_count": 155,
+  "file_count": 153,
   "files": [
     {
       "path": "flash_assets/about_mail_icon_86.png",
@@ -154,21 +154,6 @@
       "source_mode": "RGBA",
       "source_sha256": "8439f33b7abb4677410d20a220a000259776bf65af0a3b4367d614a684eaa6e0",
       "target_sha256": "8439f33b7abb4677410d20a220a000259776bf65af0a3b4367d614a684eaa6e0",
-      "native_2x": true
-    },
-    {
-      "path": "flash_assets/hint_remove_wrong_doodle.png",
-      "source_size": [
-        256,
-        256
-      ],
-      "target_size": [
-        256,
-        256
-      ],
-      "source_mode": "RGBA",
-      "source_sha256": "1844689223f93d5bd9b63d4bb68c00ec2c3bf8100dbc464955ea64439a093b40",
-      "target_sha256": "e8a0e3f8c15bef322e693ba8dd7094d50283b9c448ff5db6e91b1be099bcfdb6",
       "native_2x": true
     },
     {

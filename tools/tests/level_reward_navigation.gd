@@ -5,6 +5,15 @@ const REWARDED_FIXTURE = preload("res://tools/tests/rewarded_stage_fixture.gd")
 class TestUI extends "res://scripts/main_portrait.gd":
 	var ads_enabled := false
 	var ads: Node
+	var progress_reveals: Array[bool] = []
+	func _start_level_theme_progress_reveal(progress: Control) -> void:
+		if is_instance_valid(progress):
+			var button: Control = find_child("FinalRewardCollectButton", true, false)
+			if !is_instance_valid(button):
+				button = _portrait_final_reward_continue_button
+			progress_reveals.append(is_instance_valid(button) and !button.get("button_disabled")
+				and is_zero_approx(COMPOSITED_FADE.get_opacity(button)) and !progress.visible)
+		super._start_level_theme_progress_reveal(progress)
 	func _ready() -> void:
 		_build_root()
 		_clear()
@@ -34,7 +43,12 @@ func run() -> void:
 					await setup_level_summary(level_number - 1)
 					GameState.hearts = GameState.MAX_HEARTS if won else 0
 					record_stage(won)
+					main.progress_reveals.clear()
 					await present_summary()
+					var progress := main.find_child("ThemeUnlockProgress", true, false) as Control
+					if is_instance_valid(progress):
+						check(main.progress_reveals == [true],
+							"Theme progress begins exactly once when the collect or Continue button starts fading in")
 					var coins := GameState.get_soft_currency()
 					var stars := GameState.get_stars()
 					var action: Control

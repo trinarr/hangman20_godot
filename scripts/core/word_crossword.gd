@@ -127,3 +127,16 @@ func _place(word: String, start: Vector2i, direction: Vector2i) -> void:
 
 func _word_rect(word: String, start: Vector2i, direction: Vector2i) -> Rect2i:
 	return Rect2i(start, Vector2i.ONE + direction * (word.length() - 1))
+
+func word_cell_indices(word_index: int) -> PackedInt32Array:
+	var indices := PackedInt32Array()
+	if word_index < 0 or word_index >= entries.size():
+		return indices
+	var entry: Dictionary = entries[word_index]
+	var start := Vector2i(entry.x, entry.y)
+	var direction := Vector2i.DOWN if entry.vertical else Vector2i.RIGHT
+	var word: String = entry.text
+	for offset: int in range(word.length()):
+		if !is_separator(word[offset]):
+			indices.append(cells[start + direction * offset])
+	return indices

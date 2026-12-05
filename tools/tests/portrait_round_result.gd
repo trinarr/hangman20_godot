@@ -26,9 +26,9 @@ func check(value: bool, label: String) -> void:
 	if !value:
 		failures.append(label)
 
-func build(word: String, mistakes: int = 0) -> void:
+func build(word: String, mistakes: int = 0, theme_index: int = -1) -> void:
 	GameState.current_mode = GameState.GameMode.SINGLE_PLAYER
-	GameSession.start_round(WordData.new(word, 0.2, -1, -1))
+	GameSession.start_round(WordData.new(word, 0.2, theme_index, -1))
 	GameSession.mistakes = mistakes
 	main.show_game_screen()
 	# Focus on the result choreography after a settled gameplay entrance.
@@ -100,7 +100,7 @@ func check_keyboard_layout(language: String, size: Vector2i) -> void:
 	check(rows.values() == (["ЙЦУКЕНГШЩЗХ", "ФЫВАПРОЛДЖЭ", "ЯЧСМИТЬЪБЮ"] if is_russian else ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]), "keyboard uses the expected rows with the complete game alphabet")
 	check(is_equal_approx(background_rect.end.y, main.get_viewport_rect().size.y), "shared background covers the screen to the bottom")
 	var stage_scale: float = main.PORTRAIT_STAGE_LAYOUT.fit_scale(main.get_viewport_rect().size)
-	check(is_equal_approx(background_rect.end.y - key_bottom, 25.0 * stage_scale), "Keyboard keeps a 25-unit bottom margin without reserving space for hidden hints")
+	check(is_equal_approx(background_rect.end.y - key_bottom, 25.0 * stage_scale), "Keyboard keeps a 25-unit bottom margin with the hint above it")
 	var first_key: Rect2 = main._portrait_game_keyboard_buttons[0].button.get_global_rect()
 	var next_key: Rect2 = main._portrait_game_keyboard_buttons[1].button.get_global_rect()
 	var second_row_key: Rect2 = main._portrait_game_keyboard_buttons[11 if is_russian else 10].button.get_global_rect()
@@ -109,24 +109,26 @@ func check_keyboard_layout(language: String, size: Vector2i) -> void:
 	check(absf(row_gap - 3.0 * stage_scale) < 0.001, "Three stage units separate keyboard rows, got %.6f px" % row_gap)
 	if size.x == 960 and !is_russian:
 		check(first_key.size.is_equal_approx(Vector2(39.0, 48.0) * stage_scale), "At base scale keys are 39 stage units wide and 48 high")
-	check(main._portrait_game_hint_buttons.size() == 2 and main._portrait_game_hint_button_for_key(GameState.HINT_COMMENT) == null, "Only letter hints are present")
+	check(main._portrait_game_hint_buttons.size() == 1, "Only the reveal-letter hint is present")
 	var open_hint: Control = main._portrait_game_hint_buttons[0]
-	var remove_hint: Control = main._portrait_game_hint_buttons[1]
 	var open_rect: Rect2 = open_hint.get_global_rect()
-	var remove_rect: Rect2 = remove_hint.get_global_rect()
-	var hint_row: Rect2 = open_rect.merge(remove_rect)
-	check(is_equal_approx(hint_row.get_center().x, background_rect.get_center().x), "Hints are centered horizontally")
-	check(is_equal_approx(remove_rect.position.x - open_rect.end.x, 12.0 * stage_scale), "Hints sit twelve stage units apart")
-	check(is_equal_approx(background_rect.end.y - hint_row.end.y, 22.0 * stage_scale), "Hint row keeps the bottom margin")
+	var stage_right: float = main.PORTRAIT_STAGE_LAYOUT.horizontal_offset(main.get_viewport_rect().size) + 480.0 * stage_scale
+	check(is_equal_approx(stage_right - open_rect.end.x, 18.0 * stage_scale), "Letter hint keeps the eighteen-unit right margin")
+	var comment: Label = main._portrait_crossword._comment_label
+	main._portrait_crossword._set_comment_text("Комментарий к слову" if is_russian else "A clue for the current word")
+	var comment_rect: Rect2 = comment.get_global_rect()
+	check(is_equal_approx(open_rect.position.x - comment_rect.end.x, 12.0 * stage_scale), "Reveal-letter hint sits to the right of the comment with a twelve-unit gap")
+	check(is_equal_approx(open_rect.get_center().y, comment_rect.get_center().y) and open_rect.end.y < key_top,
+		"Reveal-letter hint shares the comment center and stays above the keyboard")
 	main._portrait_game_entrance_active = true
 	main._play_portrait_game_hint_entrance_bounce()
 	main._portrait_game_entrance_active = false
-	for hint: Control in main._portrait_game_hint_buttons:
-		check(!hint.is_visible_in_tree(), "The crossword entrance keeps hidden hint buttons hidden")
-		var expected_size: Vector2 = main.PORTRAIT_GAME_HINT_BUTTON_SIZE * 0.88 * stage_scale
-		check(hint.get_global_rect().size.is_equal_approx(expected_size), "Hint button keeps its visual and input size")
-		var icon: Control = hint.get_node("HintArtHolder")
-		check(icon.get_global_rect().size.is_equal_approx(main.PORTRAIT_GAME_HINT_ART_SIZE * 0.88 * stage_scale), "Hint icon scales with its button")
+	check(open_hint.is_visible_in_tree(), "Only the reveal-letter hint is visible next to the clue")
+	var expected_size := Vector2.ONE * 60.0 * stage_scale
+	check(open_hint.get_global_rect().size.is_equal_approx(expected_size), "Letter hint visual and input size are both sixty units")
+	var icon: Control = open_hint.get_node("HintArtHolder")
+	var expected_icon_size: Vector2 = main.PORTRAIT_GAME_HINT_ART_SIZE * (60.0 / main.PORTRAIT_GAME_HINT_BUTTON_SIZE.x) * stage_scale
+	check(icon.get_global_rect().size.is_equal_approx(expected_icon_size), "Hint icon scales with its button")
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		var frame: Image = get_viewport().get_texture().get_image()
@@ -160,6 +162,59 @@ func check_keyboard_layout(language: String, size: Vector2i) -> void:
 			frame.save_png(directory.path_join("game_keyboard_%s_%d.png" % [language, size.x]))
 	main._clear()
 
+func check_reveal_letter_hint() -> void:
+	var language: String = Database.current_language
+	var bucket: Dictionary = GameState._single_player_bucket(language)
+	var previous_level: int = bucket["unlocked_level"]
+	var previous_hints: int = GameState.get_hint_count(GameState.HINT_OPEN_LETTER)
+	bucket["unlocked_level"] = GameState.GAME_DESIGN.get_int("progression.hints.all_unlocked_from_level") - 1
+	GameState.hint_counts[GameState.HINT_OPEN_LETTER] = 1
+	GameState.current_mode = GameState.GameMode.SINGLE_PLAYER
+	main.game_finished = false
+	var entries: Array = [
+		{"text": "BABA", "x": 0, "y": 0, "vertical": false},
+		{"text": "ABBA", "x": 1, "y": 0, "vertical": true},
+	]
+	GameSession.start_round(WordData.new("BABA", 0.2, 0, -1), 2, [], null, entries)
+	var selected_word: PackedInt32Array = GameSession.crossword.word_cell_indices(1)
+	var primary_word: PackedInt32Array = GameSession.crossword.word_cell_indices(0)
+	GameSession.revealed.fill(true)
+	for index: int in [primary_word[0], selected_word[1], selected_word[2]]:
+		GameSession.revealed[index] = false
+	main.show_game_screen()
+	main._portrait_crossword.select_cell(selected_word[1])
+	check(main._portrait_crossword.selected_word_index() == 1, "The test selects the secondary word")
+	var button := main._portrait_game_hint_button_for_key(GameState.HINT_OPEN_LETTER) as StageRoundButton
+	var revealed_before: int = GameSession.revealed.count(true)
+	check(button.is_visible_in_tree() and !button.disabled, "Unlocked letter hint is available beside the comment")
+	var badge := button.get_meta(&"portrait_hint_counter_badge", null) as Control
+	var stage_scale: float = main.PORTRAIT_STAGE_LAYOUT.fit_scale(main.get_viewport_rect().size)
+	check(badge != null and badge.get_global_rect().size.is_equal_approx(Vector2.ONE * 28.0 * 0.88 * stage_scale),
+		"The inventory badge retains its original size on the smaller button")
+	var badge_text := button.get_meta(&"portrait_hint_counter_label") as Label
+	var letter_font: Font = main.UI_FONTS.gameplay_letter_font()
+	var effect := badge_text.get_node_or_null("DisplayTextShaderEffect")
+	check(badge_text.get_theme_font("font") == letter_font and is_instance_valid(effect)
+		and badge_text.get_theme_font_size("font_size") == 17
+		and effect.get("_shadow_color") == main.PORTRAIT_UI_PALETTE.NAV_TEXT_SHADOW
+		and is_equal_approx(effect.get("_shadow_offset_scale"), main.BUTTON_TEXT_STYLE_SCRIPT.REGULAR_DISPLAY_SHADOW_OFFSET_SCALE),
+		"The letter hint uses the same font and shadow as a keyboard counter")
+	button.pressed.emit()
+	var holder := button.get_meta(&"portrait_hint_counter_holder") as Control
+	var rolling_text := holder.get_children().back() as Label
+	var rolling_effect := rolling_text.get_node_or_null("DisplayTextShaderEffect") if rolling_text != null else null
+	check(rolling_text != null and rolling_text != badge_text and rolling_text.get_theme_font("font") == letter_font
+		and rolling_text.get_theme_font_size("font_size") == 17
+		and is_instance_valid(rolling_effect) and rolling_effect.get("_shadow_color") == main.PORTRAIT_UI_PALETTE.NAV_TEXT_SHADOW,
+		"The rolling count keeps the keyboard counter shadow")
+	check(GameSession.open_hint_used and GameSession.revealed.count(true) == revealed_before + 1
+		and GameState.get_hint_count(GameState.HINT_OPEN_LETTER) == 0, "The button uses one hint and reveals exactly one cell")
+	check(!GameSession.revealed[primary_word[0]] and GameSession.revealed[selected_word[1]] != GameSession.revealed[selected_word[2]],
+		"Only one of the repeated letters is revealed in the selected word")
+	GameState.hint_counts[GameState.HINT_OPEN_LETTER] = previous_hints
+	bucket["unlocked_level"] = previous_level
+	main._clear()
+
 func has_whatman_paper_color(color: Color) -> bool:
 	var expected := Color("#F0EFF6")
 	return absf(color.r - expected.r) < 0.08 and absf(color.g - expected.g) < 0.08 and absf(color.b - expected.b) < 0.08
@@ -173,8 +228,13 @@ func check_crossword_paper(frame: Image, stage_scale: float, key_top: float) -> 
 	var rect: Rect2 = paper.get_global_rect()
 	check(grid._tiles[0].get_global_rect().size.is_equal_approx(Vector2.ONE * 52.0 * stage_scale), "Short crosswords use the maximum 52-unit cells")
 	check(is_equal_approx((key_top - rect.end.y) / stage_scale, 18.0), "Paper ends 18 stage units above the first key row")
-	for hint: Control in main._portrait_game_hint_buttons:
-		check(hint.get_global_rect().position.y > rect.end.y, "Hints stay below the paper")
+	var hint := main._portrait_game_hint_button_for_key(GameState.HINT_OPEN_LETTER) as Control
+	check(rect.encloses(hint.get_global_rect()), "The letter hint fits on the paper beside the comment")
+	check(is_equal_approx((rect.end.y - hint.get_global_rect().end.y) / stage_scale, 16.0),
+		"The hint is sixteen units above the straight paper edge")
+	var backdrop := grid.get_node("CrosswordCommentBackdrop") as TextureRect
+	check(backdrop.get_global_rect().encloses(grid._comment_label.get_global_rect())
+		and backdrop.get_global_rect().encloses(hint.get_global_rect()), "The shared backdrop is under the comment and hint")
 	var middle := Vector2i(3, int(rect.get_center().y))
 	var body: Color = frame.get_pixelv(middle)
 	check(has_whatman_paper_color(body) and has_whatman_paper_color(frame.get_pixel(3, 0)), "Whatman paper covers the playfield and reaches the top")
@@ -196,7 +256,13 @@ func check_crossword_paper(frame: Image, stage_scale: float, key_top: float) -> 
 			if frame.get_pixel(x, y).r > 0.67:
 				bottom_rows[y] = true
 				break
-	check(bottom_rows.size() > 1, "The bottom paper edge has an irregular tear contour")
+	check(bottom_rows.size() == 1, "The paper ends at one straight horizontal line")
+	var band_top: int = ceili(backdrop.get_global_rect().position.y) + 1
+	var band_bottom: int = floori(rect.end.y) - 2
+	var faint_blue: Color = frame.get_pixel(3, band_top)
+	var deeper_blue: Color = frame.get_pixel(3, band_bottom)
+	check(has_whatman_paper_color(faint_blue) and deeper_blue.r < faint_blue.r - 0.075
+		and deeper_blue.b > deeper_blue.r + 0.08, "The paper backdrop fades from blue at the edge to transparent above")
 	var cell_rect: Rect2 = grid._tiles[0].get_global_rect()
 	var shadow_pixel := Vector2i(int(cell_rect.get_center().x), ceili(cell_rect.end.y))
 	var shadow_layer := grid._grid.get_node("CellShadows") as Node2D
@@ -300,6 +366,8 @@ func run() -> void:
 	main._clear()
 	await get_tree().create_timer(1.5).timeout
 	check(!main._portrait_in_place_result_active and main._portrait_inline_result_continue_button == null, "navigation cancels old result")
+	Database.load_languages("en", "en")
+	check_reveal_letter_hint()
 	for size: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536), Vector2i(1080, 1920)]:
 		get_window().min_size = size
 		get_window().size = size

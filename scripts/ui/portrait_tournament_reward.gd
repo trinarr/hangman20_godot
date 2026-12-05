@@ -98,11 +98,15 @@ func _collect_coins(source: Control) -> void:
 	_coin_count_tween.tween_method(Callable(_host, "_set_stage_reward_animated_balance").bind(GameState.STAGE_REWARD_COINS),
 		float(_balance_before), float(_balance_before + _amount), _host._single_player_reward_collection_duration()).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
-func _reveal_final_reward_actions(button: Control, collect_button: Control = null) -> void:
+func _reveal_final_reward_actions(
+	button: Control,
+	collect_button: Control = null,
+	on_collect_reveal: Callable = Callable()
+) -> void:
 	if _coin_count_tween != null and _coin_count_tween.is_running():
 		await _coin_count_tween.finished
 	if !_stopped and is_inside_tree() and is_instance_valid(button):
-		super._reveal_final_reward_actions(button, collect_button)
+		super._reveal_final_reward_actions(button, collect_button, on_collect_reveal)
 
 func _stage_main_reward_resource_transition(rect: Rect2, texture: Texture2D, outline_pixels: float = PORTRAIT_ICON_EXTRUSION.OUTLINE.LARGE_REWARD_PIXELS) -> Control:
 	if _gift:

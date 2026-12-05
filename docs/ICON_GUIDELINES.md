@@ -8,7 +8,7 @@
 | --- | --- | --- | --- |
 | Цветная тема | `flash_assets/theme_icons/theme_icon_food.png`, `theme_icon_geography.png`, `theme_icon_general.png` | 256×256 PNG | Насыщенная мультяшная предметная иллюстрация, тёмно-синий контур, объём через цвет и блики |
 | Белая тема | Те же имена в `flash_assets/theme_icons_mono/` с суффиксом `_white` | 256×256 PNG | Белый упрощённый рисунок с прозрачными вырезами; сохраняется узнаваемый мотив цветной версии |
-| Действие / подсказка | `flash_assets/hint_reveal_letter_doodle.png`, `hint_remove_wrong_doodle.png`, `hint_quiz_replace_question_doodle.png`, `custom_word_random_doodle.png` | Обычно 256×256 PNG | Белая рисованная пиктограмма, округлые элементы, простая композиция; небольшие искры допустимы по референсу |
+| Действие / подсказка | `flash_assets/hint_reveal_letter_doodle.png`, `hint_quiz_replace_question_doodle.png`, `custom_word_random_doodle.png` | Обычно 256×256 PNG | Белая рисованная пиктограмма, округлые элементы, простая композиция; небольшие искры допустимы по референсу |
 | Ресурс HUD | `flash_assets/soft_currency_coin.png`, `star_currency_icon.png`, `life_heart_icon.png` | 128×128 PNG | Цветной знак с чётким контуром и крупными бликами; читаемость при уменьшении важнее деталей |
 | Статистика профиля | `scripts/ui/profile_line_icon.gd` | Процедурные линейные значки | Сохранять существующую толщину линий и размер; отдельные PNG для строк статистики не нужны |
 | Мелкая навигация | `flash_assets/portrait_back_arrow_icon.png`, `settings_gear_icon.png`, `about_mail_icon_86.png`, `result_search_icon_343.png` | Разные, включая 28×44 и 64×64 | Подбирать конкретный соседний значок; сохранять его пропорции, толщину штриха и отображаемый размер |
