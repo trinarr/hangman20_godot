@@ -5,7 +5,7 @@ signal buttons_bounce_finished
 signal entrance_finished
 
 const REVEAL_SHADER: Shader = preload("res://shaders/home_logo_paper_reveal.gdshader")
-const PAPER_BACKGROUND_SCRIPT: GDScript = preload("res://scripts/ui/portrait_paper_background.gd")
+const PAPER_STYLE: GDScript = preload("res://scripts/ui/portrait_paper_style.gd")
 const PEEL_SPEED_MULTIPLIER: float = 1.30
 const BUTTON_BOUNCE_SPEED: float = 1.20
 const BACKSIDE_TEXTURE: Texture2D = preload("res://flash_assets/word_paper_backside.png")
@@ -76,7 +76,7 @@ func _sync_layout() -> void:
 	size = get_viewport_rect().size
 	var logo_rect: Rect2 = logo_anchor.get_global_rect()
 	logo_rect.position -= get_global_rect().position
-	PAPER_BACKGROUND_SCRIPT.configure_material(_reveal_material, size)
+	PAPER_STYLE.configure_material(_reveal_material, size)
 	_reveal_material.set_shader_parameter("canvas_size", size)
 	_reveal_material.set_shader_parameter("logo_rect", Vector4(
 		logo_rect.position.x, logo_rect.position.y, logo_rect.size.x, logo_rect.size.y

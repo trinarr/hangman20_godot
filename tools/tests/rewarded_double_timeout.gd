@@ -25,12 +25,13 @@ func check_stage_multiplier_totals() -> void:
 		ads._on_rewarded_closed_for_request(request_id)
 		ads._on_rewarded_closed_for_request(request_id)
 		await get_tree().create_timer(ui._single_player_reward_collection_duration() + 0.5).timeout
-		check(ui.collection_amounts == [total] and component.deferred_coin_amount == 0, "Saved base is consumed once by the real collection animation")
+		check(ui.collection_amounts == [total] and ui._portrait_pending_home_reward == Vector2i.ZERO
+			and is_instance_valid(ui._home_logo_reveal), "Saved base and bonus animate once on the real Home screen")
 		check(GameState.get_soft_currency() == initial_balance + total, "Final balance includes exactly the multiplied reward, without an extra base")
 		for label: Node in get_tree().get_nodes_in_group(&"soft_currency_balance_label"):
 			check(label.text == ui._soft_currency_balance_text(initial_balance + total), "Animated HUD finishes at the actual multiplied balance")
 		ads._on_rewarded_for_request(request_id, "coins", 25)
-		ui._play_stage_reward_prize_claim(component.prize)
+		GameState.claim_active_single_player_stage_reward()
 		check(GameState.get_soft_currency() == initial_balance + total, "Late reward and repeated base claim do not add coins")
 		GameState.load_game()
 		check(GameState.get_soft_currency() == initial_balance + total, "Reload keeps the exact multiplied total")
@@ -45,8 +46,8 @@ func run() -> void:
 	get_window().size = Vector2i(960, 1600)
 	Database.load_languages("ru", "ru")
 	await check_stage_multiplier_totals()
-	await fixture(4)
-	check(!is_instance_valid(ui._portrait_stage_reward.multiplier_meter) and ui._portrait_stage_reward.selected_multiplier() == 2.0, "Fourth level keeps fixed doubling")
+	await fixture(3)
+	check(!is_instance_valid(ui._portrait_stage_reward.multiplier_meter) and ui._portrait_stage_reward.selected_multiplier() == 2.0, "The third level uses fixed doubling")
 	var early_request: String = start()
 	check(int(GameState.rewarded_double_requests[early_request].get("amount", 0)) == 25, "Early doubling records exactly one base amount as bonus")
 	var early_balance: int = GameState.get_soft_currency()
@@ -55,10 +56,37 @@ func run() -> void:
 	ads._on_rewarded_for_request(early_request, "coins", 25)
 	check(GameState.get_soft_currency() == early_balance + 25, "Early x2 keeps its original one-base bonus")
 	for label: Node in get_tree().get_nodes_in_group(&"soft_currency_balance_label"):
-		check(label.text == ui._soft_currency_balance_text(early_balance + 25), "Early x2 keeps the original immediate HUD update before ad close")
+		check(label.text == ui._soft_currency_balance_text(early_balance - 25), "The third result keeps the HUD at its pre-reward value before ad close")
 	ads._on_rewarded_closed_for_request(early_request)
 	await frames()
-	check(ui.collection_amounts == [25] and ui._portrait_stage_reward.deferred_coin_amount == 0, "Early x2 animates only its bonus after the already presented base")
+	check(ui.collection_amounts == [50] and ui._portrait_pending_home_reward == Vector2i.ZERO
+		and is_instance_valid(ui._home_logo_reveal), "Level three animates base plus ad bonus once after reaching Home")
+	await fixture(3)
+	ui.run_collection_animation = true
+	var late_request := start()
+	var paid_base: int = GameState.get_soft_currency()
+	ads._on_rewarded_video_ad_loaded()
+	await frames()
+	ads._on_rewarded_closed_for_request(late_request)
+	ui._portrait_stage_reward.collect.pressed.emit()
+	await frames()
+	ads._on_rewarded_for_request(late_request, "coins", 25)
+	ads._on_rewarded_for_request(late_request, "coins", 25)
+	await get_tree().create_timer(ui._single_player_reward_collection_duration() + 0.5).timeout
+	check(GameState.get_soft_currency() == paid_base + 25 and ui.collection_amounts == [25],
+		"A late receipt credits once without restarting the base animation already playing on Home")
+	for label: Node in get_tree().get_nodes_in_group(&"soft_currency_balance_label"):
+		check(label.text == ui._soft_currency_balance_text(paid_base + 25), "The Home roll ends at the balance including the late bonus")
+	await fixture(4)
+	early_request = start()
+	early_balance = GameState.get_soft_currency()
+	ui._portrait_stage_reward.collect.pressed.emit()
+	check(ui.declines == 1 and !ads.is_rewarded_request_pending(early_request)
+		and !GameState.rewarded_double_requests.has(early_request), "Level four's base button cancels a loading ad and its unearned receipt")
+	ads._on_rewarded_video_ad_loaded()
+	ads._on_rewarded_for_request(early_request, "coins", 25)
+	await frames()
+	check(native.shows == 0 and GameState.get_soft_currency() == early_balance, "Late callbacks after collecting level four cannot show an ad or add coins")
 	await fixture()
 	var meter: Control = ui._portrait_stage_reward.multiplier_meter
 	var request := start()
@@ -132,21 +160,16 @@ func run() -> void:
 	var next_request := start()
 	ui._on_final_reward_ad_failed_to_show(request, "Old callback")
 	check(ui._portrait_reward_ad_request_id == next_request and ui._portrait_final_reward_waiting_for_ad and ads.is_rewarded_request_pending(next_request), "Old cancellation cannot unlock or cancel a newer attempt")
-	for next_theme: bool in [false, true]:
-		await fixture()
-		GameState.pending_single_player_reward = {"amount": 50, "claimed": true, "double_resolved": false, "double_claimed": false, "language": Database.current_language, "level_index": 4}
-		ui._portrait_reward_double_context = &"final"
-		ui._portrait_final_reward_claim_in_progress = true
-		request = start()
-		if next_theme:
-			ui._claim_single_player_final_reward_and_open_next_theme(5)
-		else:
-			ui._claim_single_player_final_reward()
-		check(ui.final_exits == 1 and ui.next_level == (5 if next_theme else -1), "Main-prize decline follows the requested exit immediately")
-		check(!ads._rewarded_pending_show and !ui._portrait_final_reward_waiting_for_ad and ui.toasts == 0 and !GameState.rewarded_double_requests.has(request), "Both main-prize decline paths silently cancel pending advertising")
-		ads._on_rewarded_video_ad_loaded()
-		await frames()
-		check(native.shows == 0, "Main-prize exit prevents a late automatic ad")
+	await fixture()
+	GameState.pending_single_player_reward = {"amount": 50, "claimed": true, "double_resolved": false, "double_claimed": false, "language": Database.current_language, "level_index": 4}
+	ui._portrait_reward_double_context = &"final"
+	request = start()
+	ui._claim_single_player_final_reward()
+	check(ui.final_exits == 1, "Taking the main prize exits the result immediately")
+	check(!ads._rewarded_pending_show and !ui._portrait_final_reward_waiting_for_ad and ui.toasts == 0 and !GameState.rewarded_double_requests.has(request), "Taking the main prize silently cancels pending advertising")
+	ads._on_rewarded_video_ad_loaded()
+	await frames()
+	check(native.shows == 0, "Main-prize exit prevents a late automatic ad")
 	await fixture()
 	request = start()
 	ui.queue_free()

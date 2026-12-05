@@ -25,6 +25,24 @@ func settle(service: Node) -> void:
 		await get_tree().process_frame
 	check(false, "Mock request failed to settle")
 
+func check_distribution(main: Node, mapping: Array, fractions: Array, message: String) -> void:
+	var last_fill_tween: Tween
+	var fills: Array[ColorRect] = []
+	for button: Button in main._quiz_answer_buttons:
+		var fill := button.get_node_or_null("QuizStatisticsFill") as ColorRect
+		check(fill != null, "Statistics fill appears before auto-advance")
+		if fill == null:
+			return
+		fills.append(fill)
+		last_fill_tween = button.get_meta(&"quiz_statistics_tween")
+	if last_fill_tween != null and last_fill_tween.is_running():
+		await last_fill_tween.finished
+	for index: int in range(fills.size()):
+		var fill := fills[index]
+		check(is_instance_valid(fill) and fill.is_inside_tree(), "Fill stays visible through its animation")
+		if is_instance_valid(fill) and fill.is_inside_tree():
+			check(is_equal_approx(float(fill.material.get_shader_parameter("fraction")), fractions[int(mapping[index])]), message)
+
 func run() -> void:
 	GameState.guided_onboarding_completed = true
 	GameState.accepted_legal_documents_version = GameState.LEGAL_DOCUMENTS_VERSION
@@ -254,31 +272,21 @@ func run() -> void:
 	var feedback_tween: Tween = main._quiz_answer_buttons[main._quiz_correct_answer_index()].get_meta("quiz_result_bounce_tween")
 	if feedback_tween.is_running():
 		await feedback_tween.finished
-	await get_tree().create_timer(0.9).timeout
-	for index: int in range(4):
-		var button: Button = main._quiz_answer_buttons[index]
-		var fill: ColorRect = button.get_node("QuizStatisticsFill")
-		var material: ShaderMaterial = fill.material
-		check(is_equal_approx(float(material.get_shader_parameter("fraction")), [0.1,0.2,0.3,0.4][int(identity.mapping[index])]), "Fill width follows shuffled answer identity")
-		check(!button.has_node("QuizStatisticsPercent") and !button.has_node("QuizStatisticsBar"), "No percentages or thin bars")
-		var style: StyleBoxFlat = button.get_theme_stylebox("normal")
-		var expected: Color = style.bg_color.darkened(0.12)
-		check(material.get_shader_parameter("fill_color") == expected, "Distribution uses darkened button background")
-	await get_tree().create_timer(2.5).timeout
 	for button: Button in main._quiz_answer_buttons:
-		main._prepare_quiz_answer_for_replacement(button, "Next answer", 0.0)
+		var fill := button.get_node_or_null("QuizStatisticsFill") as ColorRect
+		check(fill != null and !button.has_node("QuizStatisticsPercent") and !button.has_node("QuizStatisticsBar"), "Statistics use button fills")
+		if fill != null:
+			var style: StyleBoxFlat = button.get_theme_stylebox("normal")
+			check(fill.material.get_shader_parameter("fill_color") == style.bg_color.darkened(0.12), "Distribution uses darkened button background")
+	await check_distribution(main, identity.mapping, [0.1, 0.2, 0.3, 0.4], "Fill width follows shuffled answer identity")
+	for frame: int in range(240):
+		if !main._quiz_answer_locked:
+			break
+		await get_tree().process_frame
+	check(!main._quiz_answer_locked, "Quiz advances after the distribution completes")
+	for button: Button in main._quiz_answer_buttons:
 		check(!button.has_node("QuizStatisticsFill"), "Reused button clears old distribution")
 		check(!button.resized.is_connected(main._update_quiz_statistics_fill.bind(button)), "Reused button disconnects fill resize handler")
-	main._on_quiz_statistics_ready(identity.key, [100,0,0,0])
-	await get_tree().create_timer(0.9).timeout
-	for index: int in range(4):
-		var button: Button = main._quiz_answer_buttons[index]
-		var material: ShaderMaterial = button.get_node("QuizStatisticsFill").material
-		var expected: float = 0.92 if int(identity.mapping[index]) == 0 else 0.08
-		check(is_equal_approx(float(material.get_shader_parameter("fraction")), expected), "Single populated answer capped; zero answers remain visible")
-	var recolored: Button = main._quiz_answer_buttons[0]
-	main._set_quiz_answer_fill(recolored, main.PORTRAIT_QUIZ_ANSWER_WRONG_COLOR)
-	check(recolored.get_node("QuizStatisticsFill").material.get_shader_parameter("fill_color") == Color("#F45B77").darkened(0.12), "Late result feedback updates fill color")
 	# Wrong answer: hold snapshots through text shake AND the correct button bounce.
 	main._start_quiz_theme(0)
 	await get_tree().create_timer(2.0).timeout
@@ -298,10 +306,7 @@ func run() -> void:
 	if correct_bounce.is_running():
 		await correct_bounce.finished
 	check(!main._quiz_statistics_feedback_pending and main._quiz_answer_buttons[0].has_node("QuizStatisticsFill"), "Latest held snapshot appears at the end of the final bounce")
-	await get_tree().create_timer(0.9).timeout
-	for index: int in range(4):
-		var fill_material: ShaderMaterial = main._quiz_answer_buttons[index].get_node("QuizStatisticsFill").material
-		check(is_equal_approx(float(fill_material.get_shader_parameter("fraction")), [0.4,0.3,0.2,0.1][int(wrong_identity.mapping[index])]), "Only latest snapshot received during feedback is displayed")
+	await check_distribution(main, wrong_identity.mapping, [0.4, 0.3, 0.2, 0.1], "Only latest snapshot received during feedback is displayed")
 	var old_generation: int = main._quiz_answer_feedback_generation
 	# Late response: no artificial delay after button feedback has already finished.
 	main._start_quiz_theme(0)
@@ -315,8 +320,13 @@ func run() -> void:
 	if late_bounce.is_running():
 		await late_bounce.finished
 	check(!main._quiz_statistics_feedback_pending and !current_button.has_node("QuizStatisticsFill"), "Animation can finish before network statistics arrives")
-	main._on_quiz_statistics_ready(late_identity.key, [10,20,30,40])
-	check(current_button.has_node("QuizStatisticsFill"), "Late network statistics displays immediately after finished animation")
+	main._on_quiz_statistics_ready(late_identity.key, [100, 0, 0, 0])
+	var late_fill := current_button.get_node_or_null("QuizStatisticsFill") as ColorRect
+	check(late_fill != null, "Late network statistics displays immediately after finished animation")
+	await check_distribution(main, late_identity.mapping, [0.92, 0.08, 0.08, 0.08], "Single populated answer capped; zero answers remain visible")
+	if is_instance_valid(late_fill) and late_fill.is_inside_tree():
+		main._set_quiz_answer_fill(current_button, main.PORTRAIT_QUIZ_ANSWER_WRONG_COLOR)
+		check(late_fill.material.get_shader_parameter("fill_color") == Color("#F45B77").darkened(0.12), "Late result feedback updates fill color")
 	# Restored answered screen has no result animation to replay or wait for.
 	main._restore_quiz_answer_result_state()
 	check(!main._quiz_statistics_feedback_pending, "Restored result does not wait for a nonexistent animation")

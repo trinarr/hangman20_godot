@@ -127,6 +127,19 @@ func run_tests() -> void:
 	GameState.coin_refill_ad_views_remaining = GameState.COIN_REFILL_AD_MAX_VIEWS
 	GameState.coin_refill_ad_cooldown_until = 0
 	request_id = GameState.begin_rewarded_action_request("coin_refill", {})
+	ui._portrait_rewarded_request_id = request_id
+	ui._portrait_rewarded_action = &"coin_refill"
+	ui._on_action_request_rewarded(request_id, "", 1)
+	check(GameState.get_soft_currency() == before_coins + coin_refill_reward, "Current Rewarded callback saves the coin refill before close")
+	ui._on_action_request_rewarded(request_id, "", 1)
+	ui._on_action_request_closed(request_id)
+	ui._on_action_request_closed(request_id)
+	check(!GameState.rewarded_action_requests.has(request_id)
+		and GameState.get_soft_currency() == before_coins + coin_refill_reward, "Repeated Rewarded and Closed cannot grant the refill twice")
+	before_coins = GameState.get_soft_currency()
+	GameState.coin_refill_ad_views_remaining = GameState.COIN_REFILL_AD_MAX_VIEWS
+	GameState.coin_refill_ad_cooldown_until = 0
+	request_id = GameState.begin_rewarded_action_request("coin_refill", {})
 	GameState.rewarded_action_requests[request_id]["earned"] = true
 	GameState.save_game()
 	GameState.rewarded_action_requests.clear()

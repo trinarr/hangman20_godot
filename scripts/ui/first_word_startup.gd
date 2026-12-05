@@ -1,5 +1,5 @@
 extends Node
-## Prepare the first quiz or resume guided play before constructing Home.
+## Prepare the opening crossword levels before constructing Home.
 const DESIGN = preload("res://scripts/core/game_design_config.gd")
 
 var _host: Node
@@ -8,31 +8,28 @@ var _startup: Node
 static func try_start(host: Node) -> bool:
 	if GameState._save_blocked_by_future_version:
 		return false
-	if GameState.is_single_player_guided_onboarding_completed():
-		return false
 	var saved: Dictionary = GameState.get_active_single_player_session()
 	var pending: Dictionary = GameState.get_pending_single_player_reward()
 	var resume_saved: bool = host._should_auto_resume_guided_single_player()
+	var next_level: int = host._single_player_next_level_index()
 	if !saved.is_empty() and str(saved.get("language", "")) != Database.current_language:
 		return false
 	if !pending.is_empty() and str(pending.get("language", "")) != Database.current_language:
 		return false
-	if saved.is_empty() and !pending.is_empty() and bool(pending.get("presentation_started", false)):
-		# Already presented rewards follow the existing settlement/Home route.
-		return false
 	if !resume_saved:
-		if GameState.get_single_player_unlocked_level(Database.current_language) != 0 \
+		if GameState.is_single_player_guided_onboarding_completed() \
+			or !host._single_player_hides_close_controls(next_level) \
 			or !saved.is_empty() or !pending.is_empty():
 			return false
 	var controller := new()
 	controller.name = "FirstWordStartup"
 	controller._host = host
 	host.add_child(controller)
-	return controller._start(saved, resume_saved)
+	return controller._start(saved, resume_saved, next_level)
 
-func _start(saved: Dictionary, resume_saved: bool) -> bool:
+func _start(saved: Dictionary, resume_saved: bool, next_level: int) -> bool:
 	_startup = _host.get_node_or_null("StartupPreparation")
-	if !resume_saved:
+	if !resume_saved and next_level == 0:
 		var options: Array = _host._single_player_level_theme_options(0)
 		var theme_index: int = Database.get_theme_index_by_id(DESIGN.get_int("progression.guided_onboarding.first_word_theme_id"))
 		if theme_index < 0 or !options.has(theme_index):
@@ -41,11 +38,14 @@ func _start(saved: Dictionary, resume_saved: bool) -> bool:
 		# Only the starting theme is fixed; keep normal stage selection and saves.
 		_host._confirm_single_player_theme_selection(0, theme_index)
 	else:
-		if str(saved.get("kind", "")) == "theme":
+		if !resume_saved or str(saved.get("kind", "")) == "theme":
 			# The mandatory theme modal needs a backdrop, not a hidden Home.
 			_host._clear()
-			_host._portrait_screen(0.0, -1.0, preload("res://scripts/ui/ui_palette.gd").UI_BLUE, false)
-		_host._resume_saved_single_player_level()
+			_host._portrait_screen(0.0, -1.0, preload("res://scripts/ui/ui_palette.gd").UI_BLUE)
+		if resume_saved:
+			_host._resume_saved_single_player_level()
+		else:
+			_host._open_next_single_player_level()
 		if is_instance_valid(_host._home_logo_reveal):
 			# An invalid snapshot may deliberately fall back to Home, whose own
 			# startup preparation already owns the entrance.

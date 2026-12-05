@@ -120,7 +120,6 @@ func setup_level(level: int, prior_wins: Array, legacy_count: int = 2) -> int:
 	main._portrait_reward_double_context = &""
 	main._portrait_final_reward_waiting_for_ad = false
 	main._portrait_final_reward_earned_ad_reward = false
-	main._portrait_final_reward_claim_in_progress = false
 	main._invalidate_single_player_level_cache()
 	var count: int = GameState.GAME_DESIGN.level_stage_count(1) if level == 0 else legacy_count
 	GameState.select_single_level_theme("ru", level, 0, count)
@@ -185,6 +184,7 @@ func run() -> void:
 	await test_mixed_stage_completion()
 	await test_level_rewards()
 	await test_stage_rewards_and_ad_receipts()
+	await test_campaign_claim_save_failure()
 	await test_presentation_lifecycle()
 	main.show_menu()
 	await settle()
@@ -305,6 +305,50 @@ func test_level_rewards() -> void:
 	check(GameState.claim_pending_single_player_level_stars() == 2, "Capped stars did not report actual credit")
 	check(GameState.claim_pending_single_player_level_stars() == 0, "Capped stars repeated")
 
+func test_campaign_claim_save_failure() -> void:
+	await setup_level(2, [])
+	record_stage(true, false)
+	var stage_before := GameState.get_active_single_player_session()
+	var updates: Array[int] = []
+	var record_balance := func(balance: int) -> void: updates.append(balance)
+	GameState.soft_currency_changed.connect(record_balance)
+	GameState.stars_changed.connect(record_balance)
+	GameState._save_blocked_by_future_version = true
+	check(!bool(GameState.claim_active_single_player_stage_reward().get("ok", true)), "Stage claim reports failed write")
+	check(GameState.get_active_single_player_session() == stage_before and GameState.get_soft_currency() == 100,
+		"Failed stage claim preserves the balance and its receipt")
+	check(updates.is_empty() and GameState.get_single_level_coin_reward("ru", 2, 0, -1) == -1,
+		"Failed stage claim publishes no balance change and leaves no history entry")
+	GameState._save_blocked_by_future_version = false
+	var stage_amount := int(GameState.claim_active_single_player_stage_reward().get("amount", 0))
+	check(stage_amount > 0 and GameState.get_soft_currency() == 100 + stage_amount, "Stage claim can be retried")
+	check(GameState.claim_active_single_player_stage_reward().amount == 0, "Stage retry cannot pay twice")
+	GameState.soft_currency_changed.disconnect(record_balance)
+	GameState.stars_changed.disconnect(record_balance)
+
+	await setup_level(4, [true])
+	record_stage(true)
+	GameState.mark_pending_single_player_reward_presented()
+	var reward := GameState.get_pending_single_player_reward()
+	main._portrait_reward_double_context = &"final"
+	var generation: int = main.result_transition_generation
+	var home_reward: Vector2i = main._portrait_pending_home_reward
+	GameState._save_blocked_by_future_version = true
+	check(GameState.claim_pending_single_player_reward(2) == -1, "Failed doubled completion reports an error")
+	check(GameState.claim_pending_single_player_level_stars() == -1, "Failed star claim reports an error")
+	main._claim_single_player_final_reward()
+	check(main.result_transition_generation == generation and main._portrait_pending_home_reward == home_reward,
+		"Failed completion stays on the result without queuing currency flights")
+	check(GameState.get_pending_single_player_reward() == reward and GameState.get_soft_currency() == 100 and GameState.get_stars() == 100,
+		"Failed completion restores both balances, the ad offer and its receipt")
+	GameState._save_blocked_by_future_version = false
+	main._claim_single_player_final_reward()
+	check(GameState.get_soft_currency() == 100 + int(reward.amount) and GameState.get_stars() == 100 + int(reward.stars_amount),
+		"Retry saves exactly the base coin and star rewards")
+	reload_save()
+	check(GameState.get_pending_single_player_reward().is_empty() and GameState.get_soft_currency() == 100 + int(reward.amount)
+		and GameState.get_stars() == 100 + int(reward.stars_amount), "Reload preserves the single successful completion claim")
+
 func test_stage_rewards_and_ad_receipts() -> void:
 	for multiplier: float in [1.5, 2.0, 3.0]:
 		await setup_level(2, [])
@@ -424,13 +468,12 @@ func test_stage_rewards_and_ad_receipts() -> void:
 
 func test_presentation_lifecycle() -> void:
 	# Cancellation must stop root-owned effects, HUD rolls and stale navigation.
-	await setup_level(2, [true])
+	await setup_level(1, [true])
 	record_stage(false)
 	main.show_menu()
 	var source := Control.new()
 	source.size = Vector2(32, 32)
 	main.content.add_child(source)
-	main._portrait_final_reward_claim_in_progress = false
 	main._play_early_final_reward_coin_claim(source, Callable(self, "on_cancelled_collection_finished"))
 	main.show_menu()
 	await get_tree().process_frame
@@ -471,7 +514,7 @@ func test_presentation_lifecycle() -> void:
 	main.show_menu()
 	# Post-ad delivery queued for one Home must not rewind a newer screen.
 	var generation: int = main.result_transition_generation
-	main.call_deferred("_play_centered_rewarded_double_coin_animation", 1, 100, 180, generation)
+	main.call_deferred("_play_centered_campaign_reward_animation", 99, GameState.STAGE_REWARD_COINS, generation)
 	main.show_menu()
 	await get_tree().process_frame
 	check(main.find_child("SinglePlayerRewardResourceCanvas", true, false) == null, "Deferred ad delivery ran on a different screen")

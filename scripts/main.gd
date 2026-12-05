@@ -882,17 +882,15 @@ func _single_player_next_level_index() -> int:
 
 func _single_player_hides_close_controls(level_index: int) -> bool:
 	return (
-		!GameState.is_single_player_guided_onboarding_completed()
-		and level_index >= 0
-		and level_index + 1 < SINGLE_PLAYER_GUIDED_ONBOARDING_REQUIRED_START_LEVEL
+		level_index >= 0
+		and level_index + 1 <= SINGLE_PLAYER_GUIDED_ONBOARDING_REQUIRED_START_LEVEL
 	)
 
 func _single_player_theme_selection_is_locked(level_index: int) -> bool:
-	return (
-		!GameState.is_single_player_guided_onboarding_completed()
-		and level_index >= 0
-		and level_index + 1 <= SINGLE_PLAYER_GUIDED_ONBOARDING_REQUIRED_START_LEVEL
-	)
+	return _single_player_hides_close_controls(level_index)
+
+func _single_player_returns_home_after_reward(level_index: int) -> bool:
+	return level_index + 1 >= SINGLE_PLAYER_GUIDED_ONBOARDING_REQUIRED_START_LEVEL
 
 func _persist_guided_single_player_theme_selection(
 	level_index: int,
@@ -919,18 +917,9 @@ func _persist_guided_single_player_theme_selection(
 	})
 
 func _should_auto_resume_guided_single_player() -> bool:
-	if GameState.is_single_player_guided_onboarding_completed():
-		return false
 	if !GameState.has_resumable_single_player_level():
 		return false
-	var level_index: int = GameState.get_resumable_single_player_level_index()
-	if level_index < 0:
-		return false
-	var active_session: Dictionary = GameState.get_active_single_player_session()
-	if str(active_session.get("kind", "")) == "theme":
-		# The level-three theme popup still precedes the configured start boundary.
-		return _single_player_theme_selection_is_locked(level_index)
-	return _single_player_hides_close_controls(level_index)
+	return _single_player_hides_close_controls(GameState.get_resumable_single_player_level_index())
 
 func _open_next_single_player_level() -> void:
 	single_player_active_level_index = _single_player_next_level_index()
@@ -1852,8 +1841,6 @@ func _start_next_single_player_word(level_index: int, retry_entries: Array = [])
 	# Advertising is unlocked by the actual start of the configured level, not by
 	# merely opening its theme-selection popup. The call is idempotent for every
 	# subsequent stage and restores the gate correctly for a resumed level.
-	if level_index + 1 >= SINGLE_PLAYER_GUIDED_ONBOARDING_REQUIRED_START_LEVEL:
-		GameState.complete_single_player_guided_onboarding(true)
 	GameState.activate_ads_for_level(level_index)
 	if _single_player_stage_is_quiz(level_index, next_slot):
 		_start_single_player_question(level_index, next_slot)
@@ -2356,7 +2343,10 @@ func _result_back_action() -> void:
 		# Once the whole-level reward screen has been reached, backing out is no
 		# longer an unfinished-level state. Grant any not-yet-animated base rewards,
 		# treat x2 as skipped, and return Home without creating Resume/Continue.
-		GameState.settle_presented_pending_single_player_reward(true)
+		var settled := GameState.settle_presented_pending_single_player_reward(true)
+		if !bool(settled.get("ok", true)):
+			_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
+			return
 		_discard_round_for_navigation()
 		show_menu()
 		return

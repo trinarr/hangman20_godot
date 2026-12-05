@@ -5,7 +5,9 @@ var _gift := false
 var _amount := 0
 var _balance_before := 0
 var _collection_started := false
+var _coin_count_tween: Tween
 var _previous_frame: TextureRect
+var _gift_payouts: Array[Control] = []
 
 func stop() -> void:
 	super.stop()
@@ -24,7 +26,7 @@ func present(host: Node, parent: Control, award: Dictionary) -> void:
 	_host._stage_coin_and_star_counters(Callable(), _host.PORTRAIT_GAME_CURRENCY_COUNTER_RECT, false, false)
 	_host._set_stage_reward_animated_balance(float(_balance_before), GameState.STAGE_REWARD_COINS)
 	var prize_size: Vector2 = host.PORTRAIT_LEVEL_COMPLETION_CHEST_SIZE if _gift else PORTRAIT_FINAL_REWARD_COIN_SIZE
-	var rect := _portrait_final_reward_center_rect(prize_size)
+	var rect := centered_prize_rect(get_viewport_rect().size, prize_size)
 	var source_rect := rect
 	if award.has("source_rect"):
 		var viewport_size := get_viewport_rect().size
@@ -37,12 +39,14 @@ func present(host: Node, parent: Control, award: Dictionary) -> void:
 	prize.name = "TournamentGift" if _gift else "TournamentCoins"
 	FADE.set_opacity(prize, 1.0)
 	if _gift:
-		FADE.layout_parent(prize_amount).set("stage_rect", host._portrait_level_completion_amount_rect(rect))
+		FADE.layout_parent(prize_amount).queue_free()
+		_gift_payouts = stage_chest_payout(rect.get_center() - Vector2(0.0, 24.0), _amount, 0)
+		prize_amount = _gift_payouts[0].find_child("PayoutAmount", true, false) as Label
 	claim_peak.connect(_collect_coins)
 	_crossfade_previous_frame(parent, award.get("previous_frame") as Texture2D)
 	var flight := _tween(prize)
 	flight.tween_property(prize, "stage_rect", rect, PORTRAIT_FINAL_REWARD_REPLACE_DURATION).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
-	flight.finished.connect(Callable(self, "_reveal_stage_reward").bind(prize, prize_glow, prize_amount, action, collect, collect_hit), CONNECT_ONE_SHOT)
+	flight.finished.connect(Callable(self, "_reveal_stage_reward").bind(prize, prize_glow, prize_amount, action, collect), CONNECT_ONE_SHOT)
 
 func _build_header(rank: int) -> void:
 	var block_rect: Rect2 = _host.PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_TOP_RECT
@@ -58,9 +62,7 @@ func _build_header(rank: int) -> void:
 		tr("TOURNAMENT_PLACE_%d" % rank).to_upper(), _host.PORTRAIT_SINGLE_REWARD_TITLE_FONT_SIZE, color,
 		HORIZONTAL_ALIGNMENT_CENTER, UI_DISPLAY_FONT)
 	title.name = "TournamentRewardTitle"
-	title.autowrap_mode = TextServer.AUTOWRAP_OFF
-	title.clip_text = false
-	BUTTON_TEXT_STYLE_SCRIPT.apply_display_tinted(title, color.darkened(0.42), color.darkened(0.62))
+	style_reward_heading(title, color)
 	FADE.wrap(title)
 	for label: Label in [subtitle, title]:
 		FADE.set_opacity(label, 0.0)
@@ -91,26 +93,30 @@ func _collect_coins(source: Control) -> void:
 	if _amount <= 0:
 		return
 	_host._play_single_player_reward_coin_collection(source)
-	var count := _tween(self)
-	count.tween_method(Callable(_host, "_set_stage_reward_animated_balance").bind(GameState.STAGE_REWARD_COINS),
+	_coin_count_tween = _tween(self)
+	_coin_count_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	_coin_count_tween.tween_method(Callable(_host, "_set_stage_reward_animated_balance").bind(GameState.STAGE_REWARD_COINS),
 		float(_balance_before), float(_balance_before + _amount), _host._single_player_reward_collection_duration()).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 
-func _stage_main_reward_coin_pack_transition(rect: Rect2, outline_pixels: float = PORTRAIT_ICON_EXTRUSION.OUTLINE.LARGE_REWARD_PIXELS) -> Control:
-	if _gift:
-		return _host._stage_reward_chest_transition(rect)
-	return super._stage_main_reward_coin_pack_transition(rect, outline_pixels)
+func _reveal_final_reward_actions(button: Control, collect_button: Control = null) -> void:
+	if _coin_count_tween != null and _coin_count_tween.is_running():
+		await _coin_count_tween.finished
+	if !_stopped and is_inside_tree() and is_instance_valid(button):
+		super._reveal_final_reward_actions(button, collect_button)
 
-func _reveal_stage_reward(pack: Control, glow: Control, amount_label: Label, button: Control, collect_holder: Control, collect_button: Button) -> void:
+func _stage_main_reward_resource_transition(rect: Rect2, texture: Texture2D, outline_pixels: float = PORTRAIT_ICON_EXTRUSION.OUTLINE.LARGE_REWARD_PIXELS) -> Control:
+	if _gift:
+		return stage_reward_chest(rect, _host._reward_chest_closed_texture(), _host._reward_chest_open_texture())
+	return super._stage_main_reward_resource_transition(rect, texture, outline_pixels)
+
+func _reveal_stage_reward(pack: Control, glow: Control, amount_label: Label, button: Control, collect_holder: Control) -> void:
 	if _stopped or !is_inside_tree():
 		return
 	if _gift:
-		_start_final_reward_glow_rotation(glow)
-		_host._play_level_completion_chest_pressure_burst(pack, glow, amount_label, Callable(self, "_gift_opened"))
+		await play_chest_burst(pack, _gift_payouts)
+		if _stopped or !is_inside_tree() or !is_instance_valid(_gift_payouts[0]):
+			return
+		_on_claim_peak(_gift_payouts[0])
+		_reveal_final_reward_actions(button, collect_holder)
 	else:
-		super._reveal_stage_reward(pack, glow, amount_label, button, collect_holder, collect_button)
-
-func _gift_opened() -> void:
-	if _stopped or !is_inside_tree():
-		return
-	_on_claim_peak(prize)
-	_reveal_final_reward_actions(action, collect, collect_hit)
+		super._reveal_stage_reward(pack, glow, amount_label, button, collect_holder)

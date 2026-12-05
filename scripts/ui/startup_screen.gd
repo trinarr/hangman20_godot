@@ -189,7 +189,7 @@ func _layout() -> void:
 	var texture_size: Vector2 = _logo.logo_texture.get_size()
 	var logo_size: Vector2 = texture_size * minf(bounds.x / texture_size.x, bounds.y / texture_size.y) * logo_scale
 	var logo_position := Vector2(size.x * 0.5, 294.864 * fit) - logo_size * 0.5
-	_logo.set_geometry(size, Rect2(logo_position, logo_size), logo_scale)
+	_logo.set_geometry(size, Rect2(logo_position, logo_size))
 	_progress_group.scale = Vector2.ONE * fit * adaptive
 	var group_height: float = 86.0 * fit * adaptive
 	_progress_group.position = Vector2((size.x - 316.0 * fit * adaptive) * 0.5, size.y * 0.9 - group_height * 0.5)

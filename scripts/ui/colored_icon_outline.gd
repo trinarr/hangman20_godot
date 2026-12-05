@@ -11,6 +11,7 @@ const LARGE_REWARD_PIXELS := 8.0
 const PATHS := [
 	"res://flash_assets/star_currency_icon.png", "res://flash_assets/soft_currency_coin.png",
 	"res://flash_assets/life_heart_icon.png", "res://flash_assets/coin_pack_04.png",
+	"res://flash_assets/chest_stars_reward.png",
 	"res://flash_assets/reward_chest_closed.png", "res://flash_assets/reward_chest_open.png",
 	"res://flash_assets/tournament_trophy_front.png", "res://assets/tournament/start_trophy_low.png",
 	"res://flash_assets/life_ticket_icon.png", "res://flash_assets/torn_ticket_icon.png",

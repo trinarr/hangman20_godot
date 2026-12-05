@@ -257,15 +257,21 @@ func inspect_reward_collection(main: Node, screen: Node, rank: int, before: int,
 	var prize: Control = screen.prize
 	var title: Label = main.content.find_child("TournamentRewardTitle", true, false)
 	var counter: Label = get_tree().get_first_node_in_group("soft_currency_balance_label")
-	await get_tree().create_timer(0.9).timeout
+	var deadline: int = Time.get_ticks_msec() + 4000
+	while !screen._collection_started and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	await get_tree().create_timer(0.18).timeout
 	check(screen._collection_started and screen._claim_emitted, "Prize peak starts the HUD collection")
 	check(main.find_child("SinglePlayerRewardResourceCanvas", true, false) != null, "Standard coins fly into the HUD counter")
 	check(counter.text != main._soft_currency_balance_text(before), "HUD amount rolls while coins are collecting")
+	check(counter.text != main._soft_currency_balance_text(before + amount) and screen.action.button_disabled,
+		"Continue waits while coins are flying and the balance is still counting")
 	if rank == 1:
 		check(prize.get_node("ChestOpenVisual").visible and !prize.get_node("ChestClosedVisual").visible, "First-place gift opens with the level reward animation")
 		check(prize.has_meta("reward_confetti_started") and main.content.find_child("LevelRewardConfetti", true, false) != null, "Opening the gift emits existing level confetti")
-		var amount_parent: Control = main.COMPOSITED_FADE.layout_parent(screen.prize_amount)
-		check(amount_parent.stage_rect.is_equal_approx(main._portrait_level_completion_amount_rect(prize.stage_rect)), "Gift amount uses the same layout and gap as the main level reward")
+		var payout: Control = main.content.find_child("ChestCoinPayout", true, false)
+		check(!prize.visible and payout != null and payout.is_visible_in_tree(), "The campaign coin payout replaces the gift before collection")
+		check(payout != null and payout.stage_rect.get_center().y < prize.stage_rect.get_center().y, "Coins fly upward out of the chest")
 	await capture("tournament_reward_collection_" + suffix)
 	await finish_reward_check(main, screen, title, counter, before, amount, suffix)
 
@@ -276,7 +282,8 @@ func finish_reward_check(main: Node, screen: Node, title: Label, counter: Label,
 	check(screen.prize.get_global_rect().get_center().distance_to(get_viewport().get_visible_rect().get_center()) < 1.0, "Reward finishes at the screen center")
 	check(!is_instance_valid(screen._previous_frame), "Previous popup snapshot is removed after crossfade")
 	if screen._gift:
-		check(screen.prize_amount.get_global_rect().position.y > screen.prize.get_global_rect().end.y, "Fully revealed amount stays below the gift instead of overlapping it")
+		var payout: Control = main.content.find_child("ChestCoinPayout", true, false)
+		check(payout != null and screen.prize_amount.get_global_rect().position.y > payout.get_global_rect().end.y, "The amount stays below the coin payout")
 	check(!main._portrait_ad_toast.visible, "Resolved save error stays hidden throughout the reward")
 	check(GameState.get_soft_currency() == before + amount, "Visual collection never grants a second payment")
 	await capture("tournament_reward_" + suffix)

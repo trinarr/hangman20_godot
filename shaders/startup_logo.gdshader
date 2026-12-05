@@ -5,7 +5,7 @@ uniform vec2 canvas_size = vec2(480.0, 800.0);
 uniform vec4 logo_rect = vec4(87.936, 142.8, 304.128, 304.128);
 #include "res://shaders/paper_edge.gdshaderinc"
 #include "res://shaders/home_torn_blue_edge.gdshaderinc"
-#include "res://shaders/portrait_grid_paper.gdshaderinc"
+#include "res://shaders/portrait_paper.gdshaderinc"
 #include "res://shaders/home_logo_ink.gdshaderinc"
 
 void fragment() {

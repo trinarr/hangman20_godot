@@ -21,10 +21,7 @@ class TestUI:
 	var claim_scale: float = 0.0
 	var doubles: int = 0
 	var quiz_stage: bool = true
-	var collection_amounts: Array[int] = []
 	var level_builds: int = 0
-	func _play_centered_rewarded_double_coin_animation(before: int, after: int, _layer: int = 100, _generation: int = -1) -> void:
-		collection_amounts.append(after - before)
 	func _single_player_level_data(level: int) -> Dictionary:
 		level_builds += 1
 		return super._single_player_level_data(level)
@@ -55,6 +52,11 @@ func check(value: bool, label: String) -> void:
 	checks += 1
 	if !value:
 		failures.append(label)
+
+func check_blue_reward_background(label: String) -> void:
+	var background := main.content.get_node_or_null("PortraitBlueBackground") as FlashStageHorizontalFill
+	check(background != null and background.fill_color == main.PORTRAIT_BLUE
+		and background.size.is_equal_approx(get_viewport().get_visible_rect().size), label)
 
 func fixture(ads: bool, completed: bool = false, count: int = 2, level_number: int = 5) -> void:
 	GameState.current_mode = GameState.GameMode.SINGLE_PLAYER
@@ -126,8 +128,7 @@ func check_first_level_reward() -> void:
 			check(stage.get("currency") == GameState.STAGE_REWARD_COINS and int(stage.get("amount", 0)) == expected, "Real first word has one coin reward")
 			check(GameState.get_pending_single_player_reward().is_empty() and GameState.soft_currency == before, "No second completion reward or early coin payment is created")
 			main._show_single_player_reward_chain_screen()
-			var paper := main.content.get_node_or_null("PortraitPaperBackground") as ColorRect
-			check(paper != null and paper.material.get_shader_parameter("paper_base_color") == Color("#F0EFF6"), "The campaign reward uses the shared Whatman base color")
+			check_blue_reward_background("The campaign reward starts with a full blue background")
 			check(main.content.find_child("SinglePlayerRewardChain", true, false) == null, "One-stage level never constructs an intermediate chain")
 			check(is_instance_valid(main.content.find_child("StageCoinLargeReward", true, false)), "One-stage level directly constructs the shared coin prize")
 			var progress_stage := main.content.find_child("ThemeUnlockProgressStage", true, false) as Control
@@ -140,6 +141,7 @@ func check_first_level_reward() -> void:
 			main._clear()
 			GameState.load_game()
 			main._resume_saved_single_player_level()
+			check_blue_reward_background("The restored coin prize starts with a full blue background")
 			check(is_instance_valid(main._portrait_stage_reward) and GameState.soft_currency == before, "Restart before visibility reopens the first prize without paying it early")
 			await check_direct_prize_flight()
 			await get_tree().create_timer(3.0).timeout
@@ -176,6 +178,9 @@ func check_first_level_reward() -> void:
 func check_direct_prize_flight() -> void:
 	var component: Node = main._portrait_stage_reward
 	var source_rect: Rect2 = component.prize.get("stage_rect")
+	var stars := main.content.find_child("StageStarLargeReward", true, false) as Control
+	check(stars != null, "The first-level prize displays the earned stars")
+	var star_source: Rect2 = stars.get("stage_rect") if stars != null else Rect2()
 	# A restored screen can spend an entire fade interval building its first
 	# frame. Slow that frame before pausing and stepping the real flight tween.
 	var previous_speed: float = Engine.time_scale
@@ -184,7 +189,7 @@ func check_direct_prize_flight() -> void:
 		Engine.time_scale = previous_speed
 		return
 	var prize: Control = component.prize
-	var target: Rect2 = component._portrait_final_reward_center_rect(component.PORTRAIT_FINAL_REWARD_COIN_SIZE)
+	var target: Rect2 = component._primary_prize_rect()
 	var animations: Array[Tween] = get_tree().get_processed_tweens()
 	for animation: Tween in animations:
 		animation.pause()
@@ -203,6 +208,15 @@ func check_direct_prize_flight() -> void:
 	var late: float = main.COMPOSITED_FADE.get_opacity(prize)
 	check(early_rect.get_center().y > late_rect.get_center().y and late_rect.get_center().y > target.get_center().y, "Direct prize flies upward from the main reward source geometry")
 	check(early > 0.0 and late > early and late < 1.0, "Direct prize fades in throughout the flight (%.4f -> %.4f)" % [early, late])
+	if stars != null:
+		var star_flight: Tween = component._animations[-2]
+		star_flight.stop()
+		stars.set("stage_rect", star_source)
+		main.COMPOSITED_FADE.set_opacity(stars, 0.0)
+		star_flight.custom_step(0.05)
+		var star_rect: Rect2 = stars.get("stage_rect")
+		check(is_equal_approx(star_rect.get_center().y, late_rect.get_center().y)
+			and is_equal_approx(main.COMPOSITED_FADE.get_opacity(stars), late), "Stars and coins rise and fade in together")
 	check(!bool(GameState.get_active_single_player_stage_reward().get("presentation_started", false)), "Flight never marks the prize presented before landing")
 	for shadow: TextureRect in prize.get_meta("main_reward_icon_shadow_layers"):
 		check(is_zero_approx(main.COMPOSITED_FADE.get_opacity(shadow)), "Direct prize shadow waits until landing")
@@ -253,7 +267,7 @@ func check_reward_policy_and_timing() -> void:
 		for index in range(5):
 			await get_tree().process_frame
 		component.begin_transition(chain, null, icon, count, component.prize, background, null,
-			component.prize_glow, component.prize_amount, component.action, component.collect, component.collect_hit)
+			component.prize_glow, component.prize_amount, component.action, component.collect)
 		await get_tree().create_timer(0.2).timeout
 		check(!component._claim_emitted and claims[0] == 0, "Neither shorter animation may start the payout before the longer one finishes")
 		var moving_rect: Rect2 = component.prize.stage_rect
@@ -330,6 +344,7 @@ func run() -> void:
 	check(main.content.find_child("StageCoinLargeReward", true, false) != null, "one-stage level uses large stage reward")
 	main._clear()
 	# Older saves can also hold a separate coin completion reward for a one-stage level.
+	main.quiz_stage = false
 	GameState.active_single_player_session = {}
 	GameState.pending_single_player_reward = GameState._normalize_pending_single_player_reward({
 		"language": Database.current_language, "level_index": 0, "word_count": 1,
@@ -338,6 +353,7 @@ func run() -> void:
 		"single_player_total_count": 1, "single_player_level_completed": true, "single_player_level_summary_view": true}
 	main._portrait_single_reward_resume_without_intro = true
 	main._show_single_player_reward_chain_screen()
+	check_blue_reward_background("The legacy completion reward starts with a full blue background")
 	var legacy_progress := main.content.find_child("ThemeUnlockProgress", true, false) as Control
 	check(legacy_progress != null, "Legacy coin completion reward builds theme progress without a star award")
 	if legacy_progress != null:
@@ -356,26 +372,53 @@ func run() -> void:
 	main.ads_enabled = false
 	main._portrait_single_reward_resume_without_intro = true
 	main._show_single_player_reward_chain_screen()
+	check_blue_reward_background("The hard crossword chest starts with a full blue background before the patterned cover")
+	var capture_dir: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
+	if !capture_dir.is_empty() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(capture_dir.path_join("chest_blue_intro.png"))
+	var coins := main.content.find_child("ChestCoinPayout", true, false) as Control
+	var stars := main.content.find_child("ChestStarPayout", true, false) as Control
+	var chest := main.content.find_child("LevelCompletionRewardPrize", true, false) as Control
+	var flash: Control = main._reward_chest_flash_overlay(chest)
+	var coin_glow := coins.get_node_or_null("PayoutGlow") as TextureRect
+	var star_glow := stars.get_node_or_null("PayoutGlow") as TextureRect
 	var saw_payout := false
 	var saw_chest_fade := false
 	var saw_pressure_flash := false
+	var saw_launch_on_burst := false
+	var saw_glow_during_settle := false
 	var summary_deadline: int = Time.get_ticks_msec() + 7000
 	while Time.get_ticks_msec() < summary_deadline:
-		var coins := main.content.find_child("ChestCoinPayout", true, false) as Control
-		var stars := main.content.find_child("ChestStarPayout", true, false) as Control
-		var chest: Control = main.content.find_child("LevelCompletionRewardPrize", true, false)
-		var flash: Control = main._reward_chest_flash_overlay(chest)
 		var chest_alpha: float = main.COMPOSITED_FADE.get_opacity(chest)
-		if !saw_chest_fade and chest.get_node("ChestOpenVisual").visible and chest_alpha > 0.15 and chest_alpha < 0.8:
-			saw_chest_fade = true
-			var capture_dir: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
+		var chest_open: bool = chest.get_node("ChestOpenVisual").visible
+		var coin_alpha: float = main.COMPOSITED_FADE.get_opacity(coins)
+		var star_alpha: float = main.COMPOSITED_FADE.get_opacity(stars)
+		var flash_alpha: float = main.COMPOSITED_FADE.get_opacity(flash)
+		saw_chest_fade = saw_chest_fade or (chest_open and chest_alpha > 0.15 and chest_alpha < 0.8)
+		if !saw_launch_on_burst and chest_open and flash_alpha > 0.05 and coin_alpha > 0.1 and coin_alpha < 0.9 and star_alpha > 0.1:
+			saw_launch_on_burst = true
+			check(coins.get_global_rect().get_center().x < chest.get_global_rect().get_center().x
+				and stars.get_global_rect().get_center().x > chest.get_global_rect().get_center().x,
+				"Both prizes are already moving apart during the burst")
+			check(coin_glow != null and star_glow != null and coin_glow.self_modulate.a < 0.01
+				and star_glow.self_modulate.a < 0.01, "Separate glows stay transparent while the prizes grow")
 			if !capture_dir.is_empty() and DisplayServer.get_name() != "headless":
 				await RenderingServer.frame_post_draw
-				get_viewport().get_texture().get_image().save_png(capture_dir.path_join("chest_payout_transition.png"))
-		saw_payout = saw_payout or (coins != null and stars != null and main.COMPOSITED_FADE.get_opacity(coins) > 0.9
-			and main.COMPOSITED_FADE.get_opacity(stars) > 0.9)
+				get_viewport().get_texture().get_image().save_png(capture_dir.path_join("chest_payout_burst.png"))
+		if !saw_glow_during_settle and coin_glow != null and star_glow != null:
+			var coin_visual := coins.get_node("PayoutVisual") as Control
+			if is_equal_approx(coin_alpha, 1.0) and coin_visual.scale.x > 1.0 \
+				and coin_glow.self_modulate.a > 0.1 and coin_glow.self_modulate.a < 0.5 and star_glow.self_modulate.a > 0.1:
+				saw_glow_during_settle = true
+				if !capture_dir.is_empty() and DisplayServer.get_name() != "headless":
+					await RenderingServer.frame_post_draw
+					get_viewport().get_texture().get_image().save_png(capture_dir.path_join("chest_payout_transition.png"))
+		saw_payout = saw_payout or (coin_alpha > 0.9 and star_alpha > 0.9)
 		saw_pressure_flash = saw_pressure_flash or (flash.is_visible_in_tree() and flash.self_modulate.a * flash.modulate.a > 0.5 and chest.get_meta("reward_chest_closed_visual").visible)
 		await get_tree().process_frame
+	check(saw_launch_on_burst, "Both prizes launch while the open chest still carries the burst flash")
+	check(saw_glow_during_settle, "Both glows fade in while the prize icons shrink")
 	check(saw_chest_fade and saw_payout, "The open chest fades into the coin and star prizes")
 	check(saw_pressure_flash, "closed chest visibly whitens before opening")
 	check(GameState.get_soft_currency() == coins_before_summary + 35 and GameState.get_stars() == stars_before_summary + 10, "shared visuals preserve level coin/star grants")
@@ -386,7 +429,12 @@ func run() -> void:
 	check(star_amount.text == "x10" and is_equal_approx(main.COMPOSITED_FADE.wrap(star_amount).get("opacity"), 1.0),
 		"The final star amount is visible after the prizes separate")
 	check(main.content.find_child("FinalRewardContinueButton", true, false).self_modulate.a > 0.99, "level summary action restores visible alpha")
-	check(main.content.find_child("FinalRewardGlow", true, false).self_modulate.a > 0.1, "level summary glow restores visible alpha")
+	check(main.content.find_child("FinalRewardGlow", true, false) == null, "The chest has no shared centered glow")
+	for prize: Control in [coins, stars]:
+		var prize_glow := prize.get_node_or_null("PayoutGlow") as TextureRect
+		check(prize_glow != null and prize_glow.self_modulate.a > 0.5 and prize_glow.size.x < main.PORTRAIT_FINAL_REWARD_GLOW_SIZE.x
+			and (prize_glow.position + prize_glow.size * 0.5).is_equal_approx(prize.size * 0.5),
+			"Each prize has a small visible glow centered under its icon")
 	main._clear()
 	# Standalone presentation has no dependency on the gameplay adapter.
 	var parent := Control.new()
@@ -413,10 +461,10 @@ func run() -> void:
 	var balances: Vector2i = Vector2i(GameState.get_soft_currency(), GameState.get_stars())
 	component.begin_transition(chain, null, source,
 		count_label, component.prize, null, null, component.prize_glow,
-		component.prize_amount, component.action, component.collect, component.collect_hit)
+		component.prize_amount, component.action, component.collect)
 	component.begin_transition(chain, null, source,
 		count_label, component.prize, null, null, component.prize_glow,
-		component.prize_amount, component.action, component.collect, component.collect_hit)
+		component.prize_amount, component.action, component.collect)
 	await get_tree().create_timer(3.0).timeout
 	check(standalone_claims == 1, "standalone transition emits one peak intent after adapter deletion")
 	check(!bool(component.action.get("button_disabled")) and !bool(component.collect.get("button_disabled")), "standalone actions become available")
@@ -453,7 +501,7 @@ func check_offer_update_work() -> void:
 	check(component.full_configurations == configurations, "Sector changes only update the amount, without rebuilding icons/fonts/shadows")
 	for _i in range(4): await get_tree().process_frame
 	check(parent.find_children("*", "", true, false).size() == nodes, "Repeated amount changes do not accumulate visual nodes")
-	component._reveal_final_reward_actions(component.action, component.collect, null)
+	component._reveal_final_reward_actions(component.action, component.collect)
 	var delay: Tween = component._animations.back()
 	delay.pause()
 	var reveal_after: float = component.PORTRAIT_FINAL_REWARD_ACTION_REVEAL_DURATION + component.PORTRAIT_FINAL_REWARD_COLLECT_DELAY

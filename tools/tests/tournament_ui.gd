@@ -265,9 +265,12 @@ func inspect_reward(main: Node, rank: int, amount: int) -> void:
 	check(reward.prize_amount.text == "x%d" % amount, "Gift and coin screens display the credited tournament amount")
 	var before := GameState.get_soft_currency()
 	check(!GameState.claim_tournament_reward().ok, "Duplicate claim during presentation is rejected")
-	await get_tree().create_timer(1.5).timeout
-	check(!reward.action.button_disabled, "Campaign animation reveals Continue")
-	check(reward.prize.self_modulate.a > 0.99 and is_equal_approx(float(main.COMPOSITED_FADE.get_opacity(reward.prize)), 1.0), "Tournament prize restores visible opacity after construction")
+	var deadline: int = Time.get_ticks_msec() + 5000
+	while reward.action.button_disabled and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	check(!reward.action.button_disabled, "Continue appears after the tournament coin collection")
+	var visible_prize: Control = reward._gift_payouts[0] if rank == 1 else reward.prize
+	check(visible_prize.is_visible_in_tree() and is_equal_approx(float(main.COMPOSITED_FADE.get_opacity(visible_prize)), 1.0), "Tournament prize finishes at full opacity")
 	check(is_equal_approx(float(main.COMPOSITED_FADE.wrap(reward.prize_amount).get("opacity")), 1.0), "Gift and coin amounts finish their composite reveal")
 	var title: Control = main.content.find_child("TournamentRewardTitle", true, false)
 	check(is_instance_valid(title) and title.is_visible_in_tree() and title.get_global_rect().position.y >= 0, "Each prize screen retains its navigation title")

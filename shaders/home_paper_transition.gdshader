@@ -12,7 +12,7 @@ uniform float gather : hint_range(0.0, 1.0) = 0.0;
 uniform float progress : hint_range(0.0, 1.0) = 0.0;
 #include "res://shaders/paper_edge.gdshaderinc"
 #include "res://shaders/home_torn_blue_edge.gdshaderinc"
-#include "res://shaders/portrait_grid_paper.gdshaderinc"
+#include "res://shaders/portrait_paper.gdshaderinc"
 
 void fragment() {
 	float opacity = COLOR.a;

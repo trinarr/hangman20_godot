@@ -2,7 +2,7 @@ extends CanvasLayer
 const FADE = preload("res://scripts/ui/composited_fade.gd")
 
 const TRANSITION_SHADER: Shader = preload("res://shaders/home_paper_transition.gdshader")
-const PAPER_BACKGROUND_SCRIPT: GDScript = preload("res://scripts/ui/portrait_paper_background.gd")
+const PAPER_STYLE: GDScript = preload("res://scripts/ui/portrait_paper_style.gd")
 const MOVEMENT_SPEED: float = 0.95
 const GATHER_SECONDS: float = 0.12 / MOVEMENT_SPEED
 const GATHER_DISTANCE: float = 10.0
@@ -42,19 +42,12 @@ static func warm_up(host: Node) -> void:
 	viewport.size = Vector2i(64, 64)
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	host.add_child(viewport)
-	var paper := ColorRect.new()
-	paper.size = Vector2(64.0, 64.0)
-	var paper_material := ShaderMaterial.new()
-	paper_material.shader = PAPER_BACKGROUND_SCRIPT.PAPER_SHADER
-	PAPER_BACKGROUND_SCRIPT.configure_material(paper_material, paper.size)
-	paper.material = paper_material
-	viewport.add_child(paper)
 	var cover := ColorRect.new()
-	cover.size = paper.size
+	cover.size = Vector2(viewport.size)
 	var cover_material := ShaderMaterial.new()
 	cover_material.shader = TRANSITION_SHADER
-	PAPER_BACKGROUND_SCRIPT.configure_material(cover_material, cover.size)
-	cover_material.set_shader_parameter("home_texture", PAPER_BACKGROUND_SCRIPT.PAPER_TEXTURE)
+	PAPER_STYLE.configure_material(cover_material, cover.size)
+	cover_material.set_shader_parameter("home_texture", PAPER_STYLE.PAPER_TEXTURE)
 	cover_material.set_shader_parameter("canvas_size", cover.size)
 	cover_material.set_shader_parameter("logo_rect", Vector4(16.0, 8.0, 32.0, 32.0))
 	cover_material.set_shader_parameter("destination_ready", true)
@@ -144,7 +137,7 @@ func _sync_layout() -> void:
 	_input_blocker.size = viewport_size
 	_foreground.scale = viewport_size / _source_size
 	var rect := Rect2(_normalized_logo_rect.position * viewport_size, _normalized_logo_rect.size * viewport_size)
-	PAPER_BACKGROUND_SCRIPT.configure_material(_material, viewport_size)
+	PAPER_STYLE.configure_material(_material, viewport_size)
 	_material.set_shader_parameter("canvas_size", viewport_size)
 	_material.set_shader_parameter("logo_rect", Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y))
 

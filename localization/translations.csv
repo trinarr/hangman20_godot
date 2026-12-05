@@ -37,7 +37,6 @@ PLAY_GAME,Играть,Play
 EXIT_LEVEL_TICKET_WARNING,Вы потеряете один билет!,You will lose one ticket!
 EXIT_LEVEL_CONFIRM,Хотите выйти?,Exit level?
 ATTEMPTS_LABEL,Попытки,Attempts
-THEME_LABEL,Тема,Category
 EXTRA_ATTEMPTS_TITLE,Продолжить?,Continue?
 EXTRA_ATTEMPTS_DESCRIPTION,"Добавьте %d попытки,
 чтобы продолжить игру","Add %d attempts
@@ -49,8 +48,6 @@ TICKET_REFILL_TITLE,БОЛЬШЕ БИЛЕТОВ!,MORE TICKETS!
 TICKET_NEXT,Следующий билет:,Next ticket:
 TICKET_GET_ONE,ПОЛУЧИТЬ 1,GET 1
 TICKET_REFILL,ВОСПОЛНИТЬ,REFILL
-NO_THANKS,"НЕТ, СПАСИБО","NO, THANKS"
-REWARD_GET_X2,Получить Х2,Get X2
 REWARD_STAGE_COMPLETED,ЭТАП ПРОЙДЕН,STAGE COMPLETE
 REWARD_STAGE_FAILED,НЕУДАЧА!,FAILURE!
 REWARD_GET,Получить,Get

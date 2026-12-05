@@ -12,7 +12,7 @@ uniform bool reverse_departure = false;
 uniform float departure_inset = 0.0;
 #include "res://shaders/paper_edge.gdshaderinc"
 #include "res://shaders/home_torn_blue_edge.gdshaderinc"
-#include "res://shaders/portrait_grid_paper.gdshaderinc"
+#include "res://shaders/portrait_paper.gdshaderinc"
 
 #include "res://shaders/home_logo_ink.gdshaderinc"
 

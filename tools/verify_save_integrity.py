@@ -249,27 +249,24 @@ def main() -> None:
     guided_auto_resume = function_body(
         main_source, "_should_auto_resume_guided_single_player"
     )
+    guided_close = function_body(main_source, "_single_player_hides_close_controls")
+    guided_theme_lock = function_body(main_source, "_single_player_theme_selection_is_locked")
+    guided_result_route = function_body(main_source, "_single_player_returns_home_after_reward")
     require(
-        "is_single_player_guided_onboarding_completed" in guided_auto_resume
-        and 'str(active_session.get("kind", "")) == "theme"' in guided_auto_resume
-        and "_single_player_theme_selection_is_locked" in guided_auto_resume
-        and "_single_player_hides_close_controls" in guided_auto_resume,
-        "Startup resume does not distinguish the level-three theme boundary",
+        "_single_player_hides_close_controls(GameState.get_resumable_single_player_level_index())"
+        in guided_auto_resume
+        and "level_index + 1 <= SINGLE_PLAYER_GUIDED_ONBOARDING_REQUIRED_START_LEVEL" in guided_close
+        and "_single_player_hides_close_controls(level_index)" in guided_theme_lock
+        and "level_index + 1 >= SINGLE_PLAYER_GUIDED_ONBOARDING_REQUIRED_START_LEVEL" in guided_result_route,
+        "Guided resume and result routing do not cover the same level-three boundary",
     )
-    for boundary_function in (
-        "_single_player_hides_close_controls",
-        "_single_player_theme_selection_is_locked",
-    ):
-        require(
-            "is_single_player_guided_onboarding_completed" in function_body(
-                main_source, boundary_function
-            ),
-            f"{boundary_function} still restricts play after level 3 has started",
-        )
     guided_start = function_body(main_source, "_start_next_single_player_word")
+    completed_stage_finish = function_body(portrait, "_finish_completed_single_player_stage_result")
     require(
-        "complete_single_player_guided_onboarding(true)" in guided_start,
-        "Starting level 3 does not permanently finish guided onboarding",
+        "complete_single_player_guided_onboarding" not in guided_start
+        and "if _single_player_returns_home_after_reward(completed_level_index):" in completed_stage_finish
+        and "GameState.complete_single_player_guided_onboarding(true)" in completed_stage_finish,
+        "Guided onboarding must end when leaving the level-three result",
     )
     require(
         '"guided_onboarding_completed": guided_onboarding_completed' in game_state
@@ -281,6 +278,7 @@ def main() -> None:
         "Guided completion is not durable or cannot repair the old level-3 popup state",
     )
     guided_home_screen = function_body(portrait, "_show_menu_screen")
+    first_word_startup = read("scripts/ui/first_word_startup.gd")
     guided_startup = function_body(portrait, "_check_startup_guided_resume")
     guided_home_checks = function_body(portrait, "_finish_home_startup_checks")
     require(
@@ -290,8 +288,11 @@ def main() -> None:
              and "startup.prepare_home(logo_reveal, font_warmup, content, _finish_home_startup_checks)" in guided_home_screen))
         and "_startup_guided_resume_checked" in guided_startup
         and "has_accepted_legal_documents()" in guided_startup
-        and 'call_deferred("_resume_saved_single_player_level")' in guided_startup,
-        "Home does not auto-resume guided onboarding exactly once at startup",
+        and 'call_deferred("_resume_saved_single_player_level")' in guided_startup
+        and "host._should_auto_resume_guided_single_player()" in first_word_startup
+        and "_host._resume_saved_single_player_level()" in first_word_startup
+        and "_host._startup_guided_resume_checked = true" in first_word_startup,
+        "Startup does not restore guided onboarding exactly once",
     )
     portrait_resume = function_body(portrait, "_resume_saved_single_player_level")
     require(
@@ -433,7 +434,7 @@ def main() -> None:
         and "_add_portrait_icon_with_extrusion_to_holder(" in quiz_wrong_create
         and "PORTRAIT_QUIZ_FEEDBACK_PEAK_SCALE" in quiz_wrong_play
         and "PORTRAIT_QUIZ_FEEDBACK_SETTLE_DURATION" in quiz_wrong_play
-        and "PORTRAIT_QUIZ_QUESTION_RESTORE_FADE_DURATION" in quiz_wrong_play
+        and "_start_quiz_advance_slide_out" in quiz_wrong_play
         and "if _quiz_single_player_embedded:" in quiz_answer_selected
         and "_play_quiz_wrong_question_feedback()" in quiz_answer_selected
         and "!_quiz_single_player_embedded" in quiz_answer_selected,
@@ -452,26 +453,14 @@ def main() -> None:
         and "speed_reward_amount" in quiz_answer_selected,
         "Quiz speed tiers do not award 2/1 stars with distinct feedback",
     )
-    final_claim = function_body(portrait, "_complete_single_player_final_reward")
-    require(
-        "claim_pending_single_player_reward" in final_claim,
-        "Final reward is not claimed idempotently",
-    )
-    require(
-        "queue_home_animation" in final_claim
-        and "return credited_reward_amount" in final_claim,
-        "Final reward claim cannot drive an in-place coin animation",
-    )
     early_final_claim = function_body(
         portrait, "_play_early_final_reward_coin_claim"
     )
     require(
-        "_complete_single_player_final_reward(" in early_final_claim
-        and "_play_single_player_reward_coin_collection("
-        in early_final_claim
-        and "_set_stage_reward_animated_balance" in early_final_claim
-        and "await count_tween.finished" not in early_final_claim,
-        "Early final rewards do not animate their credited coins into the HUD",
+        "GameState.claim_pending_single_player_reward()" in early_final_claim
+        and "_queue_campaign_reward_on_home(" in early_final_claim
+        and "_play_level_reward_collection(" in early_final_claim,
+        "Credited coins must animate on the result or be queued for Home",
     )
     final_transition = function_body(
         portrait, "_start_single_player_level_summary_transition_deferred"
@@ -503,19 +492,16 @@ def main() -> None:
         reward_prize, "_finish_final_reward_action_reveal"
     )
     require(
-        '&"single_shine_after_reveal"' in portrait
+        '&"single_shine_after_reveal"' in function_body(reward_prize, "stage_reward_action")
         and 'button.call("play_single_attention_shine")' in final_action_reveal,
         "The final rewarded-ad button does not shine once after appearing",
     )
     require(
-        "_play_level_completion_chest_pressure_burst" in final_transition
+        "play_chest_burst" in final_transition
         and "bounce_peak_callback" in final_transition,
         "Chest transition lost its durable peak claim callback",
     )
-    rewarded = function_body(portrait, "_on_portrait_rewarded_action_rewarded")
-    rewarded_close = function_body(portrait, "_on_portrait_rewarded_action_closed")
-    require("_grant_portrait_rewarded_action" in rewarded, "Reward is not granted on rewarded callback")
-    require("_grant_portrait_rewarded_action" not in rewarded_close, "Reward still waits for ad close")
+    # Generic ad callback order is exercised by release_reward_regression.
     final_rewarded = function_body(portrait, "_on_final_reward_ad_rewarded")
     require(
         "GameState.claim_rewarded_double_request(request_id)" in final_rewarded,
@@ -527,23 +513,24 @@ def main() -> None:
     )
     final_reward_closed = function_body(portrait, "_on_final_reward_ad_closed")
     require(
-        "_finish_single_player_final_reward_claim(-1, true)" in final_reward_closed,
+        "_finish_single_player_final_reward_claim()" in final_reward_closed,
         "Final reward presentation does not wait for the ad close callback",
     )
     final_reward_finish = function_body(portrait, "_finish_single_player_final_reward_claim")
-    require("show_menu()" in final_reward_finish, "Claimed reward never returns to Home")
     require(
-        "_direct_theme_level_after_completed_level" in final_reward_finish
-        and "if next_theme_level_index >= 0:" in final_reward_finish
+        "_finish_completed_single_player_stage_result()" in final_reward_finish
         and "_stop_final_reward_continue_attention()" in final_reward_finish
-        and "_portrait_pending_home_reward_amount = 0" in final_reward_finish
-        and "_show_single_player_level_popup(next_theme_level_index, -1, false, true)" in final_reward_finish
-        and "\n\t\treturn\n\tshow_menu()" in final_reward_finish,
-        "Early final rewards do not stop Continue attention or still rebuild Home",
+        and "_queue_campaign_reward_on_home(" in final_reward_finish
+        and "GameState.STAGE_REWARD_STARS" in final_reward_finish,
+        "Final reward does not use the common result route and queue outstanding stars",
     )
+    home_currency_animation = function_body(portrait, "_play_pending_home_reward_animation")
     require(
-        'call_deferred("_play_pending_home_reward_animation", result_transition_generation)' in portrait,
-        "Home does not schedule the animated coin delivery",
+        'call_deferred("_play_pending_home_reward_animation", result_transition_generation)' in portrait
+        and "_portrait_pending_home_reward = Vector2i.ZERO" in home_currency_animation
+        and "GameState.STAGE_REWARD_COINS" in home_currency_animation
+        and "GameState.STAGE_REWARD_STARS" in home_currency_animation,
+        "Home does not consume the queued coin and star animations",
     )
 
     legal_popup = function_body(portrait, "_show_legal_consent_popup")
@@ -584,14 +571,7 @@ def main() -> None:
         "Accepting Terms must not opt the player into personalized advertising",
     )
 
-    stage_claim = function_body(game_state, "claim_active_single_player_stage_reward")
-    require(
-        "reward_claimed" in stage_claim
-        and 'add_soft_currency(requested_amount, false, "gameplay", "stage_reward")' in stage_claim
-        and 'add_stars(requested_amount, false, "gameplay", "stage_reward")' in stage_claim
-        and "save_game()" in stage_claim,
-        "Animated stage rewards are not claimed atomically",
-    )
+    # The rewards suite exercises the stage write, rollback and retry.
     session_reward = function_body(session, "finish_result")
     require(
         "add_stars" not in session_reward,
@@ -607,7 +587,7 @@ def main() -> None:
         ),
         "Hangman stages must pay stars while embedded quiz stages pay coins",
     )
-    quiz_fallback = function_body(main_source, "_single_player_convert_quiz_slot_to_word")
+    quiz_fallback = function_body(main_source, "_start_single_player_word")
     quiz_slots = function_body(main_source, "_single_player_level_question_slots")
     quiz_slot_conversion = function_body(
         game_state, "convert_single_level_question_slot_to_word"
@@ -616,12 +596,13 @@ def main() -> None:
     quiz_resume = function_body(portrait, "_home_profile_resume_saved_single_player_level")
     require(
         "GameState.convert_single_level_question_slot_to_word" in quiz_fallback
+        and "_persist_active_single_player_word_session()" in quiz_fallback
         and "has_single_level_question_slots_assignment" in quiz_slots
         and "slots_by_level[level_key] = resolved_slots" in quiz_slot_conversion
         and 'active_single_player_session = {}' in quiz_slot_conversion
         and "question.is_empty()" in quiz_start
-        and "_single_player_convert_quiz_slot_to_word" in quiz_start
-        and '"saved quiz could not be restored"' in quiz_resume,
+        and "_start_single_player_word(level_index, word_slot, [], true)" in quiz_start
+        and "_start_single_player_word(level_index, word_slot, [], true)" in quiz_resume,
         "Missing atomic quiz-to-Hangman fallback for unavailable campaign questions",
     )
 
@@ -648,17 +629,10 @@ def main() -> None:
     )
     reward_screen = function_body(portrait, "_show_single_player_reward_chain_screen")
     reward_continue = function_body(portrait, "_continue_from_single_player_reward_chain")
-    completed_stage_finish = function_body(
-        portrait, "_finish_completed_single_player_stage_result"
-    )
     reward_exit_to_menu = function_body(
         portrait, "_leave_single_player_failure_reward_to_menu"
     )
-    direct_theme_level = function_body(
-        portrait, "_direct_theme_level_after_completed_level"
-    )
-    refill_cancel = function_body(portrait, "_cancel_single_player_stage_heart_refill")
-    refill_close = function_body(portrait, "_close_heart_refill_popup")
+    # Refill dismissal and continuation are exercised by level_reward_navigation.
     require(
         'tr("REWARD_STAGE_COMPLETED")' in reward_screen
         and 'tr("REWARD_STAGE_FAILED")' in reward_screen
@@ -666,10 +640,7 @@ def main() -> None:
         and "is_failure_reward and !final_stage_completed" in reward_screen
         and "PORTRAIT_SINGLE_REWARD_SUCCESS_TITLE_COLOR" in reward_screen
         and "GameState.get_hearts() <= 0" in reward_continue
-        and "_show_heart_refill_popup" in reward_continue
-        and "reset_single_level_attempt" in refill_cancel
-        and "relock_single_player_level_if_latest" in refill_cancel
-        and "reward_acquired and continue_action.is_valid()" in refill_close,
+        and "_show_heart_refill_popup" in reward_continue,
         "Stage result copy or the zero-heart reset flow is incomplete",
     )
     localized_rows = {
@@ -688,25 +659,25 @@ def main() -> None:
     require(
         "completed_level_index + 1 if completed_level_index >= 0 else -1"
         in completed_stage_finish
-        and "open_next_theme_popup" in completed_stage_finish
+        and "open_next_theme_popup and !_single_player_returns_home_after_reward(completed_level_index)"
+        in completed_stage_finish
         and "_show_single_player_level_popup(next_theme_level_index, -1, false, true)"
         in completed_stage_finish
-        and 'last_result_data.get("single_player_level_completed", false)'
-        in reward_exit_to_menu
+        and "show_menu()" in completed_stage_finish
         and "_discard_round_for_navigation()" in reward_exit_to_menu
         and "clear_active_single_player_session" not in reward_exit_to_menu,
-        "Continue must open the next theme; X must preserve unclaimed rewards for resume",
-    )
-    final_collect = function_body(portrait, "_stage_final_reward_collect_text")
-    require(
-        "_claim_single_player_final_reward_and_open_next_theme" in final_collect
-        and "level_index + 1" in reward_screen,
-        "Main-reward No Thanks must retain the next-theme destination outside the tournament unlock",
+        "Early Continue must open the next theme; later results return Home and preserve resumable rewards",
     )
     require(
-        '"tournament.unlock_completed_levels"' in final_reward_finish
-        and "completed_level_index + 1" in final_reward_finish
-        and "present_after_home_return" in final_reward_finish,
+        "reward_on_home and _portrait_ads_enabled()" in reward_screen
+        and "_stage_coin_reward_collect_button(" in reward_screen
+        and "_claim_single_player_final_reward" in reward_screen,
+        "The main reward must pair the ordinary collect button with an available ad",
+    )
+    require(
+        '"tournament.unlock_completed_levels"' in completed_stage_finish
+        and "completed_level_index + 1" in completed_stage_finish
+        and "present_after_home_return" in completed_stage_finish,
         "The tournament unlock must return Home and request its introduction",
     )
     theme_popup = function_body(portrait, "_show_single_player_level_popup")
@@ -723,6 +694,7 @@ def main() -> None:
         "Post-level theme popup does not close back to Home",
     )
     forfeit = function_body(main_source, "_forfeit_single_player_round")
+    forfeit_finish = function_body(main_source, "_finish_forfeit_exit")
     forfeit_result = function_body(main_source, "_single_player_forfeit_reward_data")
     strip_forfeit_rewards = function_body(
         main_source, "_single_player_strip_win_rewards_for_forfeit"
@@ -730,7 +702,8 @@ def main() -> None:
     require(
         "reset_single_level_attempt" not in forfeit
         and "_single_player_mark_current_word_finished" in forfeit
-        and "_show_single_player_forfeit_reward_screen" in forfeit
+        and "_finish_forfeit_exit" in forfeit
+        and "_show_single_player_forfeit_reward_screen" in forfeit_finish
         and "GameSession.discard_current_round()" in forfeit
         and 'last_result_is_win = false' in forfeit
         and 'result["single_player_stage_won"] = false' in forfeit_result
@@ -788,7 +761,7 @@ def main() -> None:
     )
     require(
         'tr("LEVEL_NUMBER")' in game_header
-        and "_stage_portrait_game_header(single_player_active_level_index)" in quiz_screen
+        and "_stage_portrait_game_header(single_player_active_level_index, _quiz_selected_theme_index)" in quiz_screen
         and "_stage_coin_and_star_counters" not in game_header
         and "_stage_centered_coin_only_counter" not in game_header,
         "Campaign word and quiz headers should show the level without resource counters",

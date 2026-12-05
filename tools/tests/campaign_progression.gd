@@ -4,6 +4,7 @@ const DESIGN = preload("res://scripts/core/game_design_config.gd")
 const PALETTE = preload("res://scripts/ui/ui_palette.gd")
 class TestUI extends "res://scripts/main_portrait.gd":
 	var show_reward_ads: bool = false
+	var collections: Array[Dictionary] = []
 
 	func _ready() -> void:
 		_build_root()
@@ -14,6 +15,10 @@ class TestUI extends "res://scripts/main_portrait.gd":
 		GameSession.round_lost.connect(_on_round_lost)
 	func _portrait_ads_enabled() -> bool:
 		return show_reward_ads
+	func _play_single_player_reward_resource_collection(source: Control, currency: String,
+		continue_button: Control = null, finished: Callable = Callable(), layer: int = 100) -> void:
+		collections.append({"currency": currency, "home": is_instance_valid(_home_logo_reveal)})
+		super._play_single_player_reward_resource_collection(source, currency, continue_button, finished, layer)
 
 var checks: int = 0
 var failures: Array[String] = []
@@ -53,7 +58,8 @@ func run() -> void:
 		for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
 			get_window().min_size = dimensions
 			get_window().size = dimensions
-			for level_index: int in [0, 1, 2, 4, 5, 9, 19]:
+			await check_opening_sequence(language, dimensions.x)
+			for level_index: int in [3, 4, 5, 9, 19]:
 				GameState.single_player = {}
 				GameState.single_player_resume_states = {}
 				GameState.clear_active_single_player_session(false)
@@ -64,7 +70,7 @@ func run() -> void:
 				GameState.hearts = GameState.MAX_HEARTS
 				GameSession.discard_current_round()
 				var main := TestUI.new()
-				main.show_reward_ads = level_index == 19
+				main.show_reward_ads = level_index in [3, 19]
 				add_child(main)
 				var options: Array = main._single_player_level_theme_options(level_index)
 				check(!options.is_empty(), "The level offers a theme")
@@ -82,6 +88,8 @@ func run() -> void:
 				check(main.content.find_child("SinglePlayerRewardChain", true, false) == null, "No separate stage chain between gameplay and prize")
 				if !DESIGN.is_quiz_level(level_index + 1) and !DESIGN.is_bonus_level(level_index + 1):
 					check(main.content.find_child("StageCoinLargeReward", true, false) != null, "A normal crossword goes directly to the coin prize")
+					if level_index == 3:
+						await check_fixed_coin_reward_actions(main, language, dimensions.x)
 				else:
 					var prize: Node = main.content.find_child("LevelCompletionRewardPrize", true, false)
 					check(prize != null and prize.has_node("ChestClosedVisual"), "Quiz and hard crossword levels open a chest")
@@ -124,6 +132,140 @@ func run() -> void:
 				await get_tree().process_frame
 	print("CAMPAIGN_PROGRESSION ", JSON.stringify({"checks": checks, "failures": failures}))
 	get_tree().quit(int(!failures.is_empty()))
+
+func check_opening_sequence(language: String, width: int) -> void:
+	GameState.single_player = {}
+	GameState.single_player_resume_states = {}
+	GameState.clear_active_single_player_session(false)
+	GameState.clear_pending_single_player_reward(false)
+	GameState.guided_onboarding_completed = false
+	GameState.accepted_legal_documents_version = GameState.LEGAL_DOCUMENTS_VERSION
+	GameState.ad_personalization_choice = GameState.AdPersonalizationChoice.DENIED
+	GameState.hearts = GameState.MAX_HEARTS
+	GameSession.discard_current_round()
+	var main := TestUI.new()
+	main.show_reward_ads = true
+	add_child(main)
+	main._confirm_single_player_theme_selection(0, Database.get_theme_index_by_id(9))
+	for level_index: int in range(3):
+		check(main.single_player_active_level_index == level_index and !is_instance_valid(main._home_logo_reveal),
+			"Opening crosswords follow in order without Home")
+		check(!GameState.is_single_player_guided_onboarding_completed() and !is_instance_valid(main._portrait_game_back_button),
+			"Opening gameplay stays inside the guided sequence")
+		if level_index == 2 and language == "ru" and width == 960:
+			await check_guided_third_level_retry(main)
+		main.collections.clear()
+		var balance := Vector2i(GameState.get_soft_currency(), GameState.get_stars())
+		await play_crossword(main, width)
+		var component: Node = main._portrait_stage_reward
+		if !is_instance_valid(component):
+			check(false, "Each opening crossword reaches its coin result")
+			break
+		main._portrait_handle_back_request()
+		check(!is_instance_valid(main._home_logo_reveal), "Back cannot bypass the opening result")
+		if level_index < 2:
+			check(component.collect == null and !is_instance_valid(main._portrait_final_reward_double_button),
+				"The first two levels have only Continue")
+			if !await ready_when(func(): return !component.action.button_disabled, "The opening result reaches Continue"):
+				break
+			check(main.collections == [{"currency": GameState.STAGE_REWARD_COINS, "home": false}],
+				"The first two results animate coins on the result screen")
+			component.action.pressed.emit()
+			if level_index == 1:
+				check(get_tree().get_first_node_in_group("single_player_theme_popup") != null,
+					"Level three offers theme selection directly from level two")
+				main._portrait_handle_back_request()
+				check(!is_instance_valid(main._home_logo_reveal), "Closing level-three theme selection keeps the guided route")
+				main._confirm_single_player_theme_selection(2, int(main._single_player_level_theme_options(2)[0]))
+			continue
+		var collect := component.collect as StageLongButton
+		check(collect != null and is_instance_valid(main._portrait_final_reward_double_button),
+			"Level three displays base and rewarded actions")
+		if collect == null or !await ready_when(func(): return !collect.button_disabled, "The third-level base action reveals"):
+			break
+		check(main.collections.is_empty() and main._portrait_pending_home_reward.x > 0
+			and main._portrait_pending_home_reward.y > 0, "Level three saves both currencies before Home without flying icons")
+		tap_at(collect.get_global_rect().get_center())
+		if await ready_when(func(): return main.collections.size() == 2, "Coins and stars start collecting after returning Home"):
+			check(is_instance_valid(main._home_logo_reveal) and main.collections.all(func(item: Dictionary) -> bool: return item.home)
+				and get_tree().get_first_node_in_group("single_player_theme_popup") == null,
+				"Both currencies animate on Home before the next theme can open")
+			check(GameState.get_soft_currency() > balance.x and GameState.get_stars() > balance.y
+				and GameState.is_single_player_guided_onboarding_completed(), "Finishing the third result completes onboarding and preserves the award")
+			var totals := Vector2i(GameState.get_soft_currency(), GameState.get_stars())
+			GameState.load_game()
+			check(Vector2i(GameState.get_soft_currency(), GameState.get_stars()) == totals
+				and !GameState.has_resumable_single_player_level(), "A restart keeps the award once and starts at Home")
+	main.queue_free()
+	await get_tree().process_frame
+
+func check_guided_third_level_retry(main: TestUI) -> void:
+	if !await ready_when(func(): return !main._portrait_game_entrance_active, "The third level accepts input"):
+		return
+	var hearts: int = GameState.get_hearts()
+	GameSession.mistakes = GameSession.attempt_limit - 1
+	for letter: String in Database.get_alphabet():
+		if !GameSession.letters.has(letter):
+			main._press_letter(letter)
+			break
+	if !await ready_when(func(): return get_tree().get_first_node_in_group("single_player_last_chance_popup") != null,
+		"The third level offers more attempts after the last mistake"):
+		return
+	main._decline_single_player_extra_attempt()
+	check(GameState.has_saved_crossword_retry() and GameState.get_hearts() == hearts - 1
+		and !is_instance_valid(main._home_logo_reveal), "Declining retries level three with one ticket spent and no Home")
+	main._continue_single_player_result()
+	check(GameSession.is_active and main.single_player_active_level_index == 2, "The guided retry restarts the same level")
+
+func check_fixed_coin_reward_actions(main: TestUI, language: String, width: int) -> void:
+	var reward: Node = main._portrait_stage_reward
+	if reward == null:
+		return
+	var collect := reward.collect as StageLongButton
+	var ad_button := reward.action as StageLongButton
+	var amount: int = DESIGN.get_int("economy.rewards.single_stage_level.amount")
+	check(collect != null and main.content.find_child("FinalRewardCollectText", true, false) == null,
+		"Level four uses a blue base reward button")
+	check(ad_button.button_text == ("%s %d" % [main.tr("REWARD_GET"), 2 * amount]).to_upper()
+		and ad_button.icon_texture != null and ad_button.trailing_icon_texture != null,
+		"Level four names the doubled amount on the ad button")
+	check(reward.multiplier_meter == null and reward.selected_multiplier() == 2.0,
+		"Level four keeps fixed doubling")
+	if collect == null:
+		return
+	var star_prize := main.content.find_child("StageStarLargeReward", true, false) as Control
+	var earned_stars: int = int(main.last_result_data.get("remaining_attempt_star_reward_amount", 0))
+	var star_label := star_prize.find_child("PayoutAmount", true, false) as Label if star_prize != null else null
+	check(earned_stars > 0 and star_label != null and star_label.text == reward._single_player_reward_chain_count_text(earned_stars),
+		"The level four prize shows the credited remaining-attempt stars")
+	var caption := collect.find_child("PurchaseCaption", true, false) as Label
+	var price := collect.find_child("Price", true, false) as Label
+	check(caption != null and caption.text == main.tr("REWARD_GET").to_upper()
+		and price != null and price.text == str(amount) and collect.find_child("PriceCoin", true, false) != null,
+		"The base button displays the localized caption and coin amount")
+	check(is_equal_approx(collect.stage_rect.get_center().x, ad_button.stage_rect.get_center().x)
+		and is_equal_approx(collect.stage_rect.position.y - ad_button.stage_rect.end.y, main._portrait_reward_button_gap()),
+		"The fixed offer uses the shared button alignment and gap")
+	if !await ready_when(func(): return !collect.button_disabled and main.COMPOSITED_FADE.get_opacity(collect) > 0.99,
+		"The level four collect button finishes revealing"):
+		return
+	if star_prize != null:
+		var coin_rect: Rect2 = reward.prize.get("stage_rect")
+		var star_rect: Rect2 = star_prize.get("stage_rect")
+		check(coin_rect.end.x < star_rect.position.x and is_equal_approx(coin_rect.position.y, star_rect.position.y)
+			and is_equal_approx(coin_rect.size.x, star_rect.size.x), "Both prizes land side by side at the same size")
+	var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
+	if !directory.is_empty():
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(directory.path_join("fixed_coin_reward_%s_%d.png" % [language, width]))
+	var balance: int = GameState.get_soft_currency()
+	tap_at(collect.get_global_rect().get_center())
+	await get_tree().process_frame
+	check(is_instance_valid(main._home_logo_reveal) and get_tree().get_first_node_in_group("single_player_theme_popup") == null
+		and main.collections == [{"currency": GameState.STAGE_REWARD_COINS, "home": true}, {"currency": GameState.STAGE_REWARD_STARS, "home": true}],
+		"A viewport click returns to Home and collects both currencies there")
+	check(GameState.get_soft_currency() == balance and GameState.get_active_single_player_stage_reward().is_empty(),
+		"Leaving the fixed offer does not pay the base twice")
 
 func check_bonus_chest_theme_progress(main: TestUI, language: String, width: int) -> void:
 	var progress := main.content.find_child("ThemeUnlockProgress", true, false) as Control
@@ -179,8 +321,9 @@ func check_bonus_chest_theme_progress(main: TestUI, language: String, width: int
 	var balance: int = GameState.get_soft_currency()
 	tap_at(collect.get_global_rect().get_center())
 	await get_tree().process_frame
-	check(get_tree().get_first_node_in_group("single_player_theme_popup") != null,
-		"A viewport click on the base chest button opens the next level selection")
+	check(is_instance_valid(main._home_logo_reveal) and get_tree().get_first_node_in_group("single_player_theme_popup") == null
+		and main.collections.all(func(item: Dictionary) -> bool: return item.home),
+		"A viewport click on the base chest button returns to Home for collection")
 	check(GameState.get_soft_currency() == balance and GameState.get_pending_single_player_reward().is_empty(),
 		"Collecting the already credited base chest clears the offer without paying twice")
 
@@ -283,7 +426,8 @@ func play_quizzes(main: TestUI, language: String, width: int) -> void:
 			if !await ready_when(func(): return main.content.find_child("LevelCompletionRewardPrize", true, false) != null, "The final quiz answer opens the prize automatically"):
 				return
 			check(!main.game_screen_visible, "The final quiz answer opens the prize directly")
-			check(main.content.get_node_or_null("PortraitBlueBackground") != null and !main.content.get_children().any(func(child: Node) -> bool: return child.get_script() == main.PORTRAIT_PAPER_BACKGROUND_SCRIPT), "The quiz prize has a blue backdrop in its first frame")
+			var backdrop := main.content.get_node_or_null("PortraitBlueBackground") as FlashStageHorizontalFill
+			check(backdrop != null and backdrop.fill_color == main.PORTRAIT_BLUE, "The quiz prize has a blue backdrop in its first frame")
 	check(ids.size() == 3, "All three quiz questions are distinct")
 
 func check_word_queues() -> void:

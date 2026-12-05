@@ -40,6 +40,7 @@ func run() -> void:
 					var action: Control
 					if ads_enabled:
 						action = main.find_child("FinalRewardCollectButton", true, false)
+						check_coin_actions(action)
 					else:
 						action = main._portrait_final_reward_continue_button
 					check(is_instance_valid(action) and !action.disabled, "Reward exit action is available after the payout")
@@ -60,17 +61,68 @@ func run() -> void:
 							await RenderingServer.frame_post_draw
 							check(get_viewport().get_texture().get_image().save_png(directory.path_join("level_exit_%s_ads%d_win%d.png" % [language, int(ads_enabled), int(won)])) == OK, "Capture the automatic introduction on Home")
 					else:
-						check(!get_tree().get_nodes_in_group("single_player_theme_popup").is_empty(), "Other levels keep the direct next-theme destination")
+						check(is_instance_valid(main._home_logo_reveal) and get_tree().get_nodes_in_group("single_player_theme_popup").is_empty(),
+							"Other levels also return Home with no theme picker")
 					check(GameState.get_soft_currency() == coins and GameState.get_stars() == stars, "Reward exit cannot repeat the paid coins or stars")
 					check(GameState.get_pending_single_player_reward().is_empty(), "Reward exit clears the completion offer")
 					GameState.load_game()
 					check(GameState.get_soft_currency() == coins and GameState.get_stars() == stars and GameState.get_pending_single_player_reward().is_empty(), "Reload preserves payment and the resolved offer")
 	await test_exit_edges(unlock_level)
 	await test_single_stage_unlock()
+	await test_refill_navigation()
 	main.queue_free()
 	await get_tree().process_frame
 	print("LEVEL_REWARD_NAVIGATION checks=%d failures=%d" % [checks, failures.size()])
 	get_tree().quit(1 if !failures.is_empty() else 0)
+
+func test_refill_navigation() -> void:
+	await setup_level(2, [], 1)
+	main.ads_enabled = false
+	main.last_result_data = {"single_player_level_index": 2, "single_player_retry_crossword": true}
+	GameState.hearts = 0
+	GameState.heart_recovery_at = int(Time.get_unix_time_from_system()) + 60
+	main._retry_crossword_level(2)
+	var waiting := get_tree().get_first_node_in_group(&"heart_refill_popup")
+	main._portrait_handle_back_request()
+	await get_tree().process_frame
+	check(is_instance_valid(waiting) and get_tree().get_first_node_in_group(&"heart_refill_popup") == waiting,
+		"Back leaves the guided retry waiting in the same popup")
+	GameState.hearts = 1
+	main._sync_heart_refill_after_resume()
+	await get_tree().process_frame
+	check(get_tree().get_nodes_in_group(&"heart_refill_popup").is_empty()
+		and main.single_player_active_level_index == 2 and !is_instance_valid(main._home_logo_reveal),
+		"The first recovered ticket resumes level three without opening Home")
+
+	await setup_level(4, [], 1)
+	main.last_result_data = {"single_player_level_index": 4, "single_player_retry_crossword": true}
+	GameState.hearts = 0
+	GameState.heart_recovery_at = int(Time.get_unix_time_from_system()) + 60
+	main._retry_crossword_level(4)
+	check(get_tree().get_first_node_in_group(&"heart_refill_popup") != null, "Regular retry opens a dismissible refill popup")
+	main._portrait_handle_back_request()
+	await get_tree().process_frame
+	check(get_tree().get_nodes_in_group(&"heart_refill_popup").is_empty() and is_instance_valid(main._home_logo_reveal),
+		"Closing the regular refill returns to Home")
+
+func check_coin_actions(action: Control) -> void:
+	var collect := action as StageLongButton
+	var ad_button := main._portrait_final_reward_double_button as StageLongButton
+	var amount: int = int(GameState.get_pending_single_player_reward().amount)
+	check(collect != null and main.find_child("FinalRewardCollectText", true, false) == null,
+		"Every level summary uses the native base reward button")
+	check(ad_button != null and ad_button.button_text == ("%s %d" % [main.tr("REWARD_GET"), 2 * amount]).to_upper(),
+		"Every level summary labels the ad with its doubled coin total")
+	if collect == null or ad_button == null:
+		return
+	var caption := collect.find_child("PurchaseCaption", true, false) as Label
+	var price := collect.find_child("Price", true, false) as Label
+	check(caption != null and caption.text == main.tr("REWARD_GET").to_upper()
+		and price != null and price.text == str(amount) and collect.find_child("PriceCoin", true, false) != null,
+		"Every level summary labels the base button with its localized coin amount")
+	check(is_equal_approx(collect.stage_rect.get_center().x, ad_button.stage_rect.get_center().x)
+		and is_equal_approx(collect.stage_rect.position.y - ad_button.stage_rect.end.y, main._portrait_reward_button_gap()),
+		"Level summaries with and without a chest share the button alignment and gap")
 
 func setup_level_summary(level_index: int) -> void:
 	var quiz: bool = GameState.GAME_DESIGN.is_quiz_level(level_index + 1)
@@ -206,10 +258,10 @@ func test_ad_load_and_show(unlock_level: int) -> void:
 func test_single_stage_unlock() -> void:
 	var config: Dictionary = GameState.GAME_DESIGN.get_value("tournament")
 	var original_level: int = int(config.unlock_completed_levels)
-	config.unlock_completed_levels = 1
+	config.unlock_completed_levels = 3
 	main.ads_enabled = false
 	GameState.tournament_state = {}
-	await setup_level(0, [])
+	await setup_level(2, [], 1)
 	record_stage(true)
 	main._show_single_player_reward_chain_screen()
 	await settle()

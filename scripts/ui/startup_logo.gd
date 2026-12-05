@@ -17,7 +17,7 @@ func _ready() -> void:
 	ink.set_shader_parameter("paper_base_color", PALETTE.WHATMAN_PAPER_FILL)
 	material = ink
 
-func set_geometry(canvas_size: Vector2, rect: Rect2, paper_unit: float) -> void:
+func set_geometry(canvas_size: Vector2, rect: Rect2) -> void:
 	# Match the bounds rounding in Home's Control.get_global_rect(), without
 	# keeping a layout-only anchor node in the loading scene.
 	rect.size = rect.end - rect.position
@@ -26,5 +26,4 @@ func set_geometry(canvas_size: Vector2, rect: Rect2, paper_unit: float) -> void:
 	var ink := material as ShaderMaterial
 	ink.set_shader_parameter("canvas_size", canvas_size)
 	ink.set_shader_parameter("paper_canvas_size", canvas_size)
-	ink.set_shader_parameter("paper_unit", paper_unit)
 	ink.set_shader_parameter("logo_rect", Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y))

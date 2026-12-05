@@ -1,6 +1,7 @@
 extends "res://scripts/ui/portrait_presentation.gd"
 const FADE = preload("res://scripts/ui/composited_fade.gd")
-## Shared coin-prize visuals. Economy, advertisements and navigation stay outside.
+## Shared reward presentation for campaign stages, level summaries and tournaments.
+## The caller supplies the prize, controls, and callbacks for its reward policy.
 
 var UI_REGULAR_FONT: Font = UI_FONTS.regular_font()
 
@@ -19,6 +20,10 @@ const UI_MATERIALS: GDScript = preload("res://scripts/ui/ui_materials.gd")
 const PORTRAIT_STAGE_LAYOUT: GDScript = preload("res://scripts/ui/portrait_stage_layout.gd")
 
 const COIN_PACK_04_TEXTURE: Texture2D = preload("res://flash_assets/coin_pack_04.png")
+const REWARD_CHEST_FLASH_SHADER: Shader = preload("res://shaders/reward_chest_flash.gdshader")
+const REWARD_CONFETTI_SCRIPT: GDScript = preload("res://scripts/ui/reward_confetti.gd")
+var _reward_chest_flash_material_cache: ShaderMaterial = null
+const CHEST_STARS_TEXTURE: Texture2D = preload("res://flash_assets/chest_stars_reward.png")
 
 const WATCH_AD_ICON_TEXTURE: Texture2D = preload("res://flash_assets/watch_ad_icon.png")
 
@@ -44,8 +49,13 @@ const PORTRAIT_PRIMARY_BOTTOM_BUTTON_WIDTH: float = (
 )
 
 const PORTRAIT_FINAL_REWARD_AMOUNT_SIZE := Vector2(300.0, 58.0)
-const CHEST_PAYOUT_ICON_SIZE := Vector2(116.0, 116.0)
-const CHEST_PAYOUT_HORIZONTAL_OFFSET: float = 76.0
+const CHEST_PAYOUT_ICON_SIZE := Vector2(150.8, 150.8)
+const CHEST_PAYOUT_HORIZONTAL_OFFSET: float = 110.0
+const CHEST_PAYOUT_GLOW_SIZE := Vector2(208.0, 208.0)
+const PRIZE_GLOW_ALPHA: float = 0.7
+const CHEST_PAYOUT_GLOW_ALPHA: float = 0.65
+const REWARD_GLOW_Z_INDEX: int = 10
+const REWARD_CONTINUE_COLOR: int = 0
 
 var PORTRAIT_FINAL_REWARD_GLOW_ROTATION_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
 	"timings.animations.final_reward.glow_rotation_seconds"
@@ -78,23 +88,27 @@ const PORTRAIT_FINAL_REWARD_SPARKLE_BASE_SCALE: float = 0.82
 const PORTRAIT_FINAL_REWARD_SPARKLE_PEAK_SCALE: float = 1.00
 
 func _stage_final_reward_glow(rect: Rect2, tint_color: Color = Color.WHITE) -> TextureRect:
+	var holder := _stage_holder(rect, Control.MOUSE_FILTER_IGNORE)
+	holder.name = "FinalRewardGlowHolder"
+	holder.z_index = REWARD_GLOW_Z_INDEX
+	var glow := _create_reward_glow(tint_color)
+	holder.add_child(glow)
+	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	glow.pivot_offset = rect.size * 0.5
+	return glow
+
+func _create_reward_glow(tint_color: Color) -> TextureRect:
 	# The source glow texture is authored in grayscale, like the long-button
 	# textures. White is therefore the neutral/default appearance, while modulate
 	# can tint the same asset to any UI color without extra shaders.
-	var holder := _stage_holder(rect, Control.MOUSE_FILTER_IGNORE)
-	holder.name = "FinalRewardGlowHolder"
-	holder.z_index = 10
 	var glow := TextureRect.new()
 	glow.name = "FinalRewardGlow"
 	glow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	glow.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	glow.texture = FINAL_REWARD_ROTATING_GLOW_TEXTURE
 	glow.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	glow.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	glow.pivot_offset = rect.size * 0.5
 	glow.modulate = Color(tint_color.r, tint_color.g, tint_color.b, 0.0)
 	glow.set_meta(&"glow_tint_color", tint_color)
-	holder.add_child(glow)
 	return glow
 
 func _start_final_reward_glow_rotation(
@@ -128,93 +142,6 @@ func _play_final_reward_pack_bounce(pack: Control, peak_callback: Callable = Cal
 	if animation != null:
 		await animation.finished
 
-func _set_final_reward_collect_pressed(visual: Control, is_pressed: bool) -> void:
-	if visual == null or !is_instance_valid(visual) or !visual.is_inside_tree():
-		return
-	var previous_tween := _optional_node_meta(visual, &"final_reward_press_tween") as Tween
-	if previous_tween != null and previous_tween.is_valid():
-		previous_tween.kill()
-	var target_scale := Vector2.ONE * (0.93 if is_pressed else 1.0)
-	var target_modulate: Color = PORTRAIT_UI_PALETTE.PRESS_HIGHLIGHT if is_pressed else Color.WHITE
-	var press_tween := _tween(visual)
-	press_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	press_tween.set_parallel(true)
-	press_tween.tween_property(visual, "scale", target_scale, 0.07)
-	press_tween.tween_property(visual, "modulate", target_modulate, 0.07)
-	visual.set_meta(&"final_reward_press_tween", press_tween)
-
-func _stage_final_reward_collect_text(
-	rect: Rect2,
-	next_level_index: int = -1,
-	custom_action: Callable = Callable()
-) -> Dictionary:
-	var holder := _stage_holder(rect, Control.MOUSE_FILTER_IGNORE)
-	holder.name = "FinalRewardCollectText"
-	holder.z_index = 120
-	var visual := Control.new()
-	visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	visual.position = Vector2.ZERO
-	visual.size = rect.size
-	visual.pivot_offset = rect.size * 0.5
-	holder.add_child(visual)
-	var label := Label.new()
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	label.text = tr("NO_THANKS")
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_override("font", UI_REGULAR_FONT)
-	label.add_theme_font_size_override("font_size", 24)
-	label.add_theme_color_override("font_color", Color.WHITE)
-	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(label)
-	visual.add_child(label)
-
-	var collect_action: Callable = custom_action
-	if !collect_action.is_valid():
-		collect_action = Callable()
-	var hit_button := _stage_button(
-		rect,
-		collect_action,
-		""
-	)
-	hit_button.name = "FinalRewardCollectButton"
-	hit_button.z_index = 121
-	hit_button.disabled = true
-	hit_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	hit_button.button_down.connect(
-		Callable(self, "_set_final_reward_collect_pressed").bind(visual, true)
-	)
-	hit_button.button_up.connect(
-		Callable(self, "_set_final_reward_collect_pressed").bind(visual, false)
-	)
-	hit_button.mouse_exited.connect(
-		Callable(self, "_set_final_reward_collect_pressed").bind(visual, false)
-	)
-	FADE.set_opacity(holder, 0.0)
-	return {
-		"holder": holder,
-		"visual": visual,
-		"button": hit_button,
-	}
-
-func _reveal_final_reward_collect_action(
-	collect_holder: Control,
-	collect_button: Button
-) -> void:
-	if collect_holder == null or !is_instance_valid(collect_holder) or !collect_holder.is_inside_tree():
-		return
-	if collect_button == null or !is_instance_valid(collect_button) or !collect_button.is_inside_tree():
-		return
-	collect_button.disabled = false
-	collect_button.mouse_filter = Control.MOUSE_FILTER_STOP
-	var reveal_tween := _tween(collect_holder)
-	reveal_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	reveal_tween.tween_property(
-		FADE.branch(collect_holder), "opacity",
-		1.0,
-		PORTRAIT_FINAL_REWARD_ACTION_REVEAL_DURATION
-	)
-
 static func coin_reward_collect_rect(text_y: float, rect_builder: Callable) -> Rect2:
 	var rect := Rect2(Vector2(90.0, text_y + 24.0), PORTRAIT_STAGE_LAYOUT.POPUP_COIN_BUTTON_SIZE)
 	if rect_builder.is_valid():
@@ -240,10 +167,32 @@ func _stage_coin_reward_collect_button(rect: Rect2, on_pressed: Callable, amount
 	FADE.set_opacity(button, 0.0)
 	return button
 
+func stage_reward_action(parent: Control, rect: Rect2, on_pressed: Callable, button_name: String, watch_ad: bool) -> Control:
+	var previous_content := content
+	content = parent
+	var caption := tr("REWARD_GET") if watch_ad else tr("COMMON_CONTINUE")
+	var color := LONG_BUTTON_COLOR_BLUE if watch_ad else REWARD_CONTINUE_COLOR
+	var button := _stage_main_button(rect, on_pressed, caption, 22, watch_ad, 0.32, false, false, false, color)
+	content = previous_content
+	button.name = button_name
+	if watch_ad:
+		button.set_meta(&"single_shine_after_reveal", true)
+	else:
+		button.set("drop_shadow_enabled", true)
+		button.set_meta(&"attention_after_reveal", true)
+	FADE.set_opacity(button, 0.0)
+	button.z_index = 120
+	button.set("button_disabled", true)
+	return button
+
+static func style_reward_heading(label: Label, color: Color) -> void:
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.clip_text = false
+	BUTTON_TEXT_STYLE_SCRIPT.apply_display_tinted(label, color.darkened(0.42), color.darkened(0.62))
+
 func _reveal_final_reward_actions(
 	double_button: Control,
-	collect_holder: Control,
-	collect_button: Button
+	collect_button: Control = null
 ) -> void:
 	if double_button == null or !is_instance_valid(double_button) or !double_button.is_inside_tree():
 		return
@@ -269,12 +218,8 @@ func _reveal_final_reward_actions(
 		Callable(self, "_finish_final_reward_action_reveal").bind(double_button),
 		CONNECT_ONE_SHOT
 	)
-	if collect_holder is StageLongButton:
-		_schedule_final_reward_collect(collect_holder,
-			_reveal_final_reward_actions.bind(collect_holder, null, null))
-	elif is_instance_valid(collect_button) and collect_button.is_inside_tree():
-		_schedule_final_reward_collect(collect_holder,
-			_reveal_final_reward_collect_action.bind(collect_holder, collect_button))
+	if is_instance_valid(collect_button):
+		_schedule_final_reward_collect(collect_button, _reveal_final_reward_actions.bind(collect_button))
 
 func _schedule_final_reward_collect(holder: Control, reveal: Callable) -> void:
 	if !is_instance_valid(holder) or !holder.is_inside_tree():
@@ -337,19 +282,311 @@ func _build_reward_resource_visual(holder: Control, texture: Texture2D, outline_
 	visual.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visual.z_index = 0
 
-func stage_chest_payout(center: Vector2, coins: int, stars: int, star_texture: Texture2D) -> Array[Control]:
+func _reward_chest_flash_material() -> ShaderMaterial:
+	if _reward_chest_flash_material_cache == null:
+		_reward_chest_flash_material_cache = ShaderMaterial.new()
+		_reward_chest_flash_material_cache.shader = REWARD_CHEST_FLASH_SHADER
+		_reward_chest_flash_material_cache.set_shader_parameter("colored_outline", true)
+		_reward_chest_flash_material_cache.set_shader_parameter("outline_pixels", UI_MATERIALS.OUTLINE.LARGE_REWARD_PIXELS)
+	return _reward_chest_flash_material_cache
+
+func _set_main_reward_icon_shadow_texture(holder: Control, texture: Texture2D) -> void:
+	if holder == null or !is_instance_valid(holder) or texture == null:
+		return
+	var layers_variant: Variant = holder.get_meta(&"main_reward_icon_shadow_layers", [])
+	if !(layers_variant is Array):
+		return
+	for layer_variant: Variant in layers_variant:
+		var layer := layer_variant as TextureRect
+		if layer != null and is_instance_valid(layer):
+			layer.texture = texture
+
+func stage_reward_chest(rect: Rect2, closed_texture: Texture2D, open_texture: Texture2D) -> Control:
+	# Keep both final-prize states alive from the moment the transition is created.
+	# Swapping a Texture2D on the animated FlashStageControl proved unreliable on
+	# exported Android builds. Two full-rect children make the peak change a simple
+	# visibility toggle, while both textures are already loaded before the flight.
+	var holder := _stage_holder(rect, Control.MOUSE_FILTER_IGNORE)
+	holder.name = "FinalRewardChest"
+	# The summary panel is z=22. Keep the complete gift below it so the panel can
+	# mask the lower part of the icon like the comment-popup shell masks its theme
+	# icon. Child z-indices stay at zero because CanvasItem z is relative by default.
+	holder.z_index = 20
+	_attach_main_reward_icon_shadow(
+		holder,
+		closed_texture,
+		"FinalRewardChestShadow"
+	)
+	# Keep the chest shadow completely hidden throughout the white pressure/flash
+	# effect. It is revealed only after that overlay has fully faded away.
+	_set_main_reward_icon_shadow_alpha(holder, 0.0)
+
+	var closed_visual := TextureRect.new()
+	closed_visual.name = "ChestClosedVisual"
+	closed_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	closed_visual.texture = closed_texture
+	UI_MATERIALS.OUTLINE.apply(closed_visual, closed_visual.texture, UI_MATERIALS.OUTLINE.LARGE_REWARD_PIXELS)
+	closed_visual.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	closed_visual.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	holder.add_child(closed_visual)
+	closed_visual.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	closed_visual.z_index = 0
+
+	var open_visual := TextureRect.new()
+	open_visual.name = "ChestOpenVisual"
+	open_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	open_visual.texture = open_texture
+	UI_MATERIALS.OUTLINE.apply(open_visual, open_visual.texture, UI_MATERIALS.OUTLINE.LARGE_REWARD_PIXELS)
+	open_visual.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	open_visual.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	holder.add_child(open_visual)
+	open_visual.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	open_visual.z_index = 0
+	open_visual.visible = false
+
+	var flash_overlay := TextureRect.new()
+	flash_overlay.name = "ChestFlashOverlay"
+	flash_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	flash_overlay.texture = closed_texture
+	flash_overlay.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	flash_overlay.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+	flash_overlay.material = _reward_chest_flash_material()
+	holder.add_child(flash_overlay)
+	flash_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	flash_overlay.z_index = 1
+	FADE.set_opacity(flash_overlay, 0.0)
+	flash_overlay.visible = false
+
+	holder.set_meta(&"reward_chest_closed_visual", closed_visual)
+	holder.set_meta(&"reward_chest_open_visual", open_visual)
+	holder.set_meta(&"reward_chest_flash_overlay", flash_overlay)
+	# Reward shine follows the final visible prize art. The chest is a composite
+	# Control, so publish its open texture explicitly for the overlay effect.
+	return holder
+
+func _set_reward_chest_icon_open_state(chest_icon: Control, is_open: bool) -> void:
+	if chest_icon == null or !is_instance_valid(chest_icon):
+		return
+
+	# Large level-summary prize: both states are pre-created and full-rect. The
+	# bounce-peak callback only flips visibility, so no texture replacement or
+	# relayout can race with the running scale tween.
+	var closed_visual := chest_icon.get_meta(
+		&"reward_chest_closed_visual", null
+	) as TextureRect
+	var open_visual := chest_icon.get_meta(
+		&"reward_chest_open_visual", null
+	) as TextureRect
+	if closed_visual == null and chest_icon.has_node("ChestClosedVisual"):
+		closed_visual = chest_icon.get_node("ChestClosedVisual") as TextureRect
+	if open_visual == null and chest_icon.has_node("ChestOpenVisual"):
+		open_visual = chest_icon.get_node("ChestOpenVisual") as TextureRect
+	if (
+		closed_visual != null
+		and is_instance_valid(closed_visual)
+		and open_visual != null
+		and is_instance_valid(open_visual)
+	):
+		closed_visual.visible = !is_open
+		open_visual.visible = is_open
+		_set_main_reward_icon_shadow_texture(
+			chest_icon,
+			open_visual.texture if is_open else closed_visual.texture
+		)
+		var flash_overlay := _reward_chest_flash_overlay(chest_icon)
+		if flash_overlay != null and is_instance_valid(flash_overlay):
+			flash_overlay.texture = open_visual.texture if is_open else closed_visual.texture
+		return
+
+func _reward_chest_flash_overlay(chest_icon: Control) -> TextureRect:
+	if chest_icon == null or !is_instance_valid(chest_icon):
+		return null
+	var flash_overlay := chest_icon.get_meta(
+		&"reward_chest_flash_overlay", null
+	) as TextureRect
+	if flash_overlay == null and chest_icon.has_node("ChestFlashOverlay"):
+		flash_overlay = chest_icon.get_node("ChestFlashOverlay") as TextureRect
+	return flash_overlay
+
+func play_chest_burst(
+	pack: Control,
+	chest_payouts: Array[Control]
+) -> void:
+	if _stopped or !is_instance_valid(pack) or !pack.is_inside_tree():
+		return
+	var rest_position: Vector2 = pack.position
+	var rest_scale: Vector2 = pack.scale
+	pack.pivot_offset = pack.size * 0.5
+	pack.position = rest_position + (rest_scale - Vector2.ONE) * pack.pivot_offset
+	var peak_anchor_position: Vector2 = pack.position
+
+	var grow_tween := _tween(pack)
+	grow_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	var grow := grow_tween.tween_property(
+		pack,
+		"scale",
+		rest_scale * PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SCALE,
+		PORTRAIT_FINAL_REWARD_PACK_BOUNCE_GROW_DURATION
+	)
+	grow.set_trans(Tween.TRANS_QUAD)
+	grow.set_ease(Tween.EASE_OUT)
+	await grow_tween.finished
+	if _stopped or !is_instance_valid(pack) or !pack.is_inside_tree():
+		return
+
+	var flash_overlay: TextureRect = _reward_chest_flash_overlay(pack)
+	if flash_overlay != null and is_instance_valid(flash_overlay):
+		FADE.set_opacity(flash_overlay, 0.0)
+		flash_overlay.visible = true
+
+	var shake_unit: float = maxf(6.0, pack.size.x * 0.045)
+	var shake_step_seconds: float = 0.035
+	var peak_flash_alpha: float = 0.82
+	var shake_offsets: Array = [
+		-shake_unit,
+		shake_unit,
+		-shake_unit * 0.72,
+		shake_unit * 0.72,
+		-shake_unit * 0.42,
+		shake_unit * 0.42,
+		0.0
+	]
+	var shake_tween := _tween(pack)
+	shake_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	for offset: float in shake_offsets:
+		var shake_step := shake_tween.tween_property(
+			pack,
+			"position",
+			peak_anchor_position + Vector2(offset, 0.0),
+			shake_step_seconds
+		)
+		shake_step.set_trans(Tween.TRANS_SINE)
+		shake_step.set_ease(Tween.EASE_IN_OUT)
+	var pressure_duration: float = shake_step_seconds * float(shake_offsets.size())
+	if flash_overlay != null and is_instance_valid(flash_overlay):
+		var flash_in_tween := _tween(flash_overlay)
+		flash_in_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		flash_in_tween.tween_property(
+			FADE.branch(flash_overlay),
+			"opacity",
+			peak_flash_alpha,
+			pressure_duration
+		)
+	await shake_tween.finished
+	if _stopped or !is_instance_valid(pack) or !pack.is_inside_tree():
+		return
+
+	_set_reward_chest_icon_open_state(pack, true)
+	_play_level_reward_confetti(pack)
+
+	var settle_tween := _tween(pack)
+	settle_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	settle_tween.set_parallel(true)
+	var settle_scale := settle_tween.tween_property(
+		pack,
+		"scale",
+		rest_scale,
+		PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SETTLE_DURATION
+	)
+	settle_scale.set_trans(Tween.TRANS_BOUNCE)
+	settle_scale.set_ease(Tween.EASE_OUT)
+	var settle_position := settle_tween.tween_property(
+		pack,
+		"position",
+		peak_anchor_position,
+		PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SETTLE_DURATION
+	)
+	settle_position.set_trans(Tween.TRANS_SINE)
+	settle_position.set_ease(Tween.EASE_OUT)
+	if flash_overlay != null and is_instance_valid(flash_overlay):
+		settle_tween.tween_property(
+			FADE.branch(flash_overlay),
+			"opacity",
+			0.0,
+			PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SETTLE_DURATION
+		)
+	if !chest_payouts.is_empty():
+		animate_chest_payout(pack, chest_payouts, settle_tween)
+	await settle_tween.finished
+	if _stopped or !is_instance_valid(pack) or !pack.is_inside_tree():
+		return
+	pack.pivot_offset = Vector2.ZERO
+	pack.position = rest_position
+	if flash_overlay != null and is_instance_valid(flash_overlay):
+		FADE.set_opacity(flash_overlay, 0.0)
+		flash_overlay.visible = false
+	if chest_payouts.is_empty():
+		# Only now, after the white overlay is fully gone, ease the shader shadow in.
+		_fade_main_reward_icon_shadow_in(pack)
+	else:
+		pack.hide()
+
+func reveal_prize_details(
+	glow: Control,
+	amount_label: Label,
+	extra_callback: Callable = Callable()
+) -> void:
+	if glow != null and is_instance_valid(glow):
+		_start_final_reward_glow_rotation(glow)
+		var glow_tween := _tween(glow)
+		glow_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		glow_tween.tween_property(
+			FADE.branch(glow),
+			"opacity",
+			PRIZE_GLOW_ALPHA,
+			PORTRAIT_FINAL_REWARD_ACTION_REVEAL_DURATION
+		)
+	if amount_label != null and is_instance_valid(amount_label):
+		var amount_tween := _tween(amount_label)
+		amount_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		amount_tween.tween_property(
+			FADE.wrap(amount_label),
+			"opacity",
+			1.0,
+			PORTRAIT_FINAL_REWARD_ACTION_REVEAL_DURATION
+		)
+	if extra_callback.is_valid():
+		extra_callback.call()
+
+func _play_level_reward_confetti(chest_icon: Control) -> void:
+	if chest_icon == null or !is_instance_valid(chest_icon) or !chest_icon.is_inside_tree():
+		return
+	if chest_icon.has_meta(&"reward_confetti_started"):
+		return
+	chest_icon.set_meta(&"reward_confetti_started", true)
+	var confetti: Node2D = REWARD_CONFETTI_SCRIPT.new() as Node2D
+	confetti.name = "LevelRewardConfetti"
+	# Sibling ownership keeps flying paper independent of the chest's settle scale,
+	# and screen cleanup removes it. Node2D cannot intercept UI input.
+	chest_icon.get_parent().add_child(confetti)
+	# Glow = 10, paper = 15, chest = 20, star award = 24.
+	confetti.z_index = 15
+	var emission_origin: Vector2 = chest_icon.get_global_transform() * (chest_icon.size * Vector2(0.5, 0.48))
+	var stage_scale: float = PORTRAIT_STAGE_LAYOUT.fit_scale(get_viewport_rect().size)
+	confetti.global_transform = Transform2D(0.0, Vector2.ONE * stage_scale, 0.0, emission_origin)
+	chest_icon.tree_exiting.connect(Callable(confetti, "queue_free"), CONNECT_ONE_SHOT)
+	confetti.call("burst")
+
+func stage_chest_payout(center: Vector2, coins: int, stars: int) -> Array[Control]:
 	var offset: float = CHEST_PAYOUT_HORIZONTAL_OFFSET if stars > 0 else 0.0
-	var coin_prize := _stage_chest_resource(center - Vector2(offset, 0.0), COIN_PACK_04_TEXTURE, coins, "ChestCoinPayout")
+	var coin_prize := _stage_payout_resource(center - Vector2(offset, 0.0), COIN_PACK_04_TEXTURE, coins, "ChestCoinPayout")
 	var rewards: Array[Control] = [coin_prize]
 	if stars > 0:
-		rewards.append(_stage_chest_resource(center + Vector2(offset, 0.0), star_texture, stars, "ChestStarPayout"))
+		rewards.append(_stage_payout_resource(center + Vector2(offset, 0.0), CHEST_STARS_TEXTURE, stars, "ChestStarPayout"))
 	return rewards
 
-func _stage_chest_resource(center: Vector2, texture: Texture2D, amount: int, reward_name: String) -> Control:
+func _stage_payout_resource(center: Vector2, texture: Texture2D, amount: int, reward_name: String) -> Control:
 	var rect := Rect2(center - CHEST_PAYOUT_ICON_SIZE * 0.5, CHEST_PAYOUT_ICON_SIZE)
 	var reward := _stage_holder(rect, Control.MOUSE_FILTER_IGNORE)
 	reward.name = reward_name
 	reward.z_index = 24
+	var glow := _create_reward_glow(Color.WHITE)
+	glow.name = "PayoutGlow"
+	glow.z_index = REWARD_GLOW_Z_INDEX - reward.z_index
+	glow.position = (rect.size - CHEST_PAYOUT_GLOW_SIZE) * 0.5
+	glow.size = CHEST_PAYOUT_GLOW_SIZE
+	reward.add_child(glow)
+	FADE.set_opacity(glow, 0.0)
 	var visual := Control.new()
 	visual.name = "PayoutVisual"
 	visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -373,30 +610,30 @@ func _stage_chest_resource(center: Vector2, texture: Texture2D, amount: int, rew
 	FADE.set_opacity(reward, 0.0)
 	return reward
 
-func reveal_chest_payout(chest: Control, rewards: Array[Control]) -> void:
+func animate_chest_payout(chest: Control, rewards: Array[Control], transition: Tween) -> void:
 	var origin_rect: Rect2 = chest.get("stage_rect")
-	var transition := _tween(chest).set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel(true)
-	transition.tween_property(FADE.branch(chest), "opacity", 0.0, PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SETTLE_DURATION
+	var grow_duration: float = PORTRAIT_FINAL_REWARD_PACK_BOUNCE_GROW_DURATION
+	var settle_duration: float = PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SETTLE_DURATION
+	transition.tween_property(FADE.branch(chest), "opacity", 0.0, settle_duration
 	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	for reward: Control in rewards:
 		var visual := reward.get_node("PayoutVisual") as Control
 		var amount_label := visual.find_child("PayoutAmount", true, false) as Label
+		var glow := reward.get_node("PayoutGlow") as TextureRect
+		_start_final_reward_glow_rotation(glow)
 		var destination: Rect2 = reward.get("stage_rect")
 		reward.set("stage_rect", Rect2(origin_rect.get_center() - destination.size * 0.5, destination.size))
 		visual.scale = Vector2.ONE / PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SCALE
-		transition.tween_property(FADE.branch(reward), "opacity", 1.0, PORTRAIT_FINAL_REWARD_PACK_BOUNCE_GROW_DURATION)
-		transition.tween_property(FADE.wrap(amount_label), "opacity", 1.0, PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SETTLE_DURATION
-		).set_delay(PORTRAIT_FINAL_REWARD_PACK_BOUNCE_GROW_DURATION)
-		transition.tween_property(reward, "stage_rect", destination,
-			PORTRAIT_FINAL_REWARD_PACK_BOUNCE_GROW_DURATION + PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SETTLE_DURATION
+		transition.tween_property(FADE.branch(reward), "opacity", 1.0, grow_duration)
+		transition.tween_property(FADE.wrap(amount_label), "opacity", 1.0, settle_duration).set_delay(grow_duration)
+		transition.tween_property(FADE.branch(glow), "opacity", CHEST_PAYOUT_GLOW_ALPHA, settle_duration
+		).set_delay(grow_duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		transition.tween_property(reward, "stage_rect", destination, grow_duration + settle_duration
 		).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		transition.tween_property(visual, "scale", Vector2.ONE * PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SCALE,
-			PORTRAIT_FINAL_REWARD_PACK_BOUNCE_GROW_DURATION).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		transition.tween_property(visual, "scale", Vector2.ONE, PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SETTLE_DURATION
-		).set_delay(PORTRAIT_FINAL_REWARD_PACK_BOUNCE_GROW_DURATION).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
-	await transition.finished
-	if is_instance_valid(chest):
-		chest.hide()
+			grow_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		transition.tween_property(visual, "scale", Vector2.ONE, settle_duration
+		).set_delay(grow_duration).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
 
 func _attach_main_reward_icon_shadow(
 	holder: Control,
@@ -471,11 +708,6 @@ func _layout_portrait_icon_holder_extrusion(
 ) -> void:
 	PORTRAIT_ICON_EXTRUSION._layout_portrait_icon_holder_extrusion(holder, layers, shadow_offset_scale)
 
-func _optional_node_meta(node: Object, key: StringName) -> Variant:
-	# A null get_meta default still reports a missing-key error in Godot.
-	# Animation metadata is deliberately absent before the first interaction.
-	return node.get_meta(key) if node.has_meta(key) else null
-
 func _set_panel_fill_color(color: Color, panel: Panel) -> void:
 	if panel == null or !is_instance_valid(panel):
 		return
@@ -485,24 +717,23 @@ func _set_panel_fill_color(color: Color, panel: Panel) -> void:
 	style.bg_color = color
 	panel.add_theme_stylebox_override("panel", style)
 
-func _portrait_final_reward_center_rect(size: Vector2) -> Rect2:
-	var viewport_size: Vector2 = get_viewport_rect().size
+static func centered_prize_rect(viewport_size: Vector2, size: Vector2, offset_y: float = 0.0) -> Rect2:
 	var logical_height: float = PORTRAIT_STAGE_LAYOUT.expanded_stage_height(viewport_size)
 	var safe_top: float = PORTRAIT_STAGE_LAYOUT.safe_top_stage(viewport_size)
 	var center_stage_y: float = logical_height * 0.5 - safe_top
 	return Rect2(
 		Vector2(
 			(PORTRAIT_STAGE_SIZE.x - size.x) * 0.5,
-			center_stage_y - size.y * 0.5
+			center_stage_y - size.y * 0.5 + offset_y
 		),
 		size
 	)
 
-func _portrait_final_reward_amount_rect(coin_rect: Rect2) -> Rect2:
+static func prize_amount_rect(prize_rect: Rect2, offset_y: float = -26.0) -> Rect2:
 	return Rect2(
 		Vector2(
 			(PORTRAIT_STAGE_SIZE.x - PORTRAIT_FINAL_REWARD_AMOUNT_SIZE.x) * 0.5,
-			coin_rect.end.y - 26.0
+			prize_rect.end.y + offset_y
 		),
 		PORTRAIT_FINAL_REWARD_AMOUNT_SIZE
 	)
@@ -517,7 +748,6 @@ func _sync_final_reward_double_button_content(button: Control) -> void:
 		return
 	# Use StageLongButton's native text+icon layout. It measures the caption and
 	# icon as one row and centers that complete row inside the authored button.
-	button.set("button_text", tr("REWARD_GET_X2"))
 	button.set("icon_texture", WATCH_AD_ICON_TEXTURE)
 	button.set("icon_stage_size", PORTRAIT_FINAL_REWARD_DOUBLE_BUTTON_BONUS_COIN_SIZE * 2.0)
 	button.set("icon_gap_stage", PORTRAIT_FINAL_REWARD_DOUBLE_BUTTON_PLAY_GAP)

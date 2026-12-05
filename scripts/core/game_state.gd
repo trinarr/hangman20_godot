@@ -1416,77 +1416,72 @@ func mark_active_single_player_stage_reward_presented(persist: bool = true) -> b
 	return true
 
 func settle_presented_active_single_player_stage_reward(persist: bool = true) -> Dictionary:
-	var reward: Dictionary = get_active_single_player_stage_reward()
-	if reward.is_empty() or !bool(reward.get("presentation_started", false)):
+	var reward := get_active_single_player_stage_reward()
+	if !bool(reward.get("presentation_started", false)):
 		return {}
-	var session: Dictionary = active_single_player_session.duplicate(true)
-	var data: Dictionary = Dictionary(session.get("data", {})).duplicate(true)
-	var currency: String = str(reward.get("currency", ""))
-	var credited_amount: int = 0
-	if !bool(reward.get("claimed", false)):
-		data["reward_claimed"] = true
-		var requested_amount: int = int(reward.get("amount", 0))
-		var previous_balance: int = (
-			get_stars() if currency == STAGE_REWARD_STARS else get_soft_currency()
-		)
-		var final_balance: int = (
-			add_stars(requested_amount, false, "gameplay", "stage_reward")
-			if currency == STAGE_REWARD_STARS
-			else add_soft_currency(requested_amount, false, "gameplay", "stage_reward")
-		)
-		credited_amount = maxi(final_balance - previous_balance, 0)
-	# Reopening after the large reward was already presented must not resurrect
-	# its optional x2 offer. Preserve a bonus that was already granted before the
-	# interruption; otherwise treat the choice as skipped.
-	if currency == STAGE_REWARD_COINS and !bool(reward.get("double_resolved", false)):
-		data["reward_double_resolved"] = true
-		data["reward_double_claimed"] = false
-	session["data"] = data
-	active_single_player_session = session
-	if currency == STAGE_REWARD_COINS and !bool(reward.get("claimed", false)):
-		_record_stage_coin_credit(active_single_player_session, credited_amount)
-	if persist:
-		save_game()
-	return {
-		"currency": currency,
-		"amount": credited_amount,
-		"double_resolved": bool(data.get("reward_double_resolved", true)),
-		"double_claimed": bool(data.get("reward_double_claimed", false)),
-	}
+	return _commit_active_stage_reward(reward, true, persist)
 
-func claim_active_single_player_stage_reward(persist: bool = true) -> Dictionary:
-	var reward: Dictionary = get_active_single_player_stage_reward()
+func settle_active_single_player_stage_reward() -> Dictionary:
+	var reward := get_active_single_player_stage_reward()
 	if reward.is_empty():
 		return {}
-	var currency: String = str(reward.get("currency", ""))
+	return _commit_active_stage_reward(reward, true, true)
+
+func claim_active_single_player_stage_reward(persist: bool = true) -> Dictionary:
+	var reward := get_active_single_player_stage_reward()
+	if reward.is_empty():
+		return {}
 	if bool(reward.get("claimed", false)):
-		return {
-			"currency": currency,
-			"amount": 0,
-			"already_claimed": true,
-		}
-	var session: Dictionary = active_single_player_session.duplicate(true)
-	var data: Dictionary = Dictionary(session.get("data", {})).duplicate(true)
-	data["reward_claimed"] = true
-	session["data"] = data
+		return {"currency": reward.currency, "amount": 0, "already_claimed": true}
+	return _commit_active_stage_reward(reward, false, persist)
+
+func _commit_active_stage_reward(reward: Dictionary, settle: bool, persist: bool) -> Dictionary:
+	var previous_session := active_single_player_session
+	var session := previous_session.duplicate(true)
+	var data: Dictionary = session["data"]
+	var currency: String = reward.currency
+	var already_claimed: bool = reward.claimed
+	var before := Vector2i(soft_currency, stars)
+	var credited_amount: int = 0
+	var coin_history: Dictionary
+	var previous_level_receipts: Variant
+	var level_key := str(session.get("level_index", -1))
+	if !already_claimed:
+		data["reward_claimed"] = true
+		var requested_amount: int = reward.amount
+		if currency == STAGE_REWARD_STARS:
+			stars = mini(stars + requested_amount, MAX_CURRENCY_BALANCE)
+			credited_amount = stars - before.y
+		else:
+			soft_currency = mini(soft_currency + requested_amount, MAX_CURRENCY_BALANCE)
+			credited_amount = soft_currency - before.x
+			var bucket := _single_player_bucket(str(session.get("language", word_language)))
+			coin_history = bucket["stage_coin_rewards"]
+			previous_level_receipts = coin_history.get(level_key)
+			if previous_level_receipts is Dictionary:
+				previous_level_receipts = previous_level_receipts.duplicate()
+			_record_stage_coin_credit(session, credited_amount)
+	# Resuming a prize that already appeared skips the remaining ad offer.
+	if settle and currency == STAGE_REWARD_COINS and !bool(reward.double_resolved):
+		data["reward_double_resolved"] = true
+		data["reward_double_claimed"] = false
 	active_single_player_session = session
-	var requested_amount: int = int(reward.get("amount", 0))
-	var previous_balance: int = (
-		get_stars() if currency == STAGE_REWARD_STARS else get_soft_currency()
-	)
-	var final_balance: int = (
-		add_stars(requested_amount, false, "gameplay", "stage_reward")
-		if currency == STAGE_REWARD_STARS
-		else add_soft_currency(requested_amount, false, "gameplay", "stage_reward")
-	)
-	if currency == STAGE_REWARD_COINS:
-		_record_stage_coin_credit(active_single_player_session, maxi(final_balance - previous_balance, 0))
-	if persist:
-		save_game()
+	if !_save_campaign_reward_balances(before, "stage_reward", persist):
+		active_single_player_session = previous_session
+		if currency == STAGE_REWARD_COINS and !already_claimed:
+			if previous_level_receipts == null:
+				coin_history.erase(level_key)
+			else:
+				coin_history[level_key] = previous_level_receipts
+		_store_current_single_player_resume_state()
+		return {"ok": false}
 	return {
+		"ok": true,
 		"currency": currency,
-		"amount": maxi(final_balance - previous_balance, 0),
-		"already_claimed": false,
+		"amount": credited_amount,
+		"already_claimed": already_claimed,
+		"double_resolved": bool(data.get("reward_double_resolved", true)),
+		"double_claimed": bool(data.get("reward_double_claimed", false)),
 	}
 
 func resolve_active_single_player_stage_reward_double(
@@ -1611,37 +1606,25 @@ func is_pending_single_player_reward_presented() -> bool:
 func settle_presented_pending_single_player_reward(persist: bool = true) -> Dictionary:
 	if !is_pending_single_player_reward_presented():
 		return {}
-	var credited_coins: int = 0
-	var credited_stars: int = 0
-	if !bool(pending_single_player_reward.get("claimed", false)):
-		pending_single_player_reward["claimed"] = true
-		var previous_coins: int = get_soft_currency()
-		credited_coins = (
-			add_soft_currency(int(pending_single_player_reward.get("amount", 0)), false, "gameplay", "level_reward")
-			- previous_coins
-		)
-	if !bool(pending_single_player_reward.get("stars_claimed", false)):
-		pending_single_player_reward["stars_claimed"] = true
-		var previous_stars: int = get_stars()
-		credited_stars = (
-			add_stars(int(pending_single_player_reward.get("stars_amount", 0)), false, "gameplay", "level_reward")
-			- previous_stars
-		)
-	# Leaving the main-reward presentation means the optional x2 offer was skipped.
-	# Mark it resolved before dropping the snapshot so a resumed/late UI cannot
-	# resurrect the offer or create a Home Continue state for this completed level.
-	pending_single_player_reward["double_resolved"] = true
-	pending_single_player_reward["double_claimed"] = false
-	var settled_level_index: int = int(pending_single_player_reward.get("level_index", -1))
+	return settle_pending_single_player_reward(persist)
+
+func settle_pending_single_player_reward(persist: bool = true) -> Dictionary:
+	if pending_single_player_reward.is_empty():
+		return {}
+	var reward := pending_single_player_reward.duplicate(true)
+	var session := active_single_player_session
+	var before := Vector2i(soft_currency, stars)
+	_credit_pending_reward_coins()
+	_credit_pending_reward_stars()
+	var credited := Vector2i(soft_currency, stars) - before
 	pending_single_player_reward = {}
 	active_single_player_session = {}
-	if persist:
-		save_game()
-	return {
-		"level_index": settled_level_index,
-		"coins": credited_coins,
-		"stars": credited_stars,
-	}
+	if !_save_campaign_reward_balances(before, "level_reward", persist):
+		pending_single_player_reward = reward
+		active_single_player_session = session
+		_store_current_single_player_resume_state()
+		return {"ok": false}
+	return {"ok": true, "level_index": int(reward.get("level_index", -1)), "coins": credited.x, "stars": credited.y}
 
 func has_resumable_single_player_level() -> bool:
 	return !pending_single_player_reward.is_empty() or !active_single_player_session.is_empty()
@@ -1700,57 +1683,71 @@ func _create_pending_single_player_reward(
 	}
 	active_single_player_session = {}
 
+# Returns the credited amount, or -1 if the reward could not be saved.
 func claim_pending_single_player_reward(multiplier: int = 1) -> int:
 	if pending_single_player_reward.is_empty():
 		return 0
-	var credited_amount: int = 0
+	var before := Vector2i(soft_currency, stars)
+	var reward := pending_single_player_reward.duplicate(true)
+	_credit_pending_reward_coins()
+	var bonus: int = 0
+	if multiplier >= 2 and !bool(reward.get("double_resolved", false)):
+		pending_single_player_reward["double_resolved"] = true
+		pending_single_player_reward["double_claimed"] = true
+		bonus = mini(int(reward["amount"]), MAX_CURRENCY_BALANCE - soft_currency)
+		soft_currency += bonus
+	if pending_single_player_reward == reward:
+		return 0
+	if !_save_campaign_reward_balances(before, "level_reward", true, bonus):
+		pending_single_player_reward = reward
+		_store_current_single_player_resume_state()
+		return -1
+	return soft_currency - before.x
+
+# Returns the credited amount, or -1 if the reward could not be saved.
+func claim_pending_single_player_level_stars(persist: bool = true) -> int:
+	if pending_single_player_reward.is_empty() or bool(pending_single_player_reward.get("stars_claimed", false)):
+		return 0
+	var before := Vector2i(soft_currency, stars)
+	var reward := pending_single_player_reward.duplicate(true)
+	_credit_pending_reward_stars()
+	if !_save_campaign_reward_balances(before, "level_reward", persist):
+		pending_single_player_reward = reward
+		_store_current_single_player_resume_state()
+		return -1
+	return stars - before.y
+
+func _credit_pending_reward_coins() -> void:
 	if !bool(pending_single_player_reward.get("claimed", false)):
 		pending_single_player_reward["claimed"] = true
-		var previous_balance: int = get_soft_currency()
-		credited_amount = add_soft_currency(int(pending_single_player_reward["amount"]), false, "gameplay", "level_reward") - previous_balance
-	if multiplier >= 2:
-		credited_amount += resolve_pending_single_player_reward_double(true, false)
-	# Keep the completion snapshot through the x2 offer. It also owns the durable
-	# level-star claim used by the merged reward presentation.
-	save_game()
-	return credited_amount
+		soft_currency = mini(soft_currency + int(pending_single_player_reward["amount"]), MAX_CURRENCY_BALANCE)
 
-func claim_pending_single_player_level_stars(persist: bool = true) -> int:
-	if pending_single_player_reward.is_empty():
-		return 0
-	if bool(pending_single_player_reward.get("stars_claimed", false)):
-		return 0
-	pending_single_player_reward["stars_claimed"] = true
-	var requested_amount: int = clampi(
-		int(pending_single_player_reward.get("stars_amount", 0)),
-		0,
-		MAX_SINGLE_REWARD
-	)
-	var previous_balance: int = get_stars()
-	var final_balance: int = add_stars(requested_amount, false, "gameplay", "level_reward")
-	if persist:
-		save_game()
-	return maxi(final_balance - previous_balance, 0)
+func _credit_pending_reward_stars() -> void:
+	if !bool(pending_single_player_reward.get("stars_claimed", false)):
+		pending_single_player_reward["stars_claimed"] = true
+		var amount := clampi(int(pending_single_player_reward.get("stars_amount", 0)), 0, MAX_SINGLE_REWARD)
+		stars = mini(stars + amount, MAX_CURRENCY_BALANCE)
 
-func resolve_pending_single_player_reward_double(grant_bonus: bool, persist: bool = true) -> int:
-	if (
-		pending_single_player_reward.is_empty()
-		or !bool(pending_single_player_reward.get("claimed", false))
-		or bool(pending_single_player_reward.get("double_resolved", false))
-	):
-		return 0
-	pending_single_player_reward["double_resolved"] = true
-	pending_single_player_reward["double_claimed"] = grant_bonus
-	var credited_amount: int = 0
-	if grant_bonus:
-		var previous_balance: int = get_soft_currency()
-		credited_amount = add_soft_currency(int(pending_single_player_reward["amount"]), false, "rewarded", "final") - previous_balance
-	if persist:
-		save_game()
-	return credited_amount
+func _save_campaign_reward_balances(before: Vector2i, purpose: String, persist: bool, bonus: int = 0) -> bool:
+	if persist and (_save_batch_depth > 0 or !save_game()):
+		soft_currency = before.x
+		stars = before.y
+		return false
+	if soft_currency != before.x:
+		var base_amount: int = soft_currency - before.x - bonus
+		if base_amount > 0:
+			_analytics_economy(base_amount, "coins", "gameplay", purpose, !persist)
+		if bonus > 0:
+			_analytics_economy(bonus, "coins", "rewarded", "final", !persist)
+		soft_currency_changed.emit(soft_currency)
+	if stars != before.y:
+		_analytics_economy(stars - before.y, "stars", "gameplay", purpose, !persist)
+		stars_changed.emit(stars)
+	return true
 
 # Each native show carries a durable request id. The receipt captures the amount
 # and target before showing, so a delayed callback cannot credit the next level.
+
 func _rewarded_double_target(context: String) -> Dictionary:
 	return _rewarded_double_target_from_snapshots(
 		context, active_single_player_session, pending_single_player_reward

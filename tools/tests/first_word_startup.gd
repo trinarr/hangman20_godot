@@ -194,6 +194,7 @@ func check_guided_stage_resume(language: String, dimensions: Vector2i) -> void:
 		{"kind": "word", "level": 1, "slot": 0},
 		{"kind": "quiz", "level": 1, "slot": 0},
 		{"kind": "theme", "level": 2, "slot": 0},
+		{"kind": "word", "level": 2, "slot": 0},
 		{"kind": "reward", "level": 0, "slot": 0},
 	]:
 		reset_profile(language)

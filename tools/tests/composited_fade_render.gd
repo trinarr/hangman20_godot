@@ -156,7 +156,7 @@ func check_stage_reward(main: Node) -> void:
 			FADE.set_opacity(parent, 1.0)
 			component.begin_transition(chain, null, source, null, component.prize,
 				null, null, component.prize_glow, component.prize_amount,
-				component.action, component.collect, component.collect_hit)
+				component.action, component.collect)
 			await get_tree().create_timer(3.0).timeout
 			component.stop()
 			component.action.call("_stop_single_attention_shine")

@@ -53,9 +53,6 @@ const ROUNDED_RECT_TEXTURE_MASK_SHADER: Shader = preload(
 )
 var _reward_chest_closed_texture_cache: Texture2D = null
 var _reward_chest_open_texture_cache: Texture2D = null
-const REWARD_CHEST_FLASH_SHADER: Shader = preload("res://shaders/reward_chest_flash.gdshader")
-const REWARD_CONFETTI_SCRIPT: GDScript = preload("res://scripts/ui/reward_confetti.gd")
-var _reward_chest_flash_material_cache: ShaderMaterial = null
 const REWARD_STATUS_CHECK_TEXTURE: Texture2D = preload("res://flash_assets/reward_status_check_wide.png")
 const REWARD_STATUS_CROSS_TEXTURE: Texture2D = preload("res://flash_assets/reward_status_cross_wide.png")
 const WATCH_AD_ICON_TEXTURE: Texture2D = preload("res://flash_assets/watch_ad_icon.png")
@@ -63,7 +60,7 @@ const MAIN_MENU_LOGO_TEXTURE: Texture2D = preload("res://flash_assets/main_menu_
 const FINAL_REWARD_ROTATING_GLOW_TEXTURE: Texture2D = preload(
 	"res://flash_assets/final_reward_rotating_glow.png"
 )
-const PORTRAIT_PAPER_BACKGROUND_SCRIPT: GDScript = preload("res://scripts/ui/portrait_paper_background.gd")
+const PORTRAIT_PAPER_STYLE: GDScript = preload("res://scripts/ui/portrait_paper_style.gd")
 const HOME_TOURNAMENT_BUTTON = preload("res://scripts/ui/home_tournament_button.gd")
 const HOME_PAPER_TRANSITION_SCRIPT: GDScript = preload("res://scripts/ui/home_paper_transition.gd")
 const HOME_BLUE_TRANSITION_SCRIPT: GDScript = preload("res://scripts/ui/home_blue_transition.gd")
@@ -162,7 +159,7 @@ const PORTRAIT_PRIMARY_BOTTOM_BUTTON_WIDTH: float = (
 	* PORTRAIT_PRIMARY_BOTTOM_BUTTON_WIDTH_SCALE
 )
 const PORTRAIT_GAME_ACTION_Y_SCALE: float = 0.95
-const PORTRAIT_MENU_TITLE_MAX_SCALE: float = PORTRAIT_PAPER_BACKGROUND_SCRIPT.MAX_PAPER_SCALE
+const PORTRAIT_MENU_TITLE_MAX_SCALE: float = PORTRAIT_PAPER_STYLE.MAX_PAPER_SCALE
 # Dense screens may grow moderately on tall phones, but gameplay is split into
 # independent upper and lower groups so the keyboard can stay width-safe while
 # moving toward the thumb zone.
@@ -337,7 +334,6 @@ var PORTRAIT_SINGLE_REWARD_BODY_FADE_DURATION: float = PORTRAIT_GAME_DESIGN.get_
 const PORTRAIT_FINAL_REWARD_GLOW_SIZE := Vector2(316.0, 316.0)
 const PORTRAIT_FINAL_REWARD_COIN_SIZE := Vector2(172.8, 172.8)
 const PORTRAIT_LEVEL_COMPLETION_CHEST_SIZE := PORTRAIT_FINAL_REWARD_COIN_SIZE * 1.20
-const PORTRAIT_FINAL_REWARD_AMOUNT_SIZE := Vector2(300.0, 58.0)
 const PORTRAIT_FINAL_REWARD_COUNT_FONT_SIZE: int = 40
 const PORTRAIT_LEVEL_STAR_AWARD_PANEL_HEIGHT: float = 52.0
 const PORTRAIT_LEVEL_STAR_AWARD_GAP: float = 28.0
@@ -360,15 +356,6 @@ const PORTRAIT_FINAL_REWARD_COLLECT_RECT := Rect2(
 )
 var PORTRAIT_FINAL_REWARD_REPLACE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
 	"timings.animations.final_reward.replace_seconds"
-)
-var PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SCALE: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.final_reward.pack_bounce_scale"
-)
-var PORTRAIT_FINAL_REWARD_PACK_BOUNCE_GROW_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.final_reward.pack_bounce_grow_seconds"
-)
-var PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SETTLE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.final_reward.pack_bounce_settle_seconds"
 )
 var PORTRAIT_FINAL_REWARD_GLOW_ROTATION_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
 	"timings.animations.final_reward.glow_rotation_seconds"
@@ -771,7 +758,6 @@ var _portrait_back_button_visible: bool = false
 var _portrait_previous_screen_had_back: bool = false
 var _portrait_single_reward_resume_without_intro: bool = false
 var _portrait_popup_resume_without_intro: bool = false
-var _portrait_final_reward_claim_in_progress: bool = false
 var _portrait_final_reward_waiting_for_ad: bool = false
 var _portrait_final_reward_earned_ad_reward: bool = false
 var _portrait_final_reward_double_button: Control = null
@@ -780,7 +766,6 @@ var _portrait_single_reward_continue_button: Control = null
 var _portrait_reward_double_context: StringName = &""
 var _portrait_reward_ad_request_id: String = ""
 var _portrait_reward_load_guard: Node = null
-var _portrait_reward_double_animation_amount: int = 0
 var _portrait_rewarded_request_id: String = ""
 var _portrait_rewarded_retry_scheduled: bool = false
 var _portrait_rewarded_request_started_msec: int = 0
@@ -798,8 +783,7 @@ var _settings_ad_consent_button: Control = null
 var _portrait_interstitial_showing: bool = false
 var _portrait_interstitial_pending_action: Callable = Callable()
 var _portrait_pending_theme_reroll_presentation: Dictionary = {}
-var _portrait_pending_home_reward_amount: int = 0
-var _portrait_pending_home_reward_animation_running: bool = false
+var _portrait_pending_home_reward := Vector2i.ZERO
 var _portrait_reward_effects: Node = null
 var _portrait_reward_tweens: Array[Tween] = []
 var _portrait_hint_counter_animation_active: bool = false
@@ -980,6 +964,9 @@ func _portrait_handle_back_request() -> void:
 	elif _quiz_screen_active:
 		_portrait_press_back_button(_quiz_exit_button)
 	elif game_finished:
+		if _single_player_hides_close_controls(single_player_active_level_index) \
+			or bool(last_result_data.get("single_player_level_completed", false)):
+			return
 		_result_back_action()
 	elif game_screen_visible:
 		_portrait_press_back_button(_portrait_game_back_button)
@@ -1255,18 +1242,11 @@ func _portrait_screen(
 	_header_height: float = PORTRAIT_HEADER_HEIGHT,
 	footer_y: float = -1.0,
 	header_color: Color = PORTRAIT_BLUE,
-	paper_background_enabled: bool = true,
 	header_backdrop: bool = true
 ) -> void:
-	if paper_background_enabled:
-		var paper_background: Control = PORTRAIT_PAPER_BACKGROUND_SCRIPT.new() as Control
-		paper_background.z_index = -2
-		content.add_child(paper_background)
-	else:
-		# Blue pages never need a grid underneath their background or header.
-		var blue_background := _stage_horizontal_fill(0.0, PORTRAIT_STAGE_SIZE.y, header_color)
-		blue_background.name = "PortraitBlueBackground"
-		blue_background.z_index = -2
+	var blue_background := _stage_horizontal_fill(0.0, PORTRAIT_STAGE_SIZE.y, header_color)
+	blue_background.name = "PortraitBlueBackground"
+	blue_background.z_index = -2
 	var screen_content: Control = content
 	content = _portrait_create_top_bar_group()
 	_portrait_header_fill = _stage_horizontal_fill(0.0, PORTRAIT_HEADER_HEIGHT, header_color) if header_backdrop else null
@@ -1424,7 +1404,6 @@ func _cancel_portrait_reward_presentation() -> void:
 		remove_child(_portrait_reward_effects)
 		_portrait_reward_effects.queue_free()
 	_portrait_reward_effects = null
-	_portrait_pending_home_reward_animation_running = false
 	# The result can retain its actual top bar across the body rebuild. Reset
 	# held/impact scales now; killing a tween alone would leave its current pose.
 	# A dismissed theme popup can already have freed its temporary coin HUD
@@ -1843,7 +1822,7 @@ func _show_coin_refill_popup() -> void:
 	)
 
 	var amount_label := _stage_label(
-		_portrait_final_reward_amount_rect(coin_rect),
+		REWARD_PRIZE_COMPONENT.prize_amount_rect(coin_rect),
 		_single_player_reward_chain_count_text(PORTRAIT_COIN_REFILL_REWARDED_AMOUNT),
 		PORTRAIT_FINAL_REWARD_COUNT_FONT_SIZE,
 		Color.WHITE,
@@ -1857,7 +1836,7 @@ func _show_coin_refill_popup() -> void:
 	_fit_single_line_label_to_width(
 		amount_label,
 		amount_label.text,
-		PORTRAIT_FINAL_REWARD_AMOUNT_SIZE.x,
+		REWARD_PRIZE_COMPONENT.PORTRAIT_FINAL_REWARD_AMOUNT_SIZE.x,
 		PORTRAIT_FINAL_REWARD_COUNT_FONT_SIZE,
 		28
 	)
@@ -1986,44 +1965,28 @@ func _play_coin_refill_reward_animation(previous_balance: int, final_balance: in
 	roll.set_ease(Tween.EASE_OUT)
 	count_tween.tween_callback(Callable(source_stub, "queue_free"))
 
-func _play_centered_rewarded_double_coin_animation(
-	previous_balance: int,
-	final_balance: int,
-	overlay_layer_index: int = 100,
-	generation: int = -1
+func _play_centered_campaign_reward_animation(
+	amount: int,
+	currency: String,
+	generation: int
 ) -> void:
-	if generation < 0:
-		generation = result_transition_generation
-	if generation != result_transition_generation or final_balance <= previous_balance:
+	if generation != result_transition_generation or amount <= 0:
 		return
 
-	# The reward screen is already gone by the time a normal rewarded-x2 flow
-	# becomes visible again. Wait for the destination HUD to settle, then launch
-	# the extra coins from the center of the returned screen instead of depending
-	# on a reward visual that no longer exists.
+	var destination: Control
 	for _frame_index: int in range(8):
-		if (
-			ui != null
-			and is_instance_valid(ui)
-			and _portrait_currency_coin_icon_visual != null
-			and is_instance_valid(_portrait_currency_coin_icon_visual)
-			and _portrait_currency_coin_icon_visual.is_inside_tree()
-		):
+		destination = _portrait_star_icon_visual if currency == GameState.STAGE_REWARD_STARS else _portrait_currency_coin_icon_visual
+		if is_instance_valid(destination) and destination.is_inside_tree():
 			break
 		await get_tree().process_frame
 		if generation != result_transition_generation:
 			return
-	if (
-		ui == null
-		or !is_instance_valid(ui)
-		or _portrait_currency_coin_icon_visual == null
-		or !is_instance_valid(_portrait_currency_coin_icon_visual)
-		or !_portrait_currency_coin_icon_visual.is_inside_tree()
-	):
+	if !is_instance_valid(ui) or !is_instance_valid(destination) or !destination.is_inside_tree():
+		_set_campaign_reward_amount_remaining(0.0, currency)
 		return
 
 	var source_stub := Control.new()
-	source_stub.name = "RewardedDoubleCenterSource"
+	source_stub.name = "CampaignRewardCenterSource"
 	source_stub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	source_stub.size = Vector2.ONE
 	ui.add_child(source_stub)
@@ -2033,31 +1996,30 @@ func _play_centered_rewarded_double_coin_animation(
 	)
 	source_stub.position = source_center_ui - source_stub.size * 0.5
 
-	# GameState has already persisted the bonus. Roll the visible counter from the
-	# pre-x2 balance while the flying coins travel into the HUD.
-	_set_stage_reward_animated_balance(
-		float(previous_balance),
-		GameState.STAGE_REWARD_COINS
-	)
-	_play_single_player_reward_coin_collection(
+	_set_campaign_reward_amount_remaining(float(amount), currency)
+	_play_single_player_reward_resource_collection(
 		source_stub,
+		currency,
 		null,
 		Callable(),
-		overlay_layer_index
+		180
 	)
 	var count_tween := _create_reward_presentation_tween(source_stub)
 	count_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	var roll := count_tween.tween_method(
-		Callable(self, "_set_stage_reward_animated_balance").bind(
-			GameState.STAGE_REWARD_COINS
-		),
-		float(previous_balance),
-		float(final_balance),
+		_set_campaign_reward_amount_remaining.bind(currency),
+		float(amount),
+		0.0,
 		_single_player_reward_collection_duration()
 	)
 	roll.set_trans(Tween.TRANS_QUAD)
 	roll.set_ease(Tween.EASE_OUT)
 	count_tween.tween_callback(Callable(source_stub, "queue_free"))
+
+func _set_campaign_reward_amount_remaining(remaining: float, currency: String) -> void:
+	# A late ad receipt can change the durable balance during the Home roll.
+	var balance: int = GameState.get_stars() if currency == GameState.STAGE_REWARD_STARS else GameState.get_soft_currency()
+	_set_stage_reward_animated_balance(maxf(0.0, float(balance) - remaining), currency)
 
 func _style_portrait_level_title(title: Label, gameplay: bool = false, color: Color = Color.WHITE) -> void:
 	title.add_theme_font_override("font", UI_FONTS.keyboard_font() if gameplay else UI_REGULAR_FONT)
@@ -2100,11 +2062,13 @@ func _stage_portrait_game_header(level_index: int, theme_index: int, with_attemp
 			attempts_holder.add_child(_portrait_attempt_indicators)
 			_portrait_attempt_indicators.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 			_portrait_attempt_indicators.set_attempts(GameSession.attempt_limit, GameSession.get_remaining_attempts())
+		else:
+			BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(title)
 		content = screen_content
 	_stage_menu_settings_button()
 
 func _stage_portrait_game_background(pattern_texture: Texture2D = null) -> Control:
-	_portrait_screen(0.0, -1.0, PORTRAIT_BLUE, false, false)
+	_portrait_screen(0.0, -1.0, PORTRAIT_BLUE, false)
 	var background := _stage_horizontal_fill(0.0, PORTRAIT_STAGE_SIZE.y, PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_COLOR)
 	background.name = "PortraitGameBackground"
 	background.z_index = -1
@@ -2618,7 +2582,14 @@ func show_menu() -> void:
 	# A completed level must never return to Home as resumable after the player has
 	# already reached its main-reward screen. If navigation interrupts that screen,
 	# settle the still-pending base reward/stars and consider the optional x2 skipped.
-	GameState.settle_presented_pending_single_player_reward(true)
+	var settled_reward := GameState.settle_presented_pending_single_player_reward(true)
+	if !bool(settled_reward.get("ok", true)):
+		_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
+		return
+	var level_index: int = int(settled_reward.get("level_index", -1))
+	if _single_player_returns_home_after_reward(level_index):
+		_portrait_pending_home_reward += Vector2i(int(settled_reward.coins), int(settled_reward.stars))
+		GameState.complete_single_player_guided_onboarding(true)
 	_quiz_mode_active = false
 	_quiz_screen_active = false
 	_quiz_selected_theme_index = -1
@@ -2644,9 +2615,10 @@ func _show_menu_screen() -> void:
 	coin_store_return_action = Callable()
 	_clear()
 
-	_portrait_screen(0.0, -1.0, PORTRAIT_BLUE, false, false)
+	_portrait_screen(0.0, -1.0, PORTRAIT_BLUE, false)
 	_stage_home_pattern_background()
 	_stage_home_resource_counters(Callable(self, "show_menu"))
+	_show_campaign_reward_balances_before_collection()
 
 	var menu_title_content: Control = _portrait_begin_adaptive_group(Vector2(240.0, 235.0), PORTRAIT_MENU_TITLE_MAX_SCALE, 0.04)
 	# Preserve the logo aspect ratio and reuse the imported texture on every visit.
@@ -2710,7 +2682,7 @@ func _show_menu_screen() -> void:
 		_finish_home_startup_checks()
 
 func _finish_home_startup_checks() -> void:
-	if _portrait_pending_home_reward_amount > 0:
+	if _portrait_pending_home_reward != Vector2i.ZERO:
 		call_deferred("_play_pending_home_reward_animation", result_transition_generation)
 	if !GameState.has_accepted_legal_documents():
 		call_deferred("_show_legal_consent_popup")
@@ -2843,9 +2815,16 @@ func _home_profile_resume_saved_single_player_level() -> void:
 		show_menu()
 		return
 	if session.is_empty() and !pending.is_empty() and bool(pending.get("presentation_started", false)):
-		# The main reward was already presented before the process was interrupted.
-		# Finish it idempotently and go Home; never offer Continue for this level.
-		# show_menu settles this snapshot and handles the tournament introduction.
+		var completed_level: int = int(pending.get("level_index", -1))
+		if _single_player_hides_close_controls(completed_level) and !_single_player_returns_home_after_reward(completed_level):
+			var settled := GameState.settle_presented_pending_single_player_reward(true)
+			if !bool(settled.get("ok", true)):
+				_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
+				return
+			last_result_data = {"single_player_level_index": completed_level}
+			_finish_completed_single_player_stage_result()
+			return
+		# Home settles the presented snapshot and handles the tournament introduction.
 		GameSession.discard_current_round()
 		game_finished = false
 		last_result_data = {}
@@ -3004,7 +2983,11 @@ func _home_profile_resume_saved_single_player_level() -> void:
 				# The large stage reward was already on screen when the previous process
 				# stopped. Settle its base claim and treat an unresolved x2 as skipped so
 				# Continue resumes from the chain instead of replaying the large reward.
-				GameState.settle_presented_active_single_player_stage_reward(true)
+				var settled := GameState.settle_presented_active_single_player_stage_reward(true)
+				if !bool(settled.get("ok", true)):
+					_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
+					return
+				_queue_campaign_reward_on_home(level_index, str(settled.get("currency", "")), int(settled.get("amount", 0)))
 				stage_reward = GameState.get_active_single_player_stage_reward()
 			if next_data_variant is Dictionary:
 				var next_data: Dictionary = next_data_variant
@@ -3888,7 +3871,18 @@ func _finalize_quiz_hint_button_hide(hint_button: Control) -> void:
 	hint_button.set_meta(&"quiz_hint_hide_active", false)
 
 func _queue_quiz_advance() -> void:
-	_on_quiz_continue_trigger_pressed.call_deferred(_quiz_answer_feedback_generation)
+	var advance := _on_quiz_continue_trigger_pressed.bind(_quiz_answer_feedback_generation)
+	# The button tweens begin together. Wait for the last fill before reusing the answers.
+	for index: int in range(_quiz_answer_buttons.size() - 1, -1, -1):
+		var button: Control = _quiz_answer_buttons[index]
+		if !is_instance_valid(button):
+			continue
+		var fill := _optional_node_meta(button, &"quiz_statistics_tween") as Tween
+		if fill != null and fill.is_running():
+			if !fill.finished.is_connected(advance):
+				fill.finished.connect(advance, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+			return
+	advance.call_deferred()
 
 func _show_quiz_continue_retry() -> void:
 	if _quiz_advance_slide_out != null:
@@ -4086,7 +4080,7 @@ func _finish_quiz_correct_question_feedback(
 		)
 		return
 
-	if speed_tier != PORTRAIT_QUIZ_SPEED_NONE:
+	if speed_tier != PORTRAIT_QUIZ_SPEED_NONE and !_quiz_answer_finishes_campaign_level():
 		_play_quiz_fast_answer_star_collection(
 			reward_source,
 			previous_balance,
@@ -4096,6 +4090,11 @@ func _finish_quiz_correct_question_feedback(
 		_queue_quiz_advance()
 	if feedback_root != null and is_instance_valid(feedback_root):
 		feedback_root.queue_free()
+
+func _quiz_answer_finishes_campaign_level() -> bool:
+	return _quiz_single_player_embedded \
+		and bool(last_result_data.get("single_player_level_completed", false)) \
+		and _single_player_returns_home_after_reward(single_player_active_level_index)
 
 func _play_quiz_correct_question_feedback(
 	speed_tier: int,
@@ -4599,6 +4598,9 @@ func _on_quiz_answer_selected(answer_index: int) -> void:
 	_hide_quiz_exit_button()
 	if _quiz_single_player_embedded:
 		_record_single_player_quiz_result(correct_answer, false)
+		if _quiz_answer_finishes_campaign_level():
+			_queue_campaign_reward_on_home(single_player_active_level_index,
+				GameState.STAGE_REWARD_STARS, final_star_balance - previous_star_balance)
 	# One atomic save contains the bonus, answered stage and reward snapshot.
 	GameState.save_game()
 	_disable_quiz_answer_buttons()
@@ -6385,13 +6387,21 @@ func _on_single_player_extra_attempt_ad_pressed() -> void:
 		return
 	_show_portrait_rewarded_action(&"extra_attempt")
 
+func _heart_refill_target() -> int:
+	var guided_retry: bool = (
+		bool(last_result_data.get("single_player_retry_crossword", false))
+		and _single_player_hides_close_controls(_reward_level_index())
+	)
+	return 1 if guided_retry else GameState.MAX_HEARTS
+
 func _show_heart_refill_popup(
 	continue_action: Callable = Callable(),
 	store_return_action: Callable = Callable(),
 	cancel_action: Callable = Callable(),
 	reward_acquired: bool = false
 ) -> void:
-	if GameState.get_hearts() >= GameState.MAX_HEARTS and !_portrait_coin_store_active:
+	var recovery_target := _heart_refill_target()
+	if GameState.get_hearts() >= recovery_target and !_portrait_coin_store_active:
 		_remove_heart_refill_popup()
 		if continue_action.is_valid():
 			continue_action.call_deferred()
@@ -6402,7 +6412,8 @@ func _show_heart_refill_popup(
 	heart_refill_cancel_action = cancel_action
 	heart_refill_reward_acquired = reward_acquired
 	heart_refill_store_is_open = _portrait_coin_store_active
-	var close_action := Callable(self, "_close_heart_refill_popup")
+	var can_close: bool = recovery_target == GameState.MAX_HEARTS
+	var close_action := Callable(self, "_close_heart_refill_popup") if can_close else Callable()
 	var show_rewarded_ad: bool = _portrait_ads_enabled()
 	var popup_bottom: float = (582.0 if show_rewarded_ad else 503.0) + _portrait_popup_extra_bottom_space()
 	var previous_content := _portrait_popup_begin(
@@ -6425,7 +6436,7 @@ func _show_heart_refill_popup(
 		rect,
 		tr("TICKET_REFILL_TITLE"),
 		close_action,
-		28
+		28, PORTRAIT_BLUE, PORTRAIT_DARK_BLUE, PORTRAIT_ORANGE, "", can_close
 	)
 
 	var current_hearts: int = GameState.get_hearts()
@@ -6526,7 +6537,7 @@ func _show_heart_refill_popup(
 		var live_hearts: int = GameState.get_hearts()
 		# Check the current state, including recovery that happened before this
 		# timer's first tick or while the application was in the background.
-		if live_hearts >= GameState.MAX_HEARTS:
+		if live_hearts >= recovery_target:
 			if !_portrait_coin_store_active and _portrait_rewarded_action != &"heart_refill":
 				_finish_heart_refill_when_full()
 				return
@@ -6681,11 +6692,13 @@ func _sync_heart_refill_after_resume() -> void:
 	if (
 		!_portrait_coin_store_active
 		and _portrait_rewarded_action != &"heart_refill"
-		and GameState.get_hearts() >= GameState.MAX_HEARTS
+		and GameState.get_hearts() >= _heart_refill_target()
 	):
 		_finish_heart_refill_when_full()
 
 func _close_heart_refill_popup() -> void:
+	if _heart_refill_target() < GameState.MAX_HEARTS:
+		return
 	var continue_action: Callable = heart_refill_continue_action
 	var cancel_action: Callable = heart_refill_cancel_action
 	var reward_acquired: bool = heart_refill_reward_acquired
@@ -6707,7 +6720,7 @@ func _return_to_heart_refill_from_coin_store(
 		# state may have changed in the meantime because recovery keeps running. If
 		# the timer reached the cap, there is no offer left to show, so dismiss the
 		# heart popup together with the store instead of returning to a dead CTA.
-		if GameState.get_hearts() >= GameState.MAX_HEARTS:
+		if GameState.get_hearts() >= _heart_refill_target():
 			_finish_heart_refill_when_full()
 		return
 	if !_coin_store_underlay_is_live():
@@ -6716,7 +6729,7 @@ func _return_to_heart_refill_from_coin_store(
 		else:
 			show_menu()
 		return
-	if GameState.get_hearts() >= GameState.MAX_HEARTS:
+	if GameState.get_hearts() >= _heart_refill_target():
 		if continue_action.is_valid():
 			continue_action.call_deferred()
 		return
@@ -8684,6 +8697,15 @@ func _cancel_exit_game_popup() -> void:
 	if GameSession.has_deferred_loss():
 		_show_single_player_last_chance_popup(false)
 
+func _decline_single_player_extra_attempt() -> void:
+	if GameSession.has_deferred_loss() \
+		and _single_player_hides_close_controls(single_player_active_level_index) \
+		and _single_player_hearts_enabled_for_level(single_player_active_level_index):
+		_remove_single_player_last_chance_popup()
+		GameSession.resolve_deferred_loss()
+		return
+	super._decline_single_player_extra_attempt()
+
 func _confirm_exit_game(confirmed_by_popup: bool = false) -> void:
 	super._confirm_exit_game(confirmed_by_popup)
 	if _pending_forfeit_exit.is_valid():
@@ -9232,6 +9254,14 @@ func _advance_portrait_word_feedback() -> void:
 func _finish_crossword_victory(generation: int) -> void:
 	if generation == result_transition_generation and game_screen_visible:
 		_show_single_player_reward_chain_screen(content)
+
+func _grant_remaining_attempt_star_reward(result: Dictionary, is_win: bool) -> Dictionary:
+	var rewarded_result := super._grant_remaining_attempt_star_reward(result, is_win)
+	var amount: int = int(rewarded_result.get("remaining_attempt_star_reward_amount", 0))
+	if amount > 0 and _single_player_returns_home_after_reward(single_player_active_level_index) \
+		and single_player_active_word_slot == _single_player_level_word_count(single_player_active_level_index) - 1:
+		_queue_campaign_reward_on_home(single_player_active_level_index, GameState.STAGE_REWARD_STARS, amount)
+	return rewarded_result
 
 func _play_portrait_word_letter_bounce(
 	label_id: int,
@@ -10402,14 +10432,6 @@ func _show_in_place_round_result(is_win: bool, animated: bool = true) -> void:
 func _single_player_level_completed_label() -> String:
 	return tr("LEVEL_COMPLETED_TITLE")
 
-func _reward_chest_flash_material() -> ShaderMaterial:
-	if _reward_chest_flash_material_cache == null:
-		_reward_chest_flash_material_cache = ShaderMaterial.new()
-		_reward_chest_flash_material_cache.shader = REWARD_CHEST_FLASH_SHADER
-		_reward_chest_flash_material_cache.set_shader_parameter("colored_outline", true)
-		_reward_chest_flash_material_cache.set_shader_parameter("outline_pixels", UI_MATERIALS.OUTLINE.LARGE_REWARD_PIXELS)
-	return _reward_chest_flash_material_cache
-
 func _attach_main_reward_icon_shadow(
 	holder: Control,
 	texture: Texture2D,
@@ -10418,17 +10440,6 @@ func _attach_main_reward_icon_shadow(
 ) -> Array[TextureRect]:
 	return _ensure_reward_prize_visuals()._attach_main_reward_icon_shadow(holder, texture, prefix, outline_pixels)
 
-
-func _set_main_reward_icon_shadow_texture(holder: Control, texture: Texture2D) -> void:
-	if holder == null or !is_instance_valid(holder) or texture == null:
-		return
-	var layers_variant: Variant = holder.get_meta(&"main_reward_icon_shadow_layers", [])
-	if !(layers_variant is Array):
-		return
-	for layer_variant: Variant in layers_variant:
-		var layer := layer_variant as TextureRect
-		if layer != null and is_instance_valid(layer):
-			layer.texture = texture
 
 func _set_main_reward_icon_shadow_alpha(holder: Control, alpha: float) -> void:
 	_ensure_reward_prize_visuals()._set_main_reward_icon_shadow_alpha(holder, alpha)
@@ -10441,277 +10452,10 @@ func _stage_main_reward_coin_pack_transition(rect: Rect2, outline_pixels: float 
 
 
 func _stage_reward_chest_transition(rect: Rect2) -> Control:
-	# Keep both final-prize states alive from the moment the transition is created.
-	# Swapping a Texture2D on the animated FlashStageControl proved unreliable on
-	# exported Android builds. Two full-rect children make the peak change a simple
-	# visibility toggle, while both textures are already loaded before the flight.
-	var holder := _stage_holder(rect, Control.MOUSE_FILTER_IGNORE)
-	holder.name = "FinalRewardChest"
-	# The summary panel is z=22. Keep the complete gift below it so the panel can
-	# mask the lower part of the icon like the comment-popup shell masks its theme
-	# icon. Child z-indices stay at zero because CanvasItem z is relative by default.
-	holder.z_index = 20
-	_attach_main_reward_icon_shadow(
-		holder,
-		_reward_chest_closed_texture(),
-		"FinalRewardChestShadow"
-	)
-	# Keep the chest shadow completely hidden throughout the white pressure/flash
-	# effect. It is revealed only after that overlay has fully faded away.
-	_set_main_reward_icon_shadow_alpha(holder, 0.0)
-
-	var closed_visual := TextureRect.new()
-	closed_visual.name = "ChestClosedVisual"
-	closed_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	closed_visual.texture = _reward_chest_closed_texture()
-	UI_MATERIALS.OUTLINE.apply(closed_visual, closed_visual.texture, UI_MATERIALS.OUTLINE.LARGE_REWARD_PIXELS)
-	closed_visual.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	closed_visual.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	holder.add_child(closed_visual)
-	closed_visual.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	closed_visual.z_index = 0
-
-	var open_visual := TextureRect.new()
-	open_visual.name = "ChestOpenVisual"
-	open_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	open_visual.texture = _reward_chest_open_texture()
-	UI_MATERIALS.OUTLINE.apply(open_visual, open_visual.texture, UI_MATERIALS.OUTLINE.LARGE_REWARD_PIXELS)
-	open_visual.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	open_visual.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	holder.add_child(open_visual)
-	open_visual.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	open_visual.z_index = 0
-	open_visual.visible = false
-
-	var flash_overlay := TextureRect.new()
-	flash_overlay.name = "ChestFlashOverlay"
-	flash_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	flash_overlay.texture = _reward_chest_closed_texture()
-	flash_overlay.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	flash_overlay.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	flash_overlay.material = _reward_chest_flash_material()
-	holder.add_child(flash_overlay)
-	flash_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	flash_overlay.z_index = 1
-	COMPOSITED_FADE.set_opacity(flash_overlay, 0.0)
-	flash_overlay.visible = false
-
-	holder.set_meta(&"reward_chest_closed_visual", closed_visual)
-	holder.set_meta(&"reward_chest_open_visual", open_visual)
-	holder.set_meta(&"reward_chest_flash_overlay", flash_overlay)
-	# Reward shine follows the final visible prize art. The chest is a composite
-	# Control, so publish its open texture explicitly for the overlay effect.
-	return holder
-
-func _set_reward_chest_icon_open_state(chest_icon: Control, is_open: bool) -> void:
-	if chest_icon == null or !is_instance_valid(chest_icon):
-		return
-
-	# Large level-summary prize: both states are pre-created and full-rect. The
-	# bounce-peak callback only flips visibility, so no texture replacement or
-	# relayout can race with the running scale tween.
-	var closed_visual := chest_icon.get_meta(
-		&"reward_chest_closed_visual", null
-	) as TextureRect
-	var open_visual := chest_icon.get_meta(
-		&"reward_chest_open_visual", null
-	) as TextureRect
-	if closed_visual == null and chest_icon.has_node("ChestClosedVisual"):
-		closed_visual = chest_icon.get_node("ChestClosedVisual") as TextureRect
-	if open_visual == null and chest_icon.has_node("ChestOpenVisual"):
-		open_visual = chest_icon.get_node("ChestOpenVisual") as TextureRect
-	if (
-		closed_visual != null
-		and is_instance_valid(closed_visual)
-		and open_visual != null
-		and is_instance_valid(open_visual)
-	):
-		closed_visual.visible = !is_open
-		open_visual.visible = is_open
-		_set_main_reward_icon_shadow_texture(
-			chest_icon,
-			_reward_chest_open_texture() if is_open else _reward_chest_closed_texture()
-		)
-		var flash_overlay := _reward_chest_flash_overlay(chest_icon)
-		if flash_overlay != null and is_instance_valid(flash_overlay):
-			flash_overlay.texture = _reward_chest_open_texture() if is_open else _reward_chest_closed_texture()
-		return
-
-	# Small reward-chain icons are plain TextureRects.
-	var texture: Texture2D = (
-		_reward_chest_open_texture() if is_open else _reward_chest_closed_texture()
-	)
-	if chest_icon is TextureRect and texture != null:
-		(chest_icon as TextureRect).texture = texture
+	return _ensure_reward_prize_visuals().stage_reward_chest(rect, _reward_chest_closed_texture(), _reward_chest_open_texture())
 
 func _reward_chest_flash_overlay(chest_icon: Control) -> TextureRect:
-	if chest_icon == null or !is_instance_valid(chest_icon):
-		return null
-	var flash_overlay := chest_icon.get_meta(
-		&"reward_chest_flash_overlay", null
-	) as TextureRect
-	if flash_overlay == null and chest_icon.has_node("ChestFlashOverlay"):
-		flash_overlay = chest_icon.get_node("ChestFlashOverlay") as TextureRect
-	return flash_overlay
-
-func _play_level_completion_chest_pressure_burst(
-	pack: Control,
-	glow: Control,
-	amount_label: Label,
-	open_callback: Callable = Callable()
-) -> void:
-	if pack == null or !is_instance_valid(pack) or !pack.is_inside_tree():
-		return
-	var rest_position: Vector2 = pack.position
-	var rest_scale: Vector2 = pack.scale
-	pack.pivot_offset = pack.size * 0.5
-	pack.position = rest_position + (rest_scale - Vector2.ONE) * pack.pivot_offset
-	var peak_anchor_position: Vector2 = pack.position
-
-	var grow_tween := pack.create_tween()
-	grow_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	var grow := grow_tween.tween_property(
-		pack,
-		"scale",
-		rest_scale * PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SCALE,
-		PORTRAIT_FINAL_REWARD_PACK_BOUNCE_GROW_DURATION
-	)
-	grow.set_trans(Tween.TRANS_QUAD)
-	grow.set_ease(Tween.EASE_OUT)
-	await grow_tween.finished
-	if pack == null or !is_instance_valid(pack) or !pack.is_inside_tree():
-		return
-
-	var flash_overlay: TextureRect = _reward_chest_flash_overlay(pack)
-	if flash_overlay != null and is_instance_valid(flash_overlay):
-		COMPOSITED_FADE.set_opacity(flash_overlay, 0.0)
-		flash_overlay.visible = true
-
-	var shake_unit: float = maxf(6.0, pack.size.x * 0.045)
-	var shake_step_seconds: float = 0.035
-	var peak_flash_alpha: float = 0.82
-	var shake_offsets: Array = [
-		-shake_unit,
-		shake_unit,
-		-shake_unit * 0.72,
-		shake_unit * 0.72,
-		-shake_unit * 0.42,
-		shake_unit * 0.42,
-		0.0
-	]
-	var shake_tween := pack.create_tween()
-	shake_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	for offset: float in shake_offsets:
-		var shake_step := shake_tween.tween_property(
-			pack,
-			"position",
-			peak_anchor_position + Vector2(offset, 0.0),
-			shake_step_seconds
-		)
-		shake_step.set_trans(Tween.TRANS_SINE)
-		shake_step.set_ease(Tween.EASE_IN_OUT)
-	var pressure_duration: float = shake_step_seconds * float(shake_offsets.size())
-	if flash_overlay != null and is_instance_valid(flash_overlay):
-		var flash_in_tween := flash_overlay.create_tween()
-		flash_in_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-		flash_in_tween.tween_property(
-			COMPOSITED_FADE.branch(flash_overlay),
-			"opacity",
-			peak_flash_alpha,
-			pressure_duration
-		)
-	await shake_tween.finished
-	if pack == null or !is_instance_valid(pack) or !pack.is_inside_tree():
-		return
-
-	_reveal_level_summary_open_chest(pack, glow, amount_label, open_callback)
-
-	var settle_tween := pack.create_tween()
-	settle_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	settle_tween.set_parallel(true)
-	var settle_scale := settle_tween.tween_property(
-		pack,
-		"scale",
-		rest_scale,
-		PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SETTLE_DURATION
-	)
-	settle_scale.set_trans(Tween.TRANS_BOUNCE)
-	settle_scale.set_ease(Tween.EASE_OUT)
-	var settle_position := settle_tween.tween_property(
-		pack,
-		"position",
-		peak_anchor_position,
-		PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SETTLE_DURATION
-	)
-	settle_position.set_trans(Tween.TRANS_SINE)
-	settle_position.set_ease(Tween.EASE_OUT)
-	if flash_overlay != null and is_instance_valid(flash_overlay):
-		settle_tween.tween_property(
-			COMPOSITED_FADE.branch(flash_overlay),
-			"opacity",
-			0.0,
-			PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SETTLE_DURATION
-		)
-	await settle_tween.finished
-	if pack == null or !is_instance_valid(pack) or !pack.is_inside_tree():
-		return
-	pack.pivot_offset = Vector2.ZERO
-	pack.position = rest_position
-	if flash_overlay != null and is_instance_valid(flash_overlay):
-		COMPOSITED_FADE.set_opacity(flash_overlay, 0.0)
-		flash_overlay.visible = false
-	# Only now, after the white overlay is fully gone, ease the shader shadow in.
-	_fade_main_reward_icon_shadow_in(pack)
-
-func _reveal_level_summary_open_chest(
-	chest_icon: Control,
-	glow: Control,
-	amount_label: Label,
-	extra_callback: Callable = Callable()
-) -> void:
-	_set_reward_chest_icon_open_state(chest_icon, true)
-	_play_level_reward_confetti(chest_icon)
-	if glow != null and is_instance_valid(glow):
-		_start_final_reward_glow_rotation(glow)
-		var glow_tween := glow.create_tween()
-		glow_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-		glow_tween.tween_property(
-			COMPOSITED_FADE.branch(glow),
-			"opacity",
-			PORTRAIT_FINAL_REWARD_GLOW_ALPHA,
-			PORTRAIT_FINAL_REWARD_ACTION_REVEAL_DURATION
-		)
-	if amount_label != null and is_instance_valid(amount_label):
-		var amount_tween := amount_label.create_tween()
-		amount_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-		amount_tween.tween_property(
-			COMPOSITED_FADE.wrap(amount_label),
-			"opacity",
-			1.0,
-			PORTRAIT_FINAL_REWARD_ACTION_REVEAL_DURATION
-		)
-	if extra_callback.is_valid():
-		extra_callback.call()
-
-func _play_level_reward_confetti(chest_icon: Control) -> void:
-	# The one-stage large coin also uses the reveal callback, with a null chest.
-	if chest_icon == null or !is_instance_valid(chest_icon) or !chest_icon.is_inside_tree():
-		return
-	if chest_icon.has_meta(&"reward_confetti_started"):
-		return
-	chest_icon.set_meta(&"reward_confetti_started", true)
-	var confetti: Node2D = REWARD_CONFETTI_SCRIPT.new() as Node2D
-	confetti.name = "LevelRewardConfetti"
-	# Sibling ownership keeps flying paper independent of the chest's settle scale,
-	# and screen cleanup removes it. Node2D cannot intercept UI input.
-	chest_icon.get_parent().add_child(confetti)
-	# Glow = 10, paper = 15, chest = 20, star award = 24.
-	confetti.z_index = 15
-	var emission_origin: Vector2 = chest_icon.get_global_transform() * (chest_icon.size * Vector2(0.5, 0.48))
-	var stage_scale: float = PORTRAIT_STAGE_LAYOUT.fit_scale(get_viewport_rect().size)
-	confetti.global_transform = Transform2D(0.0, Vector2.ONE * stage_scale, 0.0, emission_origin)
-	chest_icon.tree_exiting.connect(Callable(confetti, "queue_free"), CONNECT_ONE_SHOT)
-	confetti.call("burst")
+	return _ensure_reward_prize_visuals()._reward_chest_flash_overlay(chest_icon)
 
 func _level_star_text_bounds(text: String, font: Font, font_size: int) -> Rect2:
 	# Glyph advances include side bearings; center the actual glyph bounds instead.
@@ -10780,9 +10524,9 @@ func _portrait_level_star_award_rect(
 	# It may occupy the later CTA zone because the x2/continue action remains hidden
 	# until the star transfer finishes and the plaque disappears.
 	var amount_rect: Rect2 = (
-		_portrait_level_completion_amount_rect(prize_rect)
+		REWARD_PRIZE_COMPONENT.prize_amount_rect(prize_rect, 5.1)
 		if use_completion_chest
-		else _portrait_final_reward_amount_rect(prize_rect)
+		else REWARD_PRIZE_COMPONENT.prize_amount_rect(prize_rect)
 	)
 	var panel_size: Vector2 = _portrait_level_star_award_size(total_stars)
 	return Rect2(
@@ -11135,6 +10879,13 @@ func _launch_level_summary_star_collection(
 		return
 	var previous_balance: int = GameState.get_stars()
 	var credited_amount: int = GameState.claim_pending_single_player_level_stars(true)
+	if credited_amount < 0:
+		_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
+	if _queue_campaign_reward_on_home(_reward_level_index(), GameState.STAGE_REWARD_STARS, credited_amount):
+		_start_level_theme_progress_reveal(theme_progress)
+		if actions_reveal_callback.is_valid():
+			actions_reveal_callback.call()
+		return
 	if credited_amount <= 0:
 		_finish_level_summary_star_award(star_panel, theme_progress, actions_reveal_callback)
 		return
@@ -12036,6 +11787,14 @@ func _start_single_player_reward_claim_animation_deferred(
 		else GameState.get_soft_currency()
 	)
 	var claim_result: Dictionary = GameState.claim_active_single_player_stage_reward(true)
+	if !bool(claim_result.get("ok", true)):
+		_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
+		if !is_instance_valid(continue_button):
+			var previous_content := _portrait_begin_bottom_attached_group()
+			continue_button = _stage_reward_chain_continue_button()
+			content = previous_content
+		_reveal_single_player_reward_continue_button(continue_button)
+		return
 	var credited_amount: int = maxi(int(claim_result.get("amount", 0)), 0)
 	if credited_amount <= 0:
 		if finished_callback.is_valid():
@@ -12112,6 +11871,26 @@ func _start_single_player_reward_claim_animation_deferred(
 	)
 	settle.set_trans(Tween.TRANS_BOUNCE)
 	settle.set_ease(Tween.EASE_OUT)
+
+func _stage_reward_chain_continue_button() -> Control:
+	var continue_button := _stage_main_button(
+		_portrait_in_place_result_button_rect(),
+		Callable(self, "_continue_from_single_player_reward_chain"),
+		_result_continue_button_text(),
+		22,
+		false,
+		0.32,
+		false,
+		false,
+		false,
+		LONG_BUTTON_COLOR_ORANGE
+	)
+	continue_button.set("drop_shadow_enabled", true)
+	continue_button.z_index = 120
+	continue_button.modulate.a = 0.0
+	continue_button.set("disabled", true)
+	_portrait_single_reward_continue_button = continue_button
+	return continue_button
 
 func _reveal_single_player_reward_continue_button(continue_button: Control) -> void:
 	if (
@@ -12373,53 +12152,6 @@ func _play_final_reward_pack_bounce(
 	await _ensure_reward_prize_visuals()._play_final_reward_pack_bounce(pack, peak_callback)
 
 
-func _set_final_reward_collect_pressed(visual: Control, is_pressed: bool) -> void:
-	_ensure_reward_prize_visuals()._set_final_reward_collect_pressed(visual, is_pressed)
-
-
-func _stage_final_reward_collect_text(
-	rect: Rect2,
-	next_level_index: int = -1,
-	custom_action: Callable = Callable()
-) -> Dictionary:
-	if !custom_action.is_valid():
-		custom_action = Callable(self, "_claim_single_player_final_reward")
-		if next_level_index >= 0:
-			custom_action = Callable(self, "_claim_single_player_final_reward_and_open_next_theme").bind(next_level_index)
-	return _ensure_reward_prize_visuals()._stage_final_reward_collect_text(rect, next_level_index, custom_action)
-
-
-func _portrait_final_reward_center_rect(size: Vector2) -> Rect2:
-	var viewport_size: Vector2 = get_viewport_rect().size
-	var logical_height: float = PORTRAIT_STAGE_LAYOUT.expanded_stage_height(viewport_size)
-	var safe_top: float = PORTRAIT_STAGE_LAYOUT.safe_top_stage(viewport_size)
-	var center_stage_y: float = logical_height * 0.5 - safe_top
-	return Rect2(
-		Vector2(
-			(PORTRAIT_STAGE_SIZE.x - size.x) * 0.5,
-			center_stage_y - size.y * 0.5
-		),
-		size
-	)
-
-func _portrait_final_reward_amount_rect(coin_rect: Rect2) -> Rect2:
-	return Rect2(
-		Vector2(
-			(PORTRAIT_STAGE_SIZE.x - PORTRAIT_FINAL_REWARD_AMOUNT_SIZE.x) * 0.5,
-			coin_rect.end.y - 26.0
-		),
-		PORTRAIT_FINAL_REWARD_AMOUNT_SIZE
-	)
-
-func _portrait_level_completion_amount_rect(chest_rect: Rect2) -> Rect2:
-	return Rect2(
-		Vector2(
-			(PORTRAIT_STAGE_SIZE.x - PORTRAIT_FINAL_REWARD_AMOUNT_SIZE.x) * 0.5,
-			chest_rect.end.y + 5.1
-		),
-		PORTRAIT_FINAL_REWARD_AMOUNT_SIZE
-	)
-
 func _set_panel_fill_color(color: Color, panel: Panel) -> void:
 	if panel == null or !is_instance_valid(panel):
 		return
@@ -12450,10 +12182,6 @@ func _stop_reward_coin_sparkles(reward_visual: Control) -> void:
 func _play_reward_coin_sparkles(reward_visual: Control) -> void:
 	PORTRAIT_REWARD_SPARKLES._play_reward_coin_sparkles(reward_visual, PORTRAIT_FINAL_REWARD_SPARKLE_BASE_SCALE, PORTRAIT_FINAL_REWARD_SPARKLE_PEAK_SCALE, PORTRAIT_FINAL_REWARD_SPARKLE_FADE_IN_DURATION, PORTRAIT_FINAL_REWARD_SPARKLE_FADE_OUT_DURATION, PORTRAIT_FINAL_REWARD_SPARKLE_LOOP_DELAY)
 
-func _sync_final_reward_double_button_content(button: Control) -> void:
-	_ensure_reward_prize_visuals()._sync_final_reward_double_button_content(button)
-
-
 func _prepare_final_reward_rewarded_ad() -> void:
 	if !_portrait_ads_enabled():
 		return
@@ -12480,27 +12208,11 @@ func _configure_final_reward_double_button(button: Control) -> void:
 	_ensure_reward_prize_visuals()._configure_final_reward_double_button(button)
 
 
-func _reveal_final_reward_collect_action(
-	collect_holder: Control,
-	collect_button: Button
-) -> void:
-	_ensure_reward_prize_visuals()._reveal_final_reward_collect_action(collect_holder, collect_button)
-
-
 func _reveal_final_reward_actions(
 	double_button: Control,
-	collect_holder: Control,
-	collect_button: Button
+	collect_button: Control
 ) -> void:
-	_ensure_reward_prize_visuals()._reveal_final_reward_actions(double_button, collect_holder, collect_button)
-
-
-func _finish_final_reward_action_reveal(button: Control) -> void:
-	_ensure_reward_prize_visuals()._finish_final_reward_action_reveal(button)
-
-
-func _enable_final_reward_continue_attention(button: Control) -> void:
-	_ensure_reward_prize_visuals()._enable_final_reward_continue_attention(button)
+	_ensure_reward_prize_visuals()._reveal_final_reward_actions(double_button, collect_button)
 
 
 func _stop_final_reward_continue_attention() -> void:
@@ -12532,7 +12244,7 @@ func _start_single_player_level_summary_transition_deferred(
 	bounce_finished_callback: Callable = Callable(),
 	chest_payouts: Array[Control] = []
 ) -> void:
-	# The chest opens at the pressure peak, then gives way to the displayed payout.
+	# The chest and its contents animate together from the pressure peak.
 
 	if title_panel != null and is_instance_valid(title_panel):
 		var title_style := title_panel.get_theme_stylebox("panel") as StyleBoxFlat
@@ -12562,8 +12274,9 @@ func _start_single_player_level_summary_transition_deferred(
 			return
 
 	if use_chest_animation:
-		_set_reward_chest_icon_open_state(transition_prize, false)
-	var target_prize_rect: Rect2 = _portrait_final_reward_center_rect(
+		_ensure_reward_prize_visuals()._set_reward_chest_icon_open_state(transition_prize, false)
+	var target_prize_rect: Rect2 = REWARD_PRIZE_COMPONENT.centered_prize_rect(
+		get_viewport_rect().size,
 		(
 			PORTRAIT_LEVEL_COMPLETION_CHEST_SIZE
 			if use_chest_animation
@@ -12583,27 +12296,14 @@ func _start_single_player_level_summary_transition_deferred(
 		GameState.mark_pending_single_player_reward_presented(true)
 
 	if use_chest_animation:
-		await _play_level_completion_chest_pressure_burst(
-			transition_prize,
-			glow,
-			null
-		)
-		if !is_instance_valid(transition_prize) or !transition_prize.is_inside_tree():
-			return
-		await _ensure_reward_prize_visuals().reveal_chest_payout(transition_prize, chest_payouts)
+		await _ensure_reward_prize_visuals().play_chest_burst(transition_prize, chest_payouts)
 		if !is_instance_valid(transition_prize) or !transition_prize.is_inside_tree():
 			return
 		if bounce_peak_callback.is_valid():
 			bounce_peak_callback.call()
 	else:
-		var reveal_at_peak := Callable(
-			self,
-			"_reveal_level_summary_open_chest"
-		).bind(
-			null,
-			glow,
-			amount_label,
-			bounce_peak_callback
+		var reveal_at_peak: Callable = _ensure_reward_prize_visuals().reveal_prize_details.bind(
+			glow, amount_label, bounce_peak_callback
 		)
 		await _play_final_reward_pack_bounce(transition_prize, reveal_at_peak)
 	if bounce_finished_callback.is_valid():
@@ -12915,7 +12615,7 @@ func _deliver_refill_ad_reward(action: StringName, earned_receipt: bool = false)
 	if action == &"heart_refill":
 		if !GameState.grant_heart_refill_ad_reward(earned_receipt):
 			return false
-		if GameState.get_hearts() >= GameState.MAX_HEARTS:
+		if GameState.get_hearts() >= _heart_refill_target():
 			if _portrait_rewarded_action == &"heart_refill":
 				_portrait_heart_refill_complete_after_ad = true
 			elif !_portrait_coin_store_active:
@@ -13014,18 +12714,6 @@ func _grant_portrait_rewarded_action(action: StringName, level_index: int) -> vo
 				_remove_single_player_last_chance_popup()
 				_grant_single_player_extra_attempt()
 
-func _on_portrait_rewarded_action_rewarded(_currency: String, _amount: int) -> void:
-	if _portrait_rewarded_action == &"" or _portrait_rewarded_action_earned:
-		return
-	_portrait_rewarded_action_earned = true
-	# Persist the earned benefit on the SDK's reward callback. Android may kill
-	# the process before the later dismiss callback is delivered.
-	_grant_portrait_rewarded_action(
-		_portrait_rewarded_action,
-		_portrait_rewarded_action_level_index
-	)
-	GameState.reset_interstitial_timer(true)
-
 func _on_portrait_rewarded_action_closed() -> void:
 	if _portrait_rewarded_action == &"":
 		return
@@ -13080,31 +12768,14 @@ func _on_portrait_rewarded_action_failed_to_show(_message: String) -> void:
 func _play_stage_reward_prize_claim(source_visual: Control, currency: String = GameState.STAGE_REWARD_COINS) -> void:
 	var previous_balance: int = GameState.get_stars() if currency == GameState.STAGE_REWARD_STARS else GameState.get_soft_currency()
 	var claim_result: Dictionary = GameState.claim_active_single_player_stage_reward(true)
+	if !bool(claim_result.get("ok", true)):
+		_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
+		return
 	var credited_reward_amount: int = maxi(int(claim_result.get("amount", 0)), 0)
 	if credited_reward_amount <= 0:
 		return
-	if currency == GameState.STAGE_REWARD_COINS and is_instance_valid(_portrait_stage_reward) and _portrait_stage_reward.defers_coin_collection():
-		_portrait_stage_reward.deferred_coin_amount = credited_reward_amount
-		_set_stage_reward_animated_balance(float(previous_balance), GameState.STAGE_REWARD_COINS)
-		return
-	var final_balance: int = previous_balance + credited_reward_amount
-	_set_stage_reward_animated_balance(
-		float(previous_balance),
-		currency
-	)
-	_play_single_player_reward_resource_collection(source_visual, currency)
-	var count_tween := _create_reward_presentation_tween()
-	count_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	var roll := count_tween.tween_method(
-		Callable(self, "_set_stage_reward_animated_balance").bind(
-			currency
-		),
-		float(previous_balance),
-		float(final_balance),
-		_single_player_reward_collection_duration()
-	)
-	roll.set_trans(Tween.TRANS_QUAD)
-	roll.set_ease(Tween.EASE_OUT)
+	if !_queue_campaign_reward_on_home(_reward_level_index(), currency, credited_reward_amount):
+		_play_level_reward_collection(source_visual, currency, previous_balance, credited_reward_amount)
 
 
 func _persist_single_player_level_summary_view() -> void:
@@ -13143,10 +12814,18 @@ func _show_completed_single_player_level_summary() -> void:
 	_show_single_player_reward_chain_screen()
 
 func _finish_single_player_stage_coin_reward_offer() -> void:
+	var reward := GameState.get_active_single_player_stage_reward()
+	if !reward.is_empty() and (!bool(reward.claimed) or (
+		reward.currency == GameState.STAGE_REWARD_COINS and !bool(reward.double_resolved)
+	)):
+		var settled := GameState.settle_active_single_player_stage_reward()
+		if !bool(settled.get("ok", true)):
+			_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
+			return
+		_queue_campaign_reward_on_home(_reward_level_index(), str(settled.get("currency", "")), int(settled.get("amount", 0)))
 	GameState.set_fullscreen_ad_active(false)
 	_portrait_final_reward_waiting_for_ad = false
 	_portrait_final_reward_earned_ad_reward = false
-	_portrait_reward_double_animation_amount = 0
 	_portrait_reward_double_context = &""
 	if bool(last_result_data.get("single_player_level_completed", false)):
 		var level_index: int = int(last_result_data.get(
@@ -13179,19 +12858,9 @@ func _decline_single_player_stage_coin_reward_double() -> void:
 		return
 	if is_instance_valid(_portrait_reward_load_guard):
 		_portrait_reward_load_guard.cancel(false)
-	var amount: int = _take_deferred_stage_coin_amount()
-	GameState.resolve_active_single_player_stage_reward_double(false, true)
-	var final_balance: int = GameState.get_soft_currency()
 	_finish_single_player_stage_coin_reward_offer()
-	if amount > 0:
-		_set_stage_reward_animated_balance(float(final_balance - amount), GameState.STAGE_REWARD_COINS)
-		call_deferred("_play_centered_rewarded_double_coin_animation", final_balance - amount,
-			final_balance, 100, result_transition_generation)
 
 func _on_final_reward_double_pressed() -> void:
-	# The base reward is credited at the peak of the prize bounce, so
-	# `_portrait_final_reward_claim_in_progress` is the normal state by the time
-	# the x2 button becomes available. It must not block the rewarded ad.
 	if !_portrait_ads_enabled():
 		_show_portrait_ad_not_ready_toast()
 		return
@@ -13225,7 +12894,6 @@ func _on_final_reward_double_pressed() -> void:
 		return
 	_portrait_final_reward_waiting_for_ad = true
 	_portrait_final_reward_earned_ad_reward = false
-	_portrait_reward_double_animation_amount = 0
 	_set_final_reward_double_button_enabled(false)
 	var load_guard := preload("res://scripts/ui/rewarded_load_guard.gd").new()
 	load_guard.cancelled.connect(_on_final_reward_ad_failed_to_show)
@@ -13245,7 +12913,6 @@ func _on_final_reward_double_pressed() -> void:
 		# restore interaction, and let the newly preloaded ad be used on the next tap.
 		_portrait_final_reward_waiting_for_ad = false
 		_portrait_final_reward_earned_ad_reward = false
-		_portrait_reward_double_animation_amount = 0
 		_set_final_reward_double_button_enabled(true)
 		_show_portrait_ad_not_ready_toast()
 		return
@@ -13302,12 +12969,6 @@ func _on_final_reward_ad_failed_to_load(_error_code: int) -> void:
 func _on_final_reward_ad_rewarded(request_id: String, _currency: String, _amount: int) -> void:
 	# A receipt survives dismissal and navigation. Only its original target can
 	# receive this bonus; repeated callbacks (or retries for it) grant it once.
-	# Animation is reserved for an on-time reward signal while this exact ad show
-	# is still open. A late receipt remains durable but is intentionally silent.
-	var reward_was_on_time: bool = (
-		request_id == _portrait_reward_ad_request_id
-		and _portrait_final_reward_waiting_for_ad
-	)
 	var receipt: Dictionary = GameState.claim_rewarded_double_request(request_id)
 	if receipt.is_empty():
 		return
@@ -13320,40 +12981,20 @@ func _on_final_reward_ad_rewarded(request_id: String, _currency: String, _amount
 	)
 	if !matches_visible_reward:
 		_set_stage_reward_animated_balance(
-			float(GameState.get_soft_currency()),
+			float(GameState.get_soft_currency() - _portrait_pending_home_reward.x),
 			GameState.STAGE_REWARD_COINS
 		)
 		GameState.reset_interstitial_timer(true)
 		return
 
-	_portrait_reward_double_animation_amount = (
-		receipt_amount if reward_was_on_time else 0
-	)
-	if (
-		reward_was_on_time and _portrait_reward_double_context == &"stage_coin"
-		and is_instance_valid(_portrait_stage_reward)
-		and _portrait_stage_reward.defers_coin_collection()
-	):
-		_set_stage_reward_animated_balance(
-			float(GameState.get_soft_currency() - receipt_amount - _portrait_stage_reward.deferred_coin_amount),
-			GameState.STAGE_REWARD_COINS)
-	if !reward_was_on_time:
-		# Late receipt: present the already-persisted balance immediately and skip
-		# all flying-coin/count-roll presentation by design.
-		_set_stage_reward_animated_balance(
-			float(GameState.get_soft_currency()),
-			GameState.STAGE_REWARD_COINS
-		)
+	_queue_campaign_reward_on_home(_reward_level_index(), GameState.STAGE_REWARD_COINS, receipt_amount)
 	GameState.reset_interstitial_timer(true)
 	_portrait_final_reward_earned_ad_reward = true
 	if !_portrait_final_reward_waiting_for_ad and _portrait_rewarded_action == &"":
 		if _portrait_reward_double_context == &"stage_coin":
 			_finish_single_player_stage_coin_reward_offer()
 		else:
-			# The ad is already closed, so a late-but-still-visible main-prize receipt
-			# finishes silently on Home. If the player has left this reward context,
-			# `matches_visible_reward` above prevents any navigation side effect.
-			_finish_single_player_final_reward_claim(-1, true)
+			_finish_single_player_final_reward_claim()
 
 func _on_final_reward_ad_closed(request_id: String) -> void:
 	if request_id != _portrait_reward_ad_request_id or !_portrait_final_reward_waiting_for_ad:
@@ -13361,39 +13002,12 @@ func _on_final_reward_ad_closed(request_id: String) -> void:
 	GameState.set_fullscreen_ad_active(false)
 	_portrait_final_reward_waiting_for_ad = false
 	if _portrait_final_reward_earned_ad_reward:
-		var deferred_stage_amount: int = _take_deferred_stage_coin_amount()
-		var animation_amount: int = maxi(_portrait_reward_double_animation_amount, 0) + deferred_stage_amount
-		var final_balance: int = GameState.get_soft_currency()
-		var previous_balance: int = maxi(final_balance - animation_amount, 0)
-		_portrait_reward_double_animation_amount = 0
-		if animation_amount > 0:
-			# Hide the already-credited bonus before removing the reward screen. The
-			# deferred center-source animation restores it visibly on the returned UI.
-			_set_stage_reward_animated_balance(
-				float(previous_balance),
-				GameState.STAGE_REWARD_COINS
-			)
-		var reward_context: StringName = _portrait_reward_double_context
-		if reward_context == &"stage_coin":
+		if _portrait_reward_double_context == &"stage_coin":
 			_finish_single_player_stage_coin_reward_offer()
 		else:
-			# A successful x2 of the main level prize intentionally returns to Home.
-			# Other No Thanks exits normally keep the direct-next-theme flow; after an ad
-			# the player should first land on the main screen and see the bonus arrive.
-			_finish_single_player_final_reward_claim(-1, true)
-		if animation_amount > 0:
-			if deferred_stage_amount > 0:
-				_set_stage_reward_animated_balance(float(previous_balance), GameState.STAGE_REWARD_COINS)
-			call_deferred(
-				"_play_centered_rewarded_double_coin_animation",
-				previous_balance,
-				final_balance,
-				180 if reward_context == &"final" else 100,
-				result_transition_generation
-			)
+			_finish_single_player_final_reward_claim()
 		return
 	# Release the UI immediately, but keep the receipt for a late confirmation.
-	_portrait_reward_double_animation_amount = 0
 	_set_final_reward_double_button_enabled(true)
 
 func _on_final_reward_ad_failed_to_show(request_id: String, _message: String, report_error: bool = true) -> void:
@@ -13403,7 +13017,6 @@ func _on_final_reward_ad_failed_to_show(request_id: String, _message: String, re
 	GameState.set_fullscreen_ad_active(false)
 	_portrait_final_reward_waiting_for_ad = false
 	_portrait_final_reward_earned_ad_reward = false
-	_portrait_reward_double_animation_amount = 0
 	_set_final_reward_double_button_enabled(true)
 	if report_error:
 		_show_portrait_ad_not_ready_toast()
@@ -13413,24 +13026,19 @@ func _claim_single_player_final_reward() -> void:
 		return
 	if is_instance_valid(_portrait_reward_load_guard):
 		_portrait_reward_load_guard.cancel(false)
-	# The normal main reward is now already credited during the pack bounce. In
-	# that state the no-thanks/continue action only has to leave the reward screen.
-	if _portrait_final_reward_claim_in_progress:
-		_finish_single_player_final_reward_claim()
-		return
-	_complete_single_player_final_reward(1)
+	_finish_single_player_final_reward_claim()
 
 func _play_early_final_reward_coin_claim(
 	source_visual: Control,
 	finished_callback: Callable = Callable()
 ) -> void:
 	var previous_balance: int = GameState.get_soft_currency()
-	var credited_reward_amount: int = _complete_single_player_final_reward(
-		1,
-		false,
-		false
-	)
-	if credited_reward_amount <= 0:
+	var credited_reward_amount: int = GameState.claim_pending_single_player_reward()
+	if credited_reward_amount < 0:
+		_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
+	if credited_reward_amount <= 0 or _queue_campaign_reward_on_home(
+		_reward_level_index(), GameState.STAGE_REWARD_COINS, credited_reward_amount
+	):
 		if finished_callback.is_valid():
 			finished_callback.call()
 		return
@@ -13442,7 +13050,11 @@ func _play_chest_level_reward_claim(payouts: Array[Control], theme_progress: Con
 	if payouts.size() > 1:
 		var previous_balance: int = GameState.get_stars()
 		var credited_stars: int = GameState.claim_pending_single_player_level_stars(true)
-		if credited_stars > 0:
+		if credited_stars < 0:
+			_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
+		if credited_stars > 0 and !_queue_campaign_reward_on_home(
+			_reward_level_index(), GameState.STAGE_REWARD_STARS, credited_stars
+		):
 			_play_level_reward_collection(payouts[1], GameState.STAGE_REWARD_STARS, previous_balance, credited_stars)
 	_start_level_theme_progress_reveal(theme_progress)
 
@@ -13470,85 +13082,21 @@ func _play_level_reward_collection(
 	roll.set_trans(Tween.TRANS_QUAD)
 	roll.set_ease(Tween.EASE_OUT)
 
-func _claim_single_player_final_reward_and_open_next_theme(
-	next_level_index: int
-) -> void:
-	if _portrait_reward_double_context != &"final":
+func _finish_single_player_final_reward_claim() -> void:
+	var settled := GameState.settle_pending_single_player_reward()
+	if !bool(settled.get("ok", true)):
+		_set_final_reward_double_button_enabled(true)
+		_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
 		return
-	if is_instance_valid(_portrait_reward_load_guard):
-		_portrait_reward_load_guard.cancel(false)
-	if !_portrait_final_reward_claim_in_progress:
-		_complete_single_player_final_reward(1, false, false)
-	_finish_single_player_final_reward_claim(next_level_index)
-
-func _complete_single_player_final_reward(
-	reward_multiplier: int,
-	present_immediately: bool = true,
-	queue_home_animation: bool = true
-) -> int:
-	if _portrait_final_reward_claim_in_progress:
-		return 0
-	_portrait_final_reward_claim_in_progress = true
-	var credited_reward_amount: int = GameState.claim_pending_single_player_reward(
-		maxi(reward_multiplier, 1)
-	)
-	if credited_reward_amount > 0 and queue_home_animation:
-		_portrait_pending_home_reward_amount += credited_reward_amount
-	if present_immediately:
-		_finish_single_player_final_reward_claim()
-	return credited_reward_amount
-
-func _finish_single_player_final_reward_claim(
-	next_theme_level_index: int = -1,
-	force_home: bool = false
-) -> void:
-	var completed_level_index: int = int(last_result_data.get(
-		"single_player_level_index",
-		single_player_active_level_index
-	))
-	# Returning Home exposes the newly unlocked tournament before level selection.
-	force_home = force_home or completed_level_index + 1 == PORTRAIT_GAME_DESIGN.get_int("tournament.unlock_completed_levels")
+	var completed_level_index := _reward_level_index()
 	_stop_final_reward_continue_attention()
 	GameState.set_fullscreen_ad_active(false)
 	_portrait_final_reward_waiting_for_ad = false
 	_portrait_final_reward_earned_ad_reward = false
-	_portrait_reward_double_animation_amount = 0
 	_portrait_reward_double_context = &""
-	# Stars are now part of this same reward presentation and are credited before
-	# the x2 / No Thanks actions appear. Keep this finalization idempotent for old
-	# or interrupted saves, then clear the durable level-reward snapshot.
-	GameState.claim_pending_single_player_level_stars(false)
-	GameState.clear_pending_single_player_reward(true)
-	if force_home:
-		# Do not let the generic final-reward path reopen the next-theme popup.
-		# A timely rewarded-x2 callback owns the following Home animation; a late
-		# callback uses the same navigation but intentionally stays visually silent.
-		GameSession.discard_current_round()
-		game_finished = false
-		last_result_data = {}
-		single_player_active_word_slot = -1
-		_portrait_pending_home_reward_amount = 0
-		show_menu()
-		if completed_level_index + 1 == PORTRAIT_GAME_DESIGN.get_int("tournament.unlock_completed_levels"):
-			TOURNAMENT_START_POPUP.present_after_home_return.call_deferred(self, result_transition_generation)
-		return
-	if next_theme_level_index < 0:
-		next_theme_level_index = _direct_theme_level_after_completed_level(
-			completed_level_index
-		)
-	GameSession.discard_current_round()
-	game_finished = false
-	last_result_data = {}
-	single_player_active_word_slot = -1
-	if next_theme_level_index >= 0:
-		# Continue directly from the final-reward presentation on every level. Keep
-		# that screen alive as the dimmed backdrop instead of briefly rebuilding Home.
-		# The balance label has already been updated by GameState, so this reward must
-		# not be replayed later as a delayed Home collection animation.
-		_portrait_pending_home_reward_amount = 0
-		_show_single_player_level_popup(next_theme_level_index, -1, false, true)
-		return
-	show_menu()
+	_queue_campaign_reward_on_home(completed_level_index, GameState.STAGE_REWARD_COINS, int(settled.get("coins", 0)))
+	_queue_campaign_reward_on_home(completed_level_index, GameState.STAGE_REWARD_STARS, int(settled.get("stars", 0)))
+	_finish_completed_single_player_stage_result()
 
 func _set_home_reward_animated_balance(value: float) -> void:
 	var balance_text: String = _soft_currency_balance_text(int(round(value)))
@@ -13557,62 +13105,35 @@ func _set_home_reward_animated_balance(value: float) -> void:
 		if balance_label != null and is_instance_valid(balance_label):
 			balance_label.text = balance_text
 
+func _reward_level_index() -> int:
+	return int(last_result_data.get("single_player_level_index", single_player_active_level_index))
+
+func _queue_campaign_reward_on_home(level_index: int, currency: String, amount: int) -> bool:
+	if !_single_player_returns_home_after_reward(level_index):
+		return false
+	if amount > 0:
+		if currency == GameState.STAGE_REWARD_STARS:
+			_portrait_pending_home_reward.y += amount
+		else:
+			_portrait_pending_home_reward.x += amount
+		_show_campaign_reward_balances_before_collection()
+	return true
+
+func _show_campaign_reward_balances_before_collection() -> void:
+	if _portrait_pending_home_reward.x > 0:
+		_set_stage_reward_animated_balance(float(maxi(0, GameState.get_soft_currency() - _portrait_pending_home_reward.x)),
+			GameState.STAGE_REWARD_COINS)
+	if _portrait_pending_home_reward.y > 0:
+		_set_stage_reward_animated_balance(float(maxi(0, GameState.get_stars() - _portrait_pending_home_reward.y)),
+			GameState.STAGE_REWARD_STARS)
+
 func _play_pending_home_reward_animation(generation: int) -> void:
-	if generation != result_transition_generation or _portrait_pending_home_reward_animation_running:
+	if generation != result_transition_generation or !is_instance_valid(_home_logo_reveal):
 		return
-	if _portrait_pending_home_reward_amount <= 0:
-		return
-	_portrait_pending_home_reward_animation_running = true
-
-	# The Home tree and safe-area offset can settle over several
-	# frames on a real device. Do not consume the pending presentation until the
-	# destination coin icon actually exists. If Home is rebuilt during this
-	# window, the saved reward remains untouched and the animation can retry on
-	# the next Home entry.
-	var destination_ready: bool = false
-	for _frame_index: int in range(8):
-		await get_tree().process_frame
-		if generation != result_transition_generation:
-			return
-		if (
-			_portrait_currency_coin_icon_visual != null
-			and is_instance_valid(_portrait_currency_coin_icon_visual)
-			and _portrait_currency_coin_icon_visual.is_inside_tree()
-		):
-			destination_ready = true
-			break
-	if !destination_ready:
-		_portrait_pending_home_reward_animation_running = false
-		return
-
-	var reward_amount: int = _portrait_pending_home_reward_amount
-	_portrait_pending_home_reward_amount = 0
-	_portrait_pending_home_reward_animation_running = false
-	if reward_amount <= 0:
-		return
-
-	# The reward has already been persisted by _complete_single_player_final_reward().
-	# Reconstruct the visual start value instead of touching GameState again.
-	var final_balance: int = GameState.get_soft_currency()
-	var previous_balance: int = maxi(final_balance - reward_amount, 0)
-	_set_home_reward_animated_balance(float(previous_balance))
-	var source := _stage_holder(
-		Rect2(208.0, 470.0, 64.0, 64.0),
-		Control.MOUSE_FILTER_IGNORE
-	)
-	source.modulate.a = 0.0
-	_play_single_player_reward_coin_collection(source)
-	var count_tween := _create_reward_presentation_tween(source)
-	count_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	var roll := count_tween.tween_method(
-		Callable(self, "_set_home_reward_animated_balance"),
-		float(previous_balance),
-		float(final_balance),
-		PORTRAIT_FINAL_REWARD_HOME_COUNT_DURATION
-	)
-	roll.set_trans(Tween.TRANS_QUAD)
-	roll.set_ease(Tween.EASE_OUT)
-	count_tween.tween_callback(Callable(source, "queue_free"))
+	var amounts: Vector2i = _portrait_pending_home_reward
+	_portrait_pending_home_reward = Vector2i.ZERO
+	_play_centered_campaign_reward_animation(amounts.x, GameState.STAGE_REWARD_COINS, generation)
+	_play_centered_campaign_reward_animation(amounts.y, GameState.STAGE_REWARD_STARS, generation)
 
 func _auto_advance_final_stage_reward() -> void:
 	# The final stage has no manual Continue step on its ordinary reward screen.
@@ -13723,7 +13244,12 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 		# before moving on from the last answer or opening the level prize.
 		var stage_receipt: Dictionary = GameState.get_active_single_player_stage_reward()
 		if !stage_receipt.is_empty() and !bool(stage_receipt.get("claimed", false)):
-			GameState.claim_active_single_player_stage_reward(true)
+			var credited := GameState.claim_active_single_player_stage_reward(true)
+			if !bool(credited.get("ok", true)):
+				_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
+				return
+			if final_stage_completed:
+				_queue_campaign_reward_on_home(level_index, str(credited.get("currency", "")), int(credited.get("amount", 0)))
 		if !final_stage_completed:
 			if !last_result_is_win and GameState.get_hearts() <= 0:
 				_show_heart_refill_popup(
@@ -13769,7 +13295,8 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 		and (_single_player_stage_is_quiz(level_index, current_slot) or (word_count == 1 and final_stage_completed))
 		and (!bool(active_stage_reward.get("claimed", false)) or stage_double_pending)
 	)
-	var offer_stage_double: bool = show_stage_prize and stage_double_pending and _portrait_ads_enabled()
+	var reward_on_home: bool = _single_player_returns_home_after_reward(level_index)
+	var offer_stage_double: bool = show_stage_prize and stage_double_pending and reward_on_home and _portrait_ads_enabled()
 	var direct_single_stage_prize: bool = show_stage_prize and final_stage_completed and word_count == 1
 	var resumed_final_chain_checkpoint: bool = bool(
 		last_result_data.get("single_player_resume_chain_checkpoint", false)
@@ -13792,9 +13319,7 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 	if is_final_reward or show_stage_prize:
 		_portrait_final_reward_waiting_for_ad = false
 		_portrait_final_reward_earned_ad_reward = false
-		_portrait_reward_double_animation_amount = 0
 	if is_final_reward:
-		_portrait_final_reward_claim_in_progress = false
 		_portrait_reward_double_context = &"final"
 	elif show_stage_prize:
 		_portrait_reward_double_context = &"stage_coin" if stage_double_pending else &"stage_prize"
@@ -13825,8 +13350,7 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 		crossword_background.z_index = -2
 	else:
 		_clear(retained_header.get("content") as Control)
-		# A quiz summary needs a blue backdrop from the first frame.
-		_portrait_screen(PORTRAIT_HEADER_HEIGHT, -1.0, PORTRAIT_BLUE, !quiz_summary)
+		_portrait_screen()
 	if !retained_header.is_empty():
 		_restore_level_reward_header(retained_header)
 	var reward_screen_content: Control = content
@@ -13884,13 +13408,7 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 		reward_title.add_theme_font_override("font", UI_DISPLAY_FONT)
 		reward_title.add_theme_font_size_override("font_size", reward_title_font_size)
 		reward_title.add_theme_color_override("font_color", result_title_color)
-		BUTTON_TEXT_STYLE_SCRIPT.apply_display_tinted(
-			reward_title,
-			result_title_color.darkened(0.42),
-			result_title_color.darkened(0.62)
-		)
-		reward_title.autowrap_mode = TextServer.AUTOWRAP_OFF
-		reward_title.clip_text = false
+		REWARD_PRIZE_COMPONENT.style_reward_heading(reward_title, result_title_color)
 		_fit_single_line_label_to_width(
 			reward_title,
 			reward_title.text,
@@ -14000,6 +13518,7 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 			false,
 			false
 		)
+	_show_campaign_reward_balances_before_collection()
 
 	# Keep the just-earned reward locked to the horizontal center. Neighboring
 	# rewards expand away from it. Reward tiles now keep a fixed authored size; if
@@ -14222,9 +13741,12 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 	var continue_button: Control = null
 	var final_reward_completion := Callable()
 	if show_stage_prize:
+		var additional_stars: int = 0
+		if direct_single_stage_prize and prize_currency == GameState.STAGE_REWARD_COINS:
+			additional_stars = maxi(int(last_result_data.get("remaining_attempt_star_reward_amount", 0)), 0)
 		var presentation := _create_stage_reward_component(
 			reward_body, maxi(int(active_stage_reward.get("amount", 0)), 0),
-			current_reward_resource_stage_rect, prize_currency, offer_stage_double)
+			current_reward_resource_stage_rect, prize_currency, offer_stage_double, additional_stars)
 		if offer_stage_double:
 			_prepare_final_reward_rewarded_ad()
 			_portrait_final_reward_double_button = presentation.action
@@ -14241,8 +13763,7 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 				chain_holder, hero_texture, current_reward_resource_visual,
 				current_reward_count_visual, presentation.prize,
 				final_reward_background_overlay, title_panel, presentation.prize_glow,
-				presentation.prize_amount, presentation.action, presentation.collect,
-				presentation.collect_hit)
+				presentation.prize_amount, presentation.action, presentation.collect)
 	elif is_level_summary:
 		var completion_reward_amount: int = maxi(
 			int(pending_level_reward.get("amount", 0)),
@@ -14254,20 +13775,15 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 			and !GameState.get_single_level_question_slots(Database.current_language, level_index).is_empty()
 		)
 		var use_completion_chest: bool = quiz_level_reward or _single_player_is_bonus_level(level_index)
-		var prize_rect: Rect2 = _portrait_final_reward_center_rect(
+		var prize_rect: Rect2 = REWARD_PRIZE_COMPONENT.centered_prize_rect(
+			get_viewport_rect().size,
 			(
 				PORTRAIT_LEVEL_COMPLETION_CHEST_SIZE
 				if use_completion_chest
 				else PORTRAIT_FINAL_REWARD_COIN_SIZE
 			)
 		)
-		var final_reward_glow_size: Vector2 = PORTRAIT_FINAL_REWARD_GLOW_SIZE * 1.30
-		var target_glow_rect: Rect2 = Rect2(
-			prize_rect.get_center() - final_reward_glow_size * 0.5,
-			final_reward_glow_size
-		)
-		var glow := _stage_final_reward_glow(target_glow_rect)
-		COMPOSITED_FADE.set_opacity(glow, 0.0)
+		var glow: TextureRect = null
 		var transition_pack: Control
 		if use_completion_chest:
 			transition_pack = _stage_reward_chest_transition(
@@ -14283,10 +13799,13 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 		var chest_payouts: Array[Control] = []
 		if use_completion_chest:
 			chest_payouts = _ensure_reward_prize_visuals().stage_chest_payout(
-				prize_rect.get_center(), completion_reward_amount, level_star_reward_amount, STAR_CURRENCY_TEXTURE)
+				prize_rect.get_center(), completion_reward_amount, level_star_reward_amount)
 		else:
+			var glow_size: Vector2 = PORTRAIT_FINAL_REWARD_GLOW_SIZE * 1.30
+			glow = _stage_final_reward_glow(Rect2(prize_rect.get_center() - glow_size * 0.5, glow_size))
+			COMPOSITED_FADE.set_opacity(glow, 0.0)
 			completion_amount_label = _stage_label(
-				_portrait_final_reward_amount_rect(prize_rect),
+				REWARD_PRIZE_COMPONENT.prize_amount_rect(prize_rect),
 				_single_player_reward_chain_count_text(completion_reward_amount),
 				int(round(float(PORTRAIT_FINAL_REWARD_COUNT_FONT_SIZE) * 1.20)),
 				Color.WHITE,
@@ -14311,68 +13830,31 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 		if is_final_reward:
 			var theme_unlock_progress_control := _stage_level_theme_unlock_progress()
 			var final_reward_content: Control = _portrait_begin_bottom_attached_group()
+			var prize_visuals := _ensure_reward_prize_visuals()
 			var final_action_button: Control
-			var collect_holder: Control = null
-			var collect_button: Button = null
-			if _portrait_ads_enabled():
-				var action_rect := _portrait_primary_bottom_button_rect(PORTRAIT_FINAL_REWARD_DOUBLE_BUTTON_RECT)
-				var collect_rect: Rect2
-				if use_completion_chest:
-					collect_rect = REWARD_PRIZE_COMPONENT.coin_reward_collect_rect(
-						PORTRAIT_FINAL_REWARD_COLLECT_RECT.position.y, _portrait_popup_button_rect)
-					action_rect.position.y = collect_rect.position.y - action_rect.size.y - _portrait_reward_button_gap()
-				final_action_button = _stage_main_button(
-					action_rect,
-					Callable(self, "_on_final_reward_double_pressed"),
-					tr("REWARD_GET_X2"),
-					22,
-					true,
-					0.32,
-					false,
-					false,
-					false,
-					LONG_BUTTON_COLOR_BLUE
-				)
-				final_action_button.name = "FinalRewardDoubleButton"
-				final_action_button.set_meta(&"single_shine_after_reveal", true)
+			var collect_button: Control = null
+			var action_rect := _portrait_primary_bottom_button_rect(PORTRAIT_FINAL_REWARD_DOUBLE_BUTTON_RECT)
+			if reward_on_home and _portrait_ads_enabled():
+				var collect_rect := REWARD_PRIZE_COMPONENT.coin_reward_collect_rect(
+					PORTRAIT_FINAL_REWARD_COLLECT_RECT.position.y, _portrait_popup_button_rect)
+				action_rect.position.y = collect_rect.position.y - action_rect.size.y - _portrait_reward_button_gap()
+				final_action_button = prize_visuals.stage_reward_action(content, action_rect,
+					_on_final_reward_double_pressed, "FinalRewardDoubleButton", true)
 				_configure_final_reward_double_button(final_action_button)
 				_portrait_final_reward_double_button = final_action_button
-				if use_completion_chest:
-					var prize_visuals := _ensure_reward_prize_visuals()
-					prize_visuals._set_reward_coin_amount(final_action_button, 2 * completion_reward_amount)
-					collect_holder = prize_visuals._stage_coin_reward_collect_button(
-						collect_rect, _claim_single_player_final_reward, completion_reward_amount,
-						"FinalRewardCollectButton", _stage_portrait_popup_coin_purchase_content)
-				else:
-					var collect_controls: Dictionary = _stage_final_reward_collect_text(PORTRAIT_FINAL_REWARD_COLLECT_RECT)
-					collect_holder = collect_controls.get("holder") as Control
-					collect_button = collect_controls.get("button") as Button
+				prize_visuals._set_reward_coin_amount(final_action_button, 2 * completion_reward_amount)
+				collect_button = prize_visuals._stage_coin_reward_collect_button(
+					collect_rect, _claim_single_player_final_reward, completion_reward_amount,
+					"FinalRewardCollectButton", _stage_portrait_popup_coin_purchase_content)
 			else:
-				final_action_button = _stage_main_button(
-					_portrait_primary_bottom_button_rect(PORTRAIT_FINAL_REWARD_DOUBLE_BUTTON_RECT),
-					Callable(self, "_claim_single_player_final_reward"),
-					tr("COMMON_CONTINUE"),
-					22,
-					false,
-					0.32,
-					false,
-					false,
-					false,
-					LONG_BUTTON_COLOR_ORANGE
-				)
-				final_action_button.name = "FinalRewardContinueButton"
-				final_action_button.set("drop_shadow_enabled", true)
+				final_action_button = prize_visuals.stage_reward_action(content, action_rect,
+					_claim_single_player_final_reward, "FinalRewardContinueButton", false)
 				_portrait_final_reward_continue_button = final_action_button
-				final_action_button.set("attention_bounce_enabled", false)
-				final_action_button.set_meta(&"attention_after_reveal", true)
-			COMPOSITED_FADE.set_opacity(final_action_button, 0.0)
-			final_action_button.z_index = 120
-			final_action_button.set("button_disabled", true)
 			content = final_reward_content
 			var action_reveal_callback := Callable(
 				self,
 				"_reveal_final_reward_actions"
-			).bind(final_action_button, collect_holder, collect_button)
+			).bind(final_action_button, collect_button)
 			var pack_peak_callback := Callable()
 			if use_completion_chest:
 				pack_peak_callback = _play_chest_level_reward_claim.bind(chest_payouts, theme_unlock_progress_control)
@@ -14391,7 +13873,7 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 					_play_early_final_reward_coin_claim(transition_pack)
 					_start_level_theme_progress_reveal(theme_unlock_progress_control)
 			var reward_sparkles_callback := Callable()
-			if collect_holder != null and is_instance_valid(collect_holder):
+			if is_instance_valid(collect_button):
 				reward_sparkles_callback = Callable(
 					self,
 					"_play_reward_coin_sparkles"
@@ -14413,23 +13895,7 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 			)
 		else:
 			var reward_content: Control = _portrait_begin_bottom_attached_group()
-			continue_button = _stage_main_button(
-				_portrait_in_place_result_button_rect(),
-				Callable(self, "_continue_from_single_player_reward_chain"),
-				_result_continue_button_text(),
-				22,
-				false,
-				0.32,
-				false,
-				false,
-				false,
-				LONG_BUTTON_COLOR_ORANGE
-			)
-			continue_button.set("drop_shadow_enabled", true)
-			continue_button.z_index = 120
-			continue_button.modulate.a = 0.0
-			continue_button.set("disabled", true)
-			_portrait_single_reward_continue_button = continue_button
+			continue_button = _stage_reward_chain_continue_button()
 			content = reward_content
 			var action_reveal_callback := Callable(
 				self,
@@ -14454,23 +13920,7 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 		# the final stage advances automatically after its reward/failure animation.
 		if !auto_advance_final_stage_reward:
 			var reward_content: Control = _portrait_begin_bottom_attached_group()
-			continue_button = _stage_main_button(
-				_portrait_in_place_result_button_rect(),
-				Callable(self, "_continue_from_single_player_reward_chain"),
-				_result_continue_button_text(),
-				22,
-				false,
-				0.32,
-				false,
-				false,
-				false,
-				LONG_BUTTON_COLOR_ORANGE
-			)
-			continue_button.set("drop_shadow_enabled", true)
-			continue_button.z_index = 120
-			continue_button.modulate.a = 0.0
-			continue_button.set("disabled", true)
-			_portrait_single_reward_continue_button = continue_button
+			continue_button = _stage_reward_chain_continue_button()
 			content = reward_content
 	content = reward_screen_content
 	var failure_back_button: Control = null
@@ -14570,6 +14020,13 @@ func _continue_from_single_player_reward_chain() -> void:
 		"single_player_level_completed",
 		false
 	))
+	var stage_reward := GameState.get_active_single_player_stage_reward()
+	if !stage_reward.is_empty() and !bool(stage_reward.claimed):
+		var credited := GameState.claim_active_single_player_stage_reward(true)
+		if !bool(credited.get("ok", true)):
+			_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
+			return
+		_queue_campaign_reward_on_home(level_index, str(credited.get("currency", "")), int(credited.get("amount", 0)))
 	var showing_level_summary: bool = bool(last_result_data.get(
 		"single_player_level_summary_view",
 		false
@@ -14609,9 +14066,6 @@ func _continue_single_player_stage_after_refill(level_index: int) -> void:
 		return
 	_start_next_single_player_word(level_index)
 
-func _direct_theme_level_after_completed_level(level_index: int) -> int:
-	return level_index + 1 if level_index >= 0 else -1
-
 func _finish_legacy_single_player_level_stars_state() -> void:
 	# Pre-merged saves may still contain the old separate stars-result snapshot.
 	# Preserve any unclaimed stars, but never reconstruct that removed UI state.
@@ -14620,7 +14074,13 @@ func _finish_legacy_single_player_level_stars_state() -> void:
 		str(reward.get("currency", "")) == GameState.STAGE_REWARD_STARS
 		and !bool(reward.get("claimed", false))
 	):
-		GameState.claim_active_single_player_stage_reward(true)
+		var credited := GameState.claim_active_single_player_stage_reward(true)
+		if !bool(credited.get("ok", true)):
+			_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
+			return
+		_queue_campaign_reward_on_home(
+			_reward_level_index(), GameState.STAGE_REWARD_STARS, int(credited.get("amount", 0))
+		)
 	_finish_completed_single_player_stage_result()
 
 func _finish_completed_single_player_stage_result(open_next_theme_popup: bool = true) -> void:
@@ -14637,51 +14097,27 @@ func _finish_completed_single_player_stage_result(open_next_theme_popup: bool = 
 	game_finished = false
 	last_result_data = {}
 	single_player_active_word_slot = -1
-	if open_next_theme_popup and !introduce_tournament and next_theme_level_index >= 0:
+	if open_next_theme_popup and !_single_player_returns_home_after_reward(completed_level_index) and next_theme_level_index >= 0:
 		_stop_single_reward_continue_attention()
 		_show_single_player_level_popup(next_theme_level_index, -1, false, true)
 		return
+	if _single_player_returns_home_after_reward(completed_level_index):
+		GameState.complete_single_player_guided_onboarding(true)
 	show_menu()
 	if introduce_tournament:
 		TOURNAMENT_START_POPUP.present_after_home_return.call_deferred(self, result_transition_generation)
 
-func _cancel_single_player_stage_heart_refill(level_index: int) -> void:
-	# Closing without a coin or rewarded-ad refill discards the whole attempt,
-	# even if the passive timer happened to restore a heart while the popup was open.
-	GameState.reset_single_level_attempt(
-		Database.current_language,
-		level_index,
-		true,
-		true,
-		false
-	)
-	GameState.relock_single_player_level_if_latest(
-		Database.current_language,
-		level_index,
-		false
-	)
-	GameState.save_game()
-	_invalidate_single_player_level_cache()
-	GameSession.discard_current_round()
-	game_finished = false
-	last_result_data = {}
-	single_player_active_word_slot = -1
-	show_menu()
-
 func _leave_single_player_failure_reward_to_menu() -> void:
 	# X returns Home while retaining the reward snapshot. Continue/Resume must
 	# still show an unfinished chest or stars payout after the final stage.
-	if bool(last_result_data.get("single_player_level_completed", false)):
-		_discard_round_for_navigation()
-		show_menu()
-		return
 	_discard_round_for_navigation()
 	show_menu()
 
 func _retry_crossword_level(level_index: int) -> void:
 	if _single_player_hearts_enabled_for_level(level_index) and GameState.get_hearts() <= 0:
 		var retry := Callable(self, "_retry_crossword_level").bind(level_index)
-		_show_heart_refill_popup(retry, Callable(self, "_return_to_single_player_reward_from_coin_store"), Callable(self, "show_menu"))
+		var cancel_action := Callable() if _single_player_hides_close_controls(level_index) else Callable(self, "show_menu")
+		_show_heart_refill_popup(retry, Callable(self, "_return_to_single_player_reward_from_coin_store"), cancel_action)
 		return
 	var entries: Array = Array(last_result_data.get("retry_crossword_entries", [])).duplicate(true)
 	GameState.prepare_crossword_retry(Database.current_language, level_index)
@@ -14895,7 +14331,7 @@ func _ensure_reward_prize_visuals() -> Node:
 	_portrait_reward_prize_visuals.content = content
 	return _portrait_reward_prize_visuals
 
-func _create_stage_reward_component(parent: Control, amount: int, source_rect: Rect2, currency: String = GameState.STAGE_REWARD_COINS, offer_double: bool = true) -> Node:
+func _create_stage_reward_component(parent: Control, amount: int, source_rect: Rect2, currency: String = GameState.STAGE_REWARD_COINS, offer_double: bool = true, additional_stars: int = 0) -> Node:
 	_portrait_stage_reward = STAGE_REWARD_COMPONENT.new()
 	_portrait_stage_reward.name = "PortraitStageReward"
 	parent.add_child(_portrait_stage_reward)
@@ -14908,15 +14344,8 @@ func _create_stage_reward_component(parent: Control, amount: int, source_rect: R
 	_portrait_stage_reward.coin_content_builder = _stage_portrait_popup_coin_purchase_content
 	_portrait_stage_reward.collect_rect_builder = _portrait_popup_button_rect
 	_portrait_stage_reward.button_gap_stage = _portrait_reward_button_gap()
-	_portrait_stage_reward.build(parent, amount, source_rect, offer_double and _portrait_ads_enabled(), level_index + 1, currency)
+	_portrait_stage_reward.build(parent, amount, source_rect, offer_double and _portrait_ads_enabled(), level_index + 1, currency, additional_stars)
 	return _portrait_stage_reward
-
-func _take_deferred_stage_coin_amount() -> int:
-	if _portrait_reward_double_context != &"stage_coin" or !is_instance_valid(_portrait_stage_reward):
-		return 0
-	var amount: int = _portrait_stage_reward.deferred_coin_amount
-	_portrait_stage_reward.deferred_coin_amount = 0
-	return amount
 
 func _run_for_current_reward_presentation(generation: int, action: Callable, args: Array) -> void:
 	# Check lifetime before dispatching freed Controls into typed intro arguments.
@@ -14981,7 +14410,7 @@ func _show_leaderboard_screen(tournament: bool = false, retained: Control = null
 	Analytics.screen("leaderboard")
 	var header_from: Color = _portrait_header_fill.get("fill_color") if is_instance_valid(_portrait_header_fill) else PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_COLOR
 	_clear()
-	_portrait_screen(0.0, -1.0, PORTRAIT_BLUE, false)
+	_portrait_screen(0.0)
 	_animate_tabbed_header(header_from, PORTRAIT_DARK_BLUE)
 	_stage_tabbed_page_background()
 	_stage_titled_navigation_header(
@@ -15020,7 +14449,7 @@ func _on_leaderboard_tournament_finished(source: WeakRef) -> void:
 
 func _show_tournament_reward(award: Dictionary) -> void:
 	_clear()
-	_portrait_screen(0.0, -1.0, PORTRAIT_BLUE, false)
+	_portrait_screen(0.0)
 	_stage_home_pattern_background()
 	var return_action := Callable(self, "_show_next_tournament")
 	_portrait_tournament_reward = TOURNAMENT_REWARD_COMPONENT.new()
@@ -15091,7 +14520,7 @@ func _show_profile_screen(tab: String = "profile", return_action: Callable = Cal
 	_clear()
 	_profile_leaderboard = retained
 	_profile_return_action = return_action
-	_portrait_screen(0.0, -1.0, PORTRAIT_BLUE, false)
+	_portrait_screen(0.0)
 	_animate_tabbed_header(header_from, PORTRAIT_DARK_BLUE)
 	_stage_tabbed_page_background()
 	_stage_titled_navigation_header(
