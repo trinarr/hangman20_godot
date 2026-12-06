@@ -157,9 +157,19 @@ func check_first_level_reward() -> void:
 			GameState.claim_active_single_player_stage_reward()
 			check(GameState.soft_currency == before + expected and GameState.stars == attempt_stars, "Repeated stage claim cannot pay coins twice or grant stage stars")
 			var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
-			if !directory.is_empty() and DisplayServer.get_name() != "headless":
+			if DisplayServer.get_name() != "headless":
 				await RenderingServer.frame_post_draw
-				get_viewport().get_texture().get_image().save_png(directory.path_join("first_level_coins_%s_%d.png" % [language, dimensions.x]))
+				var image := get_viewport().get_texture().get_image()
+				var pixels := 3.0 * minf(image.get_width() / 480.0, image.get_height() / 800.0)
+				for prize_name: String in ["StageCoinLargeReward", "StageStarLargeReward"]:
+					var holder := main.content.find_child(prize_name, true, false) as Control
+					var visual := holder.find_child("CoinPackVisual", true, false) as TextureRect
+					var shadow := holder.find_child("SingleStageLevelCoinRewardShadowExtrusion01", true, false) as TextureRect
+					check(is_equal_approx(visual.material.get_shader_parameter("outline_pixels"), pixels)
+						and is_equal_approx(shadow.material.get_shader_parameter("outline_pixels"), pixels),
+						"Large prize and shadow use three stage units at %s" % dimensions)
+				if !directory.is_empty():
+					image.save_png(directory.path_join("first_level_coins_%s_%d.png" % [language, dimensions.x]))
 			# A restart after presentation settles the same receipt and never creates
 			# another prize or stage stars; normal Continue follows the same exit.
 			if dimensions.x == 690:

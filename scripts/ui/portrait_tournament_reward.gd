@@ -108,7 +108,7 @@ func _reveal_final_reward_actions(
 	if !_stopped and is_inside_tree() and is_instance_valid(button):
 		super._reveal_final_reward_actions(button, collect_button, on_collect_reveal)
 
-func _stage_main_reward_resource_transition(rect: Rect2, texture: Texture2D, outline_pixels: float = PORTRAIT_ICON_EXTRUSION.OUTLINE.LARGE_REWARD_PIXELS) -> Control:
+func _stage_main_reward_resource_transition(rect: Rect2, texture: Texture2D, outline_pixels: float = -1.0) -> Control:
 	if _gift:
 		return stage_reward_chest(rect, _host._reward_chest_closed_texture(), _host._reward_chest_open_texture())
 	return super._stage_main_reward_resource_transition(rect, texture, outline_pixels)

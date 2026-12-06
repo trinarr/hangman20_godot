@@ -5,6 +5,7 @@ const PALETTE = preload("res://scripts/ui/ui_palette.gd")
 class TestUI extends "res://scripts/main_portrait.gd":
 	var show_reward_ads: bool = false
 	var collections: Array[Dictionary] = []
+	var home_collection_origins: Dictionary[String, Vector2] = {}
 
 	func _ready() -> void:
 		_build_root()
@@ -18,6 +19,8 @@ class TestUI extends "res://scripts/main_portrait.gd":
 	func _play_single_player_reward_resource_collection(source: Control, currency: String,
 		continue_button: Control = null, finished: Callable = Callable(), layer: int = 100) -> void:
 		collections.append({"currency": currency, "home": is_instance_valid(_home_logo_reveal)})
+		if is_instance_valid(_home_logo_reveal):
+			home_collection_origins[currency] = source.get_global_transform_with_canvas() * (source.size * 0.5)
 		super._play_single_player_reward_resource_collection(source, currency, continue_button, finished, layer)
 
 var checks: int = 0
@@ -34,6 +37,13 @@ func check(ok: bool, message: String) -> void:
 	checks += 1
 	if !ok:
 		failures.append(message)
+
+func home_collection_matches(main: TestUI, icon: Control, currency: String) -> Callable:
+	if !is_instance_valid(icon):
+		return func() -> bool: return false
+	var expected: Vector2 = icon.get_global_transform_with_canvas() * (icon.size * 0.5)
+	return func() -> bool:
+		return main.home_collection_origins.get(currency, Vector2.ZERO).is_equal_approx(expected)
 
 func ready_when(predicate: Callable, message: String) -> bool:
 	var deadline: int = Time.get_ticks_msec() + 7000
@@ -186,11 +196,17 @@ func check_opening_sequence(language: String, width: int) -> void:
 			break
 		check(main.collections.is_empty() and main._portrait_pending_home_reward.x > 0
 			and main._portrait_pending_home_reward.y > 0, "Level three saves both currencies before Home without flying icons")
+		main.home_collection_origins.clear()
+		var coin_origin_matches := home_collection_matches(main, component.prize, GameState.STAGE_REWARD_COINS)
+		var star_origin_matches := home_collection_matches(main,
+			main.content.find_child("StageStarLargeReward", true, false) as Control, GameState.STAGE_REWARD_STARS)
 		tap_at(collect.get_global_rect().get_center())
 		if await ready_when(func(): return main.collections.size() == 2, "Coins and stars start collecting after returning Home"):
 			check(is_instance_valid(main._home_logo_reveal) and main.collections.all(func(item: Dictionary) -> bool: return item.home)
 				and get_tree().get_first_node_in_group("single_player_theme_popup") == null,
 				"Both currencies animate on Home before the next theme can open")
+			check(coin_origin_matches.call() and star_origin_matches.call(),
+				"Home flights start at the two large level-three icons")
 			check(GameState.get_soft_currency() > balance.x and GameState.get_stars() > balance.y
 				and GameState.is_single_player_guided_onboarding_completed(), "Finishing the third result completes onboarding and preserves the award")
 			var totals := Vector2i(GameState.get_soft_currency(), GameState.get_stars())
@@ -320,11 +336,16 @@ func check_bonus_chest_theme_progress(main: TestUI, language: String, width: int
 		and is_equal_approx(base_rect.position.y - ad_rect.end.y, main._portrait_reward_button_gap()),
 		"Both chest actions use the same centered layout and gap as stage rewards")
 	var balance: int = GameState.get_soft_currency()
+	main.home_collection_origins.clear()
+	var coin_origin_matches := home_collection_matches(main, coin_prize, GameState.STAGE_REWARD_COINS)
+	var star_origin_matches := home_collection_matches(main, star_prize, GameState.STAGE_REWARD_STARS)
 	tap_at(collect.get_global_rect().get_center())
 	await get_tree().process_frame
 	check(is_instance_valid(main._home_logo_reveal) and get_tree().get_first_node_in_group("single_player_theme_popup") == null
 		and main.collections.all(func(item: Dictionary) -> bool: return item.home),
 		"A viewport click on the base chest button returns to Home for collection")
+	check(coin_origin_matches.call() and star_origin_matches.call(),
+		"Home flights start at the two large chest payout icons")
 	check(GameState.get_soft_currency() == balance and GameState.get_pending_single_player_reward().is_empty(),
 		"Collecting the already credited base chest clears the offer without paying twice")
 

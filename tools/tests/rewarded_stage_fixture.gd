@@ -12,11 +12,12 @@ class UI extends "res://scripts/main_portrait.gd":
 	var final_exits: int = 0
 	var collection_amounts: Array[int] = []
 	var run_collection_animation: bool = false
-	func _play_centered_campaign_reward_animation(amount: int, currency: String, generation: int) -> void:
+	func _play_campaign_reward_animation(amount: int, currency: String, generation: int,
+		source_ratio: Vector2 = Vector2(0.5, 0.5)) -> void:
 		if amount > 0 and currency == GameState.STAGE_REWARD_COINS:
 			collection_amounts.append(amount)
 		if run_collection_animation:
-			await super._play_centered_campaign_reward_animation(amount, currency, generation)
+			await super._play_campaign_reward_animation(amount, currency, generation, source_ratio)
 	func _ready() -> void:
 		_build_root()
 		_clear()

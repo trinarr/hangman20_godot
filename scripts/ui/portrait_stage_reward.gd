@@ -36,6 +36,11 @@ func _portrait_final_reward_center_rect(size: Vector2) -> Rect2:
 func selected_multiplier() -> float:
 	return multiplier_meter.selected_multiplier() if is_instance_valid(multiplier_meter) else 2.0
 
+func reward_source(currency: String) -> Control:
+	if currency == reward_currency:
+		return prize
+	return _additional_star_prize if currency == GameState.STAGE_REWARD_STARS else null
+
 func _sync_final_reward_double_button_content(button: Control) -> void:
 	super._sync_final_reward_double_button_content(button)
 	_set_reward_coin_amount(button, roundi(base_amount * selected_multiplier()))
@@ -72,8 +77,8 @@ func _on_claim_peak(source: Control) -> void:
 
 func _primary_prize_rect() -> Rect2:
 	if !is_instance_valid(_additional_star_prize):
-		return _portrait_final_reward_center_rect(PORTRAIT_FINAL_REWARD_COIN_SIZE)
-	var rect := _portrait_final_reward_center_rect(CHEST_PAYOUT_ICON_SIZE)
+		return _portrait_final_reward_center_rect(PORTRAIT_FINAL_REWARD_COIN_SIZE * prize_scale)
+	var rect := _portrait_final_reward_center_rect(CHEST_PAYOUT_ICON_SIZE * prize_scale)
 	rect.position.x -= CHEST_PAYOUT_HORIZONTAL_OFFSET
 	if _meter_enabled:
 		# Leave space for both amounts above the meter.
@@ -116,12 +121,14 @@ func build(parent: Control, reward_amount: int, source_rect: Rect2, ads_enabled:
 	FADE.set_opacity(transition_pack, 0.0)
 	transition_pack.z_index = 20
 	var amount_rect := prize_amount_rect(target_coin_rect)
+	var amount_font_size := PORTRAIT_FINAL_REWARD_AMOUNT_FONT_SIZE
 	if additional_stars > 0:
-		amount_rect = Rect2(target_coin_rect.position.x, target_coin_rect.end.y + 4.0, target_coin_rect.size.x, 44.0)
+		amount_rect = payout_amount_rect(target_coin_rect)
+		amount_font_size = CHEST_PAYOUT_AMOUNT_FONT_SIZE
 	var amount_label := _stage_label(
 		amount_rect,
 		_single_player_reward_chain_count_text(reward_amount),
-		44 if additional_stars > 0 else int(round(float(PORTRAIT_FINAL_REWARD_COUNT_FONT_SIZE) * 1.20)),
+		roundi(amount_font_size * prize_scale),
 		Color.WHITE,
 		HORIZONTAL_ALIGNMENT_CENTER
 	)
@@ -189,10 +196,6 @@ const PORTRAIT_GAME_ACTION_Y_SCALE: float = 0.95
 const PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_COLOR := PORTRAIT_UI_PALETTE.REWARD_HEADER
 
 const PORTRAIT_FINAL_REWARD_GLOW_SIZE := Vector2(316.0, 316.0)
-
-const PORTRAIT_FINAL_REWARD_COIN_SIZE := Vector2(172.8, 172.8)
-
-const PORTRAIT_FINAL_REWARD_COUNT_FONT_SIZE: int = 40
 
 const PORTRAIT_FINAL_REWARD_DOUBLE_BUTTON_RECT := Rect2(
 	90.0,
@@ -305,9 +308,7 @@ func _replace_stage_reward(
 		if is_instance_valid(hero_texture):
 			sources.append(hero_texture)
 		_cover.prepare_live(background_overlay, sources)
-	var target_coin_rect: Rect2 = _portrait_final_reward_center_rect(
-		PORTRAIT_FINAL_REWARD_COIN_SIZE
-	)
+	var target_coin_rect: Rect2 = _primary_prize_rect()
 	var replace_tween := _tween(transition_pack)
 	replace_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	var move_pack := replace_tween.tween_property(

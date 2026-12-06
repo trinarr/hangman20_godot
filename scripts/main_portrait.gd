@@ -332,7 +332,8 @@ var PORTRAIT_SINGLE_REWARD_BODY_FADE_DURATION: float = PORTRAIT_GAME_DESIGN.get_
 	"timings.animations.reward_chain.body_fade_seconds"
 )
 const PORTRAIT_FINAL_REWARD_GLOW_SIZE := Vector2(316.0, 316.0)
-const PORTRAIT_FINAL_REWARD_COIN_SIZE := Vector2(172.8, 172.8)
+const PORTRAIT_CAMPAIGN_REWARD_SCALE: float = 0.85
+const PORTRAIT_FINAL_REWARD_COIN_SIZE := REWARD_PRIZE_COMPONENT.PORTRAIT_FINAL_REWARD_COIN_SIZE
 const PORTRAIT_LEVEL_COMPLETION_CHEST_SIZE := PORTRAIT_FINAL_REWARD_COIN_SIZE * 1.20
 const PORTRAIT_FINAL_REWARD_COUNT_FONT_SIZE: int = 40
 const PORTRAIT_LEVEL_STAR_AWARD_PANEL_HEIGHT: float = 52.0
@@ -779,6 +780,7 @@ var _portrait_interstitial_showing: bool = false
 var _portrait_interstitial_pending_action: Callable = Callable()
 var _portrait_pending_theme_reroll_presentation: Dictionary = {}
 var _portrait_pending_home_reward := Vector2i.ZERO
+var _portrait_pending_home_reward_origins: Dictionary[String, Vector2] = {}
 var _portrait_reward_effects: Node = null
 var _portrait_reward_tweens: Array[Tween] = []
 var _portrait_hint_counter_animation_active: bool = false
@@ -1963,10 +1965,11 @@ func _play_coin_refill_reward_animation(previous_balance: int, final_balance: in
 	roll.set_ease(Tween.EASE_OUT)
 	count_tween.tween_callback(Callable(source_stub, "queue_free"))
 
-func _play_centered_campaign_reward_animation(
+func _play_campaign_reward_animation(
 	amount: int,
 	currency: String,
-	generation: int
+	generation: int,
+	source_ratio: Vector2 = Vector2(0.5, 0.5)
 ) -> void:
 	if generation != result_transition_generation or amount <= 0:
 		return
@@ -1984,13 +1987,13 @@ func _play_centered_campaign_reward_animation(
 		return
 
 	var source_stub := Control.new()
-	source_stub.name = "CampaignRewardCenterSource"
+	source_stub.name = "CampaignRewardSource"
 	source_stub.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	source_stub.size = Vector2.ONE
 	ui.add_child(source_stub)
 	var source_center_ui: Vector2 = (
 		ui.get_global_transform_with_canvas().affine_inverse()
-		* (get_viewport_rect().size * 0.5)
+		* (get_viewport_rect().position + get_viewport_rect().size * source_ratio)
 	)
 	source_stub.position = source_center_ui - source_stub.size * 0.5
 
@@ -2606,6 +2609,7 @@ func show_menu() -> void:
 
 func _show_menu_screen() -> void:
 	Analytics.screen("home")
+	_capture_campaign_reward_origins()
 	GameSession.discard_current_round()
 	single_player_active_level_index = -1
 	single_player_active_word_slot = -1
@@ -10369,7 +10373,7 @@ func _attach_main_reward_icon_shadow(
 	holder: Control,
 	texture: Texture2D,
 	prefix: String,
-	outline_pixels: float = UI_MATERIALS.OUTLINE.LARGE_REWARD_PIXELS
+	outline_pixels: float
 ) -> Array[TextureRect]:
 	return _ensure_reward_prize_visuals()._attach_main_reward_icon_shadow(holder, texture, prefix, outline_pixels)
 
@@ -10380,7 +10384,7 @@ func _set_main_reward_icon_shadow_alpha(holder: Control, alpha: float) -> void:
 func _fade_main_reward_icon_shadow_in(holder: Control, duration: float = 0.22) -> void:
 	_ensure_reward_prize_visuals()._fade_main_reward_icon_shadow_in(holder, duration)
 
-func _stage_main_reward_coin_pack_transition(rect: Rect2, outline_pixels: float = UI_MATERIALS.OUTLINE.LARGE_REWARD_PIXELS) -> Control:
+func _stage_main_reward_coin_pack_transition(rect: Rect2, outline_pixels: float = -1.0) -> Control:
 	return _ensure_reward_prize_visuals()._stage_main_reward_coin_pack_transition(rect, outline_pixels)
 
 
@@ -12146,7 +12150,7 @@ func _start_single_player_level_summary_transition_deferred(
 			PORTRAIT_LEVEL_COMPLETION_CHEST_SIZE
 			if use_chest_animation
 			else PORTRAIT_FINAL_REWARD_COIN_SIZE
-		)
+		) * PORTRAIT_CAMPAIGN_REWARD_SCALE
 	)
 	var flight_tween: Tween = _ensure_reward_prize_visuals().play_prize_flight(transition_prize, target_prize_rect, PORTRAIT_FINAL_REWARD_REPLACE_DURATION)
 	await flight_tween.finished
@@ -12988,8 +12992,32 @@ func _play_pending_home_reward_animation(generation: int) -> void:
 		return
 	var amounts: Vector2i = _portrait_pending_home_reward
 	_portrait_pending_home_reward = Vector2i.ZERO
-	_play_centered_campaign_reward_animation(amounts.x, GameState.STAGE_REWARD_COINS, generation)
-	_play_centered_campaign_reward_animation(amounts.y, GameState.STAGE_REWARD_STARS, generation)
+	var origins := _portrait_pending_home_reward_origins
+	_portrait_pending_home_reward_origins = {}
+	for currency: String in [GameState.STAGE_REWARD_COINS, GameState.STAGE_REWARD_STARS]:
+		var amount: int = amounts.y if currency == GameState.STAGE_REWARD_STARS else amounts.x
+		_play_campaign_reward_animation(amount, currency, generation, origins.get(currency, Vector2(0.5, 0.5)))
+
+func _capture_campaign_reward_origins() -> void:
+	if _portrait_pending_home_reward == Vector2i.ZERO or !is_instance_valid(content):
+		return
+	var viewport_rect := get_viewport_rect()
+	var completion_prize := content.find_child("LevelCompletionRewardPrize", true, false) as Control
+	for currency: String in [GameState.STAGE_REWARD_COINS, GameState.STAGE_REWARD_STARS]:
+		var is_stars: bool = currency == GameState.STAGE_REWARD_STARS
+		var source: Control
+		if is_instance_valid(_portrait_stage_reward):
+			source = _portrait_stage_reward.reward_source(currency)
+		elif is_instance_valid(completion_prize):
+			var payout_name := "ChestStarPayout" if is_stars else "ChestCoinPayout"
+			source = content.find_child(payout_name, true, false) as Control
+			if source == null or COMPOSITED_FADE.get_opacity(source) <= 0.0:
+				source = content.find_child("StarAwardIcon", true, false) as Control if is_stars else null
+				if source == null:
+					source = completion_prize
+		if is_instance_valid(source) and source.is_visible_in_tree():
+			var center: Vector2 = source.get_global_transform_with_canvas() * (source.size * 0.5)
+			_portrait_pending_home_reward_origins[currency] = (center - viewport_rect.position) / viewport_rect.size
 
 func _auto_advance_final_stage_reward() -> void:
 	# The final stage has no manual Continue step on its ordinary reward screen.
@@ -13634,7 +13662,7 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 				PORTRAIT_LEVEL_COMPLETION_CHEST_SIZE
 				if use_completion_chest
 				else PORTRAIT_FINAL_REWARD_COIN_SIZE
-			)
+			) * PORTRAIT_CAMPAIGN_REWARD_SCALE
 		)
 		var glow: TextureRect = null
 		var transition_pack: Control
@@ -13660,7 +13688,7 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 			completion_amount_label = _stage_label(
 				REWARD_PRIZE_COMPONENT.prize_amount_rect(prize_rect),
 				_single_player_reward_chain_count_text(completion_reward_amount),
-				int(round(float(PORTRAIT_FINAL_REWARD_COUNT_FONT_SIZE) * 1.20)),
+				roundi(REWARD_PRIZE_COMPONENT.PORTRAIT_FINAL_REWARD_AMOUNT_FONT_SIZE * PORTRAIT_CAMPAIGN_REWARD_SCALE),
 				Color.WHITE,
 				HORIZONTAL_ALIGNMENT_CENTER
 			)
@@ -14157,6 +14185,7 @@ func _dispose_reward_components() -> void:
 func _ensure_reward_prize_visuals() -> Node:
 	if !is_instance_valid(_portrait_reward_prize_visuals):
 		_portrait_reward_prize_visuals = REWARD_PRIZE_COMPONENT.new()
+		_portrait_reward_prize_visuals.prize_scale = PORTRAIT_CAMPAIGN_REWARD_SCALE
 		_portrait_reward_prize_visuals.name = "PortraitRewardPrizeVisuals"
 		content.add_child(_portrait_reward_prize_visuals)
 		_portrait_reward_prize_visuals.click_requested.connect(_play_ui_click_sound)
@@ -14165,6 +14194,7 @@ func _ensure_reward_prize_visuals() -> Node:
 
 func _create_stage_reward_component(parent: Control, amount: int, source_rect: Rect2, currency: String = GameState.STAGE_REWARD_COINS, offer_double: bool = true, additional_stars: int = 0) -> Node:
 	_portrait_stage_reward = STAGE_REWARD_COMPONENT.new()
+	_portrait_stage_reward.prize_scale = PORTRAIT_CAMPAIGN_REWARD_SCALE
 	_portrait_stage_reward.name = "PortraitStageReward"
 	parent.add_child(_portrait_stage_reward)
 	_portrait_stage_reward.click_requested.connect(_play_ui_click_sound)

@@ -514,7 +514,7 @@ func test_presentation_lifecycle() -> void:
 	main.show_menu()
 	# Post-ad delivery queued for one Home must not rewind a newer screen.
 	var generation: int = main.result_transition_generation
-	main.call_deferred("_play_centered_campaign_reward_animation", 99, GameState.STAGE_REWARD_COINS, generation)
+	main.call_deferred("_play_campaign_reward_animation", 99, GameState.STAGE_REWARD_COINS, generation)
 	main.show_menu()
 	await get_tree().process_frame
 	check(main.find_child("SinglePlayerRewardResourceCanvas", true, false) == null, "Deferred ad delivery ran on a different screen")

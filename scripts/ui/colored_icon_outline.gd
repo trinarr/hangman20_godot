@@ -7,7 +7,6 @@ const THEME_PIXELS := 5.0
 const POPUP_PIXELS := 5.0
 const CHAIN_PIXELS := 5.0
 const CHAIN_STATUS_PIXELS := 6.0
-const LARGE_REWARD_PIXELS := 8.0
 const PATHS := [
 	"res://flash_assets/star_currency_icon.png", "res://flash_assets/soft_currency_coin.png",
 	"res://flash_assets/life_heart_icon.png", "res://flash_assets/coin_pack_04.png",
