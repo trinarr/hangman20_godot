@@ -1,4 +1,7 @@
 extends CanvasLayer
+
+signal finished
+
 const FADE = preload("res://scripts/ui/composited_fade.gd")
 
 const TRANSITION_SHADER: Shader = preload("res://shaders/home_paper_transition.gdshader")
@@ -7,6 +10,7 @@ const MOVEMENT_SPEED: float = 0.95
 const GATHER_SECONDS: float = 0.12 / MOVEMENT_SPEED
 const GATHER_DISTANCE: float = 10.0
 const OPEN_SECONDS: float = 0.34 / MOVEMENT_SPEED
+const LOWER_FADE_SECONDS: float = 0.16
 const RIM_FADE_SECONDS: float = 0.1
 
 # _clear() runs synchronously while building the destination. Retain the
@@ -24,6 +28,7 @@ var _fade_tween: Tween
 var _logo: Control
 var _buttons: Array[Control] = []
 var _action: Callable
+var _lower_stop: Callable
 var _normalized_logo_rect := Rect2()
 var _source_size := Vector2.ONE
 var _navigated: bool = false
@@ -140,6 +145,17 @@ func _sync_layout() -> void:
 	PAPER_STYLE.configure_material(_material, viewport_size)
 	_material.set_shader_parameter("canvas_size", viewport_size)
 	_material.set_shader_parameter("logo_rect", Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y))
+	if _lower_stop.is_valid():
+		_sync_lower_stop.call_deferred()
+
+func stop_lower_at(boundary: Callable) -> void:
+	_lower_stop = boundary
+	_material.set_shader_parameter("lower_opacity", 1.0)
+	_sync_lower_stop()
+
+func _sync_lower_stop() -> void:
+	if _lower_stop.is_valid():
+		_material.set_shader_parameter("lower_stop_y", _lower_stop.call())
 
 func _fade_logo(opacity: float) -> void:
 	if is_instance_valid(_logo):
@@ -221,7 +237,14 @@ func _start_opening() -> void:
 	_tween.tween_method(_set_progress, 0.0, 1.0, OPEN_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_tween.parallel().tween_method(_set_gather, 1.0, 0.0, OPEN_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_tween.parallel().tween_property(_material, "shader_parameter/rim_opacity", 0.0, RIM_FADE_SECONDS).from(1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_tween.chain().tween_callback(queue_free)
+	if _lower_stop.is_valid():
+		_tween.chain().tween_property(_material, "shader_parameter/lower_opacity", 0.0, LOWER_FADE_SECONDS) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_tween.chain().tween_callback(_finish_opening)
+
+func _finish_opening() -> void:
+	finished.emit()
+	queue_free()
 
 func _exit_tree() -> void:
 	if RenderingServer.frame_post_draw.is_connected(_queue_navigation):

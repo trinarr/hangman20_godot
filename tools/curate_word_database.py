@@ -14,6 +14,8 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[1]
 LANGUAGES = ("ru", "en")
 DIFFICULTY_MODEL_VERSION = 3
+MAX_ANSWER_CELLS = json.loads((ROOT / "data/game_design_config.json").read_text(encoding="utf-8"))["gameplay"]["crossword_max_answer_cells"]
+MAX_HINT_LENGTH = 130
 
 LETTER_FREQUENCY = {
     "en": dict(zip(
@@ -150,7 +152,7 @@ def validate(catalog: dict) -> None:
         assert all(c.isalpha() or c in " -—'" for c in word), word
         conjunctions = {"И", "ИЛИ", "НО", "ЛИБО", "А"} if language == "ru" else {"AND", "OR", "BUT"}
         assert not set(re.findall(r"[A-ZА-ЯЁ]+", word)) & conjunctions, word
-        assert hint.strip() and len(hint) <= 160, (eid, hint)
+        assert hint.strip() and len(hint) <= MAX_HINT_LENGTH, (eid, hint)
         assert 0 <= entry["concept_score"] <= 1, eid
         assert entry.get("minimum", 0) <= entry.get("maximum", 1), eid
         assert 0 <= difficulty(entry, language) <= 1, eid
@@ -177,6 +179,8 @@ def rendered(catalog: dict) -> tuple[dict, dict]:
 
 def export(language: str, check: bool = False) -> int:
     catalog = json.loads((ROOT / f"data/word_catalog_{language}.json").read_text(encoding="utf-8"))
+    for entry in catalog["entries"]:
+        assert len(entry["answer"]) <= MAX_ANSWER_CELLS, (entry["id"], entry["answer"], "Too many crossword cells")
     words, hints = rendered(catalog)
     for name, data in (("words", words), ("hints", hints)):
         path = ROOT / f"data/{name}_{language}.json"
@@ -184,7 +188,7 @@ def export(language: str, check: bool = False) -> int:
         if check:
             assert path.read_text(encoding="utf-8") == content, f"Stale export: {path.name}"
         else:
-            path.write_text(content, encoding="utf-8")
+            path.write_text(content, encoding="utf-8", newline="\n")
     return len(catalog["entries"])
 
 

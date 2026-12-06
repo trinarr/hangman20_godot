@@ -1023,8 +1023,9 @@ func _campaign_content_queue(entries: Array) -> Array:
 				queue.append(ordered[offset + rank])
 	return queue
 
-func _campaign_word_queue(theme_index: int, used: Dictionary) -> Array:
-	return _campaign_content_queue(Database.get_words_by_index(theme_index, 0)).filter(
+func _campaign_word_queue(theme_index: int, used: Dictionary, candidates: Variant = null) -> Array:
+	var theme_words: Array = candidates if candidates is Array else Database.get_words_by_index(theme_index)
+	return _campaign_content_queue(theme_words).filter(
 		func(word: Dictionary) -> bool: return !used.has(_campaign_word_key(word.text))
 	)
 
@@ -1129,14 +1130,16 @@ func _single_player_word_assignments_for_slot(
 	level_index: int,
 	theme_index: int,
 	word_slot: int,
-	question_slots: Array
+	question_slots: Array,
+	candidates: Array,
+	opening_words: Array,
+	queue: Array
 ) -> Array:
 	var words: Array = GameState.get_single_level_word_assignments(Database.current_language, level_index)
 	words.resize(word_slot + 1)
 	for quiz_slot: int in question_slots:
 		if quiz_slot >= 0 and quiz_slot < words.size():
 			words[quiz_slot] = null
-	var candidates: Array = Database.get_words_by_index(theme_index, 0)
 	var previous: Variant = words[word_slot]
 	if previous is Dictionary and int(previous.get("theme_index", -1)) == theme_index:
 		# A saved crossword survives a retry and row reordering.
@@ -1150,21 +1153,22 @@ func _single_player_word_assignments_for_slot(
 				return words
 
 	var picked: Dictionary = {}
-	var opening_words: Array = _campaign_opening_words(level_index, theme_index)
 	if !opening_words.is_empty():
 		for candidate: Dictionary in candidates:
 			if candidate.text == opening_words[0]:
 				picked = candidate
 				break
 	if picked.is_empty():
-		var used: Dictionary = _campaign_used_words(level_index)
+		var assigned: Dictionary = {}
 		for earlier: Variant in words.slice(0, word_slot):
 			if earlier is Dictionary:
-				used[_campaign_word_key(str(earlier.get("text", "")))] = true
-		var queue: Array = _campaign_word_queue(theme_index, used)
-		if queue.is_empty():
+				assigned[_campaign_word_key(str(earlier.get("text", "")))] = true
+		for candidate: Dictionary in queue:
+			if !assigned.has(_campaign_word_key(candidate.text)):
+				picked = candidate
+				break
+		if picked.is_empty():
 			return []
-		picked = queue[0]
 	words[word_slot] = {
 		"id": str(picked.get("id", "")),
 		"theme_index": theme_index,
@@ -1862,7 +1866,12 @@ func _start_single_player_word(
 	var question_slots: Array = GameState.get_single_level_question_slots(language, level_index)
 	if theme_index < 0 or (question_slots.has(word_slot) and !quiz_fallback):
 		return
-	var words: Array = _single_player_word_assignments_for_slot(level_index, theme_index, word_slot, question_slots)
+	var candidates: Array = Database.get_words_by_index(theme_index)
+	var opening_words: Array = _campaign_opening_words(level_index, theme_index)
+	var upcoming_words: Array = _campaign_word_queue(theme_index, _campaign_used_words(level_index), candidates)
+	var words: Array = _single_player_word_assignments_for_slot(
+		level_index, theme_index, word_slot, question_slots, candidates, opening_words, upcoming_words
+	)
 	if words.is_empty():
 		_show_portrait_status_toast(tr("CAMPAIGN_WORDS_EXHAUSTED"))
 		return
@@ -1881,14 +1890,12 @@ func _start_single_player_word(
 		int(word_info.get("word_index", -1)),
 		str(word_info.get("id", ""))
 	)
-	var opening_words: Array = _campaign_opening_words(level_index, word.theme_index)
 	if !retry_entries.is_empty():
 		opening_words = GAME_DESIGN.opening_crossword_words(
 			level_index + 1, Database.current_language, Database.get_theme_id(word.theme_index))
-	var upcoming_words: Array = _campaign_word_queue(word.theme_index, _campaign_used_words(level_index))
 	_starting_campaign_crossword = true
 	GameSession.start_round(word, GAME_DESIGN.level_crossword_word_count(level_index + 1),
-		opening_words, upcoming_words.slice(0, GameSession.WORD_CROSSWORD.PREFERRED_CANDIDATES), retry_entries)
+		opening_words, upcoming_words.slice(0, GameSession.WORD_CROSSWORD.PREFERRED_CANDIDATES), retry_entries, candidates)
 	_starting_campaign_crossword = false
 	# Save the stage type, word assignment and playable snapshot together.
 	if quiz_fallback and GameState.convert_single_level_question_slot_to_word(language, level_index, word_slot, false):

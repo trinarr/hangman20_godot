@@ -45,6 +45,7 @@ func ready_when(predicate: Callable, message: String) -> bool:
 
 func run() -> void:
 	Engine.time_scale = 6.0
+	check_crossword_connectivity()
 	check(is_equal_approx(DESIGN.get_float("timings.animations.quiz.feedback_hold_seconds"), 1.0), "The result holds for 1 second before exiting")
 	for level: int in range(1, 31):
 		check(DESIGN.is_bonus_level(level) == (level % 10 == 0), "Every tenth level is hard")
@@ -447,6 +448,22 @@ func check_word_queues() -> void:
 		var remainder: Array = main._campaign_word_queue(theme, used)
 		check(remainder[0] == queue[1], "Consuming the first answer does not re-sort the wave")
 	main.free()
+
+func check_crossword_connectivity() -> void:
+	var candidates: Array = [
+		{"text": "ОБЪЁМ", "difficulty": 0.5},
+		{"text": "МЁД", "difficulty": 0.6},
+		{"text": "ЩУП", "difficulty": 0.5},
+	]
+	var board: RefCounted = GameSession.WORD_CROSSWORD.build("КОТ", 0.5, candidates, 4)
+	check(board.entries.map(func(entry: Dictionary) -> String: return entry.text) == ["КОТ", "ОБЪЁМ", "МЁД"],
+		"The generator keeps chained intersections and drops a word that cannot cross the grid")
+	var single_word: RefCounted = GameSession.WORD_CROSSWORD.build("КОТ", 0.5, [candidates[2]], 2)
+	check(single_word.entries.size() == 1, "The primary word remains playable when no candidate can cross it")
+	var legacy_entries: Array = [{"text": "КОТ", "x": 0, "y": 0, "vertical": false},
+		{"text": "ЩУП", "x": 0, "y": 2, "vertical": false}]
+	var restored: RefCounted = GameSession.WORD_CROSSWORD.restore("КОТ", legacy_entries)
+	check(restored != null and restored.entries == legacy_entries, "Previously saved disconnected grids retain their layout")
 
 func check_no_repeated_crossword_words(language: String) -> void:
 	GameState.single_player = {}

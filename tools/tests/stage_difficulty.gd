@@ -34,10 +34,20 @@ func run() -> void:
 	var main: Node = load("res://scenes/Main.tscn").instantiate()
 	add_child(main)
 	await get_tree().process_frame
-	# The maximum is twenty letters, not twenty characters including spaces.
 	main._clear()
-	GameSession.start_round(WordData.new("БЕСПРОВОДНЫЕ НАУШНИКИ", .2, -1, -1))
-	check(GameSession.letters.size() == 21 and GameSession.revealed[12], "Twenty-letter phrase was truncated or its space hidden")
+	var boundary_answer := WordData.new("ЭСТАФЕТНАЯ ПАЛОЧКА", .2, -1, -1)
+	var oversized_word := "ПЕРЕТРЕНИРОВАННОСТЬ"
+	GameSession.start_round(boundary_answer, 2, [], [{"text": oversized_word, "difficulty": .2}])
+	check(GameSession.crossword.entries.size() == 1, "An oversized candidate is excluded from the new crossword")
+	var retry_entries: Array = GameSession.to_save_data()["crossword"]
+	retry_entries.append({"text": oversized_word, "x": 0, "y": 2, "vertical": false})
+	check(GameSession.WORD_CROSSWORD.restore(boundary_answer.text, retry_entries) != null, "The saved board format can still read the fixture")
+	GameSession.start_round(boundary_answer, 2, [], [], retry_entries)
+	check(GameSession.crossword.entries.size() == 1, "Retry rebuilds the board when a saved entry exceeds the new limit")
+	var round_id: String = GameSession.round_id
+	GameSession.start_round(WordData.new(oversized_word, .2, -1, -1))
+	check(GameSession.round_id == round_id, "An oversized primary answer cannot start a new round")
+	check(GameSession.letters.size() == 18 and GameSession.revealed[10], "An eighteen-cell phrase includes its visible separator")
 	main.game_finished = false
 	main.show_game_screen()
 	GameSession.revealed.fill(true)
@@ -52,20 +62,21 @@ func run() -> void:
 		var font: Font = glyph.get_theme_font("font")
 		var text_width: float = font.get_string_size(glyph.text, HORIZONTAL_ALIGNMENT_LEFT, -1, glyph.get_theme_font_size("font_size")).x
 		check(text_width <= tile.size.x + 2.0, "Long answer glyph overflows its cell: %s %.2f / %.2f" % [glyph.text, text_width, tile.size.x])
-	check(visible_letters == 20, "Not all twenty letters are displayed")
+	check(visible_letters == 17, "All letters in the boundary-length answer are displayed")
 	# Completion rules are tested independently of result-screen animations.
 	GameSession.round_won.disconnect(main._on_round_won)
 	GameSession.revealed.fill(false)
-	GameSession.revealed[12] = true
+	GameSession.revealed[10] = true
 	for letter: String in GameSession.letters:
 		if !GameSession._is_separator(letter) and GameSession.is_active:
 			GameSession.guess(letter)
-	check(GameSession.is_word_completed(), "Twenty-letter phrase cannot be completed")
+	check(GameSession.is_word_completed(), "A boundary-length phrase can be completed")
 	GameSession.start_round(WordData.new("DIRECTOR'S CUT", .3, -1, -1))
 	for letter: String in GameSession.letters:
 		if !GameSession._is_separator(letter) and GameSession.is_active:
 			GameSession.guess(letter)
 	check(GameSession.is_word_completed(), "Possessive punctuation cannot be completed")
+	check_separator_cells(main)
 	GameSession.discard_current_round()
 	main.show_menu()
 	await get_tree().create_timer(2.0).timeout
@@ -73,3 +84,19 @@ func run() -> void:
 	await get_tree().process_frame
 	print("STAGE_DIFFICULTY ", JSON.stringify({"checks": checks, "failures": failures}))
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func check_separator_cells(main: Node) -> void:
+	GameSession.start_round(WordData.new("А Б-В—Г'Д", .3, -1, -1))
+	main.show_game_screen()
+	var grid = main._portrait_crossword
+	var space_tile: Panel = grid._tiles[1]
+	var space_style: StyleBox = space_tile.get_theme_stylebox("panel")
+	for index: int in [1, 3, 5, 7]:
+		var symbol: String = GameSession.letters[index]
+		var tile: Panel = grid._tiles[index]
+		check(tile.get_theme_stylebox("panel") == space_style, "Separator uses the same gray cell as a space: " + symbol)
+		check(GameSession.revealed[index] and grid.letter_glyph(index) == null
+			and tile.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Separator is visible without a guess and cannot be selected: " + symbol)
+		if symbol != " ":
+			var label := tile.find_child("Separator", true, false) as Label
+			check(label != null and label.text == symbol, "Punctuation remains visible inside its cell: " + symbol)

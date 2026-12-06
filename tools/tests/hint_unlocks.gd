@@ -32,7 +32,7 @@ func run() -> void:
 		check(session.can_use_open_letter_hint() == unlocked, "Reveal unlock level %d" % level)
 		check(session.can_unlock_comment_hint(), "Comment available level %d" % level)
 		main.show_game_screen()
-		main._finish_portrait_game_entrance()
+		main._finish_portrait_game_entrance(main._portrait_crossword.get_instance_id())
 		check(main._portrait_game_hint_buttons.size() == 1, "Only the reveal-letter button exists")
 		var button: Control = main._portrait_game_hint_buttons[0]
 		check(button.disabled == !unlocked, "Word button enabled state")
@@ -69,15 +69,15 @@ func run() -> void:
 			var balance: int = state.get_hint_count(hint_key)
 			var badge: Dictionary = replace.get_meta(&"quiz_hint_badge_component")
 			var label: Label = badge["label"]
-			var keyboard_font: Font = main.UI_FONTS.gameplay_letter_font()
+			var counter_font: Font = main.UI_REGULAR_FONT
 			for count: int in [2, 0]:
 				state.hint_counts[hint_key] = count
 				main._refresh_portrait_quiz_hint_counter(replace, hint_key)
 				var value: int = count if count > 0 else state.get_hint_cost(hint_key)
 				var effect := label.get_node_or_null("DisplayTextShaderEffect") as CanvasItem
-				check(label.text == str(value) and label.get_theme_font("font") == keyboard_font
+				check(label.text == str(value) and label.get_theme_font("font") == counter_font
 					and label.get_theme_font_size("font_size") == (17 if count > 0 else 16)
-					and effect != null and effect.visible == (count > 0), "Quiz inventory uses keyboard numerals and shadow, and the price uses the same font")
+					and effect != null and effect.visible == (count > 0), "Quiz inventory and price use the regular font, with a shadow on the inventory count")
 			state.hint_counts[hint_key] = balance
 		main._set_quiz_hint_buttons_temporarily_disabled(true)
 		main._set_quiz_hint_buttons_temporarily_disabled(false)

@@ -274,6 +274,8 @@ def main() -> None:
     require(require_int(resolve(config, "gameplay.max_mistakes"), "gameplay.max_mistakes") > 0,
             "Maximum mistakes must be positive")
     crossword_limit = require_int(resolve(config, "gameplay.crossword_max_mistakes"), "gameplay.crossword_max_mistakes")
+    max_answer_cells = require_int(resolve(config, "gameplay.crossword_max_answer_cells"), "gameplay.crossword_max_answer_cells")
+    require(3 <= max_answer_cells <= 64, "Crossword answer limit must fit the saved board format")
     max_known_fraction = resolve(config, "gameplay.crossword_starters.max_known_fraction")
     require(type(max_known_fraction) in (int, float) and 0.5 <= max_known_fraction <= 0.99,
             "Invalid crossword starter coverage")

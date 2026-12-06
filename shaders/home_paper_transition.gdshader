@@ -10,6 +10,8 @@ uniform float rim_opacity : hint_range(0.0, 1.0) = 1.0;
 uniform float gather_distance = 6.0;
 uniform float gather : hint_range(0.0, 1.0) = 0.0;
 uniform float progress : hint_range(0.0, 1.0) = 0.0;
+uniform float lower_stop_y = -1.0;
+uniform float lower_opacity : hint_range(0.0, 1.0) = 1.0;
 #include "res://shaders/paper_edge.gdshaderinc"
 #include "res://shaders/home_torn_blue_edge.gdshaderinc"
 #include "res://shaders/portrait_paper.gdshaderinc"
@@ -24,14 +26,16 @@ void fragment() {
 	float anticipation = gather_distance * unit * gather;
 	// The upper blue piece reaches the physical top, including the safe area.
 	float upper_shift = max(0.0, original_top + 16.0 * unit) * progress - anticipation;
-	float lower_shift = (canvas_size.y - original_bottom + 16.0 * unit) * progress - anticipation;
+	float lower_destination = lower_stop_y >= 0.0 ? lower_stop_y : canvas_size.y + 16.0 * unit;
+	float lower_shift = (lower_destination - original_bottom) * progress - anticipation;
 	vec4 edges = home_torn_blue_edges(pixel.x, unit,
 		vec2(original_top - upper_shift, original_bottom + lower_shift));
 	float top = edges.x;
-	float bottom = edges.w;
+	float bottom = lower_stop_y >= 0.0 ? min(edges.w, lower_stop_y) : edges.w;
 	float aa = max(0.65, fwidth(pixel.y));
-	float opening = smoothstep(top - aa, top + aa, pixel.y)
-		* (1.0 - smoothstep(bottom - aa, bottom + aa, pixel.y));
+	float upper_blue = 1.0 - smoothstep(top - aa, top + aa, pixel.y);
+	float lower_blue = smoothstep(bottom - aa, bottom + aa, pixel.y);
+	float opening = (1.0 - upper_blue) * (1.0 - lower_blue);
 	float source_y = pixel.y + (pixel.y < top ? upper_shift : -lower_shift);
 	// The texture contains the full-height backdrop. HUD controls are rendered
 	// separately, so they cannot leak into either moving blue piece.
@@ -54,7 +58,7 @@ void fragment() {
 		COLOR = vec4(mix(blue, paper, opening), opacity);
 	} else {
 		// Fade the paper rims and their shadows together during separation.
-		float blue_alpha = 1.0 - opening;
+		float blue_alpha = upper_blue + (1.0 - upper_blue) * lower_blue * lower_opacity;
 		float fiber_alpha = opening * fiber * rim_opacity;
 		float shadow_alpha = opening * (1.0 - fiber) * shadow * rim_opacity;
 		float alpha = blue_alpha + fiber_alpha + shadow_alpha;

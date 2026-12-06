@@ -114,7 +114,7 @@ const PORTRAIT_BACK_ENTRANCE_GAP: float = 24.0
 var PORTRAIT_BACK_ENTRANCE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
 	"timings.animations.back_entrance_seconds"
 )
-const PORTRAIT_CROSSWORD_HEADER_GAP: float = 8.0
+const PORTRAIT_CROSSWORD_HEADER_GAP: float = 13.0
 const PORTRAIT_GAME_LEVEL_TITLE_FONT_SIZE: int = 20
 # Every top bar uses one shared resource-counter width. Home fits the same
 # plates into the area after the avatar; gameplay and rewards center their pair.
@@ -735,6 +735,8 @@ var _portrait_in_place_result_is_win: bool:
 			_portrait_round_result.is_win = value
 var _portrait_game_entrance_pending: bool = false
 var _portrait_game_entrance_active: bool = false
+var _portrait_game_entrance_tween: Tween
+var _portrait_game_waiting_for_home_opening: bool = false
 var _portrait_top_bar_content: Control = null
 var _portrait_active_currency_counter_rect: Rect2:
 	get:
@@ -1145,7 +1147,9 @@ func _clear(preserved_content: Control = null) -> void:
 	_portrait_top_bar_content = null
 	_portrait_coin_store_active = false
 	_portrait_game_input_group = null
+	_stop_portrait_game_entrance_tween()
 	_portrait_game_entrance_active = false
+	_portrait_game_waiting_for_home_opening = false
 	_portrait_crossword = null
 	_portrait_attempt_indicators = null
 	_portrait_game_word_rect = Rect2()
@@ -1247,7 +1251,7 @@ func _portrait_screen(
 	if footer_y >= 0.0:
 		_stage_horizontal_fill(footer_y, PORTRAIT_STAGE_SIZE.y - footer_y, PORTRAIT_BLUE)
 
-func _stage_menu_settings_button() -> void:
+func _stage_menu_settings_button() -> Control:
 	var screen_content: Control = content
 	if _portrait_top_bar_content != null and is_instance_valid(_portrait_top_bar_content):
 		content = _portrait_top_bar_content
@@ -1262,8 +1266,9 @@ func _stage_menu_settings_button() -> void:
 	settings_button.set("drop_shadow_offset_y", 2.0)
 	settings_button.set("drop_shadow_pressed_offset_y", 1.0)
 	content = screen_content
+	return settings_button
 
-func _animate_portrait_back_button_entrance(button: Control, final_rect: Rect2) -> void:
+func _animate_portrait_back_button_entrance(button: Control, final_rect: Rect2, slide: bool = true) -> void:
 	if button == null or !is_instance_valid(button) or !button.is_inside_tree():
 		return
 	# All top-bar back/exit actions share the compact round-button depth treatment.
@@ -1275,7 +1280,7 @@ func _animate_portrait_back_button_entrance(button: Control, final_rect: Rect2) 
 		and !_portrait_previous_screen_had_back
 	)
 	_portrait_back_button_visible = true
-	if !should_animate:
+	if !slide or !should_animate:
 		return
 	var start_rect: Rect2 = final_rect
 	start_rect.position.x = -final_rect.size.x - PORTRAIT_BACK_ENTRANCE_GAP
@@ -2024,7 +2029,7 @@ func _style_portrait_level_title(title: Label, gameplay: bool = false, color: Co
 	if !gameplay:
 		BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(title)
 
-func _stage_portrait_game_header(level_index: int, theme_index: int, with_attempts: bool = false) -> void:
+func _stage_portrait_game_header(level_index: int, theme_index: int, with_attempts: bool = false) -> Control:
 	if with_attempts:
 		_portrait_top_bar_content.z_index = 1
 	if level_index >= 0:
@@ -2058,7 +2063,7 @@ func _stage_portrait_game_header(level_index: int, theme_index: int, with_attemp
 		else:
 			BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(title)
 		content = screen_content
-	_stage_menu_settings_button()
+	return _stage_menu_settings_button()
 
 func _stage_portrait_game_background(pattern_texture: Texture2D = null) -> Control:
 	_portrait_screen(0.0, -1.0, PORTRAIT_BLUE, false)
@@ -2696,8 +2701,20 @@ func _leave_home(action: Callable, blue_pattern: bool = false, solid_background:
 	_home_transition.call("start", content, _home_logo_reveal, _home_start_buttons.duplicate(), action, _portrait_top_bar_content)
 
 func _play_single_player_from_home() -> void:
+	if is_instance_valid(_home_transition) or get_tree().get_first_node_in_group(&"heart_refill_popup") != null:
+		return
+	var resume: bool = GameState.has_resumable_single_player_level()
+	var level_index: int = GameState.get_resumable_single_player_level_index() if resume else _single_player_next_level_index()
+	if _single_player_hearts_enabled_for_level(level_index) and GameState.get_hearts() == 0:
+		# Let the player collect rewards already earned in a saved session.
+		var stage_reward: Dictionary = GameState.get_active_single_player_stage_reward()
+		var has_unclaimed_stage_reward: bool = !stage_reward.is_empty() and !bool(stage_reward.get("claimed", false))
+		if GameState.get_pending_single_player_reward().is_empty() and !has_unclaimed_stage_reward:
+			var play_from_home := Callable(self, "_play_single_player_from_home")
+			_show_heart_refill_popup(play_from_home, play_from_home)
+			return
 	var action := Callable(self, "_open_next_single_player_level")
-	if GameState.has_resumable_single_player_level():
+	if resume:
 		action = Callable(self, "_resume_saved_single_player_level")
 	_open_single_player_from_home(action)
 
@@ -4834,8 +4851,7 @@ func _stage_portrait_quiz_hint_counter(button: Control, hint_key: String) -> voi
 		"ad_rect": free_rect,
 		"free_rect": free_rect,
 		"price": GameState.get_hint_cost(hint_key),
-		"price_font": UI_FONTS.gameplay_letter_font(),
-		"free_font": UI_FONTS.gameplay_letter_font(),
+		"price_font": UI_REGULAR_FONT,
 		"panel_shader_shadow": true,
 		"panel_shadow_enabled": false,
 		"regular_display_text_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
@@ -8855,8 +8871,10 @@ func _home_profile_show_game_screen() -> void:
 		content.add_child(cover)
 		cover.prepare_page(content, source_frame)
 		cover.reveal(PORTRAIT_QUIZ_ENTRANCE_BACKGROUND_FADE_DURATION)
-	# Home navigation can defer construction of this page. Restore the required
-	# last-chance decision here, after _clear(), so navigation cannot delete it.
+	if !_portrait_game_entrance_active:
+		_queue_crossword_popups()
+
+func _queue_crossword_popups() -> void:
 	if GameSession.has_deferred_loss():
 		call_deferred("_show_single_player_last_chance_popup", false)
 	call_deferred("_show_user_consent_on_single_player_stage_if_needed")
@@ -8864,7 +8882,7 @@ func _home_profile_show_game_screen() -> void:
 func _show_user_consent_on_single_player_stage_if_needed() -> void:
 	# The first consent prompt has two independent gates. Gameplay itself never
 	# waits: the popup appears after the active stage entrance and regional lookup.
-	if _portrait_game_entrance_active:
+	if _portrait_game_entrance_active or _portrait_game_waiting_for_home_opening:
 		return
 	if !get_tree().get_nodes_in_group(PORTRAIT_MODAL_POPUP_GROUP).is_empty():
 		return
@@ -8929,6 +8947,7 @@ func _press_letter(letter: String) -> void:
 		return
 	var cell_index: int = _portrait_crossword.selected_cell
 	if cell_index >= 0:
+		_portrait_crossword.show_selected_cell()
 		_press_letter_at(letter, cell_index, _show_crossword_guess_feedback.bind(cell_index, _portrait_crossword.get_instance_id()))
 
 func _show_crossword_guess_feedback(letter: String, correct: bool, cell_index: int, grid_id: int) -> void:
@@ -8963,8 +8982,14 @@ func _refresh_game_screen() -> void:
 		return
 	var restore_finished_round: bool = game_finished
 	var play_game_entrance: bool = _portrait_game_entrance_pending and !restore_finished_round
+	var opening_from_home: bool = (
+		is_instance_valid(_home_transition) and _home_transition.get_script() == HOME_PAPER_TRANSITION_SCRIPT
+		and bool(_home_transition.get("committing"))
+	)
 	_portrait_game_entrance_pending = false
+	_stop_portrait_game_entrance_tween()
 	_portrait_game_entrance_active = false
+	_portrait_game_waiting_for_home_opening = opening_from_home
 	_portrait_game_input_group = null
 	_portrait_crossword = null
 	_portrait_attempt_indicators = null
@@ -8987,7 +9012,8 @@ func _refresh_game_screen() -> void:
 	var viewport_size: Vector2 = get_viewport_rect().size
 	_stage_portrait_game_background()
 	var level_index: int = single_player_active_level_index if GameState.current_mode == GameState.GameMode.SINGLE_PLAYER else -1
-	_stage_portrait_game_header(level_index, GameSession.theme_id, true)
+	var settings_button := _stage_portrait_game_header(level_index, GameSession.theme_id, true)
+	settings_button.name = "CrosswordSettingsButton"
 
 
 	var keyboard_metrics: Dictionary = _portrait_game_keyboard_metrics(viewport_size)
@@ -9012,8 +9038,11 @@ func _refresh_game_screen() -> void:
 		PORTRAIT_CROSSWORD_LETTER_HINT_SIZE)
 	_portrait_crossword.word_wave_finished.connect(_advance_portrait_word_feedback)
 	_portrait_crossword.word_wave_finished.connect(_refresh_portrait_game_hints_if_needed)
+	# Establish the selection from the round before locking input for the opening.
 	_portrait_crossword.set_input_enabled(GameSession.is_active and !GameSession.has_deferred_loss())
 	_portrait_crossword.refresh(GameSession.revealed)
+	if opening_from_home:
+		_portrait_crossword.set_input_enabled(false)
 
 	var input_root_content: Control = _portrait_begin_bottom_attached_group()
 	_portrait_game_input_group = content
@@ -9026,16 +9055,18 @@ func _refresh_game_screen() -> void:
 			Callable(self, "_press_letter").bind(letter),
 			letter,
 			StageLetterButton.LetterState.NORMAL,
-			false,
+			opening_from_home,
 			keyboard_font_size
 		)
 		_portrait_game_keyboard_buttons.append({
 			"button": key_button,
 			"letter": letter,
 			"stage_x": key_rect.position.x,
+			"rest_disabled": opening_from_home,
 		})
-	_refresh_portrait_game_keyboard()
-	_stage_portrait_hint_buttons()
+	if !opening_from_home:
+		_refresh_portrait_game_keyboard()
+		_stage_portrait_hint_buttons()
 	_portrait_end_adaptive_group(input_root_content)
 
 	if !(
@@ -9050,23 +9081,62 @@ func _refresh_game_screen() -> void:
 			"×"
 		)
 		_portrait_game_back_button = back_button
-		_animate_portrait_back_button_entrance(back_button, PORTRAIT_PAGE_BACK_BUTTON_RECT)
+		_animate_portrait_back_button_entrance(back_button, PORTRAIT_PAGE_BACK_BUTTON_RECT, !opening_from_home)
 	_portrait_game_runtime_ready = true
 	pending_letter_markers.clear()
 	pending_letter_marker_is_correct = false
-	if play_game_entrance:
+	if opening_from_home:
+		_portrait_game_entrance_active = true
+		_portrait_crossword.set_gameplay_visible(false)
+		_home_transition.call("stop_lower_at", _portrait_crossword.paper_bottom_y)
+		_home_transition.connect("finished",
+			_show_crossword_after_home_opening.bind(_portrait_crossword.get_instance_id()), CONNECT_ONE_SHOT)
+	elif play_game_entrance:
 		_prepare_portrait_game_entrance()
-	if restore_finished_round:
+	if restore_finished_round and !opening_from_home:
 		call_deferred("_show_in_place_round_result", last_result_is_win, false)
 
+func _show_crossword_after_home_opening(grid_id: int) -> void:
+	if !is_instance_valid(_portrait_crossword) or _portrait_crossword.get_instance_id() != grid_id:
+		return
+	if game_finished:
+		_finish_portrait_game_entrance(grid_id)
+		return
+	_portrait_crossword.set_gameplay_visible(true, false)
+	_portrait_crossword.refresh(GameSession.revealed)
+	_portrait_crossword.play_entrance_wave(
+		PORTRAIT_GAME_ENTRANCE_START_DELAY / PORTRAIT_GAME_ENTRANCE_SPEED_MULTIPLIER,
+		PORTRAIT_ROUND_END_KEY_WAVE_DURATION / PORTRAIT_GAME_ENTRANCE_SPEED_MULTIPLIER,
+		PORTRAIT_ROUND_END_KEY_FADE_DURATION / PORTRAIT_GAME_ENTRANCE_SPEED_MULTIPLIER,
+		PORTRAIT_ROUND_END_KEY_SCALE,
+		_play_crossword_opening_details.bind(grid_id)
+	)
+
+func _play_crossword_opening_details(grid_id: int) -> void:
+	if !_portrait_game_entrance_active or !is_instance_valid(_portrait_crossword) or _portrait_crossword.get_instance_id() != grid_id:
+		return
+	_portrait_game_waiting_for_home_opening = false
+	_refresh_portrait_game_keyboard()
+	_refresh_portrait_game_hints_if_needed(true)
+	_prepare_portrait_game_hint_entrance()
+	var tween: Tween = _create_portrait_game_entrance_tween(grid_id)
+	_portrait_crossword.append_comment_entrance(tween)
+	for entry: Dictionary in _portrait_game_keyboard_buttons:
+		var key: StageLetterButton = entry.button
+		key.append_state_entrance(tween)
+	_append_portrait_game_hint_entrance(tween)
+
 func _refresh_portrait_game_runtime_state() -> void:
-	if !is_instance_valid(_portrait_crossword) or _portrait_crossword.model != GameSession.crossword:
+	if (
+		_portrait_game_entrance_active
+		or !is_instance_valid(_portrait_crossword) or _portrait_crossword.model != GameSession.crossword
+	):
 		return
 
 	if is_instance_valid(_portrait_attempt_indicators):
 		_portrait_attempt_indicators.set_attempts(GameSession.attempt_limit, GameSession.get_remaining_attempts())
 	var bounce := Callable(self, "_prepare_portrait_word_letter_bounce") if pending_letter_marker_is_correct else Callable()
-	_portrait_crossword.set_input_enabled(GameSession.is_active and !GameSession.has_deferred_loss() and !_portrait_game_entrance_active)
+	_portrait_crossword.set_input_enabled(GameSession.is_active and !GameSession.has_deferred_loss())
 	_portrait_crossword.refresh(GameSession.revealed, bounce)
 	_advance_portrait_word_feedback()
 	_refresh_portrait_game_keyboard()
@@ -9118,7 +9188,9 @@ func _portrait_game_hint_state_signature() -> String:
 		int(GameSession.can_use_open_letter_hint_ad(_open_letter_hint_word_index())),
 	]
 
-func _refresh_portrait_game_hints_if_needed() -> void:
+func _refresh_portrait_game_hints_if_needed(initial_entrance_layout: bool = false) -> void:
+	if _portrait_game_entrance_active and !initial_entrance_layout:
+		return
 	var next_signature: String = _portrait_game_hint_state_signature()
 	if _portrait_hint_counter_animation_active:
 		_portrait_hint_counter_refresh_requested = true
@@ -9547,7 +9619,6 @@ func _create_portrait_button_badge(button: Control, config: Dictionary = {}) -> 
 		"count": int(config.get("count", 0)),
 		"price_font_size": int(config.get("price_font_size", 16)),
 		"price_font": config.get("price_font", UI_REGULAR_FONT),
-		"free_font": config.get("free_font", UI_REGULAR_FONT),
 		"free_font_size": int(config.get("free_font_size", 17)),
 		"ad_icon_scale": float(config.get("ad_icon_scale", 1.0)),
 		"price_color": config.get("price_color", PORTRAIT_BLUE),
@@ -9697,7 +9768,7 @@ func _set_portrait_button_badge_state(
 		PORTRAIT_BUTTON_BADGE_STATE_FREE:
 			_apply_portrait_panel_style(badge, PORTRAIT_FREE_HINT_BADGE_GREEN, rect.size.x * 0.5)
 			label.visible = true
-			label.add_theme_font_override("font", component.get("free_font", UI_REGULAR_FONT))
+			label.add_theme_font_override("font", UI_REGULAR_FONT)
 			label.position = Vector2.ZERO
 			label.size = rect.size
 			label.text = str(maxi(int(component.get("count", 0)), 0))
@@ -9839,7 +9910,8 @@ func _set_portrait_hint_button_badge_alpha(
 
 func _fade_in_portrait_hint_button_badge(
 	button: Control,
-	delay: float = 0.0
+	delay: float = 0.0,
+	entrance: Tween = null
 ) -> void:
 	if button == null or !is_instance_valid(button):
 		return
@@ -9855,10 +9927,7 @@ func _fade_in_portrait_hint_button_badge(
 		return
 	_set_portrait_hint_button_badge_shader_effects_enabled(button, false)
 	badge.modulate.a = 0.0
-	var badge_tween := badge.create_tween()
-	badge_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	if delay > 0.0:
-		badge_tween.tween_interval(delay)
+	var badge_tween: Tween = entrance if entrance != null else badge.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	var badge_fade := badge_tween.tween_property(
 		badge,
 		"modulate:a",
@@ -9867,12 +9936,12 @@ func _fade_in_portrait_hint_button_badge(
 	)
 	badge_fade.set_trans(Tween.TRANS_SINE)
 	badge_fade.set_ease(Tween.EASE_OUT)
-	badge_tween.tween_callback(
-		Callable(self, "_set_portrait_hint_button_badge_shader_effects_enabled").bind(
-			button,
-			true
-		)
-	)
+	badge_fade.set_delay(delay)
+	var enable_effects: Callable = _set_portrait_hint_button_badge_shader_effects_enabled.bind(button, true)
+	if entrance == null:
+		badge_tween.tween_callback(enable_effects)
+	else:
+		badge_tween.tween_callback(enable_effects).set_delay(delay + PORTRAIT_GAME_HINT_BADGE_FADE_DURATION)
 
 func _fade_out_portrait_hint_button_badge(
 	button: Control,
@@ -9926,7 +9995,7 @@ func _create_portrait_hint_counter_badge_label(parent: Control, text: String) ->
 	label.text = text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_override("font", UI_FONTS.gameplay_letter_font())
+	label.add_theme_font_override("font", UI_REGULAR_FONT)
 	label.add_theme_font_size_override("font_size", 17)
 	label.add_theme_color_override("font_color", Color.WHITE)
 	label.z_index = 1
@@ -9975,7 +10044,6 @@ func _stage_portrait_hint_counter(button: Control, hint_key: String) -> void:
 		"ad_rect": badge_rect,
 		"free_rect": badge_rect,
 		"count": count,
-		"free_font": UI_FONTS.gameplay_letter_font(),
 		"panel_shader_shadow": true,
 		"panel_shadow_enabled": false,
 		"regular_display_text_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
@@ -10001,7 +10069,7 @@ func _stage_portrait_hint_price(button: Control, price: int) -> void:
 		"ad_rect": badge_rect,
 		"free_rect": badge_rect,
 		"price": price,
-		"price_font": UI_FONTS.gameplay_letter_font(),
+		"price_font": UI_REGULAR_FONT,
 		"panel_shader_shadow": true,
 		"panel_shadow_enabled": false,
 		"state": PORTRAIT_BUTTON_BADGE_STATE_COINS,
@@ -10036,34 +10104,36 @@ func _prepare_portrait_game_entrance() -> void:
 		button.set("disabled", true)
 		button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		button.set("visual_scale", rest_visual_scale * PORTRAIT_ROUND_END_KEY_SCALE)
+	_prepare_portrait_game_hint_entrance()
+	_play_portrait_game_entrance.call_deferred(_portrait_crossword.get_instance_id())
 
-	# Hints must not flash in before the keyboard entrance. Keep their authored
-	# disabled/click state, but render them only after the final keyboard key has
-	# settled, using a short bounce.
+func _prepare_portrait_game_hint_entrance() -> void:
+	# Block pointer input without changing the hint's availability or scale.
 	for hint_button: Control in _portrait_game_hint_buttons:
 		if hint_button == null or !is_instance_valid(hint_button):
 			continue
 		var rest_hint_scale: Vector2 = hint_button.get("visual_scale")
 		hint_button.set_meta(&"portrait_entrance_rest_visual_scale", rest_hint_scale)
 		hint_button.set_meta(&"portrait_entrance_rest_mouse_filter", hint_button.mouse_filter)
-		hint_button.set_meta(&"portrait_entrance_rest_disabled", bool(hint_button.get("disabled")))
+		hint_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 		hint_button.modulate.a = 0.0
 		_set_portrait_hint_button_badge_alpha(hint_button, 0.0)
 		hint_button.set(
 			"visual_scale",
 			rest_hint_scale * PORTRAIT_GAME_HINT_ENTRANCE_START_SCALE
 		)
-		hint_button.set("disabled", true)
-		hint_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_play_portrait_game_entrance.call_deferred(_portrait_crossword.get_instance_id())
 
 func _play_portrait_game_entrance(grid_id: int = 0) -> void:
 	var first_start: Node = get_node_or_null("FirstWordStartup")
 	if first_start != null and first_start.holds_entrance():
 		return
-	if !_portrait_game_entrance_active or !game_screen_visible or game_finished:
+	if !_portrait_game_entrance_active or !game_screen_visible or game_finished or !is_instance_valid(_portrait_crossword):
+		return
+	if _portrait_game_waiting_for_home_opening:
 		return
 	if grid_id != 0 and grid_id != _portrait_crossword.get_instance_id():
+		return
+	if _portrait_game_entrance_tween != null:
 		return
 	var cover: Node = content.get_node_or_null("ScreenCoverTransition")
 	if is_instance_valid(cover) and !cover.complete:
@@ -10076,9 +10146,9 @@ func _play_portrait_game_entrance(grid_id: int = 0) -> void:
 	var key_wave_duration: float = PORTRAIT_ROUND_END_KEY_WAVE_DURATION / PORTRAIT_GAME_ENTRANCE_SPEED_MULTIPLIER
 	var key_fade_duration: float = PORTRAIT_ROUND_END_KEY_FADE_DURATION / PORTRAIT_GAME_ENTRANCE_SPEED_MULTIPLIER
 	var grid_fade: Node = COMPOSITED_FADE.branch(_portrait_crossword)
-	var grid_tween := _portrait_crossword.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	grid_tween.tween_interval(entrance_start_delay)
-	grid_tween.tween_property(grid_fade, "opacity", 1.0, grid_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
+	var tween: Tween = _create_portrait_game_entrance_tween(_portrait_crossword.get_instance_id())
+	tween.tween_property(grid_fade, "opacity", 1.0, grid_duration) \
+		.set_delay(entrance_start_delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 
 	var valid_buttons: Array = []
 	var min_x: float = INF
@@ -10110,62 +10180,25 @@ func _play_portrait_game_entrance(grid_id: int = 0) -> void:
 			&"portrait_entrance_rest_visual_scale",
 			Vector2.ONE
 		)
-		var alpha_tween := button.create_tween()
 		var key_fade: Node = COMPOSITED_FADE.branch(button)
-		alpha_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-		alpha_tween.tween_interval(delay)
-		var alpha_tweener := alpha_tween.tween_property(
-			key_fade,
-			"opacity",
-			1.0,
-			key_fade_duration
-		)
-		alpha_tweener.set_trans(Tween.TRANS_QUAD)
-		alpha_tweener.set_ease(Tween.EASE_OUT)
-		var scale_tween := button.create_tween()
-		scale_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-		scale_tween.tween_interval(delay)
-		var scale_tweener := scale_tween.tween_property(
-			button,
-			"visual_scale",
-			rest_visual_scale,
-			key_fade_duration
-		)
-		# Mirror the disappearance scale tween: enlarged -> normal without an
-		# overshoot, while alpha rises on the same per-key wave.
-		scale_tweener.set_trans(Tween.TRANS_QUAD)
-		scale_tweener.set_ease(Tween.EASE_OUT)
+		tween.tween_property(key_fade, "opacity", 1.0, key_fade_duration) \
+			.set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_property(button, "visual_scale", rest_visual_scale, key_fade_duration) \
+			.set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_append_portrait_game_hint_entrance(tween, latest_key_finish)
 
-	var core_entrance_finish: float = maxf(
-		entrance_start_delay + grid_duration,
-		latest_key_finish
-	)
+func _create_portrait_game_entrance_tween(grid_id: int) -> Tween:
+	_portrait_game_entrance_tween = _portrait_crossword.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel(true)
+	_portrait_game_entrance_tween.finished.connect(_finish_portrait_game_entrance.bind(grid_id), CONNECT_ONE_SHOT)
+	return _portrait_game_entrance_tween
 
-	# Hints enter only after the keyboard wave has completely settled.
-	var hint_tween := _portrait_crossword.create_tween()
-	hint_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	if latest_key_finish > 0.0:
-		hint_tween.tween_interval(latest_key_finish)
-	hint_tween.tween_callback(Callable(self, "_play_portrait_game_hint_entrance_bounce"))
+func _stop_portrait_game_entrance_tween() -> void:
+	if _portrait_game_entrance_tween != null:
+		_portrait_game_entrance_tween.kill()
+		_portrait_game_entrance_tween = null
 
-	var hint_finish: float = (
-		latest_key_finish
-		+ PORTRAIT_GAME_HINT_ENTRANCE_GROW_DURATION
-		+ PORTRAIT_GAME_HINT_ENTRANCE_SETTLE_DURATION
-		+ PORTRAIT_GAME_HINT_BADGE_FADE_DURATION
-	)
-	var entrance_finish: float = maxf(
-		core_entrance_finish,
-		hint_finish
-	)
-	var finish_tween := _portrait_crossword.create_tween()
-	finish_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	finish_tween.tween_interval(entrance_finish)
-	finish_tween.tween_callback(Callable(self, "_finish_portrait_game_entrance"))
-
-func _play_portrait_game_hint_entrance_bounce() -> void:
-	if !_portrait_game_entrance_active:
-		return
+func _append_portrait_game_hint_entrance(tween: Tween, delay: float = 0.0) -> void:
+	var settle_delay: float = delay + PORTRAIT_GAME_HINT_ENTRANCE_GROW_DURATION
 	for hint_button: Control in _portrait_game_hint_buttons:
 		if hint_button == null or !is_instance_valid(hint_button) or !hint_button.visible:
 			continue
@@ -10173,94 +10206,49 @@ func _play_portrait_game_hint_entrance_bounce() -> void:
 			&"portrait_entrance_rest_visual_scale",
 			Vector2.ONE
 		)
-		# Restore the authored gameplay visual state before the bounce. Input stays
-		# blocked by MOUSE_FILTER_IGNORE until the entrance finishes, so an available
-		# hint no longer bounces in using the temporary gray disabled skin.
-		hint_button.set(
-			"disabled",
-			bool(hint_button.get_meta(&"portrait_entrance_rest_disabled", false))
-		)
-		hint_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		hint_button.modulate.a = 0.0
-		var alpha_tween := hint_button.create_tween()
-		alpha_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-		alpha_tween.tween_property(
-			hint_button,
-			"modulate:a",
-			1.0,
-			PORTRAIT_GAME_HINT_ENTRANCE_GROW_DURATION
-		)
-		var bounce_tween := hint_button.create_tween()
-		bounce_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-		var grow := bounce_tween.tween_property(
-			hint_button,
-			"visual_scale",
-			rest_scale * PORTRAIT_GAME_HINT_ENTRANCE_PEAK_SCALE,
-			PORTRAIT_GAME_HINT_ENTRANCE_GROW_DURATION
-		)
-		grow.set_trans(Tween.TRANS_BACK)
-		grow.set_ease(Tween.EASE_OUT)
-		var settle := bounce_tween.tween_property(
-			hint_button,
-			"visual_scale",
-			rest_scale,
-			PORTRAIT_GAME_HINT_ENTRANCE_SETTLE_DURATION
-		)
-		settle.set_trans(Tween.TRANS_BOUNCE)
-		settle.set_ease(Tween.EASE_OUT)
-		_fade_in_portrait_hint_button_badge(
-			hint_button,
-			PORTRAIT_GAME_HINT_ENTRANCE_GROW_DURATION
-			+ PORTRAIT_GAME_HINT_ENTRANCE_SETTLE_DURATION
-		)
+		var peak: Vector2 = rest_scale * PORTRAIT_GAME_HINT_ENTRANCE_PEAK_SCALE
+		tween.tween_property(hint_button, "modulate:a", 1.0, PORTRAIT_GAME_HINT_ENTRANCE_GROW_DURATION).set_delay(delay)
+		tween.tween_property(hint_button, "visual_scale", peak, PORTRAIT_GAME_HINT_ENTRANCE_GROW_DURATION) \
+			.set_delay(delay).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		tween.tween_property(hint_button, "visual_scale", rest_scale, PORTRAIT_GAME_HINT_ENTRANCE_SETTLE_DURATION) \
+			.from(peak).set_delay(settle_delay).set_trans(Tween.TRANS_BOUNCE).set_ease(Tween.EASE_OUT)
+		_fade_in_portrait_hint_button_badge(hint_button, settle_delay + PORTRAIT_GAME_HINT_ENTRANCE_SETTLE_DURATION, tween)
 
-func _finish_portrait_game_entrance() -> void:
-	if !_portrait_game_entrance_active:
+func _finish_portrait_game_entrance(grid_id: int) -> void:
+	if !_portrait_game_entrance_active or !is_instance_valid(_portrait_crossword) or _portrait_crossword.get_instance_id() != grid_id:
 		return
-	COMPOSITED_FADE.set_opacity(_portrait_crossword, 1.0)
+	_portrait_game_entrance_tween = null
+	_portrait_game_waiting_for_home_opening = false
+	_portrait_crossword.set_gameplay_visible(true)
+	if _portrait_crossword.has_meta(&"composited_branch"):
+		COMPOSITED_FADE.set_opacity(_portrait_crossword, 1.0)
 	for entry_variant: Variant in _portrait_game_keyboard_buttons:
 		var entry: Dictionary = entry_variant
 		var button := entry.get("button") as Control
 		if button == null or !is_instance_valid(button):
 			continue
-		COMPOSITED_FADE.set_opacity(button, 1.0)
-		button.set(
-			"visual_scale",
-			button.get_meta(&"portrait_entrance_rest_visual_scale", Vector2.ONE)
-		)
 		button.set("disabled", bool(entry.get("rest_disabled", false)))
-		button.mouse_filter = int(button.get_meta(
-			&"portrait_entrance_rest_mouse_filter",
-			Control.MOUSE_FILTER_STOP
-		))
-		button.remove_meta(&"portrait_entrance_rest_visual_scale")
-		button.remove_meta(&"portrait_entrance_rest_mouse_filter")
+		if button.has_meta(&"portrait_entrance_rest_visual_scale"):
+			COMPOSITED_FADE.set_opacity(button, 1.0)
+			button.set("visual_scale", button.get_meta(&"portrait_entrance_rest_visual_scale"))
+			button.mouse_filter = int(button.get_meta(&"portrait_entrance_rest_mouse_filter"))
+			button.remove_meta(&"portrait_entrance_rest_visual_scale")
+			button.remove_meta(&"portrait_entrance_rest_mouse_filter")
 	for hint_button: Control in _portrait_game_hint_buttons:
-		if hint_button == null or !is_instance_valid(hint_button):
+		if !is_instance_valid(hint_button) or !hint_button.has_meta(&"portrait_entrance_rest_mouse_filter"):
 			continue
 		hint_button.modulate.a = 1.0
-		hint_button.set(
-			"visual_scale",
-			hint_button.get_meta(&"portrait_entrance_rest_visual_scale", Vector2.ONE)
-		)
-		hint_button.set(
-			"disabled",
-			bool(hint_button.get_meta(&"portrait_entrance_rest_disabled", false))
-		)
+		hint_button.set("visual_scale", hint_button.get_meta(&"portrait_entrance_rest_visual_scale"))
 		_set_portrait_hint_button_badge_alpha(hint_button, 1.0)
-		hint_button.mouse_filter = int(hint_button.get_meta(
-			&"portrait_entrance_rest_mouse_filter",
-			Control.MOUSE_FILTER_STOP
-		))
+		hint_button.mouse_filter = int(hint_button.get_meta(&"portrait_entrance_rest_mouse_filter"))
 		hint_button.remove_meta(&"portrait_entrance_rest_visual_scale")
 		hint_button.remove_meta(&"portrait_entrance_rest_mouse_filter")
-		hint_button.remove_meta(&"portrait_entrance_rest_disabled")
 	_portrait_game_entrance_active = false
-	_portrait_crossword.set_input_enabled(GameSession.is_active and !GameSession.has_deferred_loss())
-	# This satisfies the animation side of the consent gate. If region resolution
-	# is also complete, the deferred check may open the popup; otherwise the region
-	# callback will make the same check later without delaying gameplay.
-	call_deferred("_show_user_consent_on_single_player_stage_if_needed")
+	_refresh_portrait_game_runtime_state()
+	if game_finished:
+		_show_in_place_round_result(last_result_is_win, false)
+	else:
+		_queue_crossword_popups()
 
 func _on_timer_heart_recovered() -> void:
 	if (
@@ -10358,6 +10346,7 @@ func _show_in_place_round_result(is_win: bool, animated: bool = true) -> void:
 		_portrait_crossword.refresh(GameSession.revealed, Callable(), true)
 	var presentation := _ensure_round_result_component()
 	_portrait_in_place_result_is_win = is_win
+	_stop_portrait_game_entrance_tween()
 	_portrait_game_entrance_active = false
 	_portrait_back_button_visible = false
 	_play_result_sound_once(is_win, last_result_data)

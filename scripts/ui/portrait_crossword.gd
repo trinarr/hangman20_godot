@@ -9,13 +9,17 @@ const PALETTE = preload("res://scripts/ui/ui_palette.gd")
 const ICON_EXTRUSION = preload("res://scripts/ui/portrait_icon_extrusion.gd")
 const WORD_CROSSWORD = preload("res://scripts/core/word_crossword.gd")
 const PAPER_SHADER = preload("res://shaders/crossword_paper.gdshader")
+const EDGE_FADE_SHADER = preload("res://shaders/crossword_edge_fade.gdshader")
 const PATTERN = preload("res://scripts/ui/portrait_theme_pattern.gd")
 const PATTERN_SHADER = preload("res://shaders/crossword_paper_pattern.gdshader")
 const DESIGN = preload("res://scripts/core/game_design_config.gd")
 const PITCH: float = 56.0
 const TILE_SIZE: float = 52.0
+const MIN_TILE_SIZE: float = 44.0
 const GRID_SIDE_MARGIN: float = 25.0
 const GRID_VERTICAL_PADDING: float = 18.0
+const GRID_EDGE_FADE: float = 24.0
+const GRID_DRAG_THRESHOLD: float = 8.0
 const CELL_LETTER_FONT_SIZE: int = 30
 # The right inset includes one unit for the outermost MSDF pixels.
 const CELL_LETTER_INSET := Vector2(7.0, 4.0)
@@ -28,12 +32,13 @@ const COMMENT_LOWER_OFFSET: float = 6.0
 const COMMENT_BACKDROP_HEIGHT: float = 104.0
 const COMMENT_GRID_GAP: float = 8.0
 const COMMENT_HINT_GAP: float = 12.0
-const COMMENT_HINT_RIGHT_MARGIN: float = 18.0
+const COMMENT_HINT_RIGHT_MARGIN: float = 20.0
 const COMMENT_SWIPE_THRESHOLD: float = 36.0
 const SWIPE_NO_POINTER: int = -2
 const SWIPE_MOUSE_POINTER: int = -1
 const COMMENT_FONT_SIZE: int = 22
-const COMMENT_MIN_FONT_SIZE: int = 15
+const COMMENT_MAX_LINES: int = 3
+const COMMENT_LINE_SPACING: int = 2
 
 var model: RefCounted
 var selected_cell: int = -1
@@ -52,6 +57,7 @@ var _word_cells: Array[PackedInt32Array] = []
 var _completed_words: Dictionary = {}
 var _word_wave_queue: Array[PackedInt32Array] = []
 var _word_wave: Tween
+var _entrance_wave: Tween
 var _victory_bounce: Tween
 var _victory_shown: bool = false
 var _tiles: Array[Panel] = []
@@ -68,7 +74,19 @@ var _paper_material: ShaderMaterial
 var _comment_backdrop: TextureRect
 var _pattern_clip: Control
 var _pattern_material: ShaderMaterial
+var _grid_clip: Control
+var _edge_overlay: CanvasGroup
+var _edge_paper: ColorRect
+var _edge_pattern: Control
+var _edge_material: ShaderMaterial
+var _grid_pixel_scale_y: float = 1.0
 var _grid: Control
+var _grid_scroll: float = 0.0
+var _grid_scroll_limit: float = 0.0
+var _grid_pointer: int = SWIPE_NO_POINTER
+var _grid_drag_start: Vector2
+var _grid_drag_scroll: float = 0.0
+var _grid_dragged: bool = false
 var _grid_bottom: float
 var _paper_bottom: float
 var _comment_fade_duration: float = DESIGN.get_float("timings.animations.crossword.comment_fade_seconds")
@@ -108,9 +126,13 @@ func build(
 	_comment_backdrop.name = "CrosswordCommentBackdrop"
 	_comment_backdrop.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_comment_backdrop.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_comment_backdrop.visible = _comment_hint_size.x > 0.0
 	var backdrop_gradient := Gradient.new()
 	backdrop_gradient.offsets = PackedFloat32Array([0.0, 0.35, 1.0])
-	backdrop_gradient.colors = PackedColorArray([Color("#569cdb00"), Color("#569cdb16"), Color("#569cdb48")])
+	var backdrop_color := Color("#7798ef")
+	backdrop_gradient.colors = PackedColorArray([
+		Color(backdrop_color, 0.0), Color(backdrop_color, 0.075), Color(backdrop_color, 0.25),
+	])
 	var backdrop_texture := GradientTexture2D.new()
 	backdrop_texture.gradient = backdrop_gradient
 	backdrop_texture.width = 4
@@ -126,6 +148,8 @@ func build(
 	_comment_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_comment_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_comment_label.clip_text = true
+	_comment_label.max_lines_visible = COMMENT_MAX_LINES
+	_comment_label.add_theme_constant_override("line_spacing", COMMENT_LINE_SPACING)
 	_comment_label.add_theme_font_override("font", FONTS.question_comment_font())
 	_comment_label.add_theme_color_override("font_color", PALETTE.TEXT_DARK)
 	_comment_label.hide()
@@ -136,14 +160,32 @@ func build(
 	_comment_swipe_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_comment_swipe_area.gui_input.connect(_on_comment_swipe_input)
 	add_child(_comment_swipe_area)
+	_grid_clip = Control.new()
+	_grid_clip.name = "CrosswordGridClip"
+	_grid_clip.clip_contents = true
+	_grid_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_grid_clip.gui_input.connect(_on_grid_input)
+	_field.add_child(_grid_clip)
 	_grid = Control.new()
 	_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_field.add_child(_grid)
-	var shadow_layer := Node2D.new()
-	shadow_layer.name = "CellShadows"
-	shadow_layer.draw.connect(_draw_cell_shadows.bind(shadow_layer))
-	_grid.add_child(shadow_layer)
-	var transpose: bool = _should_transpose_board()
+	_grid_clip.add_child(_grid)
+	# Repaint the paper only at the edges, outside the cells' own text groups.
+	_edge_material = ShaderMaterial.new()
+	_edge_material.shader = EDGE_FADE_SHADER
+	_edge_overlay = CanvasGroup.new()
+	_edge_overlay.material = _edge_material
+	_edge_overlay.hide()
+	_grid_clip.add_child(_edge_overlay)
+	var overlay_root := Control.new()
+	overlay_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	_edge_overlay.add_child(overlay_root)
+	_edge_paper = _paper.duplicate() as ColorRect
+	overlay_root.add_child(_edge_paper)
+	if pattern_texture != null:
+		_edge_pattern = PATTERN.add_screen_pattern(overlay_root, [pattern_texture], "CrosswordEdgePattern", _pattern_material, 0, false)
+		_edge_pattern.clip_contents = false
+		_edge_pattern.set_anchors_and_offsets_preset(Control.PRESET_TOP_LEFT)
+	var transpose: bool = model.should_transpose()
 	var board_extent := Vector2(board.bounds.size)
 	if transpose:
 		board_extent = Vector2(board_extent.y, board_extent.x)
@@ -158,7 +200,10 @@ func build(
 		_tile_style(PALETTE.CROSSWORD_ACTIVE_WORD_FILL, PALETTE.BUTTON_ORANGE_PRESSED),
 		_tile_style(PALETTE.MARKER_SUCCESS, PALETTE.SUCCESS_BORDER),
 	])
-	var space_style: StyleBoxFlat = _tile_style(PALETTE.CROSSWORD_SPACE_FILL, PALETTE.CROSSWORD_SPACE_BORDER)
+	var separator_style: StyleBoxFlat = _tile_style(PALETTE.CROSSWORD_SPACE_FILL, PALETTE.CROSSWORD_SPACE_BORDER)
+	var shadow_style := StyleBoxFlat.new()
+	shadow_style.bg_color = PALETTE.with_alpha(PALETTE.NAV_TEXT_SHADOW, CELL_SHADOW_ALPHA)
+	shadow_style.set_corner_radius_all(STAGE.CROSSWORD_CELL_CORNER_RADIUS)
 	var numbers: Dictionary = {}
 	var number_font: Font = FONTS.gameplay_letter_font()
 	var letter_font: Font = FONTS.keyboard_font()
@@ -174,15 +219,18 @@ func build(
 		tile.size = Vector2.ONE * TILE_SIZE
 		_grid.add_child(tile)
 		_tiles[index] = tile
-		if letter == " ":
-			tile.add_theme_stylebox_override("panel", space_style)
-			continue
 		if WORD_CROSSWORD.is_separator(letter):
-			tile.add_theme_stylebox_override("panel", StyleBoxEmpty.new())
-			_label(tile, "Separator", letter, Rect2(0, 0, TILE_SIZE, TILE_SIZE), 28, FONTS.gameplay_word_font())
+			tile.add_theme_stylebox_override("panel", separator_style)
+			if letter != " ":
+				_label(tile, "Separator", letter, Rect2(0, 0, TILE_SIZE, TILE_SIZE), 28, FONTS.gameplay_word_font())
 			continue
 		if !numbers.has(letter):
 			numbers[letter] = numbers.size() + 1
+		var shadow := Node2D.new()
+		shadow.name = "CellShadow"
+		shadow.show_behind_parent = true
+		shadow.draw.connect(_draw_cell_shadow.bind(shadow, shadow_style))
+		tile.add_child(shadow)
 		tile.add_theme_stylebox_override("panel", _styles[0])
 		var number_label: Label = _label(tile, "Number", str(numbers[letter]), Rect2(4, 2, 20, 16), 15, number_font)
 		number_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
@@ -192,7 +240,6 @@ func build(
 		glyph.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		glyph.hide()
 		_glyphs[index] = glyph
-		tile.gui_input.connect(_on_tile_input.bind(index))
 	for word_index: int in range(board.entries.size()):
 		_word_cells.append(board.word_cell_indices(word_index))
 	get_viewport().size_changed.connect(_layout)
@@ -240,20 +287,10 @@ func _sync_comment_swipe() -> void:
 	if !enabled:
 		_comment_swipe_pointer = SWIPE_NO_POINTER
 
-func _should_transpose_board() -> bool:
-	var longest_length: int = 0
-	var longest_is_vertical: bool = false
-	for entry: Dictionary in model.entries:
-		var word_length: int = String(entry.text).length()
-		if word_length > longest_length:
-			longest_length = word_length
-			longest_is_vertical = entry.vertical
-		elif word_length == longest_length and entry.vertical:
-			longest_is_vertical = true
-	# Swap display axes only. Cell indices and reading order still belong to the model.
-	return longest_length > 0 and !longest_is_vertical
-
 func _exit_tree() -> void:
+	if _entrance_wave != null:
+		_entrance_wave.kill()
+		_entrance_wave = null
 	if _comment_tween != null:
 		_comment_tween.kill()
 		_comment_tween = null
@@ -281,7 +318,6 @@ func refresh(revealed: Array, bounce: Callable = Callable(), reveal_solution: bo
 		_number_labels[index].visible = hidden_letters.has(model.letters[index])
 		var found: bool = revealed[index]
 		var show_letter: bool = found or reveal_solution
-		_tiles[index].mouse_filter = Control.MOUSE_FILTER_STOP if _input_enabled and !show_letter else Control.MOUSE_FILTER_IGNORE
 		if show_letter == glyph.visible:
 			continue
 		glyph.visible = show_letter
@@ -290,6 +326,7 @@ func refresh(revealed: Array, bounce: Callable = Callable(), reveal_solution: bo
 		if found and bounce.is_valid():
 			bounce.call(glyph)
 	_sync_selection()
+	_sync_grid_input()
 
 func _sync_selection() -> void:
 	var previous_cell: int = selected_cell
@@ -297,6 +334,8 @@ func _sync_selection() -> void:
 		selected_cell = -1
 	if _input_enabled and !_show_solution and selected_cell == -1:
 		_advance_selection(previous_cell)
+	if selected_cell != previous_cell:
+		show_selected_cell()
 	_sync_tile_styles()
 	_sync_comment()
 
@@ -368,6 +407,32 @@ func _finish_word_wave() -> void:
 		_sync_selection()
 	word_wave_finished.emit()
 
+func play_entrance_wave(start_delay: float, travel: float, duration: float, start_scale: float, on_finished: Callable) -> void:
+	var bounds := Rect2()
+	var tiles: Array[Panel] = []
+	for tile: Panel in _tiles:
+		if tile != null:
+			bounds = Rect2(tile.position, Vector2.ZERO) if tiles.is_empty() else bounds.expand(tile.position)
+			tiles.append(tile)
+	if tiles.is_empty():
+		on_finished.call()
+		return
+	var span: float = bounds.size.x if bounds.size.x > 0.0 else bounds.size.y
+	_entrance_wave = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel(true)
+	for tile: Panel in tiles:
+		# Sweep right to left, or top to bottom for a single-column grid.
+		var distance: float = bounds.end.x - tile.position.x if bounds.size.x > 0.0 else tile.position.y - bounds.position.y
+		var delay: float = start_delay + distance / maxf(span, 1.0) * travel
+		var fade: Node = FADE.branch(tile)
+		fade.opacity = 0.0
+		tile.pivot_offset = tile.size * 0.5
+		tile.scale = Vector2.ONE * start_scale
+		_entrance_wave.tween_property(fade, "opacity", 1.0, duration) \
+			.set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		_entrance_wave.tween_property(tile, "scale", Vector2.ONE, duration) \
+			.set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_entrance_wave.finished.connect(on_finished, CONNECT_ONE_SHOT)
+
 func play_victory_bounce(on_finished: Callable) -> void:
 	if _victory_shown:
 		return
@@ -402,11 +467,11 @@ func set_input_enabled(enabled: bool) -> void:
 	if _input_enabled == enabled:
 		return
 	_input_enabled = enabled
-	_sync_comment_swipe()
-	for index: int in range(_glyphs.size()):
-		var glyph: Label = _glyphs[index]
-		if glyph != null:
-			_tiles[index].mouse_filter = Control.MOUSE_FILTER_STOP if enabled and !glyph.visible else Control.MOUSE_FILTER_IGNORE
+	if enabled and selected_cell < 0 and !_revealed.is_empty():
+		_sync_selection()
+	else:
+		_sync_comment_swipe()
+	_sync_grid_input()
 
 func select_cell(index: int) -> void:
 	if !_input_enabled or _waiting_for_next_word() or index < 0 or index >= _glyphs.size() or _glyphs[index] == null or _glyphs[index].visible:
@@ -422,6 +487,7 @@ func select_cell(index: int) -> void:
 func _select_cell(index: int, word_index: int) -> void:
 	selected_cell = index
 	_selected_word = word_index
+	show_selected_cell()
 	_sync_tile_styles()
 	_sync_comment()
 
@@ -456,12 +522,11 @@ func _fit_comment(fit: float) -> void:
 	if _comment_label.text.is_empty():
 		return
 	# Rasterize at the viewport's resolution, like the unscaled native labels.
-	var min_size: int = maxi(1, roundi(COMMENT_MIN_FONT_SIZE * fit))
-	var font_size: int = maxi(min_size, roundi(COMMENT_FONT_SIZE * fit))
+	var font_size: int = maxi(1, roundi(COMMENT_FONT_SIZE * fit))
 	_comment_label.add_theme_font_size_override("font_size", font_size)
-	while font_size > min_size:
+	while font_size > 1:
 		var line_count: int = _comment_label.get_line_count()
-		if _comment_label.get_visible_line_count() >= line_count:
+		if line_count <= COMMENT_MAX_LINES and _comment_label.get_visible_line_count() >= line_count:
 			break
 		font_size -= 1
 		_comment_label.add_theme_font_size_override("font_size", font_size)
@@ -493,9 +558,79 @@ func _sync_tile_styles() -> void:
 			glyph.size = letter_size
 			glyph.pivot_offset = letter_size * 0.5
 
-func _on_tile_input(event: InputEvent, index: int) -> void:
-	if event is InputEventMouseButton and event.pressed and event.button_index == MOUSE_BUTTON_LEFT:
-		select_cell(index)
+func _on_grid_input(event: InputEvent) -> void:
+	if event.device == InputEvent.DEVICE_ID_EMULATION:
+		return
+	if event is InputEventScreenTouch:
+		_grid_pointer_button(event.index, event.position, event.pressed, event.canceled)
+	elif event is InputEventScreenDrag and event.index == _grid_pointer:
+		_drag_grid(event.position)
+	elif event is InputEventMouseButton:
+		if event.button_index == MOUSE_BUTTON_LEFT:
+			_grid_pointer_button(SWIPE_MOUSE_POINTER, event.position, event.pressed, event.canceled)
+		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
+			var step: float = -PITCH if event.button_index == MOUSE_BUTTON_WHEEL_UP else PITCH
+			_set_grid_scroll(_grid_scroll + step * event.factor)
+	elif event is InputEventMouseMotion and _grid_pointer == SWIPE_MOUSE_POINTER:
+		_drag_grid(event.position)
+
+func _grid_pointer_button(pointer: int, point: Vector2, pressed: bool, canceled: bool) -> void:
+	if pressed:
+		if _grid_pointer == SWIPE_NO_POINTER or _grid_pointer == pointer:
+			_grid_pointer = pointer
+			_grid_drag_start = point
+			_grid_drag_scroll = _grid_scroll
+			_grid_dragged = false
+		return
+	if pointer != _grid_pointer:
+		return
+	_grid_pointer = SWIPE_NO_POINTER
+	if canceled or _grid_dragged or point.distance_to(_grid_drag_start) >= GRID_DRAG_THRESHOLD:
+		return
+	if !_input_enabled or !Rect2(Vector2.ZERO, _grid_clip.size).has_point(point):
+		return
+	var grid_point: Vector2 = (point - _grid.position) / _grid.scale
+	for index: int in range(_tiles.size()):
+		var tile: Panel = _tiles[index]
+		if Rect2(tile.position, tile.size).has_point(grid_point):
+			select_cell(index)
+			return
+
+func _drag_grid(point: Vector2) -> void:
+	var delta: Vector2 = point - _grid_drag_start
+	if !_grid_dragged and delta.length() < GRID_DRAG_THRESHOLD:
+		return
+	_grid_dragged = true
+	_set_grid_scroll(_grid_drag_scroll - delta.y)
+
+func _sync_grid_input() -> void:
+	var enabled: bool = _input_enabled or (_show_solution and _grid_scroll_limit > 0.0)
+	_grid_clip.mouse_filter = Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
+	if !enabled:
+		_grid_pointer = SWIPE_NO_POINTER
+
+func _set_grid_scroll(value: float) -> void:
+	_grid_scroll = clampf(value, 0.0, _grid_scroll_limit)
+	var top: float = maxf(GRID_VERTICAL_PADDING, (_grid_clip.size.y - _board_size.y * _grid.scale.y) * 0.5)
+	_grid.position.y = top - _grid_scroll
+	var fade := Vector2(
+		clampf(_grid_scroll - GRID_VERTICAL_PADDING, 0.0, GRID_EDGE_FADE),
+		clampf(_grid_scroll_limit - _grid_scroll - GRID_VERTICAL_PADDING, 0.0, GRID_EDGE_FADE)
+	)
+	_edge_overlay.visible = fade != Vector2.ZERO
+	_edge_material.set_shader_parameter("fade_pixels", fade * _grid_pixel_scale_y)
+
+func show_selected_cell() -> void:
+	if selected_cell < 0 or _grid_scroll_limit <= 0.0:
+		return
+	var tile: Panel = _tiles[selected_cell]
+	var top: float = tile.position.y * _grid.scale.y
+	var bottom: float = top + tile.size.y * _grid.scale.y
+	var height: float = _grid_clip.size.y - GRID_VERTICAL_PADDING * 2.0
+	if top < _grid_scroll:
+		_set_grid_scroll(top)
+	elif bottom > _grid_scroll + height:
+		_set_grid_scroll(bottom - height)
 
 func comment_hint_position() -> Vector2:
 	return Vector2(
@@ -503,10 +638,35 @@ func comment_hint_position() -> Vector2:
 		_paper_bottom - COMMENT_BOTTOM_PADDING + COMMENT_LOWER_OFFSET - (COMMENT_HEIGHT + _comment_hint_size.y) * 0.5
 	)
 
+func set_gameplay_visible(show_gameplay: bool, show_comment: bool = true) -> void:
+	_field.visible = show_gameplay
+	if !show_gameplay:
+		_grid_pointer = SWIPE_NO_POINTER
+	set_comment_visible(show_gameplay and show_comment)
+
+func set_comment_visible(show_gameplay: bool) -> void:
+	_comment_fade.visible = show_gameplay
+	_comment_backdrop.visible = show_gameplay and _comment_hint_size.x > 0.0
+
+func paper_bottom_y() -> float:
+	return _paper.get_global_rect().end.y
+
+func append_comment_entrance(tween: Tween) -> void:
+	if _comment_tween != null:
+		_comment_tween.kill()
+		_comment_tween = null
+	_set_comment_text(_target_comment)
+	set_comment_visible(true)
+	_comment_fade.opacity = 0.0
+	_comment_backdrop.modulate.a = 0.0
+	tween.tween_property(_comment_fade, "opacity", 1.0, _comment_fade_duration).set_trans(Tween.TRANS_SINE)
+	tween.tween_property(_comment_backdrop, "modulate:a", 1.0, _comment_fade_duration).set_trans(Tween.TRANS_SINE)
+
 func set_bottom(bottom: float) -> void:
 	_grid_bottom = bottom
 	_paper_bottom = bottom
 	_comment_hint_size = Vector2.ZERO
+	_comment_backdrop.hide()
 	_layout()
 
 func _layout() -> void:
@@ -533,11 +693,11 @@ func _layout() -> void:
 	_comment_label.position = Vector2(
 		(_paper.size.x - comment_width) * 0.5, comment_top
 	) * fit
-	_comment_backdrop.visible = show_comment_backdrop
 	_comment_backdrop.position = Vector2(0.0, _paper.size.y - COMMENT_BACKDROP_HEIGHT) * fit
 	_comment_backdrop.size = Vector2(_paper.size.x, COMMENT_BACKDROP_HEIGHT) * fit
-	_comment_swipe_area.position = _comment_label.position
-	_comment_swipe_area.size = _comment_label.size
+	var swipe_top: float = (top + field_rect.size.y) * fit
+	_comment_swipe_area.position = Vector2(_comment_label.position.x, swipe_top)
+	_comment_swipe_area.size = Vector2(_comment_label.size.x, _paper.size.y * fit - swipe_top)
 	_fit_comment(fit)
 	_paper_material.set_shader_parameter("paper_pixel_size", _paper.size * fit)
 	if _pattern_material != null:
@@ -545,25 +705,34 @@ func _layout() -> void:
 		_pattern_clip.size = viewport_size
 	if _board_size.x <= 0.0:
 		return
-	var area := Rect2(
-		-_field.position.x / fit + GRID_SIDE_MARGIN, GRID_VERTICAL_PADDING,
-		_paper.size.x - 2.0 * GRID_SIDE_MARGIN, field_rect.size.y - 2.0 * GRID_VERTICAL_PADDING
-	)
-	var grid_scale: float = minf(1.0, minf(area.size.x / _board_size.x, area.size.y / _board_size.y))
-	_grid.position = area.get_center() - _board_size * grid_scale * 0.5
+	_grid_clip.position = Vector2(-_field.position.x / fit + GRID_SIDE_MARGIN, 0.0)
+	_grid_clip.size = Vector2(_paper.size.x - 2.0 * GRID_SIDE_MARGIN, field_rect.size.y)
+	_edge_overlay.global_transform = get_global_transform()
+	_edge_paper.scale = _paper.scale
+	_edge_paper.size = _paper.size
+	if _edge_pattern != null:
+		_edge_pattern.size = viewport_size
+	# The shader uses framebuffer pixels, including the window's canvas stretch.
+	var grid_to_pixels := get_viewport().get_stretch_transform() * _grid_clip.get_global_transform_with_canvas()
+	var edge_rect: Rect2 = grid_to_pixels * Rect2(Vector2.ZERO, _grid_clip.size)
+	_grid_pixel_scale_y = grid_to_pixels.get_scale().y
+	_edge_material.set_shader_parameter("edges", Vector2(edge_rect.position.y, edge_rect.end.y))
+	_edge_material.set_shader_parameter("sides", Vector2(edge_rect.position.x, edge_rect.end.x))
+	var height: float = _grid_clip.size.y - 2.0 * GRID_VERTICAL_PADDING
+	var width_scale: float = minf(1.0, _grid_clip.size.x / _board_size.x)
+	var grid_scale: float = minf(width_scale, maxf(MIN_TILE_SIZE / TILE_SIZE, height / _board_size.y))
 	_grid.scale = Vector2.ONE * grid_scale
+	_grid.position.x = (_grid_clip.size.x - _board_size.x * grid_scale) * 0.5
+	_grid_scroll_limit = maxf(0.0, _board_size.y * grid_scale - height)
+	_grid_pointer = SWIPE_NO_POINTER
+	_set_grid_scroll(_grid_scroll)
+	show_selected_cell()
+	_sync_grid_input()
 
-func _draw_cell_shadows(layer: Node2D) -> void:
-	var shadow_style := StyleBoxFlat.new()
-	shadow_style.bg_color = PALETTE.with_alpha(PALETTE.NAV_TEXT_SHADOW, CELL_SHADOW_ALPHA)
-	shadow_style.set_corner_radius_all(STAGE.CROSSWORD_CELL_CORNER_RADIUS)
+func _draw_cell_shadow(layer: Node2D, shadow_style: StyleBoxFlat) -> void:
 	var offset: Vector2 = ICON_EXTRUSION.shadow_offset(Vector2.ONE * TILE_SIZE, ICON_EXTRUSION.ACTION_SHADOW_OFFSET_SCALE)
-	for index: int in range(_tiles.size()):
-		if _glyphs[index] == null:
-			continue
-		var tile: Panel = _tiles[index]
-		for fraction: float in CELL_SHADOW_LAYERS:
-			layer.draw_style_box(shadow_style, Rect2(tile.position + offset * fraction, tile.size))
+	for fraction: float in CELL_SHADOW_LAYERS:
+		layer.draw_style_box(shadow_style, Rect2(offset * fraction, Vector2.ONE * TILE_SIZE))
 
 func _tile_style(fill: Color, border: Color, border_width: int = 1) -> StyleBoxFlat:
 	var style := StyleBoxFlat.new()

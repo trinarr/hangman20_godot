@@ -50,18 +50,24 @@ func get_remaining_attempts() -> int:
 
 func start_round(
 	word: WordData, word_count: int = 1,
-	opening_words: Array = [], campaign_candidates: Variant = null, retry_entries: Array = []
+	opening_words: Array = [], campaign_candidates: Variant = null, retry_entries: Array = [],
+	theme_candidates: Variant = null
 ) -> void:
+	var max_answer_cells: int = GAME_DESIGN.get_int("gameplay.crossword_max_answer_cells")
+	if word.text.length() > max_answer_cells:
+		return
 	round_id = "%d:%d" % [Time.get_ticks_usec(), randi()]
 	word_data = word
-	if word_data.id.is_empty() and word.theme_index >= 0:
-		var reference: Dictionary = Database.resolve_saved_word(Database.get_theme_id(word.theme_index), word.text)
-		word_data.id = str(reference.get("id", ""))
 	word_index = word.index
 	theme_id = word.theme_index
+	var reference: Dictionary = Database.resolve_saved_word(Database.get_theme_id(theme_id), word.text, word.id)
+	if word_data.id.is_empty():
+		word_data.id = str(reference.get("id", ""))
 	mode = GameState.GameMode.SINGLE_PLAYER
 	attempt_limit = CROSSWORD_MAX_MISTAKES
-	var candidates: Array = Database.get_words_by_index(theme_id, 0) if theme_id >= 0 else []
+	var candidates: Array = []
+	if theme_id >= 0:
+		candidates = theme_candidates if theme_candidates is Array else Database.get_words_by_index(theme_id)
 	var puzzle_candidates: Array = candidates
 	var use_opening: bool = (
 		!opening_words.is_empty()
@@ -74,7 +80,7 @@ func start_round(
 			puzzle_candidates = candidates
 	if campaign_candidates is Array and !use_opening:
 		puzzle_candidates = campaign_candidates
-	crossword = WORD_CROSSWORD.restore(word.text, retry_entries) if !retry_entries.is_empty() else null
+	crossword = WORD_CROSSWORD.restore(word.text, retry_entries, max_answer_cells) if !retry_entries.is_empty() else null
 	if crossword == null:
 		crossword = WORD_CROSSWORD.build(word.text, word.difficulty, puzzle_candidates, word_count)
 	letters = crossword.letters
@@ -90,7 +96,7 @@ func start_round(
 	open_hint_ad_reuse_available = false
 	remove_wrong_hint_ad_reuse_available = false
 	comment_hint_unlocked = false
-	word_hint_text = _resolve_word_hint()
+	word_hint_text = str(reference.get("hint", ""))
 	is_active = word.text.length() > 0
 	for i in range(letters.size()):
 		revealed.append(_is_separator(letters[i]))
@@ -103,14 +109,6 @@ func start_round(
 	for index: int in crossword_starter_cells:
 		revealed[index] = true
 	emit_signal("changed")
-
-func _resolve_word_hint() -> String:
-	if word_data == null:
-		return ""
-	if theme_id >= 0:
-		var reference: Dictionary = Database.resolve_saved_word(Database.get_theme_id(theme_id), word_data.text, word_data.id)
-		return str(reference.get("hint", ""))
-	return ""
 
 func to_save_data() -> Dictionary:
 	if word_data == null or mode != GameState.GameMode.SINGLE_PLAYER:

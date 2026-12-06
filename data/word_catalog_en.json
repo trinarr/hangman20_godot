@@ -2522,14 +2522,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-5d0ccdf133018295",
-      "theme_id": 1,
-      "answer": "QUALIFYING STANDARD",
-      "hint": "A required result must be achieved to enter an event",
-      "concept_score": 0.37993964,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-51d010e4e2389bd1",
       "theme_id": 1,
       "answer": "MOBILITY WARMUP",
@@ -5250,14 +5242,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-20753fde3418093b",
-      "theme_id": 2,
-      "answer": "CONTINENTAL CLIMATE",
-      "hint": "Inland areas often have hot summers and cold winters",
-      "concept_score": 0.44008884,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-e49b21b5c50f67bd",
       "theme_id": 2,
       "answer": "OCEANIC CLIMATE",
@@ -5311,14 +5295,6 @@
       "answer": "VOLCANIC ISLAND",
       "hint": "An isolated territory surrounded by water, built up by eruptions from beneath the seabed",
       "concept_score": 0.43996438,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "en-22fb275e6d667952",
-      "theme_id": 2,
-      "answer": "VOLCANIC ARCHIPELAGO",
-      "hint": "Many underwater eruptions formed this group of islands",
-      "concept_score": 0.43998426,
       "assessment": "legacy_calibration"
     },
     {
@@ -5474,14 +5450,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-be5a02e09b0bdc2a",
-      "theme_id": 2,
-      "answer": "INDUSTRIAL DISTRICT",
-      "hint": "Factories, warehouses, and transport businesses concentrate here",
-      "concept_score": 0.43993093,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-0d894aa35bff286f",
       "theme_id": 2,
       "answer": "RURAL SETTLEMENT",
@@ -5519,14 +5487,6 @@
       "answer": "POPULATION DENSITY",
       "hint": "A measure shows the number of residents per unit of area",
       "concept_score": 0.44009179,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "en-56b7e05c93238281",
-      "theme_id": 2,
-      "answer": "URBAN AGGLOMERATION",
-      "hint": "Neighbouring cities become linked through work and transport",
-      "concept_score": 0.54992583,
       "assessment": "legacy_calibration"
     },
     {
@@ -5581,15 +5541,6 @@
       "concept_score": 1.0,
       "assessment": "legacy_calibration",
       "score_adjustment": 0.0075
-    },
-    {
-      "id": "en-968cd04b1cb1a237",
-      "theme_id": 2,
-      "answer": "ALLUVIAL FLOODPLAIN",
-      "hint": "A river deposits fertile sediment across low land during repeated overflows",
-      "concept_score": 1.0,
-      "assessment": "legacy_calibration",
-      "score_adjustment": 0.0
     },
     {
       "id": "en-80380330cc7fc63a",
@@ -5776,14 +5727,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-cb43ae61ea1663a4",
-      "theme_id": 2,
-      "answer": "GREAT DIVIDING RANGE",
-      "hint": "A long highland system follows eastern Australia",
-      "concept_score": 0.14000107,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-fabb3f5435cbbe9b",
       "theme_id": 2,
       "answer": "AFRICA",
@@ -5861,22 +5804,6 @@
       "answer": "ARCTIC OCEAN",
       "hint": "The smallest major body surrounds the North Pole",
       "concept_score": 0.06004485,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "en-7c4df7d60741c3ad",
-      "theme_id": 2,
-      "answer": "NORTHERN HEMISPHERE",
-      "hint": "The half of Earth above the equator",
-      "concept_score": 0.06001994,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "en-7243ec6a52d6faca",
-      "theme_id": 2,
-      "answer": "SOUTHERN HEMISPHERE",
-      "hint": "The half of Earth below the equator",
-      "concept_score": 0.06002921,
       "assessment": "legacy_calibration"
     },
     {
@@ -9576,14 +9503,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-7382a3bec076dcef",
-      "theme_id": 4,
-      "answer": "MECHANICAL KEYBOARD",
-      "hint": "Each key has its own switch that moves when pressed",
-      "concept_score": 0.81181587,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-8fa162da63efe8f6",
       "theme_id": 4,
       "answer": "MESH WI-FI",
@@ -9598,14 +9517,6 @@
       "hint": "A login credential stored on a trusted device and used to authenticate through cryptography",
       "concept_score": 0.24095939,
       "assessment": "legacy_calibration"
-    },
-    {
-      "id": "en-855b326d4ca2fccd",
-      "theme_id": 4,
-      "answer": "TWO-STEP VERIFICATION",
-      "hint": "A sign-in process that adds a separate check after the password",
-      "concept_score": 0.16,
-      "assessment": "editorial_en_2026_09"
     },
     {
       "id": "en-895f4dec7ef5d23c",
@@ -10291,14 +10202,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-8bdb36a53750ffdc",
-      "theme_id": 4,
-      "answer": "PERSONAL WATERCRAFT",
-      "hint": "The rider straddles this small powered vessel as it skims over a lake",
-      "concept_score": 0.94191099,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-79d47078ee7098d1",
       "theme_id": 4,
       "answer": "MUFFLER",
@@ -10530,14 +10433,6 @@
       "concept_score": 1.0,
       "assessment": "legacy_calibration",
       "score_adjustment": 0.0397
-    },
-    {
-      "id": "en-f5da5514490b9c29",
-      "theme_id": 4,
-      "answer": "CATALYTIC CONVERTER",
-      "hint": "A device that changes harmful gases in a vehicle's exhaust",
-      "concept_score": 0.94502379,
-      "assessment": "legacy_calibration"
     },
     {
       "id": "en-3a2f33c4717b38ed",
@@ -10838,14 +10733,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-a0b85122c88db3da",
-      "theme_id": 4,
-      "answer": "DIGITAL THERMOMETER",
-      "hint": "A small display reports body or air temperature",
-      "concept_score": 0.05012404,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-76adaf9ffef6a40e",
       "theme_id": 4,
       "answer": "NETWORK SWITCH",
@@ -10974,14 +10861,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-6ae5af24c13a252d",
-      "theme_id": 4,
-      "answer": "PASSWORD PROTECTION",
-      "hint": "Access opens only after a secret combination is entered",
-      "concept_score": 0.42000393,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-aa748bdcbf0226cd",
       "theme_id": 4,
       "answer": "LASER RANGEFINDER",
@@ -11006,14 +10885,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-958c4617e7535b36",
-      "theme_id": 4,
-      "answer": "CONTACTLESS PAYMENT",
-      "hint": "A money transfer completes when a card or phone approaches a terminal",
-      "concept_score": 0.42012153,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-56bfe04c09a991ec",
       "theme_id": 4,
       "answer": "DIGITAL SIGNATURE",
@@ -11027,14 +10898,6 @@
       "answer": "DIGITAL RECEIPT",
       "hint": "An electronic document confirms a purchase without paper",
       "concept_score": 0.42010473,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "en-396e9db14208aa5b",
-      "theme_id": 4,
-      "answer": "SATELLITE NAVIGATION",
-      "hint": "Signals from orbit determine location and build a route",
-      "concept_score": 0.41985472,
       "assessment": "legacy_calibration"
     },
     {
@@ -11166,14 +11029,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-42624b0ae6b7287c",
-      "theme_id": 4,
-      "answer": "ELECTRIC TOOTHBRUSH",
-      "hint": "A powered device that cleans teeth with a head that moves or vibrates automatically",
-      "concept_score": 0.41996633,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-adc90b3bcb6c6261",
       "theme_id": 4,
       "answer": "TUMBLE DRYER",
@@ -11246,14 +11101,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-324aaf133e7c1041",
-      "theme_id": 4,
-      "answer": "FREEZER COMPARTMENT",
-      "hint": "A below-zero section keeps food for a long time",
-      "concept_score": 0.06000777,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-ec4a8ced33ebe7fe",
       "theme_id": 4,
       "answer": "COOKER HOOD",
@@ -11307,14 +11154,6 @@
       "answer": "DIRECT CURRENT",
       "hint": "Electrical charge moves continuously one way",
       "concept_score": 0.13992628,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "en-710157998ccebd5b",
-      "theme_id": 4,
-      "answer": "ALTERNATING CURRENT",
-      "hint": "Electrical charge regularly reverses direction",
-      "concept_score": 0.14000686,
       "assessment": "legacy_calibration"
     },
     {
@@ -13153,14 +12992,6 @@
       "score_adjustment": -0.0054
     },
     {
-      "id": "en-1c123d2c83cab954",
-      "theme_id": 5,
-      "answer": "FRONT-END DEVELOPER",
-      "hint": "A programmer who builds the visible, interactive parts of websites",
-      "concept_score": 0.38,
-      "assessment": "editorial_en_2026_09"
-    },
-    {
       "id": "en-78b282be9140886e",
       "theme_id": 5,
       "answer": "MAKEUP ARTIST",
@@ -13485,14 +13316,6 @@
       "answer": "PET GROOMER",
       "hint": "This professional maintains the coat and appearance of animals",
       "concept_score": 0.17061701,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "en-6a15a4f0bcab634c",
-      "theme_id": 5,
-      "answer": "KINDERGARTEN TEACHER",
-      "hint": "A professional who helps young children learn in their first school class, often around age five",
-      "concept_score": 0.06996733,
       "assessment": "legacy_calibration"
     },
     {
@@ -14169,15 +13992,6 @@
       "hint": "Creates and analyses methods for protecting secret messages",
       "concept_score": 0.99992863,
       "assessment": "legacy_calibration"
-    },
-    {
-      "id": "en-6a6d1b23e2045c5b",
-      "theme_id": 5,
-      "answer": "RENAISSANCE SCHOLAR",
-      "hint": "A historian who studies the European revival of interest in classical learning",
-      "concept_score": 1.0,
-      "assessment": "legacy_calibration",
-      "score_adjustment": 0.0009
     },
     {
       "id": "en-00cfabf0fdfd2b48",
@@ -16708,14 +16522,6 @@
       "answer": "BERRY PIE",
       "hint": "Soft garden produce fills a pastry shell",
       "concept_score": 0.04010465,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "en-3aa30a253d07bb8c",
-      "theme_id": 6,
-      "answer": "COTTAGE CHEESE BAKE",
-      "hint": "A soft curd mixture cooked in an oven dish until set, often served as a sweet casserole",
-      "concept_score": 0.08007356,
       "assessment": "legacy_calibration"
     },
     {
@@ -19297,14 +19103,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-bda00c40c8f1166d",
-      "theme_id": 7,
-      "answer": "ELECTROMAGNETIC WAVE",
-      "hint": "Linked changes in two force fields travel through space",
-      "concept_score": 0.49998046,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-694a34c898676b6b",
       "theme_id": 7,
       "answer": "RADIO WAVE",
@@ -19342,14 +19140,6 @@
       "answer": "ATOMIC NUCLEUS",
       "hint": "The dense central core of an element's smallest unit, containing protons and usually neutrons",
       "concept_score": 0.49984319,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "en-e2b49a59e1e4f9e1",
-      "theme_id": 7,
-      "answer": "ELEMENTARY PARTICLE",
-      "hint": "A basic object of nature has no known smaller components",
-      "concept_score": 0.60004602,
       "assessment": "legacy_calibration"
     },
     {
@@ -20733,14 +20523,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-a704930432ccff39",
-      "theme_id": 8,
-      "answer": "AMERICAN REVOLUTION",
-      "hint": "This conflict created an independent United States from thirteen British colonies",
-      "concept_score": 0.75102704,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-c061a01218ffc574",
       "theme_id": 8,
       "answer": "MAGNA CARTA",
@@ -21413,14 +21195,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-f4cc97b61422cb2d",
-      "theme_id": 8,
-      "answer": "CLASSICAL ANTIQUITY",
-      "hint": "This term covers the civilizations of Greece and Rome",
-      "concept_score": 0.50001405,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-89df3c7e7f19c888",
       "theme_id": 8,
       "answer": "ROMAN REPUBLIC",
@@ -21538,14 +21312,6 @@
       "answer": "UNIVERSAL SUFFRAGE",
       "hint": "The vote is extended to nearly the entire adult population",
       "concept_score": 0.49999047,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "en-cbe5dd4e5540ee56",
-      "theme_id": 8,
-      "answer": "LIBERATION MOVEMENT",
-      "hint": "A people sought independence from foreign or colonial rule",
-      "concept_score": 0.49990085,
       "assessment": "legacy_calibration"
     },
     {
@@ -21712,14 +21478,6 @@
       "assessment": "editorial_en_2026_09"
     },
     {
-      "id": "en-8751f8e4da28f41b",
-      "theme_id": 8,
-      "answer": "COUNTER-REFORMATION",
-      "hint": "This movement renewed Catholic institutions during a period of religious division",
-      "concept_score": 0.9999379,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-ecc287b576b5cae4",
       "theme_id": 8,
       "answer": "RECONQUISTA",
@@ -21735,15 +21493,6 @@
       "concept_score": 1.0,
       "assessment": "legacy_calibration",
       "score_adjustment": 0.0019
-    },
-    {
-      "id": "en-82f2284d0685c1ad",
-      "theme_id": 8,
-      "answer": "PEACE OF WESTPHALIA",
-      "hint": "Treaties that brought a generation of warfare in Central Europe to an end",
-      "concept_score": 1.0,
-      "assessment": "legacy_calibration",
-      "score_adjustment": 0.0017
     },
     {
       "id": "en-a9006dc5f394cb25",
@@ -24506,14 +24255,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-f304c669655dcb8c",
-      "theme_id": 9,
-      "answer": "LEFT LUGGAGE OFFICE",
-      "hint": "A staffed place at a station or airport where travellers can pay to store their bags temporarily",
-      "concept_score": 0.38001099,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-53db6752ba6c11b9",
       "theme_id": 9,
       "answer": "INFORMATION DESK",
@@ -24599,14 +24340,6 @@
       "answer": "TAX DEDUCTION",
       "hint": "An allowable expense subtracted from income before government charges are calculated",
       "concept_score": 0.50000721,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "en-3e96d064e5aaa5cf",
-      "theme_id": 9,
-      "answer": "EMPLOYMENT CONTRACT",
-      "hint": "A document sets duties for a worker and hiring organization",
-      "concept_score": 0.38009789,
       "assessment": "legacy_calibration"
     },
     {
@@ -25751,14 +25484,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-035db76e9e4a8e00",
-      "theme_id": 10,
-      "answer": "CANNES FILM FESTIVAL",
-      "hint": "An international screen event held on the French Riviera",
-      "concept_score": 0.87343312,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-d28d24c91879f666",
       "theme_id": 10,
       "answer": "GOLDEN GLOBES",
@@ -26544,27 +26269,11 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-24e10a83fedc19c7",
-      "theme_id": 10,
-      "answer": "LOST IN TRANSLATION",
-      "hint": "This film follows two lonely visitors who connect while staying in Tokyo",
-      "concept_score": 0.85539567,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-14138fe5abc74d16",
       "theme_id": 10,
       "answer": "THE SOCIAL NETWORK",
       "hint": "This drama portrays the founding disputes behind Facebook",
       "concept_score": 0.70894873,
-      "assessment": "legacy_calibration"
-    },
-    {
-      "id": "en-a84037601e6fb42b",
-      "theme_id": 10,
-      "answer": "THERE WILL BE BLOOD",
-      "hint": "This drama follows an oilman’s ruthless rise in early California",
-      "concept_score": 0.72837199,
       "assessment": "legacy_calibration"
     },
     {
@@ -27064,14 +26773,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-3c4720431d02c087",
-      "theme_id": 10,
-      "answer": "SECRET IN THEIR EYES",
-      "hint": "This thriller links an old murder case with unresolved personal loss",
-      "concept_score": 0.75978525,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-68e4433989c29537",
       "theme_id": 10,
       "answer": "THE READER",
@@ -27103,14 +26804,6 @@
       "concept_score": 0.0,
       "assessment": "legacy_calibration",
       "score_adjustment": -0.0487
-    },
-    {
-      "id": "en-c36651417fdee1b1",
-      "theme_id": 10,
-      "answer": "THE BUTTERFLY EFFECT",
-      "hint": "A character in this thriller finds that changing a small event can remake his life",
-      "concept_score": 0.82285598,
-      "assessment": "legacy_calibration"
     },
     {
       "id": "en-8ed345d43ddf29da",
@@ -27704,14 +27397,6 @@
       "assessment": "legacy_calibration"
     },
     {
-      "id": "en-25d0e01625f913a5",
-      "theme_id": 10,
-      "answer": "MUSICAL ARRANGEMENT",
-      "hint": "An existing composition is adapted for selected voices and instruments",
-      "concept_score": 0.45013412,
-      "assessment": "legacy_calibration"
-    },
-    {
       "id": "en-a889c8e080998389",
       "theme_id": 10,
       "answer": "KEY SIGNATURE",
@@ -27834,15 +27519,6 @@
       "hint": "Cutting back and forth between separate lines of action in a film",
       "concept_score": 0.99995347,
       "assessment": "legacy_calibration"
-    },
-    {
-      "id": "en-7a8034c776061174",
-      "theme_id": 10,
-      "answer": "UNRELIABLE NARRATOR",
-      "hint": "A storyteller gives a distorted or misleading account of events",
-      "concept_score": 1.0,
-      "assessment": "legacy_calibration",
-      "score_adjustment": 0.0054
     },
     {
       "id": "en-d2b4f75e3a91ca33",
@@ -29472,15 +29148,6 @@
       "concept_score": 0.56,
       "assessment": "editorial_expansion_patch09",
       "difficulty_band": 3
-    },
-    {
-      "id": "en-0ab08cedc182c99b",
-      "theme_id": 3,
-      "answer": "CONVERGENT EVOLUTION",
-      "hint": "The independent development of similar features in unrelated groups of organisms",
-      "concept_score": 0.76,
-      "assessment": "editorial_expansion_patch09",
-      "difficulty_band": 4
     },
     {
       "id": "en-99dd9eae8a2aa8af",
@@ -33389,15 +33056,6 @@
       "central_band": "core"
     },
     {
-      "id": "en-8ea2bd8760fa823d",
-      "theme_id": 2,
-      "answer": "STRAIT OF GIBRALTAR",
-      "hint": "The sea passage between Spain and Africa connecting the Atlantic with the Mediterranean",
-      "concept_score": 0.56,
-      "assessment": "editorial_expansion_patch10",
-      "central_band": "core"
-    },
-    {
       "id": "en-346b8324590f5df6",
       "theme_id": 2,
       "answer": "QUITO",
@@ -34559,15 +34217,6 @@
       "central_band": "core"
     },
     {
-      "id": "en-681e9834ab203b70",
-      "theme_id": 5,
-      "answer": "CATHERINE THE GREAT",
-      "hint": "The Russian empress who ruled in the later eighteenth century and corresponded with Voltaire",
-      "concept_score": 0.56,
-      "assessment": "editorial_expansion_patch10",
-      "central_band": "core"
-    },
-    {
       "id": "en-d25533945dc6b2c6",
       "theme_id": 5,
       "answer": "IVAN THE TERRIBLE",
@@ -34581,15 +34230,6 @@
       "theme_id": 5,
       "answer": "JOAN OF ARC",
       "hint": "The French heroine of the Hundred Years War, also known as the Maid of Orleans",
-      "concept_score": 0.56,
-      "assessment": "editorial_expansion_patch10",
-      "central_band": "core"
-    },
-    {
-      "id": "en-ca1155695ea3963c",
-      "theme_id": 5,
-      "answer": "ALEXANDER THE GREAT",
-      "hint": "The ancient Macedonian ruler who conquered the Persian Empire and reached India",
       "concept_score": 0.56,
       "assessment": "editorial_expansion_patch10",
       "central_band": "core"
@@ -34784,15 +34424,6 @@
       "central_band": "upper"
     },
     {
-      "id": "en-2195c223e7fafa8d",
-      "theme_id": 5,
-      "answer": "NICOLAUS COPERNICUS",
-      "hint": "The astronomer who proposed a model with Earth and the other planets orbiting the Sun",
-      "concept_score": 0.74,
-      "assessment": "editorial_expansion_patch10",
-      "central_band": "upper"
-    },
-    {
       "id": "en-e96b71d88150e227",
       "theme_id": 5,
       "answer": "DMITRI MENDELEEV",
@@ -34806,15 +34437,6 @@
       "theme_id": 5,
       "answer": "IVAN PAVLOV",
       "hint": "The Russian scientist known for experiments on conditioned reflexes in dogs",
-      "concept_score": 0.74,
-      "assessment": "editorial_expansion_patch10",
-      "central_band": "upper"
-    },
-    {
-      "id": "en-00ce8c213976d07e",
-      "theme_id": 5,
-      "answer": "VALENTINA TERESHKOVA",
-      "hint": "The Soviet cosmonaut who became the first woman in space",
       "concept_score": 0.74,
       "assessment": "editorial_expansion_patch10",
       "central_band": "upper"
@@ -35847,24 +35469,6 @@
       "central_band": "lower"
     },
     {
-      "id": "en-703e8daeaa224e6e",
-      "theme_id": 8,
-      "answer": "LEANING TOWER OF PISA",
-      "hint": "An Italian campanile famous for its conspicuous tilt",
-      "concept_score": 0.4,
-      "assessment": "editorial_expansion_patch10",
-      "central_band": "lower"
-    },
-    {
-      "id": "en-11dcc02ac5afe1f0",
-      "theme_id": 8,
-      "answer": "GREAT WALL OF CHINA",
-      "hint": "A vast defensive structure stretching across the north of the world's most populous East Asian nation",
-      "concept_score": 0.4,
-      "assessment": "editorial_expansion_patch10",
-      "central_band": "lower"
-    },
-    {
       "id": "en-5a69ed993bf772c0",
       "theme_id": 8,
       "answer": "FORBIDDEN CITY",
@@ -36697,15 +36301,6 @@
       "theme_id": 10,
       "answer": "DOCTOR WHO",
       "hint": "The British science-fiction series about a time traveller whose ship resembles a blue police box",
-      "concept_score": 0.4,
-      "assessment": "editorial_expansion_patch10",
-      "central_band": "lower"
-    },
-    {
-      "id": "en-4b427825d44ead97",
-      "theme_id": 10,
-      "answer": "THE BIG BANG THEORY",
-      "hint": "A sitcom about scientists and their friends",
       "concept_score": 0.4,
       "assessment": "editorial_expansion_patch10",
       "central_band": "lower"
@@ -37735,15 +37330,6 @@
       "concept_score": 0.64,
       "assessment": "editorial_expansion_20260928",
       "expansion_band": "medium"
-    },
-    {
-      "answer": "EQUESTRIAN VAULTING",
-      "hint": "Gymnastic movements performed on a moving horse",
-      "theme_id": 1,
-      "id": "en-90ffff12fb30562b",
-      "concept_score": 0.84,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "hard"
     },
     {
       "answer": "CHEST PROTECTOR",
@@ -39681,15 +39267,6 @@
       "expansion_band": "medium"
     },
     {
-      "answer": "WARNING COLOURATION",
-      "hint": "Conspicuous patterns that signal danger to predators",
-      "theme_id": 3,
-      "id": "en-60888deb7115c242",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
       "answer": "COUNTERSHADING",
       "hint": "A darker back and lighter underside help an animal blend into its surroundings",
       "theme_id": 3,
@@ -39973,15 +39550,6 @@
       "hint": "An electric drive without sliding carbon contacts",
       "theme_id": 4,
       "id": "en-44ac12546ecb3ac2",
-      "concept_score": 0.84,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "hard"
-    },
-    {
-      "answer": "VARIABLE SPEED DRIVE",
-      "hint": "A controller that changes an electric motor's running rate",
-      "theme_id": 4,
-      "id": "en-ce9506f925abf2cc",
       "concept_score": 0.84,
       "assessment": "editorial_expansion_20260928",
       "expansion_band": "hard"
@@ -40347,15 +39915,6 @@
       "expansion_band": "medium"
     },
     {
-      "answer": "AUTO-DIMMING MIRROR",
-      "hint": "A rear-view surface that reduces glare from behind",
-      "theme_id": 4,
-      "id": "en-5bd0cffc24b4e928",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
       "answer": "INDUCTIVE CHARGING",
       "hint": "Supplying energy to a battery through a magnetic field rather than a plug",
       "theme_id": 4,
@@ -40390,15 +39949,6 @@
       "concept_score": 0.84,
       "assessment": "editorial_expansion_20260928",
       "expansion_band": "hard"
-    },
-    {
-      "answer": "IMAGE STABILISATION",
-      "hint": "Reducing blur caused by movement while taking a picture",
-      "theme_id": 4,
-      "id": "en-f298ed4800a38e2b",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
     },
     {
       "answer": "FOCUS TRACKING",
@@ -40626,15 +40176,6 @@
       "expansion_band": "medium"
     },
     {
-      "answer": "SECURITY CERTIFICATE",
-      "hint": "An electronic document used to establish a website's identity",
-      "theme_id": 4,
-      "id": "en-05afa828e6cb3f7e",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
       "answer": "PROXY SERVER",
       "hint": "An intermediary forwarding network requests on a user's behalf",
       "theme_id": 4,
@@ -40761,15 +40302,6 @@
       "expansion_band": "medium"
     },
     {
-      "answer": "CAMPAIGN STRATEGIST",
-      "hint": "A specialist who plans how a candidate seeks public support",
-      "theme_id": 5,
-      "id": "en-e792b3f6c0b23be1",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
       "answer": "EXIT POLLSTER",
       "hint": "A researcher who asks people how they voted immediately after they leave the voting station",
       "theme_id": 5,
@@ -40795,15 +40327,6 @@
       "concept_score": 0.84,
       "assessment": "editorial_expansion_20260928",
       "expansion_band": "hard"
-    },
-    {
-      "answer": "REHABILITATION EXPERT",
-      "hint": "A specialist in restoring abilities after injury or illness",
-      "theme_id": 5,
-      "id": "en-4fe3644ed627f408",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
     },
     {
       "answer": "ORTHOPAEDIST",
@@ -40896,28 +40419,10 @@
       "expansion_band": "medium"
     },
     {
-      "answer": "FORENSIC PATHOLOGIST",
-      "hint": "A doctor investigating injuries and causes of death for legal purposes",
-      "theme_id": 5,
-      "id": "en-eabb10f5513d659b",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
       "answer": "PATHOLOGIST",
       "hint": "A doctor examining tissue changes caused by disease",
       "theme_id": 5,
       "id": "en-d33e91b46e8aae36",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
-      "answer": "ANIMAL BEHAVIOURIST",
-      "hint": "A specialist who studies and addresses how nonhuman creatures act",
-      "theme_id": 5,
-      "id": "en-a50b90022864e460",
       "concept_score": 0.64,
       "assessment": "editorial_expansion_20260928",
       "expansion_band": "medium"
@@ -41157,15 +40662,6 @@
       "expansion_band": "medium"
     },
     {
-      "answer": "STAINED GLASS ARTIST",
-      "hint": "A craftsperson who assembles pictures from coloured transparent panes",
-      "theme_id": 5,
-      "id": "en-98f56f04cfd52762",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
       "answer": "MOSAIC ARTIST",
       "hint": "A maker of images assembled from small coloured pieces",
       "theme_id": 5,
@@ -41287,15 +40783,6 @@
       "hint": "The person in command of a small vessel",
       "theme_id": 5,
       "id": "en-f8307497ba5b7ecf",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
-      "answer": "AIR TRAFFIC CONTROLLER",
-      "hint": "A professional who coordinates takeoffs, arrivals and the movement of planes",
-      "theme_id": 5,
-      "id": "en-936ada55e09db56c",
       "concept_score": 0.64,
       "assessment": "editorial_expansion_20260928",
       "expansion_band": "medium"
@@ -41535,15 +41022,6 @@
       "expansion_band": "medium"
     },
     {
-      "answer": "POWER BEHIND THE THRONE",
-      "hint": "Someone who shapes a leader’s decisions without holding the top job",
-      "theme_id": 5,
-      "id": "en-bc275c238fc2f659",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
       "answer": "DIPLOMA RECIPIENT",
       "hint": "A person awarded a formal document recognizing an achievement",
       "theme_id": 5,
@@ -41643,28 +41121,10 @@
       "expansion_band": "medium"
     },
     {
-      "answer": "SWEATING VEGETABLES",
-      "hint": "Gently heating chopped produce in fat without browning it",
-      "theme_id": 6,
-      "id": "en-597c26f77edcaba7",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
       "answer": "CARAMELISATION",
       "hint": "The browning and flavour development of sugars during heating",
       "theme_id": 6,
       "id": "en-d2ab18721e80b585",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
-      "answer": "TEMPERING CHOCOLATE",
-      "hint": "Carefully heating and cooling cocoa-based confectionery for a glossy finish",
-      "theme_id": 6,
-      "id": "en-ad9db53f9d01d003",
       "concept_score": 0.64,
       "assessment": "editorial_expansion_20260928",
       "expansion_band": "medium"
@@ -41746,15 +41206,6 @@
       "hint": "A fine cocoa-butter spray creating a soft-textured dessert surface",
       "theme_id": 6,
       "id": "en-c9cb4034a58cc903",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
-      "answer": "CREAM CHEESE FROSTING",
-      "hint": "A sweet cake coating based on a soft fresh dairy spread",
-      "theme_id": 6,
-      "id": "en-3719d2b8c22c55d9",
       "concept_score": 0.64,
       "assessment": "editorial_expansion_20260928",
       "expansion_band": "medium"
@@ -42633,15 +42084,6 @@
       "expansion_band": "medium"
     },
     {
-      "answer": "UNCONDITIONED REFLEX",
-      "hint": "An innate automatic bodily response",
-      "theme_id": 7,
-      "id": "en-57bffbbc224793d2",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
       "answer": "RIBOSOME",
       "hint": "A cellular structure that assembles proteins",
       "theme_id": 7,
@@ -42766,15 +42208,6 @@
       "concept_score": 0.84,
       "assessment": "editorial_expansion_20260928",
       "expansion_band": "hard"
-    },
-    {
-      "answer": "QUANTUM ENTANGLEMENT",
-      "hint": "A relation between particle states that cannot be described as independent properties",
-      "theme_id": 7,
-      "id": "en-ae042fc09d93a78e",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
     },
     {
       "answer": "QUANTUM JUMP",
@@ -43353,24 +42786,6 @@
       "expansion_band": "hard"
     },
     {
-      "answer": "TEMPERATURE INVERSION",
-      "hint": "An atmospheric layer where air becomes warmer with increasing height",
-      "theme_id": 7,
-      "id": "en-b8e9d9bd2e534ce0",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
-      "answer": "CUBAN MISSILE CRISIS",
-      "hint": "A Cold War standoff over Soviet launch sites on a Caribbean island",
-      "theme_id": 8,
-      "id": "en-24b0130c45bf0e28",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
       "answer": "PERESTROIKA",
       "hint": "The Soviet reform programme of the second half of the nineteen-eighties",
       "theme_id": 8,
@@ -43389,15 +42804,6 @@
       "expansion_band": "medium"
     },
     {
-      "answer": "GREAT STAND ON THE UGRA",
-      "hint": "The Horde withdrew after its forces faced Moscow's army across a river",
-      "theme_id": 8,
-      "id": "en-73f43ec1021e8d32",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
       "answer": "BATTLE OF THE NEVA",
       "hint": "Prince Alexander defeated a Swedish force where a river opens towards the Baltic",
       "theme_id": 8,
@@ -43407,46 +42813,10 @@
       "expansion_band": "medium"
     },
     {
-      "answer": "PARTITIONS OF POLAND",
-      "hint": "Three eighteenth-century territorial divisions that ended the Polish-Lithuanian Commonwealth",
-      "theme_id": 8,
-      "id": "en-2867f80dab15dd3a",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
       "answer": "TREATIES OF TILSIT",
       "hint": "Agreements Napoleon and Alexander I reached after meeting on the Neman",
       "theme_id": 8,
       "id": "en-2f4d5d57b5c5e867",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
-      "answer": "TREATY OF BREST-LITOVSK",
-      "hint": "An agreement that took Soviet Russia out of the fighting on the Eastern Front",
-      "theme_id": 8,
-      "id": "en-5436d4a90b721fd1",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
-      "answer": "GLORIOUS REVOLUTION",
-      "hint": "A change of monarch in England that strengthened Parliament's position",
-      "theme_id": 8,
-      "id": "en-70b5075ccc5dad3a",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
-      "answer": "NEOLITHIC REVOLUTION",
-      "hint": "The shift of early societies toward farming and herding",
-      "theme_id": 8,
-      "id": "en-3313e5f6b831b98a",
       "concept_score": 0.64,
       "assessment": "editorial_expansion_20260928",
       "expansion_band": "medium"
@@ -43565,15 +42935,6 @@
       "theme_id": 8,
       "id": "en-80c3e9aeb9b0e813",
       "concept_score": 0.510136,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
-      "answer": "VALLEY OF THE KINGS",
-      "hint": "A royal burial area near ancient Thebes in Egypt",
-      "theme_id": 8,
-      "id": "en-c6cba6220696eafb",
-      "concept_score": 0.5,
       "assessment": "editorial_expansion_20260928",
       "expansion_band": "medium"
     },
@@ -43726,15 +43087,6 @@
       "hint": "A series of conflicts between Rome and Carthage",
       "theme_id": 8,
       "id": "en-6cea1b20dbd2781d",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
-      "answer": "CROSSING THE RUBICON",
-      "hint": "Caesar's action that became a metaphor for an irreversible commitment",
-      "theme_id": 8,
-      "id": "en-8b05a7df0a9f213e",
       "concept_score": 0.64,
       "assessment": "editorial_expansion_20260928",
       "expansion_band": "medium"
@@ -43929,15 +43281,6 @@
       "expansion_band": "medium"
     },
     {
-      "answer": "ALBIGENSIAN CRUSADE",
-      "hint": "Military campaigns against the Cathars in southern France",
-      "theme_id": 8,
-      "id": "en-3118c1cf79032afa",
-      "concept_score": 0.84,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "hard"
-    },
-    {
       "answer": "WARS OF THE ROSES",
       "hint": "English dynastic conflicts involving Lancaster and York",
       "theme_id": 8,
@@ -43952,15 +43295,6 @@
       "theme_id": 8,
       "id": "en-bdc594095eef7a24",
       "concept_score": 0.5,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
-      "answer": "FALL OF CONSTANTINOPLE",
-      "hint": "The Ottoman capture of the Byzantine capital in the fifteenth century",
-      "theme_id": 8,
-      "id": "en-5b42ae7efea0ebd5",
-      "concept_score": 0.64,
       "assessment": "editorial_expansion_20260928",
       "expansion_band": "medium"
     },
@@ -44091,15 +43425,6 @@
       "expansion_band": "medium"
     },
     {
-      "answer": "SPRINGTIME OF NATIONS",
-      "hint": "A name for the wave of European revolutions in the mid-nineteenth century",
-      "theme_id": 8,
-      "id": "en-4148e9881fb86c41",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
       "answer": "CONGRESS OF VIENNA",
       "hint": "A meeting of powers reorganizing Europe after Napoleon",
       "theme_id": 8,
@@ -44194,15 +43519,6 @@
       "hint": "A largely peaceful political transition in Czechoslovakia in the late nineteen-eighties",
       "theme_id": 8,
       "id": "en-089638ab79f234a5",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
-      "answer": "CARNATION REVOLUTION",
-      "hint": "In this Portuguese uprising, soldiers helped bring an authoritarian government to an end",
-      "theme_id": 8,
-      "id": "en-d10065769386dec5",
       "concept_score": 0.64,
       "assessment": "editorial_expansion_20260928",
       "expansion_band": "medium"
@@ -44478,28 +43794,10 @@
       "expansion_band": "medium"
     },
     {
-      "answer": "PERSONAL BOUNDARIES",
-      "hint": "Limits someone sets on which interactions and behaviour they will accept from others",
-      "theme_id": 9,
-      "id": "en-2c4ad031bd8ee10d",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
       "answer": "ACTIVE LISTENING",
       "hint": "Paying close attention to a speaker and checking understanding",
       "theme_id": 9,
       "id": "en-f4c6dd742fa37204",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
-      "answer": "CONSTRUCTIVE FEEDBACK",
-      "hint": "Specific comments intended to help someone improve their work",
-      "theme_id": 9,
-      "id": "en-e3d24c4f4d84d3b6",
       "concept_score": 0.64,
       "assessment": "editorial_expansion_20260928",
       "expansion_band": "medium"
@@ -44518,15 +43816,6 @@
       "hint": "Feeling undeserving of success despite evidence of competence",
       "theme_id": 9,
       "id": "en-1e055201de3accef",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
-      "answer": "EMOTIONAL EXHAUSTION",
-      "hint": "Feeling depleted after prolonged psychological demands",
-      "theme_id": 9,
-      "id": "en-7b6d0b4bf7fd2bdf",
       "concept_score": 0.64,
       "assessment": "editorial_expansion_20260928",
       "expansion_band": "medium"
@@ -44649,15 +43938,6 @@
       "expansion_band": "medium"
     },
     {
-      "answer": "RIGHT TO BE FORGOTTEN",
-      "hint": "A legal principle allowing certain requests to remove personal information",
-      "theme_id": 9,
-      "id": "en-47a6166daa725207",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
       "answer": "INFORMED CONSENT",
       "hint": "Permission given after relevant conditions and risks have been explained",
       "theme_id": 9,
@@ -44671,15 +43951,6 @@
       "hint": "A document explaining collection and use of personal data",
       "theme_id": 9,
       "id": "en-bc930fed22166ac7",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
-      "answer": "CONFLICT OF INTEREST",
-      "hint": "A situation where personal benefit may influence professional duties",
-      "theme_id": 9,
-      "id": "en-e0d93f5fe1f4fa68",
       "concept_score": 0.64,
       "assessment": "editorial_expansion_20260928",
       "expansion_band": "medium"
@@ -45090,15 +44361,6 @@
       "expansion_band": "medium"
     },
     {
-      "answer": "EQUITY CROWDFUNDING",
-      "hint": "Small investors each receive a share of the business they helped finance",
-      "theme_id": 9,
-      "id": "en-f4c5ff784cc994cd",
-      "concept_score": 0.84,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "hard"
-    },
-    {
       "answer": "FRANCHISING",
       "hint": "Operating under another business's brand through an agreement",
       "theme_id": 9,
@@ -45142,15 +44404,6 @@
       "concept_score": 0.84,
       "assessment": "editorial_expansion_20260928",
       "expansion_band": "hard"
-    },
-    {
-      "answer": "MINDFUL CONSUMPTION",
-      "hint": "Making purchases with attention to real needs and wider consequences",
-      "theme_id": 9,
-      "id": "en-0ebad45a6e105194",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
     },
     {
       "answer": "CASTANETS",
@@ -45928,15 +45181,6 @@
       "expansion_band": "medium"
     },
     {
-      "answer": "DIALOGUE REPLACEMENT",
-      "hint": "Recording actors' lines again after filming has finished",
-      "theme_id": 10,
-      "id": "en-774f8b1c46032b13",
-      "concept_score": 0.64,
-      "assessment": "editorial_expansion_20260928",
-      "expansion_band": "medium"
-    },
-    {
       "answer": "ROUGH CUT",
       "hint": "An early assembled version of a movie before final refinement",
       "theme_id": 10,
@@ -46604,16 +45848,6 @@
       "score_adjustment": 0.1815
     },
     {
-      "id": "en-9e9f897dcfa99e74",
-      "theme_id": 10,
-      "answer": "SYNECDOCHE NEW YORK",
-      "hint": "A director keeps expanding a stage production until it seems to contain an entire life",
-      "concept_score": 0.90588235,
-      "assessment": "editorial_hard_expansion_20260929",
-      "target_difficulty": 0.8506,
-      "score_adjustment": 0.1797
-    },
-    {
       "id": "en-a14f85ef4ad0cb67",
       "theme_id": 10,
       "answer": "WUTHERING HEIGHTS",
@@ -46804,16 +46038,6 @@
       "score_adjustment": 0.1729
     },
     {
-      "id": "en-8436f7e28ad433ba",
-      "theme_id": 8,
-      "answer": "OPERATION BARBAROSSA",
-      "hint": "The code name for Germany's wartime invasion eastward",
-      "concept_score": 0.82647059,
-      "assessment": "editorial_hard_expansion_20260929",
-      "target_difficulty": 0.7976,
-      "score_adjustment": 0.1949
-    },
-    {
       "id": "en-7d3059b49d52213c",
       "theme_id": 8,
       "answer": "BOXER REBELLION",
@@ -46872,26 +46096,6 @@
       "assessment": "editorial_hard_expansion_20260929",
       "target_difficulty": 0.8188,
       "score_adjustment": 0.2126
-    },
-    {
-      "id": "en-427e2b9e54965322",
-      "theme_id": 8,
-      "answer": "OPERATION PAPERCLIP",
-      "hint": "German specialists moved to the United States under this postwar programme",
-      "concept_score": 0.86352941,
-      "assessment": "editorial_hard_expansion_20260929",
-      "target_difficulty": 0.8224,
-      "score_adjustment": 0.1937
-    },
-    {
-      "id": "en-7af1065894b7ffdc",
-      "theme_id": 8,
-      "answer": "ZIMMERMANN TELEGRAM",
-      "hint": "A message from Germany tried to draw a country across the Atlantic into a wartime alliance",
-      "concept_score": 0.86882353,
-      "assessment": "editorial_hard_expansion_20260929",
-      "target_difficulty": 0.8259,
-      "score_adjustment": 0.171
     },
     {
       "id": "en-d6e754d81a526c06",
@@ -46984,16 +46188,6 @@
       "score_adjustment": 0.2
     },
     {
-      "id": "en-c748665cab5e545c",
-      "theme_id": 8,
-      "answer": "FIELD OF CLOTH OF GOLD",
-      "hint": "Two rival kings tried to outdo each other in splendour at this diplomatic meeting",
-      "concept_score": 0.92176471,
-      "assessment": "editorial_hard_expansion_20260929",
-      "target_difficulty": 0.8612,
-      "score_adjustment": 0.2011
-    },
-    {
       "id": "en-f59c09927d26526b",
       "theme_id": 8,
       "answer": "DEFENESTRATION",
@@ -47024,16 +46218,6 @@
       "score_adjustment": 0.1745
     },
     {
-      "id": "en-9f87f6221d835c07",
-      "theme_id": 8,
-      "answer": "ANTIKYTHERA MECHANISM",
-      "hint": "Gears recovered from an ancient wreck once tracked cycles in the sky",
-      "concept_score": 0.94294118,
-      "assessment": "editorial_hard_expansion_20260929",
-      "target_difficulty": 0.8753,
-      "score_adjustment": 0.1709
-    },
-    {
       "id": "en-070fe5e978bfa460",
       "theme_id": 8,
       "answer": "NEBRA SKY DISC",
@@ -47052,16 +46236,6 @@
       "assessment": "editorial_hard_expansion_20260929",
       "target_difficulty": 0.8824,
       "score_adjustment": 0.1732
-    },
-    {
-      "id": "en-674f0a52766a5f87",
-      "theme_id": 8,
-      "answer": "BEHISTUN INSCRIPTION",
-      "hint": "An ancient royal text on a rock face gave readers a key to an unfamiliar script",
-      "concept_score": 0.95882353,
-      "assessment": "editorial_hard_expansion_20260929",
-      "target_difficulty": 0.8859,
-      "score_adjustment": 0.172
     },
     {
       "id": "en-2972755b028192b3",
@@ -47802,16 +46976,6 @@
       "score_adjustment": 0.1805
     },
     {
-      "id": "en-75a07300d6882151",
-      "theme_id": 4,
-      "answer": "REGENERATIVE BRAKING",
-      "hint": "As the vehicle slows, the motor can send some energy back to the battery",
-      "concept_score": 0.8,
-      "assessment": "editorial_hard_expansion_20260929",
-      "target_difficulty": 0.78,
-      "score_adjustment": 0.1695
-    },
-    {
       "id": "en-88496a763f62f38b",
       "theme_id": 4,
       "answer": "ANAMORPHIC LENS",
@@ -48020,16 +47184,6 @@
       "assessment": "editorial_hard_expansion_20260929",
       "target_difficulty": 0.8541,
       "score_adjustment": 0.2028
-    },
-    {
-      "id": "en-c159dc8c32d5f412",
-      "theme_id": 4,
-      "answer": "PIEZOELECTRIC SENSOR",
-      "hint": "It turns a squeeze on a crystal into a measurable signal",
-      "concept_score": 0.91647059,
-      "assessment": "editorial_hard_expansion_20260929",
-      "target_difficulty": 0.8576,
-      "score_adjustment": 0.1693
     },
     {
       "id": "en-284bf74eb87c1048",
@@ -48292,26 +47446,6 @@
       "score_adjustment": 0.2004
     },
     {
-      "id": "en-cc1af679340837d0",
-      "theme_id": 5,
-      "answer": "FRIEDRICH NIETZSCHE",
-      "hint": "A philosopher who asked what happens to morality when old certainties lose their hold",
-      "concept_score": 0.87411765,
-      "assessment": "editorial_hard_expansion_20260929",
-      "target_difficulty": 0.8294,
-      "score_adjustment": 0.1604
-    },
-    {
-      "id": "en-f71f70d82de485cc",
-      "theme_id": 5,
-      "answer": "ARTHUR SCHOPENHAUER",
-      "hint": "A German thinker who placed blind desire at the centre of human experience",
-      "concept_score": 0.87941176,
-      "assessment": "editorial_hard_expansion_20260929",
-      "target_difficulty": 0.8329,
-      "score_adjustment": 0.1685
-    },
-    {
       "id": "en-6a675578eef91b0c",
       "theme_id": 5,
       "answer": "HANNAH ARENDT",
@@ -48332,16 +47466,6 @@
       "score_adjustment": 0.1889
     },
     {
-      "id": "en-fd0c5703e771c539",
-      "theme_id": 5,
-      "answer": "LUDWIG WITTGENSTEIN",
-      "hint": "A philosopher who came to treat speaking a language as playing many different games",
-      "concept_score": 0.89529412,
-      "assessment": "editorial_hard_expansion_20260929",
-      "target_difficulty": 0.8435,
-      "score_adjustment": 0.184
-    },
-    {
       "id": "en-5f6b51e0c05ac62a",
       "theme_id": 5,
       "answer": "MICHEL FOUCAULT",
@@ -48360,16 +47484,6 @@
       "assessment": "editorial_hard_expansion_20260929",
       "target_difficulty": 0.8506,
       "score_adjustment": 0.1811
-    },
-    {
-      "id": "en-96614b67496f2b7c",
-      "theme_id": 5,
-      "answer": "GABRIEL GARCIA MARQUEZ",
-      "hint": "A Colombian novelist who traced a family's fortunes across several generations",
-      "concept_score": 0.91117647,
-      "assessment": "editorial_hard_expansion_20260929",
-      "target_difficulty": 0.8541,
-      "score_adjustment": 0.1645
     },
     {
       "id": "en-6060ef6025853ed9",
@@ -48490,16 +47604,6 @@
       "assessment": "editorial_hard_expansion_20260929",
       "target_difficulty": 0.8965,
       "score_adjustment": 0.2166
-    },
-    {
-      "id": "en-9fb506eb6be6b293",
-      "theme_id": 5,
-      "answer": "SRINIVASA RAMANUJAN",
-      "hint": "A mathematician whose work uncovered patterns in how whole numbers can be split into sums",
-      "concept_score": 0.98,
-      "assessment": "editorial_hard_expansion_20260929",
-      "target_difficulty": 0.9,
-      "score_adjustment": 0.2056
     },
     {
       "id": "en-85e9e7a639458c49",
@@ -49161,15 +48265,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "en-ceff39803340b516"
-    },
-    {
-      "answer": "SHOULDER BLADE SQUEEZE",
-      "hint": "An upper-back exercise that draws the two flat bones behind the ribs towards each other",
-      "theme_id": 1,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-dfcec88a9ce4df0c"
     },
     {
       "answer": "ONE LEG BALANCE",
@@ -50559,15 +49654,6 @@
       "id": "en-8d6618be1001a57a"
     },
     {
-      "answer": "WINDOW CLEANING ROBOT",
-      "hint": "An automatic device for washing glass panes",
-      "theme_id": 4,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-5ccd2ba2cecc0982"
-    },
-    {
       "answer": "WATER LEAK SENSOR",
       "hint": "A device warning when liquid appears on the floor",
       "theme_id": 4,
@@ -51378,42 +50464,6 @@
       "id": "en-1780614738b80db0"
     },
     {
-      "answer": "CHOCOLATE ICE CREAM",
-      "hint": "A frozen dessert flavoured with a sweet product made from cocoa",
-      "theme_id": 6,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-568e80f3071583c0"
-    },
-    {
-      "answer": "STRAWBERRY ICE CREAM",
-      "hint": "A frozen dairy dessert flavoured with red fruits that have seeds on their outer surface",
-      "theme_id": 6,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-f36b76b58175f78a"
-    },
-    {
-      "answer": "RASPBERRY ICE CREAM",
-      "hint": "A frozen dessert flavoured with soft berries made of tiny sections",
-      "theme_id": 6,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-76dffd0700b7825f"
-    },
-    {
-      "answer": "PISTACHIO ICE CREAM",
-      "hint": "A frozen dessert flavoured with greenish nuts in split shells",
-      "theme_id": 6,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-7be6ca21eff5cecf"
-    },
-    {
       "answer": "COCONUT ICE CREAM",
       "hint": "A frozen dessert flavoured with the white flesh of a tropical hard-shelled fruit",
       "theme_id": 6,
@@ -51466,15 +50516,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "en-e6a293266a463834"
-    },
-    {
-      "answer": "BLUEBERRY ICE CREAM",
-      "hint": "A frozen dessert flavoured with dark berries that stain the tongue",
-      "theme_id": 6,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-93ac9316628cac00"
     },
     {
       "answer": "CHERRY ICE CREAM",
@@ -53529,15 +52570,6 @@
       "id": "en-115fcec607a15077"
     },
     {
-      "answer": "ABOLITION OF SLAVERY",
-      "hint": "Ending the legal ownership of one person by another",
-      "theme_id": 8,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-708f6e1a4e987553"
-    },
-    {
       "answer": "BERLIN WALL FALL",
       "hint": "The symbolic end of the German capital's division in 1989",
       "theme_id": 8,
@@ -53547,15 +52579,6 @@
       "id": "en-fd6af85b29ea1570"
     },
     {
-      "answer": "DISCOVERY OF AMERICA",
-      "hint": "The traditional name for Columbus's European voyage of 1492",
-      "theme_id": 8,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-44246fe421c23d70"
-    },
-    {
       "answer": "WORLD VOYAGE",
       "hint": "A sea journey returning by crossing different oceans around the planet",
       "theme_id": 8,
@@ -53563,15 +52586,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "en-433e08b66c7b3af7"
-    },
-    {
-      "answer": "VARANGIAN TRADE ROUTE",
-      "hint": "An old commercial route from the Baltic to Byzantium",
-      "theme_id": 8,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-c2fe033551f1ab23"
     },
     {
       "answer": "GOLD RUSH",
@@ -54448,15 +53462,6 @@
       "id": "en-dc3c22e94a69d703"
     },
     {
-      "answer": "LATE NIGHT SCREENING",
-      "hint": "A film presentation scheduled after the usual evening hours",
-      "theme_id": 10,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-d863eb7afec7bd2f"
-    },
-    {
       "answer": "FILM CLUB",
       "hint": "A group whose members meet to watch and discuss movies",
       "theme_id": 10,
@@ -54482,15 +53487,6 @@
       "assessment": "editorial_easy_expansion_20261004",
       "audience": "A",
       "id": "en-0843ef8d34285efc"
-    },
-    {
-      "answer": "SCIENCE FICTION ACTION",
-      "hint": "A film featuring fights and technology from an imagined future",
-      "theme_id": 10,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "id": "en-2f3a91365f5defea"
     },
     {
       "answer": "POST CREDIT SCENE",
@@ -54960,28 +53956,6 @@
       "editorial_revision": "editorial_rebalance_20261004",
       "entity_type": "team",
       "id": "en-bc97247c9329fff4"
-    },
-    {
-      "answer": "PARIS SAINT GERMAIN",
-      "hint": "A French football club whose badge features the Eiffel Tower",
-      "theme_id": 1,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "team",
-      "id": "en-69297ec02438f7bb"
-    },
-    {
-      "answer": "OLYMPIQUE MARSEILLE",
-      "hint": "A football club from France, winner of the 1993 Champions League",
-      "theme_id": 1,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "team",
-      "id": "en-94641c9ecc69d622"
     },
     {
       "answer": "OLYMPIQUE LYON",
@@ -55719,17 +54693,6 @@
       "editorial_revision": "editorial_rebalance_20261004",
       "entity_type": "country",
       "id": "en-c7b91a0064437616"
-    },
-    {
-      "answer": "UNITED ARAB EMIRATES",
-      "hint": "A country whose capital is Abu Dhabi",
-      "theme_id": 2,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "country",
-      "id": "en-523496ed5f917e2e"
     },
     {
       "answer": "BOSNIA",
@@ -58591,17 +57554,6 @@
       "editorial_revision": "editorial_rebalance_20261004",
       "entity_type": "person",
       "id": "en-cb7c5ffdcdb31e9f"
-    },
-    {
-      "answer": "BENEDICT CUMBERBATCH",
-      "hint": "The actor who played Sherlock and Doctor Strange",
-      "theme_id": 5,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "person",
-      "id": "en-f98f0e7e6d4debf7"
     },
     {
       "answer": "TOM HIDDLESTON",
@@ -62157,17 +61109,6 @@
       "id": "en-2836b78cacfb6eb3"
     },
     {
-      "answer": "SHAWSHANK REDEMPTION",
-      "hint": "The banker Andy Dufresne keeps hope alive in prison",
-      "theme_id": 10,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "title",
-      "id": "en-704eabf3a1732dc6"
-    },
-    {
       "answer": "TREASURE ISLAND",
       "hint": "Jim Hawkins sets out to find a pirate hoard",
       "theme_id": 10,
@@ -62254,17 +61195,6 @@
       "editorial_revision": "editorial_rebalance_20261004",
       "entity_type": "title",
       "id": "en-fece6829e433b625"
-    },
-    {
-      "answer": "GUARDIANS OF THE GALAXY",
-      "hint": "Star-Lord forms a space team with a raccoon and a tree",
-      "theme_id": 10,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "title",
-      "id": "en-52ff78f98015927a"
     },
     {
       "answer": "BLACK PANTHER",
@@ -62366,17 +61296,6 @@
       "id": "en-f7d41e462e5124d6"
     },
     {
-      "answer": "THE LORD OF THE RINGS",
-      "hint": "Frodo must destroy a dangerous piece of jewellery in Mordor",
-      "theme_id": 10,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "title",
-      "id": "en-7549e8b9f7c3d790"
-    },
-    {
       "answer": "THE HOBBIT",
       "hint": "Bilbo journeys with dwarves towards a dragon's mountain",
       "theme_id": 10,
@@ -62465,17 +61384,6 @@
       "id": "en-02148cffa0b565cf"
     },
     {
-      "answer": "THE DAY AFTER TOMORROW",
-      "hint": "Abrupt climate changes cause a global catastrophe",
-      "theme_id": 10,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "title",
-      "id": "en-17e97a285e5f4cc3"
-    },
-    {
       "answer": "ARMAGEDDON",
       "hint": "Drillers are sent into space to stop an asteroid",
       "theme_id": 10,
@@ -62518,17 +61426,6 @@
       "editorial_revision": "editorial_rebalance_20261004",
       "entity_type": "title",
       "id": "en-140d25b14e167226"
-    },
-    {
-      "answer": "THE SILENCE OF THE LAMBS",
-      "hint": "Clarice Starling seeks help from Hannibal Lecter",
-      "theme_id": 10,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "title",
-      "id": "en-1aedb050b6a976c8"
     },
     {
       "answer": "HANNIBAL",
@@ -62597,39 +61494,6 @@
       "id": "en-2a6611922b5a0c97"
     },
     {
-      "answer": "INGLOURIOUS BASTERDS",
-      "hint": "Aldo Raine's squad operates in occupied Europe",
-      "theme_id": 10,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "title",
-      "id": "en-9362a07d86f4afde"
-    },
-    {
-      "answer": "CATCH ME IF YOU CAN",
-      "hint": "Frank Abagnale pretends to be a pilot, doctor and lawyer",
-      "theme_id": 10,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "title",
-      "id": "en-071f0540faa4f7cd"
-    },
-    {
-      "answer": "THE WOLF OF WALL STREET",
-      "hint": "The broker Jordan Belfort builds a dubious financial empire",
-      "theme_id": 10,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "title",
-      "id": "en-53060e240626827e"
-    },
-    {
       "answer": "BRAVEHEART",
       "hint": "The story of William Wallace's struggle for Scotland's freedom",
       "theme_id": 10,
@@ -62661,17 +61525,6 @@
       "editorial_revision": "editorial_rebalance_20261004",
       "entity_type": "title",
       "id": "en-0887ee9b795e3196"
-    },
-    {
-      "answer": "SAVING PRIVATE RYAN",
-      "hint": "Soldiers seek one serviceman after the Normandy landings",
-      "theme_id": 10,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "title",
-      "id": "en-4e0ae9e0bba90596"
     },
     {
       "answer": "DUNKIRK",
@@ -62826,17 +61679,6 @@
       "editorial_revision": "editorial_rebalance_20261004",
       "entity_type": "title",
       "id": "en-334d5b3bf5bb5fb4"
-    },
-    {
-      "answer": "GONE IN SIXTY SECONDS",
-      "hint": "A team must steal many expensive cars in a short time",
-      "theme_id": 10,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "title",
-      "id": "en-566e8b30e9c7706c"
     },
     {
       "answer": "JOHN WICK",
@@ -63037,28 +61879,6 @@
       "id": "en-66fbc061ba848642"
     },
     {
-      "answer": "BRIDGET JONES'S DIARY",
-      "hint": "A romantic comedy about a London singleton's turbulent love life and private notes",
-      "theme_id": 10,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "title",
-      "id": "en-298bad20f29ecdf6"
-    },
-    {
-      "answer": "THE DEVIL WEARS PRADA",
-      "hint": "Andy works for a demanding fashion-magazine editor",
-      "theme_id": 10,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "title",
-      "id": "en-f7633a4977f7f974"
-    },
-    {
       "answer": "THE INTERN",
       "hint": "The older Ben starts working at an online clothing company",
       "theme_id": 10,
@@ -63158,17 +61978,6 @@
       "id": "en-2169a8b7aba0946b"
     },
     {
-      "answer": "MONSTERS UNIVERSITY",
-      "hint": "Mike and Sulley meet during their studies",
-      "theme_id": 10,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "title",
-      "id": "en-d9082754bdb2d5df"
-    },
-    {
       "answer": "BRAVE",
       "hint": "Princess Merida changes her family's fate in Scotland",
       "theme_id": 10,
@@ -63246,17 +62055,6 @@
       "id": "en-61361113583c734e"
     },
     {
-      "answer": "HOW TO TRAIN YOUR DRAGON",
-      "hint": "Hiccup befriends Toothless instead of hunting him",
-      "theme_id": 10,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "title",
-      "id": "en-376f1acc2821a62f"
-    },
-    {
       "answer": "MINIONS",
       "hint": "Yellow helpers seek a villain they can serve",
       "theme_id": 10,
@@ -63277,17 +62075,6 @@
       "editorial_revision": "editorial_rebalance_20261004",
       "entity_type": "title",
       "id": "en-440cc4ca48e82ee2"
-    },
-    {
-      "answer": "PENGUINS OF MADAGASCAR",
-      "hint": "Four birds led by Skipper set out to save the world",
-      "theme_id": 10,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "title",
-      "id": "en-b7fe2ddf75199eed"
     },
     {
       "answer": "THE CROODS",
@@ -63387,28 +62174,6 @@
       "editorial_revision": "editorial_rebalance_20261004",
       "entity_type": "title",
       "id": "en-ea37796b8b95b82a"
-    },
-    {
-      "answer": "HOUSE OF THE DRAGON",
-      "hint": "The story of the Targaryen dynasty before the later Westeros saga",
-      "theme_id": 10,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "title",
-      "id": "en-63d914f331390c84"
-    },
-    {
-      "answer": "HOW I MET YOUR MOTHER",
-      "hint": "Ted recounts his youthful romances and friendships to his children",
-      "theme_id": 10,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "title",
-      "id": "en-54a68e35ecfbd615"
     },
     {
       "answer": "SCRUBS",
@@ -63530,17 +62295,6 @@
       "editorial_revision": "editorial_rebalance_20261004",
       "entity_type": "title",
       "id": "en-b561169597f74c86"
-    },
-    {
-      "answer": "THE VAMPIRE DIARIES",
-      "hint": "Elena meets the Salvatore brothers in Mystic Falls",
-      "theme_id": 10,
-      "concept_score": 0.04,
-      "assessment": "editorial_easy_expansion_20261004",
-      "audience": "A",
-      "editorial_revision": "editorial_rebalance_20261004",
-      "entity_type": "title",
-      "id": "en-b245f817b94e3efe"
     },
     {
       "answer": "THE LAST OF US",

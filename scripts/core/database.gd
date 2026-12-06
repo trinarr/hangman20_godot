@@ -15,6 +15,8 @@ var interface_language: String = "ru"
 var _themes_cache: Array = []
 var _themes_cache_ready: bool = false
 var _words_by_index_cache: Dictionary = {}
+var _words_by_text: Dictionary = {}
+var _words_by_id: Dictionary = {}
 var _word_progress_keys_cache: Dictionary = {}
 var _word_progress_key_sets: Dictionary = {}
 var _alphabet_cache := PackedStringArray()
@@ -334,6 +336,8 @@ func _invalidate_word_runtime_cache() -> void:
 	_themes_cache.clear()
 	_themes_cache_ready = false
 	_words_by_index_cache.clear()
+	_words_by_text.clear()
+	_words_by_id.clear()
 	_word_progress_keys_cache.clear()
 	_word_progress_key_sets.clear()
 	_alphabet_cache.clear()
@@ -565,29 +569,42 @@ func get_words_by_index(theme_index: int, difficulty_filter: int = 0) -> Array:
 	if cached_words is Array:
 		return cached_words
 
+	var filtered: Array = []
+	if difficulty_filter != 0:
+		for candidate: Dictionary in get_words_by_index(theme_index):
+			var diff: float = candidate.difficulty
+			# Scores up to and including the split are easy.
+			if difficulty_filter == 1 and diff <= DIFFICULTY_SPLIT:
+				continue
+			if difficulty_filter == 2 and diff > DIFFICULTY_SPLIT:
+				continue
+			filtered.append(candidate)
+		_words_by_index_cache[cache_key] = filtered
+		return filtered
+
 	var theme_id: int = get_theme_id(theme_index)
 	var data_theme_id := str(theme_id)
 	var words: Array = []
 	if theme_id > 0 and data.has("words") and data["words"] is Dictionary:
 		words = Array(data["words"].get(data_theme_id, []))
-
-	var filtered: Array = []
+	var by_text: Dictionary = {}
+	var by_id: Dictionary = {}
 	var ids: Array = data.get("ids", {}).get(data_theme_id, [])
+	var max_answer_cells: int = GAME_DESIGN.get_int("gameplay.crossword_max_answer_cells")
 	for i in range(words.size()):
 		var word := normalize_loaded_word(str(words[i]))
-		if word == "" or word == "_":
+		if word == "" or word == "_" or word.length() > max_answer_cells:
 			continue
-		var diff: float = get_word_difficulty(theme_index, i)
-		if difficulty_filter != 0:
-			# Filter: 0 = all words, 1 = hard only, 2 = easy only.
-			# Scores up to and including 0.5 are easy; scores above 0.5 are hard.
-			if difficulty_filter == 1 and diff <= DIFFICULTY_SPLIT:
-				continue
-			if difficulty_filter == 2 and diff > DIFFICULTY_SPLIT:
-				continue
-		filtered.append({"text": word, "index": i, "difficulty": diff,
-			"id": str(ids[i]) if i < ids.size() else ""})
+		var id: String = str(ids[i]) if i < ids.size() else ""
+		var candidate := {"text": word, "index": i, "difficulty": get_word_difficulty(theme_index, i), "id": id}
+		filtered.append(candidate)
+		if !by_text.has(word):
+			by_text[word] = candidate
+		if !id.is_empty():
+			by_id[id] = candidate
 	_words_by_index_cache[cache_key] = filtered
+	_words_by_text[theme_index] = by_text
+	_words_by_id[theme_index] = by_id
 	return filtered
 
 func normalize_loaded_word(word: String) -> String:
@@ -665,10 +682,14 @@ func resolve_saved_word(theme_id: int, text: String, word_id: String = "") -> Di
 	var archived: Dictionary = WORD_CONTENT.retired_record(current_language, word_id, text)
 	if !archived.is_empty() and int(archived["theme_id"]) == theme_id and normalize_loaded_word(str(archived["answer"])) == normalized:
 		return {"id": str(archived["id"]), "index": -1, "hint": str(archived["hint"]), "retired": true}
-	for candidate: Dictionary in get_words_by_index(theme_index, 0):
-		if str(candidate["text"]) == normalized and (word_id.is_empty() or str(candidate["id"]) == word_id):
-			return {"id": str(candidate["id"]), "index": int(candidate["index"]), "hint": get_hint(theme_index, int(candidate["index"])), "retired": false}
-	return {}
+	get_words_by_index(theme_index)
+	var candidate: Dictionary = (
+		_words_by_text[theme_index].get(normalized, {}) if word_id.is_empty()
+		else _words_by_id[theme_index].get(word_id, {})
+	)
+	if candidate.is_empty() or candidate.text != normalized:
+		return {}
+	return {"id": candidate.id, "index": candidate.index, "hint": get_hint(theme_index, candidate.index), "retired": false}
 
 func get_word_difficulty(theme_index: int, word_index: int) -> float:
 	_ensure_word_language_loaded()

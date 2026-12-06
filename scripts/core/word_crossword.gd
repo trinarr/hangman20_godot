@@ -1,13 +1,20 @@
 extends RefCounted
 
 const MAX_WORDS: int = 12
+const MAX_PORTRAIT_COLUMNS: int = 9
 const PREFERRED_CANDIDATES: int = 32
+const GAME_DESIGN = preload("res://scripts/core/game_design_config.gd")
 
 var entries: Array[Dictionary] = []
 var cells: Dictionary = {}
 var letters := PackedStringArray()
 var bounds := Rect2i()
 var _directions: Dictionary = {}
+var _longest_horizontal: int = 0
+var _longest_vertical: int = 0
+
+func should_transpose() -> bool:
+	return _longest_horizontal > _longest_vertical
 
 static func is_separator(letter: String) -> bool:
 	return letter in [" ", "-", "—", "'"]
@@ -20,9 +27,10 @@ static func build(primary: String, target: float, candidates: Array, count: int)
 
 	var pool: Array[Dictionary] = []
 	var used: Dictionary = {primary: true}
+	var max_answer_cells: int = GAME_DESIGN.get_int("gameplay.crossword_max_answer_cells")
 	for candidate: Dictionary in candidates:
 		var word: String = candidate["text"]
-		if word.length() < 2 or word.contains(" ") or used.has(word):
+		if word.length() < 2 or word.length() > max_answer_cells or word.contains(" ") or used.has(word):
 			continue
 		used[word] = true
 		pool.append({"text": word, "distance": absf(float(candidate["difficulty"]) - target)})
@@ -33,16 +41,14 @@ static func build(primary: String, target: float, candidates: Array, count: int)
 	)
 	while board.entries.size() < count and !pool.is_empty():
 		var placement: Dictionary = board._find_placement(pool)
-		var index: int = placement.get("index", 0)
-		board._place(
-			pool[index]["text"],
-			placement.get("start", Vector2i(board.bounds.position.x, board.bounds.end.y + 1)),
-			placement.get("direction", Vector2i.RIGHT)
-		)
+		if placement.is_empty():
+			break
+		var index: int = placement["index"]
+		board._place(pool[index]["text"], placement["start"], placement["direction"])
 		pool.remove_at(index)
 	return board
 
-static func restore(primary: String, entries_from_save: Variant) -> RefCounted:
+static func restore(primary: String, entries_from_save: Variant, max_answer_cells: int = 64) -> RefCounted:
 	if !(entries_from_save is Array) or entries_from_save.is_empty() or entries_from_save.size() > MAX_WORDS:
 		return null
 	var board := new()
@@ -51,7 +57,7 @@ static func restore(primary: String, entries_from_save: Variant) -> RefCounted:
 		if !(entry is Dictionary) or !(entry.get("text") is String) or !(entry.get("vertical") is bool):
 			return null
 		var word: String = entry["text"]
-		if word.is_empty() or word.length() > 64 or used.has(word):
+		if word.is_empty() or word.length() > max_answer_cells or used.has(word):
 			return null
 		if board.entries.is_empty() and word != primary:
 			return null
@@ -89,6 +95,11 @@ func _find_placement(pool: Array[Dictionary]) -> Dictionary:
 				if crossings <= 0:
 					continue
 				var size: Vector2i = bounds.merge(_word_rect(word, start, direction)).size
+				var horizontal: int = maxi(_longest_horizontal, word.length()) if direction == Vector2i.RIGHT else _longest_horizontal
+				var vertical: int = maxi(_longest_vertical, word.length()) if direction == Vector2i.DOWN else _longest_vertical
+				var columns: int = size.y if horizontal > vertical else size.x
+				if columns > MAX_PORTRAIT_COLUMNS:
+					continue
 				var score: float = maxi(size.x, size.y) * 5 + size.x * size.y * 0.1 - crossings * 3 + index * 0.12
 				if score < best_score:
 					best_score = score
@@ -114,6 +125,10 @@ func _crossings(word: String, start: Vector2i, direction: Vector2i) -> int:
 func _place(word: String, start: Vector2i, direction: Vector2i) -> void:
 	if word.is_empty():
 		return
+	if direction == Vector2i.RIGHT:
+		_longest_horizontal = maxi(_longest_horizontal, word.length())
+	else:
+		_longest_vertical = maxi(_longest_vertical, word.length())
 	var mask: int = 1 if direction == Vector2i.RIGHT else 2
 	for offset: int in range(word.length()):
 		var point: Vector2i = start + direction * offset

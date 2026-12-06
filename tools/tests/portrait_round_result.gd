@@ -113,7 +113,7 @@ func check_keyboard_layout(language: String, size: Vector2i) -> void:
 	var open_hint: Control = main._portrait_game_hint_buttons[0]
 	var open_rect: Rect2 = open_hint.get_global_rect()
 	var stage_right: float = main.PORTRAIT_STAGE_LAYOUT.horizontal_offset(main.get_viewport_rect().size) + 480.0 * stage_scale
-	check(is_equal_approx(stage_right - open_rect.end.x, 18.0 * stage_scale), "Letter hint keeps the eighteen-unit right margin")
+	check(is_equal_approx(stage_right - open_rect.end.x, 20.0 * stage_scale), "Letter hint keeps the twenty-unit right margin")
 	var comment: Label = main._portrait_crossword._comment_label
 	main._portrait_crossword._set_comment_text("Комментарий к слову" if is_russian else "A clue for the current word")
 	var comment_rect: Rect2 = comment.get_global_rect()
@@ -121,8 +121,10 @@ func check_keyboard_layout(language: String, size: Vector2i) -> void:
 	check(is_equal_approx(open_rect.get_center().y, comment_rect.get_center().y) and open_rect.end.y < key_top,
 		"Reveal-letter hint shares the comment center and stays above the keyboard")
 	main._portrait_game_entrance_active = true
-	main._play_portrait_game_hint_entrance_bounce()
-	main._portrait_game_entrance_active = false
+	main._prepare_portrait_game_hint_entrance()
+	var hint_entrance: Tween = main._create_portrait_game_entrance_tween(main._portrait_crossword.get_instance_id())
+	main._append_portrait_game_hint_entrance(hint_entrance)
+	hint_entrance.custom_step(2.0)
 	check(open_hint.is_visible_in_tree(), "Only the reveal-letter hint is visible next to the clue")
 	var expected_size := Vector2.ONE * 60.0 * stage_scale
 	check(open_hint.get_global_rect().size.is_equal_approx(expected_size), "Letter hint visual and input size are both sixty units")
@@ -192,21 +194,21 @@ func check_reveal_letter_hint() -> void:
 	check(badge != null and badge.get_global_rect().size.is_equal_approx(Vector2.ONE * 28.0 * 0.88 * stage_scale),
 		"The inventory badge retains its original size on the smaller button")
 	var badge_text := button.get_meta(&"portrait_hint_counter_label") as Label
-	var letter_font: Font = main.UI_FONTS.gameplay_letter_font()
+	var counter_font: Font = main.UI_REGULAR_FONT
 	var effect := badge_text.get_node_or_null("DisplayTextShaderEffect")
-	check(badge_text.get_theme_font("font") == letter_font and is_instance_valid(effect)
+	check(badge_text.get_theme_font("font") == counter_font and is_instance_valid(effect)
 		and badge_text.get_theme_font_size("font_size") == 17
 		and effect.get("_shadow_color") == main.PORTRAIT_UI_PALETTE.NAV_TEXT_SHADOW
 		and is_equal_approx(effect.get("_shadow_offset_scale"), main.BUTTON_TEXT_STYLE_SCRIPT.REGULAR_DISPLAY_SHADOW_OFFSET_SCALE),
-		"The letter hint uses the same font and shadow as a keyboard counter")
+		"The letter hint uses the regular font with the badge shadow")
 	button.pressed.emit()
 	var holder := button.get_meta(&"portrait_hint_counter_holder") as Control
 	var rolling_text := holder.get_children().back() as Label
 	var rolling_effect := rolling_text.get_node_or_null("DisplayTextShaderEffect") if rolling_text != null else null
-	check(rolling_text != null and rolling_text != badge_text and rolling_text.get_theme_font("font") == letter_font
+	check(rolling_text != null and rolling_text != badge_text and rolling_text.get_theme_font("font") == counter_font
 		and rolling_text.get_theme_font_size("font_size") == 17
 		and is_instance_valid(rolling_effect) and rolling_effect.get("_shadow_color") == main.PORTRAIT_UI_PALETTE.NAV_TEXT_SHADOW,
-		"The rolling count keeps the keyboard counter shadow")
+		"The rolling count keeps the regular font and badge shadow")
 	check(GameSession.open_hint_used and GameSession.revealed.count(true) == revealed_before + 1
 		and GameState.get_hint_count(GameState.HINT_OPEN_LETTER) == 0, "The button uses one hint and reveals exactly one cell")
 	check(!GameSession.revealed[primary_word[0]] and GameSession.revealed[selected_word[1]] != GameSession.revealed[selected_word[2]],
@@ -265,7 +267,7 @@ func check_crossword_paper(frame: Image, stage_scale: float, key_top: float) -> 
 		and deeper_blue.b > deeper_blue.r + 0.08, "The paper backdrop fades from blue at the edge to transparent above")
 	var cell_rect: Rect2 = grid._tiles[0].get_global_rect()
 	var shadow_pixel := Vector2i(int(cell_rect.get_center().x), ceili(cell_rect.end.y))
-	var shadow_layer := grid._grid.get_node("CellShadows") as Node2D
+	var shadow_layer := grid._tiles[0].get_node("CellShadow") as Node2D
 	shadow_layer.hide()
 	await RenderingServer.frame_post_draw
 	var bare_paper: Color = get_viewport().get_texture().get_image().get_pixelv(shadow_pixel)
@@ -337,7 +339,7 @@ func run() -> void:
 		check(main.sounds == sounds and main._portrait_inline_result_continue_button == button, "duplicate result does not rebuild or replay sound")
 		button.emit_signal("pressed")
 		check(main.continued == (1 if win else 2), "continue reaches adapter")
-	build("ДЛИННОЕ СОСТАВНОЕ-СЛОВО")
+	build("СОСТАВНОЕ-СЛОВО")
 	main._portrait_word_letter_bounce_active_count = 1
 	main._show_in_place_round_result(true, true)
 	check(main._portrait_round_end_waiting_for_letter_bounce and main._portrait_inline_result_search_button == null, "winning result waits for gameplay letter")

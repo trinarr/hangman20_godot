@@ -33,8 +33,44 @@ func click_control(control: Control) -> void:
 		get_viewport().push_input(event, true)
 		await get_tree().process_frame
 
-func swipe_comment(grid: Control, offset: Vector2, touch: bool = false, canceled: bool = false) -> void:
-	var start: Vector2 = grid._comment_swipe_area.get_global_rect().get_center()
+func center_crossword_cell(grid: Control, index: int) -> void:
+	var tile: Panel = grid._tiles[index]
+	var center_y: float = (tile.position.y + tile.size.y * 0.5) * grid._grid.scale.y
+	grid._set_grid_scroll(center_y - grid._grid_clip.size.y * 0.5)
+
+func check_crossword_comment_fit(grid: Control, language: String, fit: float) -> void:
+	var label: Label = grid._comment_label
+	var original: String = label.text
+	var long_comment: String = (
+		"Подсказка описывает ответ и помогает отгадать слово по его признакам. " if language == "ru"
+		else "The clue describes the answer and helps the player identify the word from its features. "
+	).repeat(4).strip_edges()
+	grid._set_comment_text(long_comment)
+	check(label.text == long_comment and label.get_line_count() <= 3
+		and label.get_visible_line_count() == label.get_line_count(), "A long word comment fits in three visible lines")
+	check(label.get_theme_font_size("font_size") < roundi(15.0 * fit), "A long comment can shrink below the previous minimum")
+	grid._set_comment_text("Подсказка" if language == "ru" else "Clue")
+	check(label.get_line_count() == 1 and label.get_theme_font_size("font_size") == roundi(22.0 * fit),
+		"A short comment restores the standard font size")
+	grid._set_comment_text(original)
+
+func drag_crossword(start: Vector2, offset: Vector2) -> void:
+	var press := InputEventScreenTouch.new()
+	press.position = start
+	press.pressed = true
+	get_viewport().push_input(press, true)
+	var drag := InputEventScreenDrag.new()
+	drag.position = start + offset
+	drag.relative = offset
+	get_viewport().push_input(drag, true)
+	var release := InputEventScreenTouch.new()
+	release.position = drag.position
+	get_viewport().push_input(release, true)
+	await get_tree().process_frame
+
+func swipe_comment(grid: Control, offset: Vector2, touch: bool = false, canceled: bool = false, start: Vector2 = Vector2.INF) -> void:
+	if start == Vector2.INF:
+		start = grid._comment_label.get_global_rect().get_center()
 	for down: bool in [true, false]:
 		var event: InputEvent
 		if touch:
@@ -231,8 +267,12 @@ func test_crossword() -> void:
 				"The comment is centered in its block on the paper")
 			check(is_equal_approx(comment_rect.position.y - panel_rect.end.y, (root.COMMENT_GRID_GAP + root.COMMENT_LOWER_OFFSET) * fit), "The grid keeps clearance above the comment")
 			check(comment.get_visible_line_count() == comment.get_line_count(), "The whole word comment fits")
+			check_crossword_comment_fit(root, language, fit)
 			var swipe_area: Control = root._comment_swipe_area
-			check(swipe_area.get_global_rect().is_equal_approx(comment_rect) and swipe_area.mouse_filter == Control.MOUSE_FILTER_STOP, "The full comment block handles swipes")
+			var swipe_rect: Rect2 = swipe_area.get_global_rect()
+			check(swipe_rect.encloses(comment_rect) and is_equal_approx(swipe_rect.position.y, panel_rect.end.y)
+				and is_equal_approx(swipe_rect.end.y, paper_rect.end.y) and is_equal_approx(swipe_rect.end.x, comment_rect.end.x)
+				and swipe_area.mouse_filter == Control.MOUSE_FILTER_STOP, "The comment and its vertical margins handle swipes up to the hint gap")
 			check(is_equal_approx(comment_rect.position.x - stage_left, root.COMMENT_SIDE_MARGIN * fit)
 				and is_equal_approx(hint_rect.position.x - comment_rect.end.x, root.COMMENT_HINT_GAP * fit),
 				"The comment fills the space from the left inset to the hint")
@@ -244,8 +284,11 @@ func test_crossword() -> void:
 			var attempts: Control = main._portrait_attempt_indicators
 			var attempts_rect: Rect2 = attempts.get_global_rect()
 			check(is_equal_approx(panel_rect.position.y - nav_rect.end.y, main.PORTRAIT_CROSSWORD_HEADER_GAP * fit) and attempts_rect.end.y < panel_rect.position.y, "Crossword uses the space directly below the header without overlapping the hearts")
-			var grid_rect := Rect2(root._grid.global_position, root._board_size * root._grid.get_global_transform().get_scale())
-			check(grid_rect.position.y >= panel_rect.position.y and grid_rect.end.y < comment_rect.position.y, "The playfield keeps the grid between the header and comment")
+			var clip_rect: Rect2 = root._grid_clip.get_global_rect()
+			check(root._grid_clip.clip_contents and clip_rect.position.y >= panel_rect.position.y
+				and clip_rect.end.y < comment_rect.position.y, "The playfield clips the grid between the header and comment")
+			var columns: int = board.bounds.size.y if board.should_transpose() else board.bounds.size.x
+			check(columns <= 9, "The campaign grid fits within nine columns")
 			var header_center: Vector2 = level_rect.merge(attempts_rect).get_center()
 			check(is_equal_approx(attempts_rect.position.y - level_rect.end.y, 5.0 * fit), "Five stage units separate the level title and hearts")
 			check(is_equal_approx(header_center.y, nav_rect.get_center().y) and level_rect.position.x > nav_rect.end.x, "Level title and attempts sit centered as a group beside navigation")
@@ -263,8 +306,9 @@ func test_crossword() -> void:
 			for i: int in range(glyphs.size()):
 				var tile: Control = root._tiles[i]
 				var tile_rect: Rect2 = tile.get_global_rect()
-				check(tile_rect.size.x <= 52.0 * fit + 0.01 and tile_rect.size.y <= 52.0 * fit + 0.01, "Bonus crossword cells stay within 52 stage units")
-				check(paper_rect.encloses(tile_rect) and tile_rect.position.y >= panel_rect.position.y and tile_rect.end.y < comment_rect.position.y, "Tiles stay on the paper above the comment")
+				check(tile_rect.size.x <= 52.0 * fit + 0.01 and tile_rect.size.y >= 44.0 * fit - 0.01, "Bonus crossword cells stay within 44–52 stage units")
+				check(tile_rect.position.x >= clip_rect.position.x - 0.01 and tile_rect.end.x <= clip_rect.end.x + 0.01,
+					"Every tile fits horizontally inside the clipping area")
 				if glyphs[i] == null:
 					continue
 				var number_label := tile.find_child("Number", true, false) as Label
@@ -323,6 +367,7 @@ func test_crossword() -> void:
 					continue
 				for cell: int in root._word_cells[word_index]:
 					if !initial_revealed[cell] and !root._word_cells[previous_word].has(cell):
+						center_crossword_cell(root, cell)
 						await click_control(root._tiles[cell])
 						selected_other = root._selected_word != previous_word and root._selected_word == word_index
 						if selected_other:
@@ -347,6 +392,7 @@ func test_crossword() -> void:
 			var selected_index: int = board.letters.find(shared_letter)
 			var matching_count: int = board.letters.count(shared_letter)
 			var key := crossword_key(shared_letter)
+			center_crossword_cell(root, selected_index)
 			await click_control(root._tiles[selected_index])
 			var selected_style := root._tiles[selected_index].get_theme_stylebox("panel") as StyleBoxFlat
 			check(root.selected_cell == selected_index and selected_style.bg_color == main.PORTRAIT_UI_PALETTE.BUTTON_ORANGE and selected_style.border_color == main.PORTRAIT_UI_PALETTE.BUTTON_ORANGE_PRESSED, "Click highlights the selected cell in the standard orange")
@@ -469,7 +515,9 @@ func test_crossword() -> void:
 					reopened.select_cell(i)
 					main._press_letter(shared_letter)
 			check(key.disabled and key._count_label.visible and key._count_label.text == "1" and key._face.material != null, "The final occurrence holds the last counter and gradient during its bounce")
-			await get_tree().create_timer(0.5).timeout
+			key._start_feedback()
+			if key._letter_bounce_tween != null:
+				await key._letter_bounce_tween.finished
 			check(key.disabled and !key._count_label.visible and key._face.material == null, "The last matching cell disables its key and clears its counter and gradient")
 			for i: int in range(board.letters.size()):
 				if board.letters[i] == shared_letter:
@@ -506,6 +554,74 @@ func test_crossword() -> void:
 	check(!main._portrait_game_entrance_active, "Closing the grid did not cancel its entrance")
 	await get_tree().create_timer(1.6).timeout
 	check(!is_instance_valid(closing_grid) and !main._portrait_game_entrance_active, "An old grid entrance survived screen closure")
+
+func test_crossword_scroll() -> void:
+	var crossword = GameSession.WORD_CROSSWORD
+	var candidates: Array = [{"text": "AXXXXXXXX", "difficulty": 0.5}, {"text": "ZZZZZZZZH", "difficulty": 0.5}]
+	var board: RefCounted = crossword.build("ABCDEFGHIJKL", 0.5, candidates, 3)
+	check(board.should_transpose() and board.bounds.size.y == 9 and board.entries.size() == 2,
+		"The generator accepts nine columns and rejects a crossing that would widen the whole grid")
+	var saved: Array = board.entries.duplicate(true)
+	saved.append({"text": "ZZZZZZZZH", "x": 7, "y": -8, "vertical": true})
+	var legacy: RefCounted = crossword.restore("ABCDEFGHIJKL", saved)
+	check(legacy != null and legacy.entries == saved and legacy.bounds.size.y == 17,
+		"A wider saved layout still restores with all its cells")
+	for size: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536), Vector2i(720, 1280)]:
+		get_window().min_size = size
+		get_window().size = size
+		get_window().content_scale_size = Vector2i(960, 1600) if size.x == 690 else size
+		await get_tree().process_frame
+		main.game_finished = false
+		GameSession.start_round(WordData.new("CROSSWORD PRACTICE", 0.5, -1, -1))
+		main.show_game_screen()
+		await get_tree().create_timer(1.6).timeout
+		var grid: Control = main._portrait_crossword
+		var clip: Rect2 = grid._grid_clip.get_global_rect()
+		var fit: float = grid._grid_clip.get_global_transform().get_scale().y
+		var selected: int = grid.selected_cell
+		var last: int = GameSession.revealed.rfind(false)
+		var grid_x: float = grid._grid.global_position.x
+		var tile: Panel = grid._tiles[0]
+		var y_offset: float = grid.GRID_VERTICAL_PADDING * fit + tile.get_global_rect().size.y * 0.5
+		check(grid._grid_scroll_limit > y_offset / fit and clip.encloses(grid._tiles[selected].get_global_rect())
+			and tile.get_global_rect().size.y >= 44.0 * fit - 0.01, "A tall grid keeps its minimum cell size and starts with the selection visible")
+		await drag_crossword(clip.get_center(), Vector2(15.0, -y_offset))
+		check(is_equal_approx(grid._grid_scroll, y_offset / fit) and is_equal_approx(grid._grid.global_position.x, grid_x)
+			and grid.selected_cell == selected, "A finger drag moves only the grid vertically and leaves selection intact")
+		if DisplayServer.get_name() != "headless":
+			var edge_logical := Vector2(tile.get_global_rect().get_center().x, clip.position.y)
+			var edge := Vector2i((get_viewport().get_stretch_transform() * edge_logical).round())
+			await RenderingServer.frame_post_draw
+			var masked: Image = get_viewport().get_texture().get_image()
+			grid._edge_overlay.hide()
+			await RenderingServer.frame_post_draw
+			var unmasked: Image = get_viewport().get_texture().get_image()
+			grid._grid.hide()
+			await RenderingServer.frame_post_draw
+			var paper: Image = get_viewport().get_texture().get_image()
+			grid._grid.show()
+			grid._set_grid_scroll(grid._grid_scroll)
+			var inside: Vector2i = edge + Vector2i(0, 12)
+			var faded: Color = masked.get_pixelv(inside)
+			var full: Color = unmasked.get_pixelv(inside)
+			var background: Color = paper.get_pixelv(inside)
+			check(masked.get_pixelv(edge - Vector2i(0, 12)) == paper.get_pixelv(edge - Vector2i(0, 12))
+				and faded != background and faded != full,
+				"The GPU blends at the rendered grid edge and clips outside at %s" % size)
+			var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
+			if !directory.is_empty():
+				masked.save_png(directory.path_join("crossword_scroll_mask_%d.png" % size.x))
+		await drag_crossword(clip.get_center(), Vector2(0.0, -clip.size.y))
+		check(is_equal_approx(grid._grid_scroll, grid._grid_scroll_limit) and clip.encloses(grid._tiles[last].get_global_rect()),
+			"The grid stops when the last cell is fully visible")
+		main._press_letter(GameSession.letters[selected])
+		check(GameSession.revealed[selected] and clip.encloses(grid._tiles[grid.selected_cell].get_global_rect()),
+			"Typing after panning brings the current word back into view and advances selection")
+		await drag_crossword(clip.get_center(), Vector2(0.0, -clip.size.y))
+		await click_control(grid._tiles[last])
+		check(grid.selected_cell == last, "A tap selects the visible cell after the grid has scrolled")
+		main._clear()
+		await get_tree().process_frame
 
 func test_crossword_selection() -> void:
 	main.game_finished = false
@@ -573,6 +689,14 @@ func test_crossword_selection() -> void:
 	check(grid._selected_word == 2 and grid._target_comment.is_empty(), "A right swipe wraps to a word without a comment")
 	await swipe_comment(grid, Vector2(-100, 0))
 	check(grid._selected_word == 0 and grid.selected_cell == first, "A left drag on the empty comment area wraps to the first word")
+	var comment_rect: Rect2 = grid._comment_label.get_global_rect()
+	var swipe_rect: Rect2 = grid._comment_swipe_area.get_global_rect()
+	var above := Vector2(comment_rect.get_center().x, (comment_rect.position.y + swipe_rect.position.y) * 0.5)
+	await swipe_comment(grid, Vector2(-100, 0), true, false, above)
+	check(grid._selected_word == 1, "A swipe starting above the text selects the next word")
+	var below := Vector2(comment_rect.get_center().x, (comment_rect.end.y + swipe_rect.end.y) * 0.5)
+	await swipe_comment(grid, Vector2(100, 0), true, false, below)
+	check(grid._selected_word == 0 and grid.selected_cell == first, "A swipe starting below the text returns to the previous word")
 	var key := InputEventKey.new()
 	key.pressed = true
 	key.keycode = KEY_C
@@ -824,6 +948,7 @@ func run() -> void:
 	# Intermediate animation assertions need the game's normal frame/time ratio.
 	Engine.time_scale = 1.0
 	await test_crossword()
+	await test_crossword_scroll()
 	await test_crossword_selection()
 	await test_crossword_starters()
 	await test_pattern_reuse()

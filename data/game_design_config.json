@@ -2,6 +2,7 @@
   "gameplay": {
     "max_mistakes": 6,
     "crossword_max_mistakes": 3,
+    "crossword_max_answer_cells": 18,
     "crossword_starters": {
       "max_known_fraction": 0.6,
       "anchor_cells_by_length": [1, 1, 1, 1, 2, 2, 3],

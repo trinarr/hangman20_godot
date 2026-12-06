@@ -4,7 +4,7 @@ import copy
 from collections import Counter
 import json
 import re
-from curate_word_database import ROOT, difficulty, export, rendered, validate
+from curate_word_database import MAX_ANSWER_CELLS, ROOT, difficulty, export, rendered, validate
 from verify_easy_word_expansion import verify as verify_easy_expansion
 
 
@@ -172,18 +172,19 @@ def main():
                 assert byword[term]['theme_id'] == byword[place]['theme_id'] == 2
                 assert difficulty(byword[term], language) == place_score, term
                 assert difficulty(byword[place], language) == term_score, place
-            assert len(byword) == 7435
+            assert len(byword) == 7197
             assert difficulty(byword['ПОДСОЛНУХ'], language) < .3
             assert difficulty(byword['БЕГОВАЯ ДОРОЖКА'], language) < .3
             for word in ('АТОМ', 'КОЛБА', 'ПРОБИРКА'):
                 assert difficulty(byword[word], language) < .4
-            assert sum(c.isalpha() for c in byword['БЕСПРОВОДНЫЕ НАУШНИКИ']['answer']) == 20
+            assert max(map(len, byword)) == MAX_ANSWER_CELLS
             assert 'ПОЛОВИННАЯ НОТА' in byword
             for removed_note in ('ЦЕЛАЯ НОТА', 'ЧЕТВЕРТНАЯ НОТА', 'ВОСЬМАЯ НОТА'):
                 assert removed_note not in byword
         else:
             byword = {e['answer']: e for e in catalog['entries']}
-            assert len(byword) == 7136
+            assert len(byword) == 7000
+            assert max(map(len, byword)) == MAX_ANSWER_CELLS
             assert 'GLUON' not in byword and 'ETERNAL SUNSHINE' not in byword
             renamed_apostrophe_answers = {
                 "RUBIK'S CUBE": 'RUBIKS CUBE',

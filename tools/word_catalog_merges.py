@@ -1,7 +1,7 @@
 """Validate approved catalog edits and reconstruct the earlier editorial snapshot."""
 import json
 
-from curate_word_database import ROOT, difficulty
+from curate_word_database import MAX_ANSWER_CELLS, ROOT, difficulty
 
 
 def catalog_edits_for_language(language):
@@ -56,7 +56,13 @@ def restore_hint_specificity(entries, language):
 
 
 def catalog_before_edits(catalog, language):
-    before_tiers = restore_hint_specificity(catalog['entries'], language)
+    path = ROOT / 'tools/word_catalog_length_retirements.json'
+    retired = json.loads(path.read_text(encoding='utf-8'))[language]
+    active_ids = {entry['id'] for entry in catalog['entries']}
+    retired_ids = {entry['id'] for entry in retired}
+    assert len(retired_ids) == len(retired) and not active_ids & retired_ids
+    assert all(len(entry['answer']) > MAX_ANSWER_CELLS for entry in retired)
+    before_tiers = restore_hint_specificity(catalog['entries'] + retired, language)
     entries = {entry['id']: entry for entry in restore_hint_final_periods(before_tiers, language)}
     for edit in reversed(catalog_edits_for_language(language)):
         retired = edit.get('retired')

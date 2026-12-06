@@ -275,6 +275,38 @@ func _show_count_badge() -> void:
 	_count_badge.scale = Vector2.ZERO
 	_sync_key_mark()
 
+func append_state_entrance(tween: Tween) -> void:
+	var rest_opacity: float = _rest_opacity()
+	if rest_opacity < 1.0:
+		_key_visual.opacity = 1.0
+		_set_entrance_glyph_color(UI_PALETTE.TEXT_DARK)
+		tween.tween_property(_key_visual, "opacity", rest_opacity, LETTER_MARK_BOUNCE_SETTLE_DURATION) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		tween.tween_method(_set_entrance_glyph_color, UI_PALETTE.TEXT_DARK,
+			UI_PALETTE.DISABLED, LETTER_MARK_BOUNCE_SETTLE_DURATION).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		return
+	if remaining_count <= 0:
+		return
+	_count_badge_pending = true
+	_sync_key_mark()
+	_counted_face_material.set_shader_parameter("reveal", 0.0)
+	_tween_count_gradient(tween, LETTER_MARK_BOUNCE_SETTLE_DURATION)
+	tween.tween_callback(_show_count_badge).set_delay(LETTER_MARK_BOUNCE_SETTLE_DURATION)
+	tween.tween_property(_count_badge, "scale", Vector2.ONE, _count_badge_bounce_duration) \
+		.from(Vector2.ZERO).set_delay(LETTER_MARK_BOUNCE_SETTLE_DURATION).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
+func _set_entrance_glyph_color(color: Color) -> void:
+	_label.add_theme_color_override("font_color", color)
+
+func _tween_count_gradient(tween: Tween, duration: float) -> void:
+	tween.tween_property(_counted_face_material, "shader_parameter/reveal", 1.0, duration) \
+		.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+
+func _append_count_badge_reveal(tween: Tween) -> void:
+	tween.tween_callback(_show_count_badge)
+	tween.tween_property(_count_badge, "scale", Vector2.ONE, _count_badge_bounce_duration) \
+		.set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+
 func _finish_feedback() -> void:
 	_letter_bounce_tween = null
 	if !_feedback_correct:
@@ -310,11 +342,10 @@ func _start_feedback() -> void:
 	if fade_on_return:
 		_letter_bounce_tween.parallel().tween_property(_key_visual, "opacity", rest_opacity, settle_duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	if _count_badge_pending:
-		_letter_bounce_tween.parallel().tween_property(_counted_face_material, "shader_parameter/reveal", 1.0, settle_duration).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_tween_count_gradient(_letter_bounce_tween.parallel(), settle_duration)
 	_letter_bounce_tween.tween_callback(_settle_letter_feedback)
 	if _count_badge_pending:
-		_letter_bounce_tween.tween_callback(_show_count_badge)
-		_letter_bounce_tween.tween_property(_count_badge, "scale", Vector2.ONE, _count_badge_bounce_duration).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
+		_append_count_badge_reveal(_letter_bounce_tween)
 	_letter_bounce_tween.finished.connect(_finish_feedback, CONNECT_ONE_SHOT)
 	if _feedback_correct:
 		feedback_started.emit(true)
