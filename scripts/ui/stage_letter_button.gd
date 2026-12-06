@@ -129,6 +129,7 @@ func configure(
 func _build_key_visual() -> void:
 	_key_visual = FADE.new()
 	_key_visual.name = "KeyVisual"
+	_key_visual.enable_opaque_bypass()
 	add_child(_key_visual)
 
 	var style := CARD_STYLE.face_style()

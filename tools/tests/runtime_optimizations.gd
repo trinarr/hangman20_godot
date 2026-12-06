@@ -163,6 +163,14 @@ func test_crossword() -> void:
 			check(is_instance_valid(root) and main.hero_static_symbol == null, "Word level %d (%s, %s) must show the crossword without a character" % [level_index + 1, language, size])
 			if !is_instance_valid(root) or board == null:
 				return
+			var number_fade: Node = root.find_child("NumberFade", true, false)
+			var opaque_keys: Array = main._portrait_game_keyboard_buttons.filter(
+				func(entry: Dictionary) -> bool: return entry.button._key_visual.opacity == 1.0
+			)
+			check(is_instance_valid(number_fade) and !number_fade._compositing and !opaque_keys.is_empty()
+				and opaque_keys.all(func(entry: Dictionary) -> bool: return !entry.button._key_visual._compositing),
+				"Fully opaque cell numbers and keys stop using the backbuffer after entrance")
+			await check_prepared_crossword_popups()
 			var paper_pattern := root.get_node_or_null("CrosswordPaperPattern") as Control
 			var pattern_motion := root.get_node_or_null("CrosswordPaperPattern/PatternMotion") as Control
 			check(!main.content.has_node("PortraitGameBackground/PortraitGameThemePattern"), "The blue crossword backdrop has no pattern")
@@ -554,6 +562,33 @@ func test_crossword() -> void:
 	check(!main._portrait_game_entrance_active, "Closing the grid did not cancel its entrance")
 	await get_tree().create_timer(1.6).timeout
 	check(!is_instance_valid(closing_grid) and !main._portrait_game_entrance_active, "An old grid entrance survived screen closure")
+
+func check_prepared_crossword_popups() -> void:
+	var settings: CanvasLayer = main._game_settings_popup
+	var exit_popup: CanvasLayer = main._crossword_exit_popup
+	check(is_instance_valid(settings) and is_instance_valid(exit_popup), "The crossword prepares both popups before input")
+	if !is_instance_valid(settings) or !is_instance_valid(exit_popup):
+		return
+	for popup: CanvasLayer in [settings, exit_popup]:
+		check(!popup.popup_root.visible and !popup.is_in_group(main.PORTRAIT_MODAL_POPUP_GROUP), "Prepared popup is hidden and does not claim modal input")
+	main._show_settings_popup()
+	check(get_tree().get_first_node_in_group(&"settings_popup") == settings, "Settings uses the prepared instance in the same frame")
+	var guard: Control = main.POPUP_COMPONENT.opening_input_guard(settings.popup_root)
+	check(guard.visible and guard.mouse_filter == Control.MOUSE_FILTER_STOP, "Reopening reinstates the input guard")
+	main._remove_settings_popup()
+	main._show_settings_popup()
+	await get_tree().create_timer(0.55).timeout
+	check(get_tree().get_first_node_in_group(&"settings_popup") == settings and !guard.visible, "Closing during the entrance and reopening releases input")
+	main._remove_settings_popup()
+	main._request_crossword_exit()
+	check(get_tree().get_first_node_in_group(&"exit_game_popup") == exit_popup, "Exit uses the prepared instance in the same frame")
+	check(main._crossword_exit_counter.heart_count_label.text == str(GameState.get_hearts()), "Prepared exit refreshes the live ticket count")
+	main._on_timer_heart_recovered()
+	var bounce: Tween = main._crossword_exit_counter_bounce
+	main._cancel_exit_game_popup()
+	check(bounce != null and !bounce.is_valid(), "Closing a prepared exit popup cancels the ticket animation")
+	await get_tree().create_timer(0.2).timeout
+	check(get_tree().get_first_node_in_group(&"exit_game_popup") == null and !exit_popup.popup_root.visible, "Cancelling exit returns the popup to its hidden state")
 
 func test_crossword_scroll() -> void:
 	var crossword = GameSession.WORD_CROSSWORD

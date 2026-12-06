@@ -84,6 +84,11 @@ func run() -> void:
 		check(maximum_error < 0.025, "Composite alpha %.2f preserves text color: maximum pixel error %.4f" % [alpha, maximum_error])
 	fade.opacity = 1.0
 	check((await frame()).get_data() == opaque.get_data(), "Repeated fade restores the original appearance")
+	fade.enable_opaque_bypass()
+	check(!fade._compositing and pixel_error(await frame(), empty, opaque, 1.0) < 0.025, "Opaque bypass preserves fully visible text")
+	fade.set_parent_opacity(0.5)
+	check(fade._compositing and pixel_error(await frame(), empty, opaque, 0.5) < 0.025, "Ancestor opacity reactivates grouped blending")
+	fade.set_parent_opacity(1.0)
 	var fade_tween := fade.create_tween()
 	fade_tween.tween_property(fade, "opacity", 0.0, 1.0)
 	fade_tween.pause()

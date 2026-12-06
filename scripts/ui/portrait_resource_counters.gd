@@ -458,8 +458,10 @@ func _stage_heart_counter(
 	return_action: Callable,
 	counter_rect: Rect2,
 	challenge_colors: bool = false,
-	interactive: bool = true
+	interactive: bool = true,
+	bindings: CounterState = null
 ) -> void:
+	var counter_state: CounterState = bindings if bindings != null else state
 	var screen_content: Control = content
 	if _portrait_top_bar_content != null and is_instance_valid(_portrait_top_bar_content):
 		content = _portrait_top_bar_content
@@ -507,7 +509,7 @@ func _stage_heart_counter(
 		LIFE_TICKET_ICON_TEXTURE,
 		"TopBarHeartIcon"
 	)
-	state._portrait_heart_icon_visual = heart_icon
+	counter_state._portrait_heart_icon_visual = heart_icon
 
 	var count_label := _stage_label(
 		icon_rect,
@@ -521,13 +523,13 @@ func _stage_heart_counter(
 	count_label.add_theme_font_override("font", UI_REGULAR_FONT)
 	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(count_label)
 	count_label.z_index = 22
-	state.heart_count_label = count_label
+	counter_state.heart_count_label = count_label
 
 	if counter_is_interactive:
 		var add_badge_visual: Control = _stage_resource_add_badge(icon_rect, counter_scale)
 		add_badge_visual.set_meta(&"badge_allowed", true)
 		add_badge_visual.visible = true
-		state.heart_add_badge_visual = add_badge_visual
+		counter_state.heart_add_badge_visual = add_badge_visual
 
 	var status_left: float = counter_rect.position.x + 52.0 * counter_scale
 	var status_right: float = (
@@ -555,11 +557,11 @@ func _stage_heart_counter(
 	status_label.add_theme_font_override("font", UI_REGULAR_FONT)
 	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(status_label)
 	status_label.z_index = 21
-	state.heart_status_label = status_label
+	counter_state.heart_status_label = status_label
 	_fit_single_line_label_to_width(status_label, status_text, status_rect.size.x, status_font_size, status_min_font_size)
 	content = counter_parent_content
 	if counter_is_interactive:
-		state.heart_counter_button = _stage_resource_counter_button(
+		counter_state.heart_counter_button = _stage_resource_counter_button(
 			counter_rect,
 			counter_visual,
 			Callable(),

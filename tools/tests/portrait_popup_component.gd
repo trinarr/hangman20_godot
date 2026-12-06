@@ -332,15 +332,7 @@ func run() -> void:
 	var expanded: Rect2 = main._portrait_popup_with_bottom_space(Rect2(28, 145, 424, 415))
 	check(expanded == Rect2(28, 145, 424, 422), "Existing popup adds seven units below its content")
 	check(is_equal_approx(main._portrait_popup_bottom_button_y(expanded.end.y, 56), 481.8), "Existing popup preserves its authored button position")
-	# Compact Settings still delegates to the extracted shell and restores content.
-	main._quiz_screen_active = true
-	main.show_settings()
-	await get_tree().create_timer(0.7).timeout
-	check(!get_tree().get_nodes_in_group(&"settings_popup").is_empty(), "real Settings opens with extracted shell")
-	main._remove_settings_popup()
-	await get_tree().process_frame
-	check(get_tree().get_nodes_in_group(&"settings_popup").is_empty() and main.content == base_content, "real Settings closes and preserves underlying content")
-	main._quiz_screen_active = false
+	await check_quiz_settings_popup()
 	await check_last_chance_layout()
 	await check_android_back()
 	# The component remains operational after its main-screen adapter is destroyed.
@@ -377,11 +369,55 @@ func run() -> void:
 	print("PORTRAIT_POPUP_COMPONENT " + JSON.stringify({"checks": checks, "failures": failures}))
 	get_tree().quit(0 if failures.is_empty() else 1)
 
-func capture_exit_popup(name: String) -> void:
+func capture_popup(name: String) -> void:
 	var directory := OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 	if !directory.is_empty() and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(directory.path_join(name + ".png"))
+
+func check_quiz_settings_popup() -> void:
+	var sound_setting: int = int(GameState.settings[3])
+	for language: String in ["ru", "en"]:
+		Database.load_languages(language, language)
+		for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
+			get_window().size = dimensions
+			main._start_quiz_theme(0)
+			var quiz_content: Control = main.content
+			main.show_settings()
+			check(get_tree().get_first_node_in_group(&"settings_popup") == null, "An early quiz tap waits until the popup is prepared")
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var popup: CanvasLayer = main._game_settings_popup
+			check(is_instance_valid(popup) and get_tree().get_first_node_in_group(&"settings_popup") == popup,
+				"The early tap opens the prepared quiz settings")
+			if !is_instance_valid(popup):
+				main._clear()
+				continue
+			main._remove_settings_popup()
+			check(main.content == quiz_content and !popup.popup_root.visible,
+				"Closing early hides the settings and preserves the quiz")
+			GameState.settings[3] = 1 if sound_setting == 2 else 2
+			main.show_settings()
+			check(get_tree().get_first_node_in_group(&"settings_popup") == popup
+				and bool(main.settings_toggle_buttons[3].get("selected")) == (int(GameState.settings[3]) == 2),
+				"Reopening reuses the popup in the same frame and refreshes the sound toggle")
+			GameState.settings[3] = sound_setting
+			await get_tree().create_timer(0.7).timeout
+			await capture_popup("quiz_settings_%s_%d" % [language, dimensions.x])
+			main.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+			check(main.content == quiz_content and !popup.popup_root.visible
+				and get_tree().get_first_node_in_group(&"settings_popup") == null,
+				"Native Back closes quiz settings")
+			main._clear()
+			await get_tree().process_frame
+			check(!is_instance_valid(popup), "Leaving the quiz frees its prepared settings")
+	main._start_quiz_theme(0)
+	main.show_settings()
+	main._clear()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(!is_instance_valid(main._game_settings_popup) and get_tree().get_first_node_in_group(&"settings_popup") == null,
+		"Leaving before preparation cancels the pending settings tap")
 
 func check_android_back() -> void:
 	check(!get_tree().quit_on_go_back, "Android Back cannot quit without confirmation")
@@ -417,7 +453,7 @@ func check_android_back() -> void:
 				var button_y: float = main._portrait_popup_bottom_button_y(stage.popup_bottom, 52.0)
 				var button_x: float = 82.0 if button.get("button_text") == tr("YES").to_upper() else 253.0
 				check(rect == main._portrait_popup_button_rect(Rect2(button_x, button_y, 145.0, 52.0)), "Home exit actions retain their size and bottom spacing")
-			await capture_exit_popup("exit_home_%s_%d" % [language, dimensions.x])
+			await capture_popup("exit_home_%s_%d" % [language, dimensions.x])
 			for button: Node in buttons:
 				if button.get("button_text") == tr("NO").to_upper():
 					button.emit_signal("pressed")

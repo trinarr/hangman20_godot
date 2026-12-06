@@ -13,23 +13,37 @@ const UI_PALETTE: GDScript = preload("res://scripts/ui/ui_palette.gd")
 const PORTRAIT_UI_PALETTE: GDScript = UI_PALETTE
 
 var popup_root: Control
-var stage: Control
+var stage: PopupStageCenter
 var dimmer: ColorRect
+var prepared: bool = false
+var _group_name: StringName
+var _modal_group: StringName
+var _alpha: float
+var _fade_seconds: float
+var _close_button: FlashStageTextureButton
+var _close_style: Dictionary
+var _show_close_button: bool
+var _guard: Control
+var _stage_ticket: int
+var _dimmer_tween: Tween
+var _close_tween: Tween
 
 static func open(parent: Node, popup_name: String, group_name: String, modal_group: StringName,
 	layer_index: int, close_action: Callable, popup_top: float, popup_bottom: float,
 	inherited_theme: Theme, regular_font: Font, alpha: float, fade_seconds: float,
-	resume_without_intro: bool, overlay_builder: Callable = Callable()) -> CanvasLayer:
+	resume_without_intro: bool, overlay_builder: Callable = Callable(), prepare_only: bool = false) -> CanvasLayer:
 	var popup: CanvasLayer = load("res://scripts/ui/portrait_popup.gd").new()
 	popup.name = popup_name + "Canvas"
 	popup.layer = layer_index
-	popup.add_to_group(group_name)
-	popup.add_to_group(modal_group)
+	if !prepare_only:
+		popup.add_to_group(group_name)
+		popup.add_to_group(modal_group)
 	parent.add_child(popup)
 	var popup_root := Control.new()
 	popup_root.name = popup_name + "Layer"
 	popup_root.set_anchors_preset(Control.PRESET_FULL_RECT)
 	popup_root.mouse_filter = Control.MOUSE_FILTER_STOP
+	popup_root.visible = !prepare_only
 	var popup_theme := Theme.new()
 	if inherited_theme != null:
 		var copied := inherited_theme.duplicate() as Theme
@@ -39,11 +53,19 @@ static func open(parent: Node, popup_name: String, group_name: String, modal_gro
 	popup_root.theme = popup_theme
 	popup.add_child(popup_root)
 	popup.popup_root = popup_root
-	popup.dimmer = add_backdrop(popup_root, close_action, alpha, true, fade_seconds)
+	popup.dimmer = add_backdrop(popup_root, close_action, alpha, !prepare_only, fade_seconds, prepare_only)
 	if overlay_builder.is_valid():
 		overlay_builder.call(popup_root)
-	popup.stage = center_content(popup_root, popup_top, popup_bottom)
-	if resume_without_intro:
+	popup.stage = center_content(popup_root, popup_top, popup_bottom, !prepare_only)
+	if prepare_only:
+		popup.prepared = true
+		popup._group_name = group_name
+		popup._modal_group = modal_group
+		popup._alpha = alpha
+		popup._fade_seconds = fade_seconds
+		popup._guard = opening_input_guard(popup_root)
+		popup.stage.open_bounce_finished.connect(popup._finish_prepared_open)
+	elif resume_without_intro:
 		popup.stage.settle_without_open_bounce()
 		set_close_ready(popup.dimmer, true)
 	else:
@@ -51,6 +73,52 @@ static func open(parent: Node, popup_name: String, group_name: String, modal_gro
 		popup.stage.open_bounce_finished.connect(
 			set_close_ready_from_ref.bind(weakref(popup.dimmer), true), CONNECT_ONE_SHOT)
 	return popup
+
+func set_prepared_close_button(button: Control, style: Dictionary) -> void:
+	_close_button = button as FlashStageTextureButton
+	_close_style = style
+
+func present_prepared(resume_without_intro: bool, close_on_dimmer: bool = true, show_close_button: bool = true) -> void:
+	_show_close_button = show_close_button and is_instance_valid(_close_button)
+	add_to_group(_group_name)
+	add_to_group(_modal_group)
+	dimmer.set_meta(&"modal_close_allowed", close_on_dimmer)
+	dimmer.set_meta(&"modal_close_pending", false)
+	set_close_ready(dimmer, false)
+	_guard.restart()
+	_stage_ticket = _guard.hold(stage)
+	popup_root.show()
+	_dimmer_tween = _fade_in(dimmer, _alpha, _fade_seconds)
+	_guard.wait_for(_dimmer_tween.finished, dimmer)
+	if resume_without_intro:
+		stage.settle_without_open_bounce()
+		_finish_prepared_open()
+	else:
+		stage._play_open_bounce()
+	_guard._finish_build()
+
+func _finish_prepared_open() -> void:
+	set_close_ready(dimmer, true)
+	if _show_close_button:
+		_close_tween = play_close_intro(_close_style, _close_button)
+		_guard.wait_for(_close_tween.finished, _close_button)
+	_guard.release(_stage_ticket)
+
+func _conceal_prepared() -> void:
+	remove_from_group(_group_name)
+	remove_from_group(_modal_group)
+	popup_root.hide()
+	dimmer.set_meta(&"modal_close_pending", false)
+	stage.cancel_open_bounce()
+	if _dimmer_tween != null:
+		_dimmer_tween.kill()
+		_dimmer_tween = null
+	if _close_tween != null:
+		_close_tween.kill()
+		_close_tween = null
+	if is_instance_valid(_close_button):
+		_close_button.hide()
+		_close_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 
 static func opening_input_guard(node: Node) -> Control:
 	while node != null:
@@ -70,12 +138,14 @@ static func add_backdrop(
 	close_callable: Callable,
 	alpha: float = 0.58,
 	animate_fade_in: bool = true,
-	fade_seconds: float = 0.18
+	fade_seconds: float = 0.18,
+	keep_input_guard: bool = false
 ) -> ColorRect:
 	# The fullscreen popup root must not swallow clicks before they reach the
 	# backdrop. Interactive controls inside the popup keep their own STOP filters.
 	content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var input_guard: Control = OPEN_INPUT_GUARD.new()
+	input_guard.reusable = keep_input_guard
 	content.add_child(input_guard)
 
 	# Popup art is positioned in the original 800x480 Flash stage, but the dimmer
@@ -102,19 +172,15 @@ static func add_backdrop(
 	# a visible flash between the two layers. A stacked popup therefore starts at
 	# its final dimmer alpha and simply overlays the existing modal backdrop.
 	if animate_fade_in:
-		var dimmer_tween := dimmer.create_tween()
-		dimmer_tween.bind_node(dimmer)
-		dimmer_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-		var dimmer_fade_in := dimmer_tween.tween_property(
-			dimmer,
-			"color",
-			dimmer_target_color,
-			fade_seconds
-		)
-		dimmer_fade_in.set_trans(Tween.TRANS_QUAD)
-		dimmer_fade_in.set_ease(Tween.EASE_OUT)
+		var dimmer_tween := _fade_in(dimmer, alpha, fade_seconds)
 		input_guard.wait_for(dimmer_tween.finished, dimmer)
 	return dimmer
+
+static func _fade_in(dimmer: ColorRect, alpha: float, seconds: float) -> Tween:
+	dimmer.color.a = 0.0
+	var tween := dimmer.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	tween.tween_property(dimmer, "color:a", alpha, seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	return tween
 
 static func spawn_fade_out(parent: Node, popup_layer: CanvasLayer, source_dimmer: ColorRect, fade_seconds: float) -> CanvasLayer:
 	if (
@@ -175,6 +241,12 @@ static func remove_group(parent: Node, group_name: StringName, fade_seconds: flo
 			var fade: CanvasLayer = spawn_fade_out(parent, popup_layer, dimmer, fade_seconds)
 			if fade != null:
 				fades.append(fade)
+			if popup_layer.get_script() == load("res://scripts/ui/portrait_popup.gd") and popup_layer.prepared:
+				if fade != null:
+					# The retained layer keeps its position when reopened.
+					fade.layer = popup_layer.layer - 1
+				popup_layer._conceal_prepared()
+				continue
 		node.get_parent().remove_child(node)
 		node.queue_free()
 	return fades
@@ -201,6 +273,8 @@ static func on_dimmer_input(
 		# gameplay, but ignore it as a close request until the bounce is complete.
 		if !bool(dimmer.get_meta(&"modal_close_ready", true)):
 			return
+		if !bool(dimmer.get_meta(&"modal_close_allowed", true)):
+			return
 		if dimmer.get_meta(&"modal_close_pending", false):
 			return
 		dimmer.set_meta(&"modal_close_pending", true)
@@ -208,15 +282,21 @@ static func on_dimmer_input(
 			# Keep the upper dimmer alive until the current input dispatch finishes.
 			# Otherwise a popup restored by this close can receive the same tap and
 			# immediately close as well.
-			close_callable.call_deferred()
+			_close_pending_dimmer.call_deferred(weakref(dimmer), close_callable)
+
+static func _close_pending_dimmer(reference: WeakRef, close_action: Callable) -> void:
+	var dimmer := reference.get_ref() as ColorRect
+	if is_instance_valid(dimmer) and dimmer.is_visible_in_tree() and dimmer.get_meta(&"modal_close_pending", false):
+		close_action.call()
 
 static func set_close_ready(dimmer: ColorRect, ready: bool) -> void:
 	if dimmer == null or !is_instance_valid(dimmer):
 		return
 	dimmer.set_meta(&"modal_close_ready", ready)
 
-static func center_content(popup_root: Control, popup_top: float, popup_bottom: float) -> Control:
-	var centered_content: Control = CENTER.new() as Control
+static func center_content(popup_root: Control, popup_top: float, popup_bottom: float, auto_open: bool = true) -> PopupStageCenter:
+	var centered_content: PopupStageCenter = CENTER.new()
+	centered_content.auto_play_open_bounce = auto_open
 	centered_content.name = "CenteredPopupStage"
 	centered_content.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	centered_content.set("popup_top", popup_top)
@@ -284,16 +364,18 @@ static func add_close_button(parent: Control, style: Dictionary, rect: Rect2, ca
 		button.pressed.connect(callable)
 	var popup_stage: Control = parent
 	parent.add_child(button)
+	button.stage_rect = rect
+	button.visible = false
+	button.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	button.visual_scale = Vector2.ONE * float(style["close_intro_start_scale"])
+	if popup_stage is PopupStageCenter and !popup_stage.auto_play_open_bounce:
+		return button
 	var input_guard: Control = opening_input_guard(parent)
 	if input_guard != null:
 		button.set_meta(&"opening_input_guard", weakref(input_guard))
 		button.set_meta(&"opening_input_ticket", input_guard.hold(button))
-	button.stage_rect = rect
 	# The close affordance is intentionally absent during the popup's own opening
 	# motion. Once the shell settles, reveal it as a separate compact bounce.
-	button.visible = false
-	button.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	button.visual_scale = Vector2.ONE * float(style["close_intro_start_scale"])
 	if (
 		popup_stage != null
 		and popup_stage.has_signal(&"open_bounce_finished")
@@ -308,9 +390,9 @@ static func add_close_button(parent: Control, style: Dictionary, rect: Rect2, ca
 		_play_close_from_ref.call_deferred(weakref(button), style)
 	return button
 
-static func play_close_intro(style: Dictionary, button: FlashStageTextureButton) -> void:
+static func play_close_intro(style: Dictionary, button: FlashStageTextureButton) -> Tween:
 	if button == null or !is_instance_valid(button) or !button.is_inside_tree():
-		return
+		return null
 	button.visible = true
 	button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	button.visual_scale = Vector2.ONE * float(style["close_intro_start_scale"])
@@ -337,6 +419,7 @@ static func play_close_intro(style: Dictionary, button: FlashStageTextureButton)
 		finish_close_intro.bind(style, button),
 		CONNECT_ONE_SHOT
 	)
+	return intro_tween
 
 static func finish_close_intro(_style: Dictionary, button: FlashStageTextureButton) -> void:
 	if button == null or !is_instance_valid(button):
@@ -358,7 +441,7 @@ static func build_shell(parent: Control, style: Dictionary,
 	separator_color: Color = UI_PALETTE.ACCENT_ORANGE,
 	subtitle: String = "",
 	show_close_button: bool = true
-) -> void:
+) -> Control:
 	# PopupStageCenter centers the authored body bounds and scales the complete
 	# modal composition around that center on every supported aspect ratio.
 	# The popup body starts lower now that the title sits on the outer top edge.
@@ -429,10 +512,11 @@ static func build_shell(parent: Control, style: Dictionary,
 	if show_close_button:
 		var close_x: float = rect.position.x + (rect.size.x - float(style["close_size"])) * 0.5
 		var close_y: float = rect.end.y + float(style["close_gap"])
-		add_close_button(
+		return add_close_button(
 			parent, style,			Rect2(close_x, close_y, float(style["close_size"]), float(style["close_size"])),
 			close_callable
 		)
+	return null
 
 static func button_rect(style: Dictionary, rect: Rect2) -> Rect2:
 	# Popup buttons keep the existing 15% height scale. Full-length popup CTAs

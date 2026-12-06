@@ -1420,6 +1420,16 @@ func settle_presented_active_single_player_stage_reward(persist: bool = true) ->
 		return {}
 	return _commit_active_stage_reward(reward, true, persist)
 
+func settle_presented_completed_single_stage_reward() -> Dictionary:
+	var reward := get_active_single_player_stage_reward()
+	if !bool(reward.get("presentation_started", false)) or !pending_single_player_reward.is_empty():
+		return {}
+	var result: Variant = active_single_player_session["data"].get("result")
+	if !(result is Dictionary) or !bool(result.get("single_player_level_completed", false)) \
+		or int(result.get("single_player_total_count", 0)) != 1:
+		return {}
+	return _commit_active_stage_reward(reward, true, true, true)
+
 func settle_active_single_player_stage_reward() -> Dictionary:
 	var reward := get_active_single_player_stage_reward()
 	if reward.is_empty():
@@ -1434,7 +1444,8 @@ func claim_active_single_player_stage_reward(persist: bool = true) -> Dictionary
 		return {"currency": reward.currency, "amount": 0, "already_claimed": true}
 	return _commit_active_stage_reward(reward, false, persist)
 
-func _commit_active_stage_reward(reward: Dictionary, settle: bool, persist: bool) -> Dictionary:
+func _commit_active_stage_reward(reward: Dictionary, settle: bool, persist: bool,
+	finish_level: bool = false) -> Dictionary:
 	var previous_session := active_single_player_session
 	var session := previous_session.duplicate(true)
 	var data: Dictionary = session["data"]
@@ -1464,7 +1475,7 @@ func _commit_active_stage_reward(reward: Dictionary, settle: bool, persist: bool
 	if settle and currency == STAGE_REWARD_COINS and !bool(reward.double_resolved):
 		data["reward_double_resolved"] = true
 		data["reward_double_claimed"] = false
-	active_single_player_session = session
+	active_single_player_session = {} if finish_level else session
 	if !_save_campaign_reward_balances(before, "stage_reward", persist):
 		active_single_player_session = previous_session
 		if currency == STAGE_REWARD_COINS and !already_claimed:

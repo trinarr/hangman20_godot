@@ -423,7 +423,7 @@ func play_entrance_wave(start_delay: float, travel: float, duration: float, star
 		# Sweep right to left, or top to bottom for a single-column grid.
 		var distance: float = bounds.end.x - tile.position.x if bounds.size.x > 0.0 else tile.position.y - bounds.position.y
 		var delay: float = start_delay + distance / maxf(span, 1.0) * travel
-		var fade: Node = FADE.branch(tile)
+		var fade: Node = FADE.branch(tile, true)
 		fade.opacity = 0.0
 		tile.pivot_offset = tile.size * 0.5
 		tile.scale = Vector2.ONE * start_scale

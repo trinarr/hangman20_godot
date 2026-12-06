@@ -241,6 +241,14 @@ func check_fixed_coin_reward_actions(main: TestUI, language: String, width: int)
 	var collect := reward.collect as StageLongButton
 	var ad_button := reward.action as StageLongButton
 	var amount: int = DESIGN.get_int("economy.rewards.single_stage_level.amount")
+	if language == "en" and width == 690:
+		if !bool(GameState.get_active_single_player_stage_reward().get("presentation_started", false)):
+			await reward.presentation_visible
+		check(!bool(GameState.get_active_single_player_stage_reward().get("claimed", false)),
+			"The first rendered prize frame precedes the base payment")
+		main._clear()
+		await check_completed_prize_after_restart(language, amount)
+		return
 	check(collect != null and main.content.find_child("FinalRewardCollectText", true, false) == null,
 		"Level four uses a blue base reward button")
 	check(ad_button.button_text == ("%s %d" % [main.tr("REWARD_GET"), 2 * amount]).to_upper()
@@ -275,6 +283,10 @@ func check_fixed_coin_reward_actions(main: TestUI, language: String, width: int)
 	if !directory.is_empty():
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(directory.path_join("fixed_coin_reward_%s_%d.png" % [language, width]))
+	if width == 690:
+		main._clear()
+		await check_completed_prize_after_restart(language)
+		return
 	var balance: int = GameState.get_soft_currency()
 	tap_at(collect.get_global_rect().get_center())
 	await get_tree().process_frame
@@ -283,6 +295,28 @@ func check_fixed_coin_reward_actions(main: TestUI, language: String, width: int)
 		"A viewport click returns to Home and collects both currencies there")
 	check(GameState.get_soft_currency() == balance and GameState.get_active_single_player_stage_reward().is_empty(),
 		"Leaving the fixed offer does not pay the base twice")
+
+func check_completed_prize_after_restart(language: String, coins_to_credit: int = 0) -> void:
+	GameSession.discard_current_round()
+	GameState.load_game()
+	GameState.interface_language = language
+	var main := TestUI.new()
+	add_child(main)
+	var balance := Vector2i(GameState.get_soft_currency(), GameState.get_stars())
+	main._show_initial_screen()
+	check(is_instance_valid(main._home_logo_reveal) and !GameState.has_resumable_single_player_level(),
+		"Startup treats a displayed final coin prize as a completed level, not a Home Continue target")
+	main._play_single_player_from_home()
+	check(main.single_player_popup_level_index == 4 and GameState.get_single_player_unlocked_level(language) == 4,
+		"The first campaign button press after restarting on the level-four prize opens level five")
+	check(Vector2i(GameState.get_soft_currency(), GameState.get_stars()) == balance + Vector2i(coins_to_credit, 0),
+		"Restart credits only the unpaid part of the displayed prize")
+	GameState.load_game()
+	check(!GameState.has_resumable_single_player_level()
+		and Vector2i(GameState.get_soft_currency(), GameState.get_stars()) == balance + Vector2i(coins_to_credit, 0),
+		"A second reload keeps the completed level and settled prize")
+	main.queue_free()
+	await get_tree().process_frame
 
 func check_bonus_chest_theme_progress(main: TestUI, language: String, width: int) -> void:
 	var progress := main.content.find_child("ThemeUnlockProgress", true, false) as Control
@@ -363,6 +397,12 @@ func play_quizzes(main: TestUI, language: String, width: int) -> void:
 			check(reward_icon != null and reward_icon.texture == main._reward_chest_closed_texture(), "The progress strip shows the same closed chest as the level prize")
 		if !await ready_when(func(): return main._quiz_question_ready_at_msec > 0, "Question becomes interactive"):
 			return
+		var question_fade: Control = main.COMPOSITED_FADE.wrap(main._quiz_question_label)
+		check(question_fade.opacity == 1.0 and !question_fade._compositing,
+			"The settled campaign question renders directly")
+		var quiz_settings := main._game_settings_popup
+		check(is_instance_valid(quiz_settings) and !quiz_settings.popup_root.visible,
+			"The campaign quiz prebuilds its settings without opening a modal")
 		check(main.single_player_active_word_slot == slot, "Questions follow each other in order")
 		var title := main._portrait_top_bar_content.find_child("GameLevelTitle", true, false) as Label
 		var expected_title: String = ("УР 5 · %s" if language == "ru" else "LV 5 · %s") % Database.get_theme_name(main._quiz_selected_theme_index).to_upper()
@@ -435,6 +475,8 @@ func play_quizzes(main: TestUI, language: String, width: int) -> void:
 				check(main.content == outgoing_screen and main.content.find_child("StageQuestionCard", true, false) == question_card
 					and main.content.find_child("QuizLevelProgress", true, false) == progress
 					and main._quiz_answer_buttons[0] == outgoing_answer, "The swap keeps the question card, progress and answer controls")
+				check(main._game_settings_popup == quiz_settings and main.COMPOSITED_FADE.wrap(main._quiz_question_label) == question_fade,
+					"The in-place swap retains the prepared settings and question fade")
 				check(main._quiz_question_replacing and main._quiz_question_ready_at_msec == 0 and outgoing_answer.get("disabled"), "The new question waits for its incoming animation before accepting input")
 				var snapshot: Dictionary = GameState.get_active_single_player_session()
 				check(snapshot.get("kind") == "quiz" and snapshot.get("word_slot") == slot + 1, "The next question is saved before its animation")
@@ -672,10 +714,13 @@ func check_exit_popup_actions(popup: Node, context: String, show_close_button: b
 		check(false, context + " opens the exit confirmation")
 		return false
 	var close_buttons: Array[Node] = stage.get_children().filter(func(node: Node) -> bool: return node is StageRoundButton)
-	check(close_buttons.size() == int(show_close_button), context + " shows the expected number of circular close buttons")
+	var close_state_matches: bool = close_buttons.size() == 1 if show_close_button else close_buttons.all(
+		func(button: Control) -> bool: return !button.visible and button.mouse_filter == Control.MOUSE_FILTER_IGNORE
+	)
+	check(close_state_matches, context + " shows the expected circular close affordance")
 	var has_actions: bool = is_instance_valid(stage.find_child("ExitLevelContinueButton", true, false)) and is_instance_valid(stage.find_child("ExitLevelConfirmButton", true, false))
 	check(has_actions, context + " offers Continue and Exit")
-	return has_actions and close_buttons.size() == int(show_close_button)
+	return has_actions and close_state_matches
 
 func play_crossword(main: TestUI, width: int) -> void:
 	if !await ready_when(func(): return GameSession.is_active and !main._portrait_game_entrance_active, "Crossword becomes interactive"):

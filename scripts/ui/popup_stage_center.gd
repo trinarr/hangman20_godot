@@ -27,6 +27,7 @@ var _open_tween: Tween = null
 var _open_midpoint_tween: Tween = null
 var _rest_scale: float = 1.0
 var _skip_open_bounce: bool = false
+var auto_play_open_bounce: bool = true
 var open_bounce_grow_midpoint_complete: bool = false
 var open_bounce_peak_complete: bool = false
 var open_bounce_complete: bool = false
@@ -38,15 +39,22 @@ func _ready() -> void:
 		get_viewport().size_changed.connect(_sync_to_viewport)
 	_sync_to_viewport()
 	scale = Vector2.ONE * _rest_scale * OPEN_START_FACTOR
-	call_deferred("_play_open_bounce")
+	if auto_play_open_bounce:
+		call_deferred("_play_open_bounce")
 
 func _exit_tree() -> void:
-	if _open_tween != null and _open_tween.is_valid():
-		_open_tween.kill()
-	if _open_midpoint_tween != null and _open_midpoint_tween.is_valid():
-		_open_midpoint_tween.kill()
+	cancel_open_bounce()
 	if get_viewport() != null and get_viewport().size_changed.is_connected(_sync_to_viewport):
 		get_viewport().size_changed.disconnect(_sync_to_viewport)
+
+func cancel_open_bounce() -> void:
+	if _open_tween != null:
+		_open_tween.kill()
+		_open_tween = null
+	if _open_midpoint_tween != null:
+		_open_midpoint_tween.kill()
+		_open_midpoint_tween = null
+	_skip_open_bounce = false
 
 func _play_open_bounce() -> void:
 	if !is_inside_tree():
@@ -57,10 +65,7 @@ func _play_open_bounce() -> void:
 		open_bounce_peak_complete = true
 		open_bounce_complete = true
 		return
-	if _open_tween != null and _open_tween.is_valid():
-		_open_tween.kill()
-	if _open_midpoint_tween != null and _open_midpoint_tween.is_valid():
-		_open_midpoint_tween.kill()
+	cancel_open_bounce()
 
 	open_bounce_grow_midpoint_complete = false
 	open_bounce_peak_complete = false
@@ -82,11 +87,8 @@ func _play_open_bounce() -> void:
 	_open_tween.finished.connect(_finish_open_bounce, CONNECT_ONE_SHOT)
 
 func settle_without_open_bounce() -> void:
+	cancel_open_bounce()
 	_skip_open_bounce = true
-	if _open_tween != null and _open_tween.is_valid():
-		_open_tween.kill()
-	if _open_midpoint_tween != null and _open_midpoint_tween.is_valid():
-		_open_midpoint_tween.kill()
 	open_bounce_grow_midpoint_complete = true
 	open_bounce_peak_complete = true
 	open_bounce_complete = true
