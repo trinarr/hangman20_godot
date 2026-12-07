@@ -323,7 +323,7 @@ func check_fixed_coin_reward_actions(main: TestUI, language: String, width: int)
 		return
 	var star_prize := main.content.find_child("StageStarLargeReward", true, false) as Control
 	var earned_stars: int = int(main.last_result_data.get("remaining_attempt_star_reward_amount", 0))
-	var star_label := star_prize.find_child("PayoutAmount", true, false) as Label if star_prize != null else null
+	var star_label := main.content.find_child("StageStarLargeRewardAmount", true, false) as Label
 	check(earned_stars > 0 and star_label != null and star_label.text == reward._single_player_reward_chain_count_text(earned_stars),
 		"The level four prize shows the credited remaining-attempt stars")
 	var caption := collect.find_child("PurchaseCaption", true, false) as Label
@@ -453,13 +453,16 @@ func play_quizzes(main: TestUI, language: String, width: int) -> void:
 	for slot: int in range(3):
 		var question_card := main.content.find_child("StageQuestionCard", true, false) as Control
 		var progress := main.content.find_child("QuizLevelProgress", true, false) as Control
+		var reward_icon := progress.find_child("QuizLevelReward", true, false) as TextureRect if progress != null else null
 		if slot == 0:
 			check(question_card != null and progress != null and progress.get_parent() == question_card, "The progress strip belongs to the moving question card")
 			check(progress != null and is_zero_approx(progress.self_modulate.a) and is_zero_approx(progress._segments[0].self_modulate.a), "The progress strip starts hidden with the question card")
-			var reward_icon := progress.find_child("QuizLevelReward", true, false) as TextureRect if progress != null else null
 			check(reward_icon != null and reward_icon.texture == main._reward_chest_closed_texture(), "The progress strip shows the same closed chest as the level prize")
+			check(reward_icon != null and !reward_icon.has_node("RewardCoinSparkleLayer"), "Chest glints wait until the first question settles")
 		if !await ready_when(func(): return main._quiz_question_ready_at_msec > 0, "Question becomes interactive"):
 			return
+		var chest_glint := reward_icon.get_node_or_null("RewardCoinSparkleLayer/Sparkle0") as Node2D if reward_icon != null else null
+		check(chest_glint != null, "The small chest glints when the question is ready")
 		var question_fade: Control = main.COMPOSITED_FADE.wrap(main._quiz_question_label)
 		check(question_fade.opacity == 1.0 and !question_fade._compositing,
 			"The settled campaign question renders directly")
@@ -480,7 +483,6 @@ func play_quizzes(main: TestUI, language: String, width: int) -> void:
 			var second_answer: Rect2 = main._quiz_answer_buttons[1].get_global_rect()
 			var last_answer: Rect2 = main._quiz_answer_buttons.back().get_global_rect()
 			var hint: Rect2 = main._quiz_hint_buttons[0].get_global_rect()
-			var reward_icon := progress.find_child("QuizLevelReward", true, false) as TextureRect
 			var fit: float = main.PORTRAIT_STAGE_LAYOUT.fit_scale(main.get_viewport_rect().size)
 			check(strip_rect.size.x < card_rect.size.x * 0.5 and is_equal_approx(strip_rect.get_center().y, card_rect.end.y), "The compact strip stays centered on the bottom edge")
 			var top_gap: float = first_answer.position.y - reward_icon.get_global_rect().end.y
@@ -501,16 +503,30 @@ func play_quizzes(main: TestUI, language: String, width: int) -> void:
 		var previous_time_scale: float = Engine.time_scale
 		if watch_answer_exit:
 			Engine.time_scale = 1.0
-		main._on_quiz_answer_selected((index + 1) % main._quiz_answer_buttons.size() if wrong_answer else index)
-		var expected: Color = PALETTE.ERROR_SOFT if wrong_answer else PALETTE.SUCCESS_BORDER
-		check(progress != null and progress._segments.size() == 3 and progress._segments[slot].get_theme_stylebox("panel").bg_color == expected, "The progress strip marks an answer with the correct color")
+		var selection: int = (index + 1) % main._quiz_answer_buttons.size() if wrong_answer else index
+		main._on_quiz_answer_selected(selection)
+		var expected: Color = PALETTE.ERROR_SOFT if wrong_answer else PALETTE.SUCCESS_SOFT
+		var answer_color: Color = main._quiz_answer_buttons[selection].get_theme_stylebox("normal").bg_color
+		check(progress != null and progress._segments.size() == 3
+			and progress._segments[slot].get_theme_stylebox("panel").bg_color == expected
+			and expected == answer_color, "The progress strip uses the selected answer's fill color")
 		check(GameState.get_active_single_player_stage_reward().is_empty(), "No per-question prize is created")
 		check(!main._quiz_continue_button.visible, "The answer starts feedback without a Continue button")
 		if slot == 1:
-			await RenderingServer.frame_post_draw
 			var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
+			var glint_tween: Tween
+			if chest_glint != null:
+				glint_tween = chest_glint.get_meta("reward_sparkle_tween")
+				glint_tween.stop()
+				chest_glint.get_node("SparkleFade").set("opacity", 0.0)
+				glint_tween.custom_step(main.PORTRAIT_FINAL_REWARD_SPARKLE_FADE_IN_DURATION)
+				check(is_equal_approx(chest_glint.scale.x, 0.35 * main.PORTRAIT_FINAL_REWARD_SPARKLE_PEAK_SCALE),
+					"The quiz chest glint peaks at 35% of the large prize scale")
 			if !directory.is_empty():
+				await RenderingServer.frame_post_draw
 				get_viewport().get_texture().get_image().save_png(directory.path_join("quiz_%s_%d.png" % [language, width]))
+			if glint_tween != null and glint_tween.is_valid():
+				glint_tween.play()
 		var outgoing_screen: Control = main.content
 		var outgoing_answer: Control = main._quiz_answer_buttons[0]
 		if watch_answer_exit:

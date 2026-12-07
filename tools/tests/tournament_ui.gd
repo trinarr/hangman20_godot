@@ -272,11 +272,13 @@ func inspect_reward(main: Node, rank: int, amount: int) -> void:
 	check(!reward.action.button_disabled, "Continue appears after the tournament coin collection")
 	var visible_prize: Control = reward._gift_payouts[0] if rank == 1 else reward.prize
 	check(visible_prize.is_visible_in_tree() and is_equal_approx(float(main.COMPOSITED_FADE.get_opacity(visible_prize)), 1.0), "Tournament prize finishes at full opacity")
+	check(visible_prize.find_child("RewardCoinSparkleLayer", true, false) != null, "The visible tournament prize gets its glints automatically")
 	check(is_equal_approx(float(main.COMPOSITED_FADE.wrap(reward.prize_amount).get("opacity")), 1.0), "Gift and coin amounts finish their composite reveal")
 	var title: Control = main.content.find_child("TournamentRewardTitle", true, false)
 	check(is_instance_valid(title) and title.is_visible_in_tree() and title.get_global_rect().position.y >= 0, "Each prize screen retains its navigation title")
 	if rank == 1:
 		check(reward.prize.get_meta("reward_chest_open_visual").visible, "First-place gift opens using the campaign chest")
+		check(!reward.prize.has_node("RewardCoinSparkleLayer"), "The tournament chest does not glint")
 	var capture_dir := OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 	if !capture_dir.is_empty() and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw

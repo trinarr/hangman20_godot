@@ -3687,6 +3687,10 @@ func _refresh_quiz_level_progress() -> void:
 func _mark_quiz_question_ready() -> void:
 	if _quiz_screen_active and !_quiz_answer_locked and !_quiz_question_replacing:
 		_quiz_question_ready_at_msec = Time.get_ticks_msec()
+		if is_instance_valid(content):
+			var progress := content.find_child("QuizLevelProgress", true, false) as QUIZ_LEVEL_PROGRESS
+			if progress != null:
+				progress.start_reward_sparkles(_play_reward_coin_sparkles)
 		call_deferred("_show_user_consent_on_single_player_stage_if_needed")
 	else:
 		_quiz_question_ready_at_msec = 0
@@ -11664,8 +11668,15 @@ func _reset_reward_coin_sparkle(sparkle: Node2D) -> void:
 func _stop_reward_coin_sparkles(reward_visual: Control) -> void:
 	PORTRAIT_REWARD_SPARKLES._stop_reward_coin_sparkles(reward_visual, PORTRAIT_FINAL_REWARD_SPARKLE_BASE_SCALE)
 
-func _play_reward_coin_sparkles(reward_visual: Control) -> void:
-	PORTRAIT_REWARD_SPARKLES._play_reward_coin_sparkles(reward_visual, PORTRAIT_FINAL_REWARD_SPARKLE_BASE_SCALE, PORTRAIT_FINAL_REWARD_SPARKLE_PEAK_SCALE, PORTRAIT_FINAL_REWARD_SPARKLE_FADE_IN_DURATION, PORTRAIT_FINAL_REWARD_SPARKLE_FADE_OUT_DURATION, PORTRAIT_FINAL_REWARD_SPARKLE_LOOP_DELAY)
+func _play_reward_coin_sparkles(reward_visual: Control, size_multiplier: float = 1.0) -> void:
+	PORTRAIT_REWARD_SPARKLES._play_reward_coin_sparkles(
+		reward_visual,
+		PORTRAIT_FINAL_REWARD_SPARKLE_BASE_SCALE * size_multiplier,
+		PORTRAIT_FINAL_REWARD_SPARKLE_PEAK_SCALE * size_multiplier,
+		PORTRAIT_FINAL_REWARD_SPARKLE_FADE_IN_DURATION,
+		PORTRAIT_FINAL_REWARD_SPARKLE_FADE_OUT_DURATION,
+		PORTRAIT_FINAL_REWARD_SPARKLE_LOOP_DELAY
+	)
 
 func _prepare_final_reward_rewarded_ad() -> void:
 	if !_portrait_ads_enabled():
@@ -11719,7 +11730,6 @@ func _start_single_player_level_summary_transition_deferred(
 	actions_reveal_callback: Callable = Callable(),
 	bounce_peak_callback: Callable = Callable(),
 	use_chest_animation: bool = true,
-	bounce_finished_callback: Callable = Callable(),
 	chest_payouts: Array[Control] = []
 ) -> void:
 	# The chest and its contents animate together from the pressure peak.
@@ -11784,8 +11794,7 @@ func _start_single_player_level_summary_transition_deferred(
 			glow, amount_label, bounce_peak_callback
 		)
 		await _play_final_reward_pack_bounce(transition_prize, reveal_at_peak)
-	if bounce_finished_callback.is_valid():
-		bounce_finished_callback.call()
+		_play_reward_coin_sparkles(transition_prize)
 	if actions_reveal_callback.is_valid():
 		actions_reveal_callback.call()
 
@@ -13132,12 +13141,6 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 				)
 			else:
 				pack_peak_callback = _play_early_final_reward_coin_claim.bind(transition_pack)
-			var reward_sparkles_callback := Callable()
-			if is_instance_valid(collect_button):
-				reward_sparkles_callback = Callable(
-					self,
-					"_play_reward_coin_sparkles"
-				).bind(chest_payouts[0] if use_completion_chest else transition_pack)
 			final_reward_completion = Callable(
 				self,
 				"_start_single_player_level_summary_transition_deferred"
@@ -13150,7 +13153,6 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 				Callable() if show_star_panel else action_reveal_callback,
 				pack_peak_callback,
 				use_completion_chest,
-				reward_sparkles_callback,
 				chest_payouts
 			)
 		else:
@@ -13172,8 +13174,7 @@ func _home_profile_show_single_player_reward_chain_screen(crossword_source: Cont
 				completion_amount_label,
 				action_reveal_callback,
 				Callable(),
-				use_completion_chest,
-				Callable()
+				use_completion_chest
 			)
 	content = reward_screen_content
 	var reward_hud_content: Control = _portrait_top_bar_content

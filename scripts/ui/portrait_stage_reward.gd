@@ -15,6 +15,8 @@ var prize: Control
 var prize_glow: Control
 var prize_amount: Label
 var _additional_star_prize: Control
+var _additional_star_glow: TextureRect
+var _additional_star_amount: Label
 var action: Control
 var collect: Control
 var _claim_emitted: bool = false
@@ -51,8 +53,8 @@ func stop() -> void:
 		_cover.cancel()
 	if is_instance_valid(multiplier_meter):
 		multiplier_meter.running = false
-	if is_instance_valid(prize):
-		PORTRAIT_REWARD_SPARKLES._stop_reward_coin_sparkles(prize, PORTRAIT_FINAL_REWARD_SPARKLE_BASE_SCALE)
+	for reward: Control in [prize, _additional_star_prize]:
+		PORTRAIT_REWARD_SPARKLES._stop_reward_coin_sparkles(reward, PORTRAIT_FINAL_REWARD_SPARKLE_BASE_SCALE)
 	if is_instance_valid(action):
 		action.set("attention_bounce_enabled", false)
 		action.set("button_disabled", true)
@@ -85,6 +87,27 @@ func _primary_prize_rect() -> Rect2:
 		rect.position.y -= 24.0
 	return rect
 
+func _stage_large_reward_transition(rect: Rect2, texture: Texture2D, reward_name: String) -> Control:
+	var holder := _stage_main_reward_resource_transition(rect, texture)
+	holder.name = reward_name
+	_set_main_reward_icon_shadow_alpha(holder, 0.0)
+	FADE.set_opacity(holder, 0.0)
+	return holder
+
+func _stage_large_reward_amount(rect: Rect2, amount: int, font_size: float, label_name: String) -> Label:
+	var label := _stage_label(
+		rect, _single_player_reward_chain_count_text(amount),
+		roundi(font_size * prize_scale), Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, UI_DISPLAY_FONT
+	)
+	label.name = label_name
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.clip_text = false
+	BUTTON_TEXT_STYLE_SCRIPT.apply_display(label)
+	label.modulate.a = 0.0
+	label.z_index = 21
+	FADE.wrap(label)
+	return label
+
 func build(parent: Control, reward_amount: int, source_rect: Rect2, ads_enabled: bool, level_number: int = 1, currency: String = "coins", additional_stars: int = 0) -> void:
 	if prize != null or _stopped:
 		return
@@ -94,13 +117,9 @@ func build(parent: Control, reward_amount: int, source_rect: Rect2, ads_enabled:
 	ads_enabled = ads_enabled and reward_currency == "coins"
 	_meter_enabled = ads_enabled and level_number >= PORTRAIT_GAME_DESIGN.get_int("economy.rewards.stage_ad_multipliers_from_level")
 	if additional_stars > 0:
-		var star_source := source_rect.get_center() + Vector2(CHEST_PAYOUT_HORIZONTAL_OFFSET, 0.0)
-		_additional_star_prize = _stage_payout_resource(star_source, CHEST_STARS_TEXTURE, additional_stars, "StageStarLargeReward")
-		var start_rect := Rect2(star_source - source_rect.size * 0.5, source_rect.size)
-		# Keep the star art sized to the animated holder, as with the coin prize.
-		var star_visual := _additional_star_prize.get_node("PayoutVisual") as Control
-		star_visual.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		_additional_star_prize.set("stage_rect", start_rect)
+		var star_source := source_rect
+		star_source.position.x += CHEST_PAYOUT_HORIZONTAL_OFFSET
+		_additional_star_prize = _stage_large_reward_transition(star_source, CHEST_STARS_TEXTURE, "StageStarLargeReward")
 		source_rect.position.x -= CHEST_PAYOUT_HORIZONTAL_OFFSET
 	var target_coin_rect := _primary_prize_rect()
 	var reward_glow_size: Vector2 = CHEST_PAYOUT_GLOW_SIZE if additional_stars > 0 else PORTRAIT_FINAL_REWARD_GLOW_SIZE * 1.30
@@ -110,37 +129,22 @@ func build(parent: Control, reward_amount: int, source_rect: Rect2, ads_enabled:
 	)
 	var glow := _stage_final_reward_glow(target_glow_rect)
 	FADE.set_opacity(glow, 0.0)
-	# Stage-completion coin rewards use the same shadow-aware coin-pack holder
-	# as the one-stage level reward. The old _stage_texture() path bypassed the
-	# shader extrusion completely, which is why this screen had no visible shadow.
-	var transition_pack := _stage_main_reward_resource_transition(
-		source_rect, STAR_TEXTURE if reward_currency == "stars" else COIN_PACK_04_TEXTURE
+	var transition_pack := _stage_large_reward_transition(
+		source_rect, STAR_TEXTURE if reward_currency == "stars" else COIN_PACK_04_TEXTURE, "StageCoinLargeReward"
 	)
-	transition_pack.name = "StageCoinLargeReward"
-	_set_main_reward_icon_shadow_alpha(transition_pack, 0.0)
-	FADE.set_opacity(transition_pack, 0.0)
-	transition_pack.z_index = 20
 	var amount_rect := prize_amount_rect(target_coin_rect)
 	var amount_font_size := PORTRAIT_FINAL_REWARD_AMOUNT_FONT_SIZE
 	if additional_stars > 0:
 		amount_rect = payout_amount_rect(target_coin_rect)
 		amount_font_size = CHEST_PAYOUT_AMOUNT_FONT_SIZE
-	var amount_label := _stage_label(
-		amount_rect,
-		_single_player_reward_chain_count_text(reward_amount),
-		roundi(amount_font_size * prize_scale),
-		Color.WHITE,
-		HORIZONTAL_ALIGNMENT_CENTER
-	)
-	amount_label.name = "StageCoinLargeRewardAmount"
+		var star_offset := Vector2(2.0 * CHEST_PAYOUT_HORIZONTAL_OFFSET, 0.0)
+		_additional_star_glow = _stage_final_reward_glow(Rect2(target_glow_rect.position + star_offset, target_glow_rect.size))
+		FADE.set_opacity(_additional_star_glow, 0.0)
+		_additional_star_amount = _stage_large_reward_amount(
+			Rect2(amount_rect.position + star_offset, amount_rect.size), additional_stars, amount_font_size, "StageStarLargeRewardAmount"
+		)
+	var amount_label := _stage_large_reward_amount(amount_rect, reward_amount, amount_font_size, "StageCoinLargeRewardAmount")
 	amount_label.visible = !_meter_enabled or additional_stars > 0
-	amount_label.add_theme_font_override("font", UI_DISPLAY_FONT)
-	amount_label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	amount_label.clip_text = false
-	BUTTON_TEXT_STYLE_SCRIPT.apply_display(amount_label)
-	amount_label.modulate.a = 0.0
-	amount_label.z_index = 21
-	FADE.wrap(amount_label)
 
 	var reward_content: Control = content
 	var bottom_group := Control.new()
@@ -368,18 +372,21 @@ func _reveal_stage_reward(transition_pack: Control, glow: Control, amount_label:
 		return
 
 	if is_instance_valid(_additional_star_prize):
-		reveal_prize_details(
-			_additional_star_prize.get_node("PayoutGlow"),
-			_additional_star_prize.find_child("PayoutAmount", true, false)
-		)
+		reveal_prize_details(_additional_star_glow, _additional_star_amount)
+		_create_final_reward_pack_bounce(_additional_star_prize)
 	reveal_prize_details(glow, amount_label)
 	var peak_callback := Callable(self, "_on_claim_peak").bind(transition_pack)
 	await _play_final_reward_pack_bounce(transition_pack, peak_callback)
 	if _stopped or !is_inside_tree():
 		return
-	_fade_main_reward_icon_shadow_in(transition_pack)
-	if collect_holder != null and is_instance_valid(collect_holder):
-		_play_reward_coin_sparkles(transition_pack)
+	for reward: Control in [transition_pack, _additional_star_prize]:
+		if !is_instance_valid(reward):
+			continue
+		var shadow_fade := _fade_main_reward_icon_shadow_in(reward)
+		if shadow_fade == null:
+			_play_reward_coin_sparkles(reward)
+		else:
+			shadow_fade.finished.connect(_play_reward_coin_sparkles.bind(reward), CONNECT_ONE_SHOT)
 	_reveal_final_reward_actions(double_button, collect_holder, on_collect_reveal)
 	if is_instance_valid(multiplier_meter):
 		multiplier_meter.running = true
