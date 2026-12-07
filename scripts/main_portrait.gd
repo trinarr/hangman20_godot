@@ -2207,6 +2207,14 @@ func _stage_popup_heart_balance_above_dimmer(
 	# This is an informational overlay for modal decisions. Keep it live so the
 	# timer/count can update, but never expose the refill action from underneath
 	# another popup.
+	if bindings == null:
+		bindings = RESOURCE_COUNTER_PRESENTATION.CounterState.new()
+		var update_counter := func(heart_count: int, recovery_seconds: int) -> void:
+			bindings.update_heart_counter(heart_count, recovery_seconds)
+		GameState.hearts_changed.connect(update_counter)
+		popup_heart_layer.tree_exiting.connect(func() -> void:
+			GameState.hearts_changed.disconnect(update_counter)
+		)
 	_resource_counters()._stage_heart_counter(Callable(), heart_rect, false, false, bindings)
 	content = previous_content
 	_portrait_top_bar_content = previous_top_bar
@@ -8827,7 +8835,7 @@ func _show_exit_game_popup() -> void:
 	):
 		_prepare_portrait_interstitial_placement(&"forfeit")
 	if on_crossword:
-		_refresh_crossword_exit_counter(GameState.get_hearts(), GameState.get_heart_recovery_seconds())
+		_crossword_exit_counter.update_heart_counter(GameState.get_hearts(), GameState.get_heart_recovery_seconds())
 		_crossword_exit_popup.present_prepared(_consume_popup_open_intro(), !after_last_chance, !after_last_chance)
 	else:
 		_build_exit_game_popup(after_last_chance, false)
@@ -8945,15 +8953,10 @@ func _prepare_crossword_popups(grid_id: int) -> void:
 		_game_popup_request = &""
 		_show_exit_game_popup()
 
-func _refresh_crossword_exit_counter(heart_count: int, recovery_seconds: int) -> void:
-	var resolved_count := clampi(heart_count, 0, GameState.MAX_HEARTS)
-	_crossword_exit_counter.heart_count_label.text = str(resolved_count)
-	_crossword_exit_counter.heart_status_label.text = _heart_status_text(resolved_count, recovery_seconds)
-
 func _on_hearts_changed(heart_count: int, recovery_seconds: int) -> void:
 	super._on_hearts_changed(heart_count, recovery_seconds)
 	if is_instance_valid(_crossword_exit_popup) and _crossword_exit_popup.popup_root.visible:
-		_refresh_crossword_exit_counter(heart_count, recovery_seconds)
+		_crossword_exit_counter.update_heart_counter(heart_count, recovery_seconds)
 
 func show_game_screen() -> void:
 	_home_profile_show_game_screen()

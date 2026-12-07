@@ -102,14 +102,16 @@ winding across every disconnected component, and retain all original
 glyphs and advance widths. They are derivatives named Hangman Flex UI and covered
 by the existing `fonts/RobotoFlex-OFL.txt`. No runtime Python dependency is added.
 
-`ui_fonts.gd` explicitly selects MSDF only for headings and large button captions.
-Regular text, resource/hint counters, quiz questions/explanations, word comments,
+`ui_fonts.gd` explicitly selects MSDF for headings, large button captions and
+some gameplay text. HUD resource values and the ticket countdown share the
+baked 760-weight default heading profile.
+Regular text, hint counters, quiz questions/explanations, word comments,
 settings/legal copy, leaderboard/tournament rows and the word-input caption use
 one shared original variable FontFile with MSDF disabled and light hinting. Game
 word letters retain that raster path as well. Small tournament-shortcut captions,
 toasts and compact settings buttons opt into raster versions of their existing
 heading/button axes. Outline, extrusion and native glyph spacing are unchanged.
-The original font import is raster too; only baked heading/button imports use MSDF.
+The original font import is raster, and baked profiles use MSDF.
 
 The NEW theme badge requests the cached raster regular profile at weight 700.
 It must not change weight on a baked static font, since such fonts have no

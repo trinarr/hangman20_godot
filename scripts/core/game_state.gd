@@ -374,7 +374,7 @@ func _normalize_game_design_values() -> void:
 	)
 	soft_currency = clampi(soft_currency, 0, MAX_CURRENCY_BALANCE)
 	stars = clampi(stars, 0, MAX_CURRENCY_BALANCE)
-	hearts = clampi(hearts, 0, MAX_HEARTS)
+	hearts = maxi(hearts, 0)
 	coin_refill_ad_views_remaining = clampi(
 		coin_refill_ad_views_remaining,
 		0,
@@ -702,7 +702,7 @@ func _load_hint_counts_from_save(parsed: Dictionary) -> void:
 func _load_hearts_from_save(parsed: Dictionary) -> void:
 	# Restore the absolute recovery deadline so regeneration continues while the
 	# app is closed.
-	hearts = clampi(int(parsed.get("hearts", MAX_HEARTS)), 0, MAX_HEARTS)
+	hearts = maxi(int(parsed.get("hearts", MAX_HEARTS)), 0)
 	heart_recovery_at = maxi(int(parsed.get("heart_recovery_at", 0)), 0)
 	_apply_elapsed_heart_recovery(false)
 
@@ -2190,7 +2190,7 @@ func get_stars() -> int:
 
 func get_hearts() -> int:
 	_apply_elapsed_heart_recovery(true)
-	return clampi(hearts, 0, MAX_HEARTS)
+	return hearts
 
 func get_heart_recovery_seconds() -> int:
 	_apply_elapsed_heart_recovery(true)
@@ -2206,7 +2206,7 @@ func lose_heart(persist: bool = true) -> bool:
 	var was_full: bool = hearts >= MAX_HEARTS
 	hearts = maxi(hearts - 1, 0)
 	_analytics_economy(-1, "hearts", "gameplay", "stage_failure")
-	if was_full or heart_recovery_at <= 0:
+	if hearts < MAX_HEARTS and (was_full or heart_recovery_at <= 0):
 		heart_recovery_at = _heart_now() + HEART_RECOVERY_SECONDS
 	if persist:
 		save_game()
@@ -2214,11 +2214,9 @@ func lose_heart(persist: bool = true) -> bool:
 	return true
 
 func refill_hearts(persist: bool = true) -> int:
-	# A paid refill always restores the global inventory to exactly five lives.
-	# Reset the recovery deadline as well: a full inventory must not keep a stale
-	# countdown that could grant an extra life after the next one is spent.
+	# Refill up to the recovery limit while preserving any reward tickets above it.
 	var before: int = hearts
-	hearts = MAX_HEARTS
+	hearts = maxi(hearts, MAX_HEARTS)
 	_analytics_economy(hearts - before, "hearts", "coins", "heart_refill")
 	heart_recovery_at = 0
 	if persist:
@@ -2253,7 +2251,7 @@ func _heart_now() -> int:
 func _apply_elapsed_heart_recovery(persist: bool) -> bool:
 	var now: int = _heart_now()
 	var changed: bool = false
-	hearts = clampi(hearts, 0, MAX_HEARTS)
+	hearts = maxi(hearts, 0)
 	if hearts >= MAX_HEARTS:
 		if heart_recovery_at != 0:
 			heart_recovery_at = 0

@@ -11,7 +11,7 @@ var actions: Dictionary
 
 const BUTTON_TEXT_STYLE_SCRIPT: GDScript = preload("res://scripts/ui/button_text_style.gd")
 const UI_FONTS: GDScript = preload("res://scripts/ui/ui_fonts.gd")
-var UI_REGULAR_FONT: Font = UI_FONTS.regular_font()
+var counter_font: Font = UI_FONTS.display_font()
 const SOFT_CURRENCY_COIN_TEXTURE: Texture2D = preload("res://flash_assets/soft_currency_coin.png")
 const STAR_CURRENCY_TEXTURE: Texture2D = preload("res://flash_assets/star_currency_icon.png")
 const LIFE_TICKET_ICON_TEXTURE: Texture2D = preload("res://flash_assets/life_ticket_icon.png")
@@ -176,7 +176,7 @@ func _stage_currency_counter(
 		Color.WHITE,
 		HORIZONTAL_ALIGNMENT_CENTER
 	)
-	balance_label.add_theme_font_override("font", UI_REGULAR_FONT)
+	balance_label.add_theme_font_override("font", counter_font)
 	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(balance_label)
 	balance_label.add_to_group(&"soft_currency_balance_label")
 	balance_label.z_index = 21
@@ -287,7 +287,7 @@ func _stage_centered_coin_only_counter(
 		Color.WHITE,
 		HORIZONTAL_ALIGNMENT_CENTER
 	)
-	balance_label.add_theme_font_override("font", UI_REGULAR_FONT)
+	balance_label.add_theme_font_override("font", counter_font)
 	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(balance_label)
 	balance_label.add_to_group(&"soft_currency_balance_label")
 	balance_label.z_index = 21
@@ -365,7 +365,7 @@ func _stage_star_counter(
 		Color.WHITE,
 		HORIZONTAL_ALIGNMENT_CENTER
 	)
-	balance_label.add_theme_font_override("font", UI_REGULAR_FONT)
+	balance_label.add_theme_font_override("font", counter_font)
 	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(balance_label)
 	balance_label.add_to_group(&"stars_balance_label")
 	balance_label.z_index = 21
@@ -470,10 +470,6 @@ func _stage_heart_counter(
 		PORTRAIT_CHALLENGE_HUD_PANEL if challenge_colors else PORTRAIT_DARK_BLUE,
 		PORTRAIT_UI_PALETTE.RESOURCE_COUNTER_OPACITY
 	)
-	var resolved_hearts: int = GameState.get_hearts()
-	# A full inventory has no available action: omit both the invisible hit area
-	# and the plus badge so the complete heart plate behaves as static UI.
-	var counter_is_interactive: bool = interactive and resolved_hearts < GameState.MAX_HEARTS
 	var counter_parent_content: Control = content
 	var counter_visual := Control.new()
 	counter_visual.name = "HeartCounterVisual"
@@ -511,62 +507,42 @@ func _stage_heart_counter(
 	)
 	counter_state._portrait_heart_icon_visual = heart_icon
 
-	var count_label := _stage_label(
-		icon_rect,
-		str(resolved_hearts),
-		maxi(1, int(round(
-			22.0 * counter_scale * PORTRAIT_RESOURCE_COUNTER_FONT_SCALE
-		))),
-		Color.WHITE,
-		HORIZONTAL_ALIGNMENT_CENTER
-	)
-	count_label.add_theme_font_override("font", UI_REGULAR_FONT)
+	var count_rect := RESOURCE_COUNTER_STYLE.value_rect(counter_rect)
+	var count_left := icon_rect.end.x + 2.0 * counter_scale
+	count_rect.size.x = maxf(1.0, count_rect.end.x - count_left)
+	count_rect.position.x = count_left
+	var count_font_size := maxi(1, roundi(25.0 * counter_scale * PORTRAIT_RESOURCE_COUNTER_FONT_SCALE))
+	var count_label := _stage_label(count_rect, "", count_font_size, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, counter_font)
 	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(count_label)
-	count_label.z_index = 22
+	count_label.name = "TicketCount"
+	count_label.z_index = 21
 	counter_state.heart_count_label = count_label
+	counter_state.fit_heart_count = _fit_single_line_label_to_width.bind(count_rect.size.x, count_font_size, 1)
 
-	if counter_is_interactive:
-		var add_badge_visual: Control = _stage_resource_add_badge(icon_rect, counter_scale)
-		add_badge_visual.set_meta(&"badge_allowed", true)
-		add_badge_visual.visible = true
-		counter_state.heart_add_badge_visual = add_badge_visual
+	var timer_height := 20.0 * counter_scale
+	var timer_rect := Rect2(
+		Vector2(count_rect.position.x, panel_rect.position.y - timer_height - 2.0 * counter_scale),
+		Vector2(count_rect.size.x, timer_height)
+	)
+	var timer_font_size := maxi(1, roundi(17.0 * counter_scale))
+	var timer_label := _stage_label(timer_rect, "", timer_font_size, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, counter_font)
+	timer_label.name = "TicketRecoveryTimer"
+	timer_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(timer_label)
+	timer_label.z_index = 21
+	counter_state.heart_status_label = timer_label
 
-	var status_left: float = counter_rect.position.x + 52.0 * counter_scale
-	var status_right: float = (
-		panel_rect.end.x - PORTRAIT_RESOURCE_COUNTER_PANEL_TRAILING_INSET * counter_scale
-	)
-	var status_rect := Rect2(
-		Vector2(status_left, panel_rect.position.y),
-		Vector2(maxf(1.0, status_right - status_left), panel_rect.size.y)
-	)
-	var recovery_seconds: int = GameState.get_heart_recovery_seconds()
-	var status_text: String = _heart_status_text(resolved_hearts, recovery_seconds)
-	var status_font_size: int = maxi(1, int(round(
-		25.0 * counter_scale * PORTRAIT_RESOURCE_COUNTER_FONT_SCALE
-	)))
-	var status_min_font_size: int = maxi(1, int(round(
-		16.0 * counter_scale * PORTRAIT_RESOURCE_COUNTER_FONT_SCALE
-	)))
-	var status_label := _stage_label(
-		status_rect,
-		status_text,
-		status_font_size,
-		Color.WHITE,
-		HORIZONTAL_ALIGNMENT_CENTER
-	)
-	status_label.add_theme_font_override("font", UI_REGULAR_FONT)
-	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(status_label)
-	status_label.z_index = 21
-	counter_state.heart_status_label = status_label
-	_fit_single_line_label_to_width(status_label, status_text, status_rect.size.x, status_font_size, status_min_font_size)
+	counter_state.heart_add_badge_visual = _stage_resource_add_badge(icon_rect, counter_scale) if interactive else null
 	content = counter_parent_content
-	if counter_is_interactive:
+	counter_state.heart_counter_button = null
+	if interactive:
 		counter_state.heart_counter_button = _stage_resource_counter_button(
 			counter_rect,
 			counter_visual,
 			Callable(),
 			Callable(self, "_show_heart_refill_popup").bind(Callable(), return_action)
 		)
+	counter_state.update_heart_counter(GameState.get_hearts(), GameState.get_heart_recovery_seconds())
 	content = screen_content
 
 func _stage_resource_add_badge(icon_rect: Rect2, counter_scale: float) -> Control:
@@ -891,9 +867,6 @@ func _optional_node_meta(node: Object, key: StringName) -> Variant:
 func _soft_currency_balance_text(balance: int) -> String:
 	return render.call(&"_soft_currency_balance_text", content if is_instance_valid(content) else null, [balance])
 
-func _heart_status_text(heart_count: int, recovery_seconds: int) -> String:
-	return render.call(&"_heart_status_text", content if is_instance_valid(content) else null, [heart_count, recovery_seconds])
-
 func _add_portrait_icon_with_extrusion_to_holder(
 	holder: Control,
 	texture: Texture2D,
@@ -1015,6 +988,28 @@ class CounterState extends RefCounted:
 			return _bindingheart_counter_button if is_instance_valid(_bindingheart_counter_button) else null
 		set(value):
 			_bindingheart_counter_button = value
+	var fit_heart_count: Callable
+
+	static func heart_recovery_text(recovery_seconds: int) -> String:
+		var resolved_seconds := maxi(recovery_seconds, 0)
+		return "%d:%02d" % [int(resolved_seconds / 60), resolved_seconds % 60]
+
+	func update_heart_counter(heart_count: int, recovery_seconds: int) -> void:
+		var limit := GameState.MAX_HEARTS
+		var recovering := heart_count < limit
+		if heart_count_label != null:
+			var count_text := "%d / %d" % [maxi(heart_count, 0), limit]
+			if heart_count_label.text != count_text:
+				fit_heart_count.call(heart_count_label, count_text)
+				heart_count_label.text = count_text
+		if heart_status_label != null:
+			heart_status_label.visible = recovering
+			heart_status_label.text = heart_recovery_text(recovery_seconds) if recovering else ""
+		if heart_add_badge_visual != null:
+			heart_add_badge_visual.visible = recovering
+		if heart_counter_button != null:
+			heart_counter_button.set("disabled", !recovering)
+			heart_counter_button.mouse_filter = Control.MOUSE_FILTER_STOP if recovering else Control.MOUSE_FILTER_IGNORE
 
 func prepare(parent: Control, top_bar: Control, store_active: bool) -> void:
 	content = parent

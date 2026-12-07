@@ -100,6 +100,7 @@ func run() -> void:
 		finish()
 		return
 	check_legacy_single_stage_loss()
+	check_ticket_surplus()
 	cross_language_receipt("final")
 	cross_language_receipt("stage_coin")
 	reset()
@@ -302,6 +303,22 @@ func run() -> void:
 	check(int(state._read_save_dictionary(state.SAVE_PATH).get("soft_currency", 0)) == 999, "Future save intact")
 	state._save_blocked_by_future_version = false
 	finish()
+
+func check_ticket_surplus() -> void:
+	reset()
+	var limit: int = state.MAX_HEARTS
+	state.hearts = limit + 2
+	state.heart_recovery_at = 1
+	check(state.save_game(), "A balance above the ticket recovery limit is durable")
+	state.hearts = 0
+	state.load_game()
+	check(state.get_hearts() == limit + 2 and state.heart_recovery_at == 0, "Load keeps reward tickets and clears stale recovery")
+	check(state.lose_heart(false) and state.lose_heart(false), "Reward tickets can be spent")
+	check(state.get_hearts() == limit and state.heart_recovery_at == 0, "Recovery stays off at the limit")
+	check(state.lose_heart() and state.get_hearts() == limit - 1, "Spending below the limit is saved")
+	var deadline: int = state.heart_recovery_at
+	state.load_game()
+	check(state.get_hearts() == limit - 1 and state.heart_recovery_at == deadline and state.get_heart_recovery_seconds() > 0, "Reload resumes the active countdown")
 
 func prepare_restart() -> void:
 	reset()

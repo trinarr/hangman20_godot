@@ -582,7 +582,7 @@ func check_prepared_crossword_popups() -> void:
 	main._remove_settings_popup()
 	main._request_crossword_exit()
 	check(get_tree().get_first_node_in_group(&"exit_game_popup") == exit_popup, "Exit uses the prepared instance in the same frame")
-	check(main._crossword_exit_counter.heart_count_label.text == str(GameState.get_hearts()), "Prepared exit refreshes the live ticket count")
+	check(main._crossword_exit_counter.heart_count_label.text == "%d / %d" % [GameState.get_hearts(), GameState.MAX_HEARTS], "Prepared exit refreshes the live ticket ratio")
 	main._on_timer_heart_recovered()
 	var bounce: Tween = main._crossword_exit_counter_bounce
 	main._cancel_exit_game_popup()

@@ -4,6 +4,7 @@ class TestUI extends "res://scripts/main_portrait.gd":
 	func _ready() -> void:
 		_build_root()
 		_clear()
+		GameState.hearts_changed.connect(_on_hearts_changed)
 
 var checks := 0
 var failures := 0
@@ -41,6 +42,39 @@ func capture(suffix: String) -> void:
 	DirAccess.make_dir_recursive_absolute(directory)
 	get_viewport().get_texture().get_image().save_png(directory.path_join(suffix + ".png"))
 
+func check_ticket_counter(main: TestUI, suffix: String) -> void:
+	var bindings := main._resource_counter_state
+	var count := bindings.heart_count_label
+	var timer := bindings.heart_status_label
+	var limit: int = GameState.MAX_HEARTS
+	check(count.text == "%d / %d" % [limit - 2, limit] and timer.visible, "Home builds the ticket ratio and countdown")
+	check(is_equal_approx(timer.get_global_rect().get_center().x, count.get_global_rect().get_center().x), "Countdown is centered above the ticket ratio")
+	var font: Font = main.UI_FONTS.display_font()
+	var coin_label := get_tree().get_first_node_in_group(&"soft_currency_balance_label") as Label
+	var star_label := get_tree().get_first_node_in_group(&"stars_balance_label") as Label
+	check(
+		count.get_theme_font("font") == font and timer.get_theme_font("font") == font
+		and coin_label.get_theme_font("font") == font and star_label.get_theme_font("font") == font,
+		"All resource values and the countdown use the 760-weight MSDF profile"
+	)
+	check(
+		timer.get_global_rect().end.y <= count.get_global_rect().position.y
+		and bindings._portrait_heart_icon_visual.get_global_rect().end.x <= count.get_global_rect().position.x,
+		"Countdown is above the plate and the ratio is beside the artwork"
+	)
+	await capture("home_tickets_recovering_" + suffix)
+	GameState.hearts = limit + 2
+	GameState._on_heart_tick()
+	check(count.text == "%d / %d" % [limit + 2, limit] and !timer.visible, "Reward surplus shows its actual count without a timer")
+	check(bindings.heart_counter_button.disabled and !bindings.heart_add_badge_visual.visible, "No refill action above the recovery limit")
+	await capture("home_tickets_surplus_" + suffix)
+	GameState.lose_heart(false)
+	GameState.lose_heart(false)
+	check(count.text == "%d / %d" % [limit, limit] and !timer.visible, "Exactly at the limit has no countdown")
+	GameState.lose_heart(false)
+	check(count.text == "%d / %d" % [limit - 1, limit] and timer.visible and !timer.text.is_empty(), "Spending below the limit starts the countdown")
+	check(!bindings.heart_counter_button.disabled and bindings.heart_add_badge_visual.visible, "Refill re-enables on the same HUD")
+
 func run() -> void:
 	GameState.accepted_legal_documents_version = GameState.LEGAL_DOCUMENTS_VERSION
 	GameState.guided_onboarding_completed = false
@@ -53,6 +87,8 @@ func run() -> void:
 			GameState.ads_unlocked = true
 			GameState.ad_personalization_choice = GameState.AdPersonalizationChoice.UNKNOWN
 			GameState.ad_region_rule = "unknown"
+			GameState.hearts = GameState.MAX_HEARTS - 2
+			GameState.heart_recovery_at = int(Time.get_unix_time_from_system()) + 600
 			var subscriptions := ConsentRegion.changed.get_connections().size()
 			var main := TestUI.new()
 			add_child(main)
@@ -82,6 +118,7 @@ func run() -> void:
 			await settle()
 			check(presentation._owned_animations.is_empty(), "Completed press tween leaves its owner registry")
 			await capture("home_coins_%s_%d" % [language, size.x])
+			await check_ticket_counter(main, "%s_%d" % [language, size.x])
 			if button != null:
 				for pressed: bool in [true, false]:
 					var event := InputEventMouseButton.new()

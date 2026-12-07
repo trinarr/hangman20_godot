@@ -375,27 +375,13 @@ func _on_stars_changed(balance: int) -> void:
 		if balance_label != null and is_instance_valid(balance_label):
 			balance_label.text = balance_text
 func _on_hearts_changed(heart_count: int, recovery_seconds: int) -> void:
-	var resolved_count: int = clampi(heart_count, 0, GameState.MAX_HEARTS)
+	var resolved_count := maxi(heart_count, 0)
 	var previous_count: int = _last_heart_count_for_animation
 	_last_heart_count_for_animation = resolved_count
-	# The only runtime heart increment currently comes from the recovery timer.
-	# Trigger a visual hook only on an actual increment, never on the per-second
-	# countdown signal or when a heart is spent.
+	# Bounce only on an actual increment, including grants above the recovery limit.
 	if previous_count >= 0 and resolved_count > previous_count:
 		_on_timer_heart_recovered()
-	if heart_count_label != null and is_instance_valid(heart_count_label):
-		heart_count_label.text = str(resolved_count)
-	if heart_status_label != null and is_instance_valid(heart_status_label):
-		heart_status_label.text = _heart_status_text(resolved_count, recovery_seconds)
-	if heart_add_badge_visual != null and is_instance_valid(heart_add_badge_visual):
-		var badge_allowed: bool = bool(heart_add_badge_visual.get_meta(&"badge_allowed", true))
-		heart_add_badge_visual.visible = badge_allowed and resolved_count < GameState.MAX_HEARTS
-	if heart_counter_button != null and is_instance_valid(heart_counter_button):
-		var counter_is_full: bool = resolved_count >= GameState.MAX_HEARTS
-		heart_counter_button.set("disabled", counter_is_full)
-		heart_counter_button.mouse_filter = (
-			Control.MOUSE_FILTER_IGNORE if counter_is_full else Control.MOUSE_FILTER_STOP
-		)
+	_resource_counter_state.update_heart_counter(resolved_count, recovery_seconds)
 
 func _on_timer_heart_recovered() -> void:
 	pass
@@ -403,8 +389,7 @@ func _on_timer_heart_recovered() -> void:
 func _heart_status_text(heart_count: int, recovery_seconds: int) -> String:
 	if heart_count >= GameState.MAX_HEARTS:
 		return tr("COMMON_MAX")
-	var resolved_seconds: int = maxi(recovery_seconds, 0)
-	return "%d:%02d" % [int(resolved_seconds / 60), resolved_seconds % 60]
+	return RESOURCE_COUNTER_COMPONENT.CounterState.heart_recovery_text(recovery_seconds)
 
 func _refresh_game_screen() -> void:
 	pass
