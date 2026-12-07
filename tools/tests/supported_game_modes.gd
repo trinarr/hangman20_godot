@@ -85,7 +85,6 @@ func run() -> void:
 	check(state.records == records and state.settings == settings, "Archived values persist without shifting saved arrays")
 	var ui: Node = load("res://scripts/main.gd").new()
 	check(!ui.has_method("show_custom_word") and !session.has_method("start_custom_round"), "The retired mode has no entry point")
-	check(ui._result_continue_action().get_method() == &"_continue_single_player_result", "Campaign result continues its level")
 	ui.free()
 	session.discard_current_round()
 	check(session.mode == state.GameMode.SINGLE_PLAYER and state.current_mode == state.GameMode.SINGLE_PLAYER, "Discard returns to the supported idle mode")

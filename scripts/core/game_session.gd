@@ -30,6 +30,7 @@ var misplaced_letters: PackedStringArray = []
 var removed_wrong_letters: PackedStringArray = []
 var mistakes: int = 0
 var attempt_limit: int = MAX_MISTAKES
+var unlimited_attempts: bool = false
 var is_active: bool = false
 var loss_deferred: bool = false
 var mode: int = GameState.GameMode.SINGLE_PLAYER
@@ -51,7 +52,7 @@ func get_remaining_attempts() -> int:
 func start_round(
 	word: WordData, word_count: int = 1,
 	opening_words: Array = [], campaign_candidates: Variant = null, retry_entries: Array = [],
-	theme_candidates: Variant = null
+	theme_candidates: Variant = null, allow_unlimited_attempts: bool = false
 ) -> void:
 	var max_answer_cells: int = GAME_DESIGN.get_int("gameplay.crossword_max_answer_cells")
 	if word.text.length() > max_answer_cells:
@@ -65,6 +66,7 @@ func start_round(
 		word_data.id = str(reference.get("id", ""))
 	mode = GameState.GameMode.SINGLE_PLAYER
 	attempt_limit = CROSSWORD_MAX_MISTAKES
+	unlimited_attempts = allow_unlimited_attempts
 	var candidates: Array = []
 	if theme_id >= 0:
 		candidates = theme_candidates if theme_candidates is Array else Database.get_words_by_index(theme_id)
@@ -148,14 +150,14 @@ func _packed_string_array_from_save(source: Variant) -> PackedStringArray:
 				result.append(letter)
 	return result
 
-func restore_from_save_data(source: Dictionary) -> bool:
-	var profile_result: bool = _home_profile_restore_from_save_data(source)
+func restore_from_save_data(source: Dictionary, allow_unlimited_attempts: bool = false) -> bool:
+	var profile_result: bool = _home_profile_restore_from_save_data(source, allow_unlimited_attempts)
 	return profile_result
 
 func get_saved_attempt_limit(source: Dictionary) -> int:
 	return clampi(int(source.get("attempt_limit", MAX_MISTAKES)), 1, 64)
 
-func _home_profile_restore_from_save_data(source: Dictionary) -> bool:
+func _home_profile_restore_from_save_data(source: Dictionary, allow_unlimited_attempts: bool = false) -> bool:
 	var text: String = WordManager.normalize_word(str(source.get("word", "")))
 	var restored_theme_index: int = Database.get_theme_index_by_id(
 		int(source.get("theme_id", -1))
@@ -207,8 +209,15 @@ func _home_profile_restore_from_save_data(source: Dictionary) -> bool:
 	misplaced_letters = _packed_string_array_from_save(source.get("misplaced_letters", []))
 	removed_wrong_letters = _packed_string_array_from_save(source.get("removed_wrong_letters", []))
 	attempt_limit = get_saved_attempt_limit(source)
-	mistakes = clampi(int(source.get("mistakes", 0)), 0, attempt_limit - 1)
-	loss_deferred = bool(source.get("loss_deferred", false))
+	unlimited_attempts = allow_unlimited_attempts
+	var saved_loss_deferred: bool = bool(source.get("loss_deferred", false))
+	mistakes = clampi(int(source.get("mistakes", 0)), 0, attempt_limit)
+	if unlimited_attempts:
+		# The last wrong guess was already recorded in a legacy pending round.
+		mistakes = mini(mistakes + int(saved_loss_deferred), attempt_limit)
+	else:
+		mistakes = mini(mistakes, attempt_limit - 1)
+	loss_deferred = saved_loss_deferred and !unlimited_attempts
 	open_hint_used = bool(source.get("open_hint_used", false))
 	remove_wrong_hint_used = bool(source.get("remove_wrong_hint_used", false))
 	open_hint_ad_reuse_available = bool(source.get("open_hint_ad_reuse_available", false))
@@ -297,15 +306,16 @@ func _record_wrong_guess(letter: String, defer_loss: bool) -> bool:
 		wrong_letters.append(letter)
 	elif !misplaced_letters.has(letter):
 		misplaced_letters.append(letter)
-	var reaches_loss_limit: bool = mistakes + 1 >= attempt_limit
+	var reaches_loss_limit: bool = !unlimited_attempts and mistakes + 1 >= attempt_limit
 	if defer_loss and reaches_loss_limit:
 		loss_deferred = true
 	else:
-		mistakes += 1
+		# Keep the remaining-attempt star calculation and the saved count bounded.
+		mistakes = mini(mistakes + 1, attempt_limit)
 	if int(GameState.settings[4]) == 2:
 		# A short pulse gives subtle feedback without interrupting gameplay.
 		Input.vibrate_handheld(WRONG_LETTER_VIBRATION_MS)
-	if mistakes >= attempt_limit:
+	if reaches_loss_limit and !loss_deferred:
 		is_active = false
 		emit_signal("changed")
 		emit_signal("round_lost")
@@ -483,6 +493,7 @@ func discard_current_round() -> void:
 	removed_wrong_letters.clear()
 	mistakes = 0
 	attempt_limit = MAX_MISTAKES
+	unlimited_attempts = false
 	loss_deferred = false
 	is_active = false
 	mode = GameState.GameMode.SINGLE_PLAYER

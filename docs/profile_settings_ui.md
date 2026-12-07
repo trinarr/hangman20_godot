@@ -35,7 +35,7 @@ python3 tools/run_content_tests.py --godot /path/to/godot --suite profile_ui
 
 The suite covers avatar navigation, profile information/statistics, Settings tabs/actions, short
 viewport scrolling, language confirmation, back routing and compact routing.
-The leaderboard_ui, portrait_popup_component, portrait_round_result and bonus_quiz
+The leaderboard_ui, portrait_popup_component, gameplay_layout and bonus_quiz
 regressions also pass. Rendered appearance, IME and touch behavior still require
 an Android device check; headless tests do not validate pixels.
 

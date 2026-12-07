@@ -13,9 +13,9 @@ class TestUI extends "res://scripts/main_portrait.gd":
 		return false
 	func _initialize_yandex_ads_from_saved_consent() -> bool:
 		return false
-	func _show_menu_screen() -> void:
+	func _show_menu_screen(completed_level_index: int = -1) -> void:
 		home_builds += 1
-		super._show_menu_screen()
+		super._show_menu_screen(completed_level_index)
 	func _resume_saved_single_player_level() -> void:
 		resumes += 1
 		super._resume_saved_single_player_level()
@@ -109,7 +109,7 @@ func run() -> void:
 			if is_instance_valid(title):
 				check(is_equal_approx(title.get_global_rect().get_center().x, get_viewport().get_visible_rect().get_center().x), "First crossword title is centered in the top bar")
 				check(title.get_theme_font("font") == main.UI_FONTS.keyboard_font() and title.get_theme_font_size("font_size") == 20, "Crossword uses the keyboard font")
-			check(is_instance_valid(main._portrait_attempt_indicators), "Crossword shows its attempts")
+			check(!is_instance_valid(main._portrait_attempt_indicators), "The first crossword hides attempt markers")
 			check(!is_instance_valid(main._portrait_currency_counter_visual) and !is_instance_valid(main._portrait_star_counter_visual), "First crossword has no resource counters")
 			if native.image != null:
 				var color: Color = native.image.get_pixel(native.image.get_width()/2, native.image.get_height()/2)
@@ -271,7 +271,7 @@ func check_cold_damaged_resume(language: String, dimensions: Vector2i) -> void:
 	await settle()
 	check(main.hero_static_symbol == null and is_instance_valid(main._portrait_crossword), "Restart shows the crossword without a character")
 	check(GameSession.to_save_data() == saved_round and GameSession.get_remaining_attempts() == 1, "Current-format resume preserves the numbered grid and attempts")
-	check(main._portrait_attempt_indicators.total == 3 and main._portrait_attempt_indicators.remaining == 1, "Word resume draws two used attempts")
+	check(!is_instance_valid(main._portrait_attempt_indicators) and GameSession.unlimited_attempts, "The restored first crossword hides attempt markers")
 	var title := main._portrait_top_bar_content.find_child("GameLevelTitle", true, false) as Label
 	check(is_instance_valid(title) and title.text == ("УР 1 · ОБЩИЕ ЗНАНИЯ" if language == "ru" else "LV 1 · GENERAL"), "Word resume restores the current level and theme title")
 	var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")

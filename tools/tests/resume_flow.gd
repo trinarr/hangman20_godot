@@ -74,27 +74,32 @@ func run() -> void:
 	await resume()
 	check(session.to_save_data() == saved, "Continue preserves word, guesses, attempts and hints")
 	check(state.get_soft_currency() == coins and state.get_hearts() == hearts, "Resume does not charge currency or hearts")
-	for index: int in range(1, 6):
-		session.guess(wrongs[index], true)
-		await settle()
-	check(session.has_deferred_loss(), "Last-chance fixture created")
-	saved = session.to_save_data()
+	var legacy_session: Dictionary = state.get_active_single_player_session()
+	legacy_session.data["loss_deferred"] = true
+	legacy_session.data["mistakes"] = session.attempt_limit - 1
+	state.set_active_single_player_session(legacy_session)
 	await resume()
-	check(session.has_deferred_loss() and session.to_save_data() == saved, "Deferred last attempt survives reload")
-	check(state.get_hearts() == hearts, "Pending last chance does not charge a heart")
-	main._decline_single_player_extra_attempt()
-	check(main._portrait_handle_modal_back_request() and session.has_deferred_loss() and !main.game_finished, "Second-level continuation cannot be declined or closed by Back after reload")
-	var popup: Node = get_nodes_in_group(&"single_player_last_chance_popup")[0]
-	var popup_stage: Control = popup.find_child("CenteredPopupStage", true, false)
-	check(popup_stage.get_children().filter(func(node: Node) -> bool: return node is StageRoundButton).is_empty(), "Protected continuation has no close affordance")
-	# Resolve loss and interrupt before result presentation can finish.
-	session.resolve_deferred_loss()
-	var lost_hearts: int = state.get_hearts()
-	check(lost_hearts == hearts, "Protected onboarding loss preserves hearts")
+	check(session.unlimited_attempts and session.is_active and !session.has_deferred_loss()
+		and session.round_id == saved.round_id and session.word_data.text == text, "Legacy pending loss resumes the same unlimited crossword")
+	check(!is_instance_valid(main._portrait_attempt_indicators)
+		and get_nodes_in_group(&"single_player_last_chance_popup").is_empty()
+		and state.get_hearts() == hearts, "Legacy onboarding state resumes without markers, a popup or ticket charges")
+	session.guess(wrongs[1], true)
+	check(session.wrong_letters.has(wrongs[1]) and session.is_active, "The resumed crossword accepts mistakes past the old limit")
 	await resume()
-	check(state.get_hearts() == lost_hearts, "Reloaded loss does not charge another heart")
-	check(!state.is_single_level_completed(database.current_language, 1, 1), "One-stage defeat does not complete the level")
-	check(session.is_active and session.mistakes == 0 and main.single_player_active_level_index == 1, "Continue restarts the defeated level")
+	check(session.is_active and session.wrong_letters.has(wrongs[1]) and !session.has_deferred_loss(), "Unlimited progress survives the next reload")
+	await begin_level(2)
+	var legacy_grid: Array = session.crossword.entries.duplicate(true)
+	var legacy_round_id: String = session.round_id
+	# Older builds could save a third-level defeat before the player pressed Continue.
+	session.is_active = false
+	state.lose_heart(false)
+	main._single_player_mark_current_word_finished({}, false)
+	check(state.get_active_single_player_session().kind == "next" and state.has_saved_crossword_retry(), "Legacy third-level defeat is saved with a retry")
+	await resume()
+	check(session.is_active and session.round_id != legacy_round_id and session.crossword.entries == legacy_grid
+		and main.single_player_active_level_index == 2, "Legacy defeat reopens the same crossword as a fresh attempt")
+	check(state.get_hearts() == hearts - 1, "Resuming the legacy defeat does not charge a second ticket")
 	# The first ordinary level has the same durable last-chance flow, but charges
 	# one heart only when the pending decision is resolved as a defeat.
 	var ordinary_level: int = 3
@@ -113,7 +118,7 @@ func run() -> void:
 	await resume()
 	check(session.has_deferred_loss() and state.get_hearts() == hearts, "Ordinary pending loss survives restart without charging a heart")
 	session.resolve_deferred_loss()
-	lost_hearts = state.get_hearts()
+	var lost_hearts: int = state.get_hearts()
 	check(lost_hearts == hearts - 1, "Ordinary defeat charges exactly one heart")
 	await resume()
 	check(state.get_hearts() == lost_hearts, "Restart after ordinary defeat never charges a second heart")

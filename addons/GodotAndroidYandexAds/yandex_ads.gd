@@ -30,7 +30,7 @@ const REWARDED_PLACEMENTS: Array[StringName] = [
 	&"extra_attempt", &"theme_reroll", &"final",
 ]
 const INTERSTITIAL_PLACEMENTS: Array[StringName] = [
-	&"word_success", &"quiz_correct", &"forfeit",
+	&"quiz_correct", &"forfeit", &"level_reward_base",
 ]
 const PLUGIN_SINGLETON := "GodotAndroidYandexAds"
 
@@ -698,7 +698,7 @@ func _on_sdk_initialized() -> void:
 	elif _interstitial_placement != &"":
 		load_interstitial()
 	else:
-		prepare_interstitial_placement(&"word_success")
+		prepare_interstitial_placement(&"quiz_correct")
 	if _uses_demo_units() or _rewarded_placement != &"":
 		load_rewarded_video()
 	else:

@@ -28,10 +28,10 @@ class UI extends "res://scripts/main_portrait.gd":
 	func _show_portrait_ad_not_ready_toast() -> void:
 		toasts += 1
 		super._show_portrait_ad_not_ready_toast()
-	func _finish_single_player_stage_coin_reward_offer() -> void:
+	func _finish_single_player_stage_coin_reward_offer(show_base_interstitial: bool = false) -> void:
 		declines += 1
-		super._finish_single_player_stage_coin_reward_offer()
-	func _finish_single_player_final_reward_claim() -> void:
+		super._finish_single_player_stage_coin_reward_offer(show_base_interstitial)
+	func _finish_single_player_final_reward_claim(_show_base_interstitial: bool = false) -> void:
 		final_exits += 1
 
 var checks: int = 0

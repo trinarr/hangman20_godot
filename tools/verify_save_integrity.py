@@ -335,9 +335,9 @@ def main() -> None:
         main_source, "_single_player_extra_attempt_is_free"
     )
     require(
-        "single_player_active_level_index >= 0" in free_attempt_offer
-        and "single_player_active_level_index < 2" in free_attempt_offer,
-        "Extra-attempt purchases are not free throughout the first two levels",
+        "_single_player_hides_close_controls(single_player_active_level_index)"
+        in free_attempt_offer,
+        "Guided extra-attempt offers must be free",
     )
     advance_attempt_offer = function_body(
         main_source, "_advance_single_player_extra_attempt_offer"
@@ -372,7 +372,7 @@ def main() -> None:
         in attempt_purchase
         and '!free_offer and !GameState.spend_soft_currency(purchase_cost, false, "extra_attempt")'
         in attempt_purchase,
-        "A first-two-level extra-attempt purchase can still spend coins",
+        "A guided extra-attempt offer can still spend coins",
     )
     attempt_popup = function_body(
         portrait, "_show_single_player_last_chance_popup"
@@ -401,8 +401,8 @@ def main() -> None:
         and "popup_bottom,\n\t\t!free_offer," in attempt_popup
         and 'Callable(self, "_return_to_single_player_last_chance_from_coin_store"),\n'
         "\t\tfalse\n\t)" in attempt_popup
-        and '"",\n\t\t_single_player_hearts_enabled_for_level(single_player_active_level_index)\n\t)' in attempt_popup
-        and "!_single_player_hearts_enabled_for_level(single_player_active_level_index)"
+        and '"",\n\t\t!free_offer\n\t)' in attempt_popup
+        and "_single_player_extra_attempt_is_free()"
         in function_body(main_source, "_decline_single_player_extra_attempt")
         and "if !free_offer:" in attempt_popup,
         "The protected extra-attempt popup must be compact, green, bouncing, non-dismissible, and ignore dimmer taps",
@@ -413,7 +413,7 @@ def main() -> None:
         and "\t\t\t\t_decline_single_player_extra_attempt()" in unhandled_input
         and "\t\t\t\tget_viewport().set_input_as_handled()" in unhandled_input
         and "if !_single_player_extra_attempt_is_free():" not in unhandled_input,
-        "The first-two-level extra-attempt popup cannot be declined with Back",
+        "The guided extra-attempt popup cannot be declined with Back",
     )
 
     quiz_result = function_body(portrait, "_record_single_player_quiz_result")
@@ -663,7 +663,8 @@ def main() -> None:
         in completed_stage_finish
         and "_show_single_player_level_popup(next_theme_level_index, -1, false, true)"
         in completed_stage_finish
-        and "show_menu()" in completed_stage_finish
+        and "_show_menu_after_campaign_reward(completed_level_index)" in completed_stage_finish
+        and "_show_menu_screen(completed_level_index)" in function_body(portrait, "_show_menu_after_campaign_reward")
         and "_discard_round_for_navigation()" in reward_exit_to_menu
         and "clear_active_single_player_session" not in reward_exit_to_menu,
         "Early Continue must open the next theme; later results return Home and preserve resumable rewards",

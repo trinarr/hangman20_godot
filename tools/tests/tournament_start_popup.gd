@@ -62,7 +62,10 @@ func run() -> void:
 	GameState.accepted_legal_documents_version = GameState.LEGAL_DOCUMENTS_VERSION
 	GameState.guided_onboarding_completed = true
 	GameState.single_player = {}
-	GameState._single_player_bucket("ru")["theme_unlock_completed_levels"] = 5
+	var unlock_level: int = GameState.GAME_DESIGN.get_int("tournament.unlock_completed_levels")
+	var campaign := GameState._single_player_bucket(Database.current_language)
+	campaign["theme_unlock_completed_levels"] = unlock_level
+	campaign["unlocked_level"] = unlock_level
 	var main := TestUI.new()
 	add_child(main)
 	var duration: int = GameState.TOURNAMENT_MODEL.duration_seconds(GameState.GAME_DESIGN.get_value("tournament"), OS.is_debug_build())
@@ -156,8 +159,8 @@ func run() -> void:
 			INTRO.present(main)
 			prompt = main.content.get_node("TournamentStartPrompt")
 			check(prompt.countdown.text == clock_text(duration - 1), "Reopening keeps the existing countdown")
+			await get_tree().create_timer(0.4).timeout
 			prompt.action.pressed.emit()
-			prompt._go()
 			await settle()
 			check(is_instance_valid(main.single_player_popup_stage_content), "Play dismisses the tournament introduction and opens theme selection")
 			for item: Node in main.single_player_popup_stage_content.find_children("*", "Control", true, false):
@@ -179,18 +182,19 @@ func run() -> void:
 					break
 			var saved_round: Dictionary = GameSession.to_save_data()
 			check(GameState.set_active_single_player_session({"kind":"word", "language":Database.current_language,
-				"level_index":5, "word_slot":0, "theme_id":Database.get_theme_id(0), "data":saved_round}), "Persist unfinished level before tournament Play")
+				"level_index":unlock_level, "word_slot":0, "theme_id":Database.get_theme_id(0), "data":saved_round}), "Persist unfinished level before tournament Play")
 			main.show_menu()
 			await settle()
 			INTRO.present(main)
 			prompt = main.content.get_node("TournamentStartPrompt")
 			var before_play_coins: int = GameState.get_soft_currency()
 			var before_play_hearts: int = GameState.get_hearts()
+			await get_tree().create_timer(0.4).timeout
 			prompt.action.pressed.emit()
 			prompt.action.pressed.emit()
 			await get_tree().create_timer(1.1).timeout
 			await settle()
-			check(main.game_screen_visible and main.single_player_active_level_index == 5, "Tournament Play resumes the unfinished level instead of selecting a new theme")
+			check(main.game_screen_visible and main.single_player_active_level_index == unlock_level, "Tournament Play resumes the unfinished level instead of selecting a new theme")
 			check(!is_instance_valid(main.single_player_popup_stage_content) and get_tree().get_nodes_in_group(INTRO.GROUP).is_empty(), "Resume closes the tournament introduction without opening theme selection")
 			check(GameSession.to_save_data() == saved_round, "Tournament Play preserves the saved word, guessed letters, attempts and hints")
 			check(GameState.get_soft_currency() == before_play_coins and GameState.get_hearts() == before_play_hearts, "Repeated tournament Play does not charge coins or hearts")

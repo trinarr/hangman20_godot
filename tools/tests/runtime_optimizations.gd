@@ -545,7 +545,7 @@ func test_crossword() -> void:
 						break
 					main._press_letter(board.letters[reopened.selected_cell])
 				check(!GameSession.is_active and main.game_finished, "Solving the complete grid did not finish its stage")
-				check(main._portrait_crossword_victory_pending and reopened.has_pending_word_wave() and !is_instance_valid(main._portrait_round_result), "Victory waits for the last word wave without constructing a result screen")
+				check(main._portrait_crossword_victory_pending and reopened.has_pending_word_wave(), "Victory waits for the last word wave")
 				check(reopened.selected_cell == -1 and !reopened._comment_label.visible, "A completed grid clears the selection and comment")
 			main._clear()
 			await get_tree().process_frame

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""Install the Home readiness gate in the generated Godot Android activity."""
+"""Install the Home readiness and store review bridges in the Godot Android template."""
 import argparse
 from pathlib import Path
 import re
@@ -37,19 +37,45 @@ METHODS = """
         return homeStartupGate.isDismissed() || (godot != null && !godot.getDisableGodotSplash());
     }
 """
+REVIEW_METHODS = """
+    private final InAppReview inAppReview = new InAppReview(this);
+
+    @androidx.annotation.Keep
+    public void requestInAppReview(String store) {
+        inAppReview.request(store);
+    }
+
+    @androidx.annotation.Keep
+    public void cancelInAppReview() {
+        inAppReview.cancel();
+    }
+"""
+REVIEW_SDK_MARKERS = {
+    "google_play": b"Lcom/google/android/play/core/review/ReviewManagerFactory;",
+    "rustore": b"Lru/rustore/sdk/review/RuStoreReviewManagerFactory;",
+}
 
 
-def verify_package(path: Path) -> None:
+def verify_package(path: Path, review_store: str | None = None) -> None:
     """Check the Android bridge and imported startup assets in the actual APK/AAB."""
     required = {b'finishHomeStartup', b'isHomeStartupSplashDismissed', b'HomeStartupGate'}
+    review_bridge = {b'requestInAppReview', b'cancelInAppReview'}
+    review_sdks = set()
     with zipfile.ZipFile(path) as archive:
         names = set(archive.namelist())
         for name in names:
             if name.endswith('.dex'):
                 data = archive.read(name)
                 required = {marker for marker in required if marker not in data}
+                if review_store is not None:
+                    review_bridge = {marker for marker in review_bridge if marker not in data}
+                    review_sdks.update(store for store, marker in REVIEW_SDK_MARKERS.items() if marker in data)
         if required:
             raise ValueError('Android package has no complete Home startup bridge; prepare and rebuild the Gradle template')
+        if review_store is not None:
+            expected_sdks = {review_store} if review_store else set()
+            if review_bridge or review_sdks != expected_sdks:
+                raise ValueError('Android package has an incorrect in-app review bridge or store SDK; prepare and rebuild the Gradle template')
         roots = [name.removesuffix("project.binary") for name in names
                  if name == "assets/project.binary" or name.endswith("/assets/project.binary")]
         if len(roots) != 1:
@@ -76,6 +102,10 @@ def prepare(template: Path, check: bool = False) -> None:
         updated = source.replace(LEGACY_REPLACEMENT, REPLACEMENT).replace(LEGACY_METHODS, METHODS)
     elif source.count(REPLACEMENT) != 1 or METHODS not in source:
         raise ValueError("Unsupported or partially modified Godot splash template")
+    if "requestInAppReview" not in updated and "cancelInAppReview" not in updated:
+        updated = updated.rstrip()[:-1] + REVIEW_METHODS + "}\n"
+    elif updated.count(REVIEW_METHODS) != 1:
+        raise ValueError("Unsupported or partially modified Android in-app review bridge")
     helper = directory / "HomeStartupGate.java"
     expected = (ROOT / "tools/android_startup/HomeStartupGate.java").read_bytes()
     build = template / "build.gradle"
@@ -90,15 +120,28 @@ def prepare(template: Path, check: bool = False) -> None:
         raise ValueError("Duplicate release engine guard")
     if engine_apply not in updated_build:
         updated_build = updated_build.replace(anchor, anchor + "\n" + engine_apply, 1)
+    review_apply = "apply from: 'android_review.gradle'"
+    if build_source.count(review_apply) > 1:
+        raise ValueError("Duplicate Android in-app review configuration")
+    if review_apply not in updated_build:
+        updated_build += "\n" + review_apply + "\n"
     guard = template / "dev_build_guard.gradle"
     expected_guard = (ROOT / "tools/android_startup/dev_build_guard.gradle").read_bytes()
     engine_guard = template / "release_engine_guard.gradle"
     expected_engine_guard = (ROOT / "tools/android_startup/release_engine_guard.gradle").read_bytes()
+    review_root = ROOT / "tools/android_startup/review"
+    review_files = {
+        directory / "InAppReview.java": (review_root / "InAppReview.java").read_bytes(),
+        template / "android_review.gradle": (review_root / "android_review.gradle").read_bytes(),
+        **{template / "review" / store / "StoreReview.java": (review_root / store / "StoreReview.java").read_bytes()
+           for store in (*REVIEW_SDK_MARKERS, "disabled")},
+    }
     if check:
         if (source != updated or not helper.exists() or helper.read_bytes() != expected
                 or build_source != updated_build or not guard.exists() or guard.read_bytes() != expected_guard
-                or not engine_guard.exists() or engine_guard.read_bytes() != expected_engine_guard):
-            raise ValueError("Android startup preparation is missing or outdated")
+                or not engine_guard.exists() or engine_guard.read_bytes() != expected_engine_guard
+                or any(not path.exists() or path.read_bytes() != data for path, data in review_files.items())):
+            raise ValueError("Android startup or in-app review preparation is missing or outdated")
     else:
         if source != updated:
             activity.write_text(updated, encoding="utf-8", newline="\n")
@@ -106,6 +149,9 @@ def prepare(template: Path, check: bool = False) -> None:
         build.write_text(updated_build, encoding="utf-8", newline="\n")
         guard.write_bytes(expected_guard)
         engine_guard.write_bytes(expected_engine_guard)
+        for path, data in review_files.items():
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_bytes(data)
 
 
 def main() -> None:

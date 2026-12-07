@@ -15,6 +15,11 @@ func _exit_tree():
 
 class AndroidExportPlugin extends EditorExportPlugin:
 	const STORE_CONFIG = preload("store_config.gd")
+	const REVIEW_DEPENDENCIES := {
+		"google_play": "com.google.android.play:review:2.0.2",
+		"rustore": "ru.rustore.sdk:review:10.5.2",
+	}
+	const RUSTORE_MAVEN := "https://nexus-external.rustore.ru/repository/maven-rustore-exposed"
 	var _plugin_name = "GodotAndroidYandexAds"
 
 	func _supports_platform(platform):
@@ -30,11 +35,15 @@ class AndroidExportPlugin extends EditorExportPlugin:
 
 
 	func _get_android_dependencies(platform, debug):
-		return PackedStringArray(["com.yandex.android:mobileads-mediation:8.7.0.0"])
+		var dependencies := PackedStringArray(["com.yandex.android:mobileads-mediation:8.7.0.0"])
+		var store: String = _review_store()
+		if REVIEW_DEPENDENCIES.has(store):
+			dependencies.append(REVIEW_DEPENDENCIES[store])
+		return dependencies
 
 
 	func _get_android_dependencies_maven_repos(platform, debug):
-		return PackedStringArray([
+		var repositories := PackedStringArray([
 			"https://ads.maven.yandex.net/",
 			"https://android-sdk.is.com/",
 			"https://artifact.bytedance.com/repository/pangle",
@@ -44,6 +53,19 @@ class AndroidExportPlugin extends EditorExportPlugin:
 			"https://cboost.jfrog.io/artifactory/chartboost-ads/",
 			"https://dl.appnext.com/",
 		])
+		if _review_store() == "rustore":
+			repositories.append(RUSTORE_MAVEN)
+		return repositories
+
+
+	func _review_store() -> String:
+		var preset: EditorExportPreset = get_export_preset()
+		if preset == null:
+			return ""
+		var features := PackedStringArray()
+		for feature: String in preset.get_custom_features().split(","):
+			features.append(feature.strip_edges())
+		return "" if features.has("dev") else STORE_CONFIG.store_from_features(features)
 
 
 	func _get_android_manifest_element_contents(platform, debug):

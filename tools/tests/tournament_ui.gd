@@ -120,8 +120,9 @@ func run() -> void:
 	check(page.visible and !view.scroll.visible and !view._status.visible and !view._retry.visible, "Tournament tab replaces all global content")
 	check(GameState.tournament_state.is_empty() and !page.scroll.visible, "Viewing an empty tab never starts a tournament or builds a preview")
 	check(page.rows.get_child_count() == 0 and page.find_child("TournamentAction", true, false) == null, "Empty standings contain no placeholder avatars or legacy start button")
-	GameState._single_player_bucket("ru")["theme_unlock_completed_levels"] = 5
-	GameState._single_player_bucket(Database.current_language)["unlocked_level"] = 5
+	var unlock_level: int = GameState.GAME_DESIGN.get_int("tournament.unlock_completed_levels")
+	GameState._single_player_bucket("ru")["theme_unlock_completed_levels"] = unlock_level
+	GameState._single_player_bucket(Database.current_language)["unlocked_level"] = unlock_level
 	main.show_menu()
 	main.show_tournament()
 	check(GameState.get_tournament_snapshot().phase == "active", "Home starts a durable tournament before the standings open")
@@ -141,7 +142,7 @@ func run() -> void:
 	var attempt_stars := GameSession.get_remaining_attempts()
 	main._grant_remaining_attempt_star_reward({}, true)
 	check(int(GameState.tournament_state.player_stars) == attempt_stars, "Actual single-player remaining-attempt reward scores")
-	main.single_player_active_level_index = 5
+	main.single_player_active_level_index = unlock_level
 	main.single_player_active_word_slot = 0
 	var result: Dictionary = main._single_player_mark_current_word_finished({}, true, true, true)
 	check(result.get("single_player_stage_reward_currency") == GameState.STAGE_REWARD_COINS, "Normal level result offers a coin prize")

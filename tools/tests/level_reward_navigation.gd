@@ -2,6 +2,17 @@ extends "res://tools/tests/rewards.gd"
 ## Exercise the real reward actions without requesting the native ad SDK.
 const REWARDED_FIXTURE = preload("res://tools/tests/rewarded_stage_fixture.gd")
 
+class InterstitialAds extends Node:
+	signal interstitial_shown
+	signal interstitial_closed
+	signal interstitial_failed_to_show(message: String)
+	var placements: Array[StringName] = []
+	var ready_to_show: bool = true
+
+	func show_interstitial(placement: StringName) -> bool:
+		placements.append(placement)
+		return ready_to_show
+
 class TestUI extends "res://scripts/main_portrait.gd":
 	var ads_enabled := false
 	var ads: Node
@@ -82,6 +93,7 @@ func run() -> void:
 					GameState.load_game()
 					check(GameState.get_soft_currency() == coins and GameState.get_stars() == stars and GameState.get_pending_single_player_reward().is_empty(), "Reload preserves payment and the resolved offer")
 	await test_exit_edges(unlock_level)
+	await test_base_reward_interstitial(unlock_level)
 	await test_single_stage_unlock()
 	await test_refill_navigation()
 	main.queue_free()
@@ -266,6 +278,51 @@ func test_ad_load_and_show(unlock_level: int) -> void:
 	collect.pressed.emit()
 	await get_tree().process_frame
 	check(get_tree().get_nodes_in_group(main.TOURNAMENT_START_POPUP.GROUP).size() == 1, "Collecting the base reward still introduces the tournament after an ad failure")
+	main.ads = null
+	ads.queue_free()
+
+func test_base_reward_interstitial(unlock_level: int) -> void:
+	var ads := InterstitialAds.new()
+	add_child(ads)
+	main.ads = ads
+	main.ads_enabled = true
+	for outcome: String in ["closed", "failed", "unavailable", "single_stage"]:
+		if outcome == "single_stage":
+			await setup_level(3, [], 1)
+			record_stage(true)
+			main._show_single_player_reward_chain_screen()
+			await settle()
+		else:
+			await prepare_unlock_reward(unlock_level)
+		GameState.ads_unlocked = true
+		GameState.interstitial_active_elapsed_seconds = GameState.INTERSTITIAL_INTERVAL_SECONDS
+		ads.ready_to_show = outcome != "unavailable"
+		ads.placements.clear()
+		var collect: Control = main.find_child("StageCoinRewardCollect" if outcome == "single_stage" else "FinalRewardCollectButton", true, false)
+		check(is_instance_valid(collect), "Base reward has a blue collect button")
+		if !is_instance_valid(collect):
+			continue
+		var coins := GameState.get_soft_currency()
+		var stars := GameState.get_stars()
+		collect.pressed.emit()
+		check(ads.placements == [&"level_reward_base"], "Both level reward formats use the new placement")
+		var claimed_coins := GameState.get_soft_currency()
+		var claimed_stars := GameState.get_stars()
+		check(claimed_coins >= coins and claimed_stars >= stars and GameState.get_pending_single_player_reward().is_empty(), "Base reward is settled before INT closes")
+		if ads.ready_to_show:
+			check(main._portrait_interstitial_showing and !is_instance_valid(main._home_logo_reveal), "Ready INT delays navigation")
+			collect.pressed.emit()
+			check(ads.placements.size() == 1, "Repeated base reward press cannot show twice")
+			if outcome == "failed":
+				ads.interstitial_failed_to_show.emit("test")
+			else:
+				ads.interstitial_shown.emit()
+				ads.interstitial_closed.emit()
+		var generation: int = main.result_transition_generation
+		ads.interstitial_closed.emit()
+		check(is_instance_valid(main._home_logo_reveal) and main.result_transition_generation == generation, "Base reward returns Home once after close, failure or unavailable INT")
+		check(GameState.get_soft_currency() == claimed_coins and GameState.get_stars() == claimed_stars, "INT completion does not credit the reward again")
+		await get_tree().process_frame
 	main.ads = null
 	ads.queue_free()
 

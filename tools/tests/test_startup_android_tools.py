@@ -9,7 +9,10 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-from prepare_startup_android import LEGACY_METHODS, LEGACY_REPLACEMENT, ORIGINAL, METHODS, STARTUP_TEXTURES, prepare, verify_package
+from prepare_startup_android import (
+    LEGACY_METHODS, LEGACY_REPLACEMENT, METHODS, ORIGINAL, REVIEW_METHODS,
+    REVIEW_SDK_MARKERS, STARTUP_TEXTURES, prepare, verify_package,
+)
 
 
 class StartupAndroidPreparationTests(unittest.TestCase):
@@ -199,6 +202,22 @@ public class HomeStartupGateTest {
                     for texture in STARTUP_TEXTURES:
                         archive.writestr(assets + '.godot/imported/' + Path(texture).stem + '.ctex', b'texture')
                 verify_package(package)
+                with self.assertRaisesRegex(ValueError, 'in-app review'):
+                    verify_package(package, '')
+                with zipfile.ZipFile(package, 'a') as archive:
+                    archive.writestr(dex_prefix + 'classes3.dex', b'requestInAppReview cancelInAppReview')
+                verify_package(package, '')
+                with self.assertRaisesRegex(ValueError, 'store SDK'):
+                    verify_package(package, 'rustore')
+                with zipfile.ZipFile(package, 'a') as archive:
+                    archive.writestr(dex_prefix + 'classes4.dex', REVIEW_SDK_MARKERS['rustore'])
+                verify_package(package, 'rustore')
+                with self.assertRaisesRegex(ValueError, 'store SDK'):
+                    verify_package(package, 'google_play')
+                with zipfile.ZipFile(package, 'a') as archive:
+                    archive.writestr(dex_prefix + 'classes5.dex', REVIEW_SDK_MARKERS['google_play'])
+                with self.assertRaisesRegex(ValueError, 'store SDK'):
+                    verify_package(package, 'rustore')
     def fixture(self, root):
         directory = root / "src/main/java/com/godot/game"
         directory.mkdir(parents=True)
@@ -243,6 +262,21 @@ public class HomeStartupGateTest {
                 prepare(root)
             self.assertEqual(path.read_text(), "unknown")
             self.assertFalse(path.with_name("HomeStartupGate.java").exists())
+
+    def test_review_adapter_is_required_and_restored(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            activity = self.fixture(root)
+            prepare(root)
+            self.assertEqual(activity.read_text(encoding="utf-8").count(REVIEW_METHODS), 1)
+            self.assertIn("apply from: 'android_review.gradle'", (root / "build.gradle").read_text())
+            adapter = root / "review/rustore/StoreReview.java"
+            adapter.unlink()
+            with self.assertRaisesRegex(ValueError, "in-app review preparation"):
+                prepare(root, check=True)
+            prepare(root)
+            prepare(root, check=True)
+            self.assertEqual(activity.read_text(encoding="utf-8").count(REVIEW_METHODS), 1)
 
     def test_prepared_template_migrates_from_process_wide_gate(self):
         with tempfile.TemporaryDirectory() as temporary:

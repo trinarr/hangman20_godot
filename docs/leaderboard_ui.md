@@ -42,5 +42,5 @@ python3 tools/run_content_tests.py --godot /path/to/godot --suite leaderboard_ui
 The suite checks pinning, visible-row deduplication, bottom padding,
 viewport height, empty/unconfigured states, synchronous cached responses,
 late-response disposal and integration with Home. Existing leaderboard,
-quiz_statistics, bonus_quiz and portrait_round_result suites are also applicable.
+quiz_statistics, bonus_quiz and gameplay_layout suites are also applicable.
 A device render/touch check is still needed; headless checks do not verify pixels.

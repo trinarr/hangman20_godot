@@ -42,7 +42,7 @@ SUITES = {
     "campaign_progression": (True, None),
     "stage_screen_cover_render": (True, None),
     "tabbed_page_transition_render": (True, None),
-    "portrait_round_result": (True, None),
+    "gameplay_layout": (True, None),
     "portrait_popup_component": (True, None),
     "letter_feedback_sequence": (True, None),
     "hero_state_transitions": (True, None),

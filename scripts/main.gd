@@ -87,7 +87,6 @@ var UI_PRIMARY_FONT: Font = UI_FONTS.regular_font()
 var UI_QUESTION_COMMENT_FONT: Font = UI_FONTS.question_comment_font()
 const UI_HEADING_FONT_SCALE: float = 1.12
 
-const RESULT_SEARCH_ICON: Texture2D = preload("res://flash_assets/result_search_icon_343.png")
 const SOFT_CURRENCY_COIN_TEXTURE: Texture2D = preload("res://flash_assets/soft_currency_coin.png")
 const STAR_CURRENCY_TEXTURE: Texture2D = preload("res://flash_assets/star_currency_icon.png")
 const SINGLE_PLAYER_REFRESH_ICON: Texture2D = preload("res://flash_assets/custom_word_refresh_icon_341.png")
@@ -315,9 +314,6 @@ func show_menu() -> void:
 func _show_portrait_status_toast(_message: String, _is_success: bool = false) -> void:
 	pass
 
-func show_result_screen(_is_win: bool, _data: Dictionary = {}) -> void:
-	pass
-
 func show_coin_store() -> void:
 	pass
 
@@ -435,7 +431,7 @@ func _show_heart_refill_popup(
 ) -> void:
 	pass
 
-func _show_in_place_round_result(_is_win: bool, _animated: bool = true) -> void:
+func _present_finished_crossword(_is_win: bool) -> void:
 	pass
 
 func _show_single_player_forfeit_reward_screen(_show_interstitial: bool = false) -> void:
@@ -1753,10 +1749,7 @@ func _purchase_single_player_extra_attempt() -> void:
 	_grant_single_player_extra_attempt()
 
 func _single_player_extra_attempt_is_free() -> bool:
-	return (
-		single_player_active_level_index >= 0
-		and single_player_active_level_index < 2
-	)
+	return _single_player_hides_close_controls(single_player_active_level_index)
 
 func _single_player_hearts_enabled_for_level(level_index: int) -> bool:
 	# Protected opening stages require continuation; persistent hearts start at Level 3.
@@ -1769,6 +1762,8 @@ func _single_player_extra_attempt_cost() -> int:
 	return maxi(single_player_extra_attempt_current_cost, SINGLE_PLAYER_EXTRA_ATTEMPT_COST)
 
 func _single_player_extra_attempt_count() -> int:
+	if _single_player_extra_attempt_is_free():
+		return GameSession.attempt_limit
 	return mini(maxi(single_player_extra_attempt_current_count, SINGLE_PLAYER_EXTRA_ATTEMPT_COUNT), GameSession.attempt_limit)
 
 func _single_player_extra_attempt_description(attempt_count: int) -> String:
@@ -1815,7 +1810,7 @@ func _grant_single_player_extra_attempt() -> void:
 	single_player_extra_attempt_claim_in_progress = false
 
 func _decline_single_player_extra_attempt() -> void:
-	if !GameSession.has_deferred_loss() or !_single_player_hearts_enabled_for_level(single_player_active_level_index):
+	if !GameSession.has_deferred_loss() or _single_player_extra_attempt_is_free():
 		return
 	_remove_single_player_last_chance_popup()
 	_show_exit_game_popup()
@@ -1895,7 +1890,8 @@ func _start_single_player_word(
 			level_index + 1, Database.current_language, Database.get_theme_id(word.theme_index))
 	_starting_campaign_crossword = true
 	GameSession.start_round(word, GAME_DESIGN.level_crossword_word_count(level_index + 1),
-		opening_words, upcoming_words.slice(0, GameSession.WORD_CROSSWORD.PREFERRED_CANDIDATES), retry_entries, candidates)
+		opening_words, upcoming_words.slice(0, GameSession.WORD_CROSSWORD.PREFERRED_CANDIDATES),
+		retry_entries, candidates, !_single_player_hearts_enabled_for_level(level_index))
 	_starting_campaign_crossword = false
 	# Save the stage type, word assignment and playable snapshot together.
 	if quiz_fallback and GameState.convert_single_level_question_slot_to_word(language, level_index, word_slot, false):
@@ -2224,6 +2220,7 @@ func _press_letter_at(letter: String, cell_index: int = -1, on_resolved: Callabl
 	pending_letter_marker_is_correct = is_correct_letter
 	var should_defer_loss: bool = (
 		!is_correct_letter
+		and !GameSession.unlimited_attempts
 		and GameState.current_mode == GameState.GameMode.SINGLE_PLAYER
 		and GameSession.get_remaining_attempts() == 1
 	)
@@ -2238,7 +2235,7 @@ func _press_letter_at(letter: String, cell_index: int = -1, on_resolved: Callabl
 		call_deferred("_show_single_player_last_chance_popup")
 		return
 	# A round signal can replace the current screen synchronously. Never let the
-	# previous word's animation appear over the newly built result screen.
+	# previous word's animation appear over the next screen.
 	if round_token_before_guess != _current_hero_round_token():
 		return
 	if GameSession.mistakes > previous_mistakes:
@@ -2305,7 +2302,7 @@ func _finish_round(is_win: bool) -> void:
 	game_finished = true
 	last_result_is_win = is_win
 	# Keep the hero in the pose reached during the round. The pristine/default
-	# pose is reserved for the Single Player reward interstitial and should never
+	# pose is reserved for the Single Player reward screen and should never
 	# replace the gameplay pose just because the word was solved.
 	hero_force_default_pose = false
 	var defer_single_player_final_reward: bool = (
@@ -2328,13 +2325,10 @@ func _finish_round(is_win: bool) -> void:
 			true,
 			defer_single_player_final_reward
 		)
-	_show_in_place_round_result(is_win)
+	_present_finished_crossword(is_win)
 
 func _result_continue_button_text() -> String:
 	return Database.tr_text(3, "Continue")
-
-func _result_continue_action() -> Callable:
-	return Callable(self, "_continue_single_player_result")
 
 func _result_back_action() -> void:
 	if bool(last_result_data.get("single_player_retry_crossword", false)):
@@ -2364,24 +2358,6 @@ func _result_back_action() -> void:
 		_show_exit_game_popup()
 		return
 	_confirm_exit_game()
-
-func _continue_single_player_result() -> void:
-	var level_index: int = single_player_active_level_index
-	var level_completed: bool = bool(last_result_data.get("single_player_level_completed", false))
-	if level_completed:
-		GameSession.discard_current_round()
-		game_finished = false
-		last_result_data = {}
-		single_player_active_word_slot = -1
-		show_menu()
-	else:
-		_start_next_single_player_word(level_index)
-
-func _open_word_search() -> void:
-	var word := GameSession.get_full_word().strip_edges()
-	if word == "":
-		return
-	OS.shell_open("https://www.google.com/search?q=" + word.to_lower().uri_encode())
 
 func _unhandled_input(event: InputEvent) -> void:
 	if !get_tree().get_nodes_in_group("legal_consent_popup").is_empty():

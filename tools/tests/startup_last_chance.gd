@@ -96,7 +96,8 @@ func run() -> void:
 				await get_tree().process_frame
 			get_window().min_size = Vector2i.ONE
 			get_window().size = Vector2i(690, 1536) if used_comment else Vector2i(960, 1600)
-			GameState.reset_single_level_attempt(language, 0)
+			GameState.reset_single_level_attempt(language, 2)
+			GameState._single_player_bucket(language)["unlocked_level"] = 2
 			var source: Dictionary = Database.get_words_by_index(0, 0)[0]
 			GameSession.start_round(WordData.new(str(source.text), float(source.difficulty), 0, int(source.index), str(source.id)))
 			var attempt_limit: int = GameSession.MAX_MISTAKES if used_comment else GameSession.CROSSWORD_MAX_MISTAKES
@@ -111,7 +112,7 @@ func run() -> void:
 			check(GameSession.has_deferred_loss() and GameSession.wrong_letters.size() == attempt_limit, "Last wrong letter leaves a pending continuation decision")
 			var saved := GameSession.to_save_data()
 			check(GameState.set_active_single_player_session({"kind":"word", "language":language,
-				"level_index":0, "word_slot":0, "theme_id":Database.get_theme_id(0), "data":saved}), "Persist interrupted first-stage fixture")
+				"level_index":2, "word_slot":0, "theme_id":Database.get_theme_id(0), "data":saved}), "Persist interrupted third-level fixture")
 			if used_comment:
 				write_legacy_save(language)
 			var coins := GameState.get_soft_currency()
@@ -119,10 +120,14 @@ func run() -> void:
 			for _restart in range(2):
 				await restart_main(language)
 				check(Database.interface_language == language, "Startup uses the selected device UI language")
-				check(main.game_screen_visible and GameSession.has_deferred_loss(), "Startup automatically restores the pending first-stage round")
+				check(main.game_screen_visible and GameSession.has_deferred_loss(), "Startup automatically restores the pending third-level round")
 				check(main._portrait_attempt_indicators.total == attempt_limit and main._portrait_attempt_indicators.remaining == 0, "Pending continuation keeps the saved attempt limit")
 				check(!is_instance_valid(main._home_transition), "Direct resume does not leave a Home transition")
 				check(get_tree().get_nodes_in_group("single_player_last_chance_popup").size() == 1, "Direct resume displays exactly one continuation popup")
+				main._portrait_handle_modal_back_request()
+				check(get_tree().get_nodes_in_group("single_player_last_chance_popup").size() == 1
+					and get_tree().get_nodes_in_group("single_player_last_chance_ad_button").is_empty(),
+					"The restored free offer ignores Back and offers no ad")
 				var offer_icon := main.find_child("ExtraAttemptsSpinVisual", true, false) as TextureRect
 				check(offer_icon != null and offer_icon.texture != null and offer_icon.texture.resource_path == "res://flash_assets/extra_attempts_icon.png", "The continuation offer uses the arrows")
 				check(GameSession.to_save_data() == saved, "Restart preserves the word, guesses and hint state")
@@ -132,8 +137,15 @@ func run() -> void:
 					check(get_viewport().get_texture().get_image().save_png(directory.path_join("startup_last_chance_%s_%d_%d.png" % [language, int(used_comment), _restart])) == OK, "Save continuation popup after startup")
 			main._purchase_single_player_extra_attempt()
 			await settle()
-			check(!GameSession.has_deferred_loss() and GameSession.get_remaining_attempts() > 0, "Free continuation restores playable attempts")
+			check(!GameSession.has_deferred_loss() and GameSession.get_remaining_attempts() == attempt_limit
+				and GameState.get_soft_currency() == coins and GameState.get_hearts() == hearts, "Free continuation restores the full saved limit without charging")
 			check(main._portrait_attempt_indicators.remaining == GameSession.get_remaining_attempts(), "Attempt markers recover after free continuation")
+			# Spend one attempt to compare the spent and available heart artwork.
+			for letter: String in Database.get_alphabet():
+				if !GameSession.letters.has(letter) and !GameSession.wrong_letters.has(letter):
+					GameSession.guess(letter)
+					break
+			await settle()
 			var attempt_hearts: Array[Node] = main._portrait_attempt_indicators.get_child(0).get_children()
 			check(attempt_hearts.size() == attempt_limit, "The header has one heart per allowed attempt")
 			for index: int in range(attempt_hearts.size()):

@@ -102,22 +102,22 @@ func run() -> void:
 	service.ad_impression('{"revenueUSD":"0.015","currency":"RUB","revenue":"1.5","ad_unit_id":"unit","network":{"name":"Yandex"}}', "rewarded", "hint_open")
 	params = native.events.back().parameters
 	check(params.value == 0.015 and params.currency == "USD" and params.placement == "hint_open", "ILRD uses per-impression revenueUSD with matching currency and original placement")
-	service.ad_impression('{"revenue":"2.5","currency":"RUB"}', "interstitial", "word_success")
+	service.ad_impression('{"revenue":"2.5","currency":"RUB"}', "interstitial", "quiz_correct")
 	params = native.events.back().parameters
 	check(params.value == 2.5 and params.currency == "RUB", "ILRD falls back to original currency without CPM conversion")
 	service.ad_impression('{"revenueUSD":"0.0012","revenue":"900","currency":"RUB","network":{"name":"AppLovin"}}', "rewarded", "heart_refill")
 	params = native.events.back().parameters
 	check(params.ad_source == "AppLovin" and params.ad_platform == "Yandex" and params.value == 0.0012 and params.currency == "USD" and params.placement == "heart_refill", "mediation keeps actual network and per-impression revenue")
-	service.ad_impression('{"revenue":"0","currency":"eur"}', "interstitial", "word_success")
+	service.ad_impression('{"revenue":"0","currency":"eur"}', "interstitial", "quiz_correct")
 	params = native.events.back().parameters
 	check(params.value == 0.0 and params.currency == "EUR" and !params.has("ad_source"), "zero revenue is valid and an unknown network is not guessed")
-	service.ad_impression('{"revenue":"2.5","currency":"123","network":null}', "interstitial", "word_success")
+	service.ad_impression('{"revenue":"2.5","currency":"123","network":null}', "interstitial", "quiz_correct")
 	params = native.events.back().parameters
 	check(!params.has("value") and !params.has("currency") and !params.has("ad_source"), "invalid currency and network do not fabricate attribution")
-	service.ad_impression('{"revenueUSD":"NaN"}', "interstitial", "word_success")
+	service.ad_impression('{"revenueUSD":"NaN"}', "interstitial", "quiz_correct")
 	check(!native.events.back().parameters.has("value"), "missing or invalid revenue is never fabricated")
 	var count: int = native.events.size()
-	service.ad_impression("invalid", "interstitial", "word_success")
+	service.ad_impression("invalid", "interstitial", "quiz_correct")
 	check(native.events.size() == count, "malformed ILRD is ignored without logging its raw content")
 	service.screen("home")
 	service.screen("home")

@@ -26,6 +26,7 @@ func _process(_delta: float) -> void:
 func _ready() -> void:
 	run.call_deferred()
 func run() -> void:
+	var unlock_level: int = GameState.GAME_DESIGN.get_int("tournament.unlock_completed_levels")
 	GameState.tournament_time_source = func(): return now
 	GameState.single_player = {}
 	GameState.tournament_state = {}
@@ -41,7 +42,7 @@ func run() -> void:
 	check(button != null and button.visible, "Home includes tournament shortcut")
 	check(button.stage_rect.position.x < 120 and button.stage_rect.position.y < 142.8, "Shortcut sits left above logo")
 	check(button in main._home_start_buttons, "Shortcut participates in Home entrance/departure")
-	check(button.caption.text in ["УРОВЕНЬ 5", "LEVEL 5"], "Locked shortcut shows unlock level")
+	check(button.caption.text in ["УРОВЕНЬ %d" % unlock_level, "LEVEL %d" % unlock_level], "Locked shortcut shows unlock level")
 	check(button.find_child("TrophyCircle", true, false) == null and button._lock.visible, "Locked trophy shows lock without circle backing")
 	var trophy: TextureRect = button.find_child("TrophyIcon", true, false)
 	check(trophy.size == Vector2(72, 72) and trophy.position == Vector2(14, 14), "Trophy retains enlarged size and is raised by five units")
@@ -62,7 +63,7 @@ func run() -> void:
 	await get_tree().create_timer(0.18).timeout
 	check(is_equal_approx(button.visual_scale.x, 1.0), "Release restores button scale")
 	check(!is_instance_valid(main._portrait_leaderboard) and !is_instance_valid(main._home_transition), "Locked tap never opens leaderboard or starts transition")
-	check(is_instance_valid(main._portrait_ad_toast) and main._portrait_ad_toast.visible and main._portrait_ad_toast._message_label.text.contains("5"), "Locked tap shows standard toast with configured unlock level")
+	check(is_instance_valid(main._portrait_ad_toast) and main._portrait_ad_toast.visible and main._portrait_ad_toast._message_label.text.contains(str(unlock_level)), "Locked tap shows standard toast with configured unlock level")
 	check(main._portrait_ad_toast.get_global_rect().position.y >= 0.0 and main._portrait_ad_toast.get_global_rect().end.y < get_viewport().get_visible_rect().size.y * 0.2, "Locked tournament uses the shared top system toast")
 	var toast_label: Label = main._portrait_ad_toast._message_label
 	check(toast_label.get_theme_font("font").get_string_size(toast_label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, toast_label.get_theme_font_size("font_size")).x <= toast_label.size.x + 1, "Unlock toast fits without clipping required level")
@@ -70,8 +71,8 @@ func run() -> void:
 		Database.interface_language = language
 		TranslationServer.set_locale(language)
 		button.refresh()
-		check(button.caption.text == ("УРОВЕНЬ 5" if language == "ru" else "LEVEL 5"), "Unlock level localized")
-	GameState._single_player_bucket("ru")["theme_unlock_completed_levels"] = 5
+		check(button.caption.text == ("УРОВЕНЬ %d" if language == "ru" else "LEVEL %d") % unlock_level, "Unlock level localized")
+	GameState._single_player_bucket("ru")["theme_unlock_completed_levels"] = unlock_level
 	check(GameState.start_tournament(), "Unlocked user can explicitly join")
 	check(!button._lock.visible and !button._lock_shadows[0].visible, "Unlock hides lock and its shadow together")
 	var duration: int = GameState.TOURNAMENT_MODEL.duration_seconds(GameState.GAME_DESIGN.get_value("tournament"), OS.is_debug_build())

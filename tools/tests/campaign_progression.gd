@@ -4,6 +4,8 @@ const DESIGN = preload("res://scripts/core/game_design_config.gd")
 const PALETTE = preload("res://scripts/ui/ui_palette.gd")
 class TestUI extends "res://scripts/main_portrait.gd":
 	var show_reward_ads: bool = false
+	var quiz_interstitial_attempts: Array[int] = []
+	var store_review_requests: Array[String] = []
 	var collections: Array[Dictionary] = []
 	var home_collection_origins: Dictionary[String, Vector2] = {}
 
@@ -16,6 +18,16 @@ class TestUI extends "res://scripts/main_portrait.gd":
 		GameSession.round_lost.connect(_on_round_lost)
 	func _portrait_ads_enabled() -> bool:
 		return show_reward_ads
+	func _store_review_store() -> String:
+		return "google_play"
+	func _launch_store_review(store: String) -> void:
+		store_review_requests.append(store)
+	func _run_action_after_interstitial_if_ready(action: Callable, placement: StringName) -> void:
+		if placement == &"quiz_correct":
+			quiz_interstitial_attempts.append(single_player_active_word_slot)
+			action.call()
+			return
+		super._run_action_after_interstitial_if_ready(action, placement)
 	func _play_single_player_reward_resource_collection(source: Control, currency: String,
 		continue_button: Control = null, finished: Callable = Callable(), layer: int = 100) -> void:
 		collections.append({"currency": currency, "home": is_instance_valid(_home_logo_reveal)})
@@ -135,6 +147,8 @@ func run() -> void:
 									await RenderingServer.frame_post_draw
 									get_viewport().get_texture().get_image().save_png(directory.path_join("quiz_chest_ru_960.png"))
 							main._portrait_final_reward_continue_button.pressed.emit()
+							if level_index == 4:
+								await check_level_five_store_review(main)
 							check(GameState.get_soft_currency() == before + int(pending.amount), "The chest pays its coin amount once")
 							check(GameState.get_stars() == stars_before + int(pending.stars_amount), "The restored chest pays level stars once")
 							check(GameState.claim_pending_single_player_reward() == 0, "Claiming the chest again adds no coins")
@@ -143,6 +157,30 @@ func run() -> void:
 				await get_tree().process_frame
 	print("CAMPAIGN_PROGRESSION ", JSON.stringify({"checks": checks, "failures": failures}))
 	get_tree().quit(int(!failures.is_empty()))
+
+func check_level_five_store_review(main: TestUI) -> void:
+	check(main.store_review_requests.is_empty(), "The level prize does not launch a store review")
+	if !await finish_review_test_home_entrance(main):
+		return
+	check(main.content.get_node_or_null("TournamentStartPrompt") == null,
+		"Level five returns Home without opening the tournament introduction")
+	if main._store_review_delay != null:
+		main._store_review_delay.custom_step(2.05)
+	check(main.store_review_requests == ["google_play"], "Level five allows one review request on Home")
+	main.show_menu()
+	if await finish_review_test_home_entrance(main):
+		check(main._store_review_delay == null and main.store_review_requests == ["google_play"],
+			"An ordinary Home visit does not schedule another review after level five")
+
+func finish_review_test_home_entrance(main: TestUI) -> bool:
+	if !await ready_when(func(): return is_instance_valid(main._home_logo_reveal), "Reward exit reaches Home"):
+		return false
+	var home := main._home_logo_reveal
+	if !await ready_when(func(): return home._entrance_tween != null, "The Home entrance starts"):
+		return false
+	if home._entrance_tween.is_running():
+		home._entrance_tween.custom_step(4.0)
+	return true
 
 func check_opening_sequence(language: String, width: int) -> void:
 	GameState.single_player = {}
@@ -163,8 +201,10 @@ func check_opening_sequence(language: String, width: int) -> void:
 			"Opening crosswords follow in order without Home")
 		check(!GameState.is_single_player_guided_onboarding_completed() and !is_instance_valid(main._portrait_game_back_button),
 			"Opening gameplay stays inside the guided sequence")
-		if level_index == 2 and language == "ru" and width == 960:
-			await check_guided_third_level_retry(main)
+		if level_index < 2:
+			await check_guided_unlimited_attempts(main)
+		else:
+			await check_guided_third_level_refill(main)
 		main.collections.clear()
 		var balance := Vector2i(GameState.get_soft_currency(), GameState.get_stars())
 		await play_crossword(main, width)
@@ -216,23 +256,46 @@ func check_opening_sequence(language: String, width: int) -> void:
 	main.queue_free()
 	await get_tree().process_frame
 
-func check_guided_third_level_retry(main: TestUI) -> void:
-	if !await ready_when(func(): return !main._portrait_game_entrance_active, "The third level accepts input"):
+func check_guided_unlimited_attempts(main: TestUI) -> void:
+	if !await ready_when(func(): return !main._portrait_game_entrance_active, "Unlimited crossword accepts input"):
 		return
-	var hearts: int = GameState.get_hearts()
-	GameSession.mistakes = GameSession.attempt_limit - 1
+	var errors: int = 0
 	for letter: String in Database.get_alphabet():
 		if !GameSession.letters.has(letter):
 			main._press_letter(letter)
-			break
+			errors += 1
+			if errors > GameSession.attempt_limit:
+				break
+	check(GameSession.unlimited_attempts and !is_instance_valid(main._portrait_attempt_indicators)
+		and GameSession.wrong_letters.size() == errors and errors > GameSession.attempt_limit
+		and GameSession.is_active and !GameSession.has_deferred_loss(), "Early crossword accepts errors past the normal limit without attempt markers or an offer")
+
+func check_guided_third_level_refill(main: TestUI) -> void:
+	if !await ready_when(func(): return !main._portrait_game_entrance_active, "The third level accepts input"):
+		return
+	var hearts: int = GameState.get_hearts()
+	var coins: int = GameState.get_soft_currency()
+	var round_id: String = GameSession.round_id
+	check(GameSession.attempt_limit == 3 and main._portrait_attempt_indicators.total == 3, "The third level starts with three attempts")
+	for letter: String in Database.get_alphabet():
+		if !GameSession.letters.has(letter):
+			main._press_letter(letter)
+			if GameSession.has_deferred_loss():
+				break
 	if !await ready_when(func(): return get_tree().get_first_node_in_group("single_player_last_chance_popup") != null,
 		"The third level offers more attempts after the last mistake"):
 		return
-	main._decline_single_player_extra_attempt()
-	check(GameState.has_saved_crossword_retry() and GameState.get_hearts() == hearts - 1
-		and !is_instance_valid(main._home_logo_reveal), "Declining retries level three with one ticket spent and no Home")
-	main._continue_single_player_result()
-	check(GameSession.is_active and main.single_player_active_level_index == 2, "The guided retry restarts the same level")
+	var popup := get_tree().get_first_node_in_group("single_player_last_chance_popup")
+	var stage := popup.find_child("CenteredPopupStage", true, false)
+	check(stage.get_children().all(func(node: Node) -> bool: return !(node is StageRoundButton)),
+		"The third-level offer has no close button")
+	check(get_tree().get_nodes_in_group(&"single_player_last_chance_ad_button").is_empty(), "The free offer has no ad button")
+	main._portrait_handle_modal_back_request()
+	check(get_tree().get_first_node_in_group("single_player_last_chance_popup") == popup
+		and GameSession.has_deferred_loss() and !main.game_finished, "Back cannot close the third-level offer")
+	main._purchase_single_player_extra_attempt()
+	check(GameSession.is_active and GameSession.round_id == round_id and GameSession.get_remaining_attempts() == 3
+		and GameState.get_hearts() == hearts and GameState.get_soft_currency() == coins, "The free refill restores three attempts on the same grid without charging")
 
 func check_fixed_coin_reward_actions(main: TestUI, language: String, width: int) -> void:
 	var reward: Node = main._portrait_stage_reward
@@ -493,6 +556,11 @@ func play_quizzes(main: TestUI, language: String, width: int) -> void:
 			var backdrop := main.content.get_node_or_null("PortraitBlueBackground") as FlashStageHorizontalFill
 			check(backdrop != null and backdrop.fill_color == main.PORTRAIT_BLUE, "The quiz prize has a blue backdrop in its first frame")
 	check(ids.size() == 3, "All three quiz questions are distinct")
+	var expected_interstitial_slots: Array[int] = [0, 1]
+	if language == "ru" and width == 960:
+		expected_interstitial_slots = [1] # The first answer was interrupted by a reload.
+	check(main.quiz_interstitial_attempts == expected_interstitial_slots,
+		"Quiz INT should be attempted once after either answer on nonfinal questions: %s" % str(main.quiz_interstitial_attempts))
 
 func check_word_queues() -> void:
 	var main := TestUI.new()
@@ -585,7 +653,7 @@ func check_failed_crossword_retry(main: TestUI, language: String, level_index: i
 				break
 		if !await check_attempt_offer_waits_for_keyboard(main, last_letter):
 			return
-		check(GameSession.revealed == initial_cells and !main._portrait_in_place_result_active, "The attempt offer keeps the solution hidden")
+		check(GameSession.revealed == initial_cells, "The attempt offer keeps the solution hidden")
 		var offer_cost: int = main._single_player_extra_attempt_cost()
 		main._decline_single_player_extra_attempt()
 		exit_popup = get_tree().get_first_node_in_group("exit_game_popup")
@@ -627,7 +695,7 @@ func check_failed_crossword_retry(main: TestUI, language: String, level_index: i
 	check(GameState.get_hearts() == tickets - 1 and get_tree().get_first_node_in_group("exit_game_popup") == exit_popup, "A repeated save failure keeps one charge and the confirmation")
 	GameState._save_blocked_by_future_version = false
 	exit_button.pressed.emit()
-	check(is_instance_valid(main._home_logo_reveal) and !is_instance_valid(main._portrait_round_result), "Confirming exit opens Home without showing the answer")
+	check(is_instance_valid(main._home_logo_reveal), "Confirming exit opens Home without showing the answer")
 	check(!GameSession.is_active and GameState.has_saved_crossword_retry(), "Home keeps the retry checkpoint after discarding the lost round")
 	check(GameState._read_save_dictionary(GameState.SAVE_PATH).get("active_single_player_session", {}).get("kind") == "next", "Exit writes the failed round before Home opens")
 	check_home_failed_level_title(main, language, level_index)
@@ -756,7 +824,6 @@ func play_crossword(main: TestUI, width: int) -> void:
 	check(grid.has_pending_word_wave() and !grid._victory_shown, "The last word plays its wave before the victory bounce")
 	if !await ready_when(func(): return is_instance_valid(grid) and grid._victory_bounce != null, "The victory bounce starts after all word waves"):
 		return
-	check(!is_instance_valid(main._portrait_round_result), "Victory skips the result, comment and search screen")
 	var victory_bounce: Tween = grid._victory_bounce
 	victory_bounce.pause()
 	victory_bounce.custom_step(grid._bounce_grow * 0.5)

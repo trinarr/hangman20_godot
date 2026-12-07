@@ -343,7 +343,7 @@ func test_tagged_interstitial_lifecycle() -> void:
 	ads.interstitial_closed.connect(func() -> void: notifications.append("closed"))
 	ads.interstitial_failed_to_show.connect(func(_message: String) -> void: notifications.append("failed"))
 	ads._interstitial_loaded = true
-	check(ads.show_interstitial(&"word_success"), "first interstitial starts")
+	check(ads.show_interstitial(&"forfeit"), "first interstitial starts")
 	var first: String = ads._interstitial_show_id
 	check(ads._native.calls.has("int:" + first) and ads._native.java_queries.has("showInterstitialForRequest"), "JNI capability selects tagged show and retains request ID")
 	ads.prepare_interstitial_placement(&"quiz_correct")
@@ -381,7 +381,7 @@ func test_fullscreen_terminal_recovery() -> void:
 	ads.rewarded_for_request.connect(func(id: String, _currency: String, _amount: int) -> void: events.append("reward:" + id))
 	ads._interstitial_loaded = true
 	ads._rewarded_loaded = true
-	check(ads.show_interstitial(&"word_success"), "interstitial admits fullscreen recovery")
+	check(ads.show_interstitial(&"quiz_correct"), "interstitial admits fullscreen recovery")
 	var first: String = ads._interstitial_show_id
 	check(native.calls == ["interstitial:" + first] and ads.is_processing(), "bridge receives the show ID and arms the watcher")
 	check(!ads.show_rewarded_video("overlap", &"final"), "another format cannot overlap interstitial")
@@ -419,12 +419,12 @@ func test_fullscreen_terminal_recovery() -> void:
 	native._on_rewarded_closed_for_request.emit("normal")
 	check(events.count("closed:normal") == 1 and !ads.is_processing(), "native result poll and SDK closed signal complete only once")
 	ads._interstitial_loaded = true
-	check(ads.show_interstitial(&"word_success"), "another interstitial can start")
+	check(ads.show_interstitial(&"quiz_correct"), "another interstitial can start")
 	native.outcomes[ads._interstitial_show_id] = "recovered"
 	tick_fullscreen_recovery(ads)
 	check(events.count("interstitial_shown") == 1 and events.count("interstitial_closed") == 2, "return without SDK shown releases navigation without resetting the interval")
 	ads._interstitial_loaded = true
-	check(ads.show_interstitial(&"word_success"), "normal interstitial can start after an unconfirmed show")
+	check(ads.show_interstitial(&"quiz_correct"), "normal interstitial can start after an unconfirmed show")
 	native.outcomes[ads._interstitial_show_id] = "closed_shown"
 	tick_fullscreen_recovery(ads)
 	check(events.slice(-2) == ["interstitial_shown", "interstitial_closed"], "poll replays native shown before a lost normal close")
@@ -448,7 +448,7 @@ func test_shared_placement_cache() -> void:
 		ads._native = FakeNative.new()
 		ads._sdk_ready = true
 		ads.prepare_rewarded_placement(&"stage_coin")
-		ads.prepare_interstitial_placement(&"word_success")
+		ads.prepare_interstitial_placement(&"forfeit")
 		if complete_load:
 			ads._on_rewarded_video_ad_loaded()
 			ads._on_interstitial_loaded()
@@ -458,7 +458,7 @@ func test_shared_placement_cache() -> void:
 			check(!ads._discard_rewarded_load, "RW placement discards an in-flight shared load")
 			if complete_load:
 				check(ads.is_rewarded_video_loaded(placement), "RW placement loses a ready shared ad: " + placement)
-		for placement: StringName in [&"word_success", &"quiz_correct", &"forfeit"]:
+		for placement: StringName in [&"quiz_correct", &"forfeit", &"level_reward_base"]:
 			check(ads._interstitial_id_for_placement(placement) == "R-M-20326744-1", "shared production INT id: " + placement)
 			check(ads.prepare_interstitial_placement(placement), "INT placement rejected: " + placement)
 			check(!ads._discard_interstitial_load, "INT placement discards an in-flight shared load")
@@ -470,6 +470,7 @@ func test_shared_placement_cache() -> void:
 		check(ads.is_rewarded_video_loaded(&"hint_open") and ads.is_interstitial_loaded(&"quiz_correct"), "shared load completes for another gameplay placement")
 		check(ads._native.calls.count("load_rewarded") == 1 and ads._native.calls.count("load_interstitial") == 1, "placement changes cause duplicate fullscreen loads")
 		check(!ads.prepare_rewarded_placement(&"unknown") and !ads.prepare_interstitial_placement(&"unknown"), "unknown production placement accepted")
+		check(!ads.show_interstitial(&"word_success"), "retired placement cannot show a cached interstitial")
 		ads.free()
 
 func test_release_fullscreen_warmup() -> void:
@@ -477,7 +478,7 @@ func test_release_fullscreen_warmup() -> void:
 		var ads := ReleaseAds.new()
 		ads._native = FakeNative.new()
 		if preselected:
-			ads.prepare_interstitial_placement(&"quiz_correct")
+			ads.prepare_interstitial_placement(&"forfeit")
 			ads.prepare_rewarded_placement(&"heart_refill")
 		check(ads._native.calls.is_empty(), "INT preload cannot run before SDK initialization")
 		ads.initialize_after_consent(false)
@@ -485,6 +486,7 @@ func test_release_fullscreen_warmup() -> void:
 		check(!ads._native.calls.has("load_rewarded"), "RW waits for consent-configured SDK readiness")
 		ads._on_sdk_initialized()
 		check(ads._native.calls.count("load_interstitial") == 1, "Release warms one INT immediately after SDK readiness")
+		check(ads._interstitial_placement == (&"forfeit" if preselected else &"quiz_correct"), "Warmup keeps the preselected INT or uses the quiz placement")
 		check(ads._native.calls.find("configure:false") < ads._native.calls.find("load_interstitial"), "INT preload follows consent/configure")
 		check(ads._native.calls.count("load_rewarded") == 1, "Release warms one RW immediately after SDK readiness")
 		check(ads._native.calls.find("consent:false") < ads._native.calls.find("load_rewarded"), "RW preload follows the latest consent")
@@ -501,9 +503,9 @@ func test_release_fullscreen_warmup() -> void:
 		ads.prepare_interstitial_placement(&"forfeit")
 		check(ads._native.calls.count("load_interstitial") == 1, "Gameplay preparation reuses the in-flight warmup")
 		ads._on_interstitial_loaded()
-		check(ads.show_interstitial(&"quiz_correct"), "Continue can use the already warmed shared INT")
+		check(ads.show_interstitial(&"quiz_correct"), "Quiz can use the already warmed shared INT")
 		check(ads._native.calls[-1].begins_with("int:"), "Ready INT reaches native show synchronously without a frame or load wait")
-		check(ads._native.calls.count("load_interstitial") == 1, "Ready Continue does not reload before showing")
+		check(ads._native.calls.count("load_interstitial") == 1, "Ready quiz INT does not reload before showing")
 		ads.free()
 	var other := ReleaseAds.new()
 	other.store = "google_play"

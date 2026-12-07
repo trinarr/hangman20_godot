@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
 """Validate the selected store before exporting Android; --check-only needs no SDK."""
 import argparse
+from configparser import SectionProxy
 import json
 from pathlib import Path
 import re
@@ -15,20 +16,28 @@ ROOT = Path(__file__).resolve().parents[1]
 STORES = {"rustore", "google_play"}
 
 
-def validate_store(root: Path, preset_name: str, debug: bool = False) -> str:
+def get_android_preset(root: Path, preset_name: str) -> SectionProxy:
     presets = read_android_presets(root)
     selected = [section for section in presets.sections()
                 if re.fullmatch(r"preset\.\d+", section)
                 and presets[section].get("name", "").strip('"') == preset_name]
     if len(selected) != 1:
         raise ValueError("Unknown or duplicate preset: " + preset_name)
-    preset = presets[selected[0]]
+    return presets[selected[0]]
+
+
+def preset_features(preset: SectionProxy) -> set[str]:
+    return {feature.strip() for feature in preset.get("custom_features", "").strip('"').split(",")}
+
+
+def validate_store(root: Path, preset_name: str, debug: bool = False) -> str:
+    preset = get_android_preset(root, preset_name)
     if preset_name.endswith(" Debug") != debug:
         raise ValueError("Debug presets require --debug; release presets must omit it")
-    features = set(preset.get("custom_features", "").strip('"').split(","))
+    features = preset_features(preset)
     if "dev" in features and not debug:
         raise ValueError("DEV presets require a debug export with the console")
-    stores = STORES.intersection(preset.get("custom_features", "").strip('"').split(","))
+    stores = STORES.intersection(features)
     if len(stores) != 1:
         raise ValueError("Preset must select exactly one store")
     store = stores.pop()
@@ -95,7 +104,8 @@ def main() -> int:
                            args.preset, str(output)], cwd=ROOT, check=False)
     if result.returncode == 0:
         try:
-            verify_package(output)
+            is_dev = args.debug and "dev" in preset_features(get_android_preset(ROOT, args.preset))
+            verify_package(output, "" if is_dev else store)
         except (OSError, ValueError) as error:
             parser.error(str(error))
     return result.returncode

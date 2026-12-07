@@ -41,6 +41,8 @@ static func present(target: Node) -> bool:
 		return true
 	if !target.get_tree().get_nodes_in_group(target.PORTRAIT_MODAL_POPUP_GROUP).is_empty():
 		return false
+	if !GameState.is_tournament_unlocked():
+		return false
 	var snapshot: Dictionary = GameState.get_tournament_snapshot()
 	if str(snapshot.phase) != "active" and !GameState.start_tournament():
 		target._show_portrait_status_toast(TranslationServer.translate("TOURNAMENT_SAVE_ERROR"))

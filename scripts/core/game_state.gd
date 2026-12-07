@@ -359,6 +359,9 @@ func set_fullscreen_ad_active(active: bool) -> void:
 	_fullscreen_ad_active = active
 	_sync_interstitial_process_state()
 
+func is_fullscreen_ad_active() -> bool:
+	return _fullscreen_ad_active
+
 func _normalize_game_design_values() -> void:
 	SINGLE_PLAYER_DIFFICULTY_MAX = maxf(
 		SINGLE_PLAYER_DIFFICULTY_MAX,
@@ -3181,7 +3184,8 @@ func get_tournament_snapshot() -> Dictionary:
 		save_game()
 		_tournament_log("finished")
 	var snapshot: Dictionary = TOURNAMENT_MODEL.snapshot(tournament_state, now)
-	snapshot["unlocked"] = is_tournament_unlocked()
+	snapshot["unlocked"] = (is_tournament_unlocked() or snapshot.phase == "active"
+		or (snapshot.phase == "finished" and int(snapshot.reward) > 0))
 	snapshot["unlock_level"] = GAME_DESIGN.get_int("tournament.unlock_completed_levels")
 	snapshot["duration"] = (int(tournament_state.ends_at) - int(tournament_state.started_at)
 		if !tournament_state.is_empty() else TOURNAMENT_MODEL.duration_seconds(GAME_DESIGN.get_value("tournament"), OS.is_debug_build()))

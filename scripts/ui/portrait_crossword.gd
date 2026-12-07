@@ -662,13 +662,6 @@ func append_comment_entrance(tween: Tween) -> void:
 	tween.tween_property(_comment_fade, "opacity", 1.0, _comment_fade_duration).set_trans(Tween.TRANS_SINE)
 	tween.tween_property(_comment_backdrop, "modulate:a", 1.0, _comment_fade_duration).set_trans(Tween.TRANS_SINE)
 
-func set_bottom(bottom: float) -> void:
-	_grid_bottom = bottom
-	_paper_bottom = bottom
-	_comment_hint_size = Vector2.ZERO
-	_comment_backdrop.hide()
-	_layout()
-
 func _layout() -> void:
 	var viewport_size: Vector2 = get_viewport_rect().size
 	# The sheet extends below the grid to hold the selected word's comment.

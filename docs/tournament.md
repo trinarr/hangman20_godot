@@ -6,7 +6,7 @@ call Supabase and needs no database migration.
 
 ## Rules and interface
 
-- Explicit Join after completing level 5 starts an eight-hour personal tournament.
+- Completing level 10 unlocks the personal tournament and shows its introduction after the level reward. Players can finish a tournament already in progress and collect its prize after an update.
 - Ten participants: the player and nine opponents. Starting player score is zero.
 - Top three have large podium cards in 2 / 1 / 3 order. Other positions scroll
   below; the player's card pins to the list edge when its actual card is outside
