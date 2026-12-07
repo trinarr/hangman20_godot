@@ -531,7 +531,7 @@ func test_presentation_lifecycle() -> void:
 	check(GameState.claim_pending_single_player_reward() == 35, "Legacy completion amount changed")
 	check(GameState.claim_pending_single_player_reward() == 0, "Legacy completion repeated")
 	Database.load_languages("en", "ru")
-	check(main._single_player_level_completed_label() == "LEVEL COMPLETED", "Summary title followed word language")
+	check(main._single_player_level_completed_label() == "COMPLETED", "Summary title followed word language")
 	for viewport_size: Vector2i in [Vector2i(690, 1536), Vector2i(960, 1600)]:
 		get_tree().root.size = viewport_size
 		await setup_level(2, [true])

@@ -2,9 +2,29 @@ extends Node
 
 const DESIGN = preload("res://scripts/core/game_design_config.gd")
 const PALETTE = preload("res://scripts/ui/ui_palette.gd")
+
+class QuizInterstitialAds extends Node:
+	signal interstitial_shown
+	signal interstitial_closed
+	signal interstitial_failed_to_show(message: String)
+
+	var loaded: bool = false
+	var shows: Array[StringName] = []
+
+	func is_native_available() -> bool:
+		return true
+
+	func show_interstitial(placement: StringName) -> bool:
+		if !loaded:
+			return false
+		loaded = false
+		shows.append(placement)
+		return true
+
 class TestUI extends "res://scripts/main_portrait.gd":
 	var show_reward_ads: bool = false
 	var quiz_interstitial_attempts: Array[int] = []
+	var quiz_ads: QuizInterstitialAds
 	var store_review_requests: Array[String] = []
 	var collections: Array[Dictionary] = []
 	var home_collection_origins: Dictionary[String, Vector2] = {}
@@ -22,11 +42,11 @@ class TestUI extends "res://scripts/main_portrait.gd":
 		return "google_play"
 	func _launch_store_review(store: String) -> void:
 		store_review_requests.append(store)
+	func _portrait_ads_service() -> Node:
+		return quiz_ads if is_instance_valid(quiz_ads) else super._portrait_ads_service()
 	func _run_action_after_interstitial_if_ready(action: Callable, placement: StringName) -> void:
 		if placement == &"quiz_correct":
 			quiz_interstitial_attempts.append(single_player_active_word_slot)
-			action.call()
-			return
 		super._run_action_after_interstitial_if_ready(action, placement)
 	func _play_single_player_reward_resource_collection(source: Control, currency: String,
 		continue_button: Control = null, finished: Callable = Callable(), layer: int = 100) -> void:
@@ -449,6 +469,12 @@ func check_bonus_chest_theme_progress(main: TestUI, language: String, width: int
 func play_quizzes(main: TestUI, language: String, width: int) -> void:
 	check(GameState.get_single_level_question_slots(language, 4) == [0, 1, 2], "The quiz level saves three quiz slots")
 	check(GameState.get_single_level_word_assignments(language, 4).is_empty(), "Quiz-only levels do not select crosswords")
+	if width == 690:
+		main.quiz_ads = QuizInterstitialAds.new()
+		main.add_child(main.quiz_ads)
+		GameState.ads_unlocked = true
+		GameState.interstitial_active_elapsed_seconds = GameState.INTERSTITIAL_INTERVAL_SECONDS
+		main.quiz_ads.loaded = language == "en"
 	var ids: Dictionary = {}
 	for slot: int in range(3):
 		var question_card := main.content.find_child("StageQuestionCard", true, false) as Control
@@ -497,11 +523,13 @@ func play_quizzes(main: TestUI, language: String, width: int) -> void:
 				get_viewport().get_texture().get_image().save_png(directory.path_join("quiz_question_%s_%d.png" % [language, width]))
 		ids[main._quiz_current_question.id] = true
 		var index: int = main._quiz_correct_answer_index()
-		var wrong_answer: bool = slot == 1 or (slot == 2 and width == 690)
+		var interrupt_first_wrong: bool = slot == 0 and language == "en" and width == 690
+		var wrong_answer: bool = interrupt_first_wrong or slot == 1 or (slot == 2 and width == 690)
 		var reload_answer: bool = width == 960 and ((slot == 0 and language == "ru") or (slot == 2 and language == "en"))
 		var watch_answer_exit: bool = slot < 2 and !reload_answer
+		var watch_final_reward: bool = slot == 2 and !reload_answer
 		var previous_time_scale: float = Engine.time_scale
-		if watch_answer_exit:
+		if watch_answer_exit or watch_final_reward:
 			Engine.time_scale = 1.0
 		var selection: int = (index + 1) % main._quiz_answer_buttons.size() if wrong_answer else index
 		main._on_quiz_answer_selected(selection)
@@ -540,6 +568,12 @@ func play_quizzes(main: TestUI, language: String, width: int) -> void:
 				main._quiz_advance_slide_out.custom_step(0.05)
 			check(exit_started and result_fade != null and float(result_fade.get("opacity")) > 0.0
 				and outgoing_answer.position.x < 0.0 and main.single_player_active_word_slot == slot, "The answers slide left while the result is still fading out")
+			if interrupt_first_wrong and exit_started:
+				var outgoing_tween: Tween = main._quiz_advance_slide_out
+				outgoing_tween.pause()
+				if await ready_when(func(): return main.single_player_active_word_slot == 1 and main._quiz_question_replacing,
+					"The first wrong answer saves the second question while the animation is pending"):
+					outgoing_tween.kill()
 			Engine.time_scale = previous_time_scale
 		if reload_answer:
 			main._clear()
@@ -565,16 +599,52 @@ func play_quizzes(main: TestUI, language: String, width: int) -> void:
 					slid_right = slid_right or outgoing_answer.position.x > 1.0
 					await get_tree().process_frame
 				check(slid_right, "The next answers slide in from the right")
+				check(!main._quiz_question_replacing and main._quiz_question_ready_at_msec > 0 and !outgoing_answer.disabled,
+					"The next question accepts input even if the outgoing slide was cancelled")
+			if is_instance_valid(main.quiz_ads):
+				var ads := main.quiz_ads
+				if language == "ru" and slot == 0:
+					check(ads.shows.is_empty() and !main._portrait_interstitial_showing,
+						"An unloaded INT does not hold the second question")
+					ads.loaded = true
+					await get_tree().create_timer(0.15).timeout
+					check(ads.loaded and ads.shows.is_empty(),
+						"An INT loaded on the second question stays available for the next placement")
+				elif (language == "ru" and slot == 1) or (language == "en" and slot == 0):
+					check(ads.shows == [&"quiz_correct"] and main._portrait_interstitial_showing,
+						"The next question finishes appearing while the INT is still open")
+					var ready_before_ad_finished: int = main._quiz_question_ready_at_msec
+					await get_tree().create_timer(0.1, true, false, true).timeout
+					if language == "ru":
+						ads.interstitial_shown.emit()
+						ads.interstitial_closed.emit()
+					else:
+						ads.interstitial_failed_to_show.emit("injected failure")
+					ads.interstitial_closed.emit()
+					check(!main._portrait_interstitial_showing and main.single_player_active_word_slot == slot + 1
+						and main._quiz_question_ready_at_msec > ready_before_ad_finished,
+						"INT completion resets the clock without advancing again")
 		else:
 			if !await ready_when(func(): return main.content.find_child("LevelCompletionRewardPrize", true, false) != null, "The final quiz answer opens the prize automatically"):
+				Engine.time_scale = previous_time_scale
 				return
 			check(!main.game_screen_visible, "The final quiz answer opens the prize directly")
 			var backdrop := main.content.get_node_or_null("PortraitBlueBackground") as FlashStageHorizontalFill
-			check(backdrop != null and backdrop.fill_color == main.PORTRAIT_BLUE, "The quiz prize has a blue backdrop in its first frame")
+			if watch_final_reward:
+				var quiz_retained: bool = is_instance_valid(outgoing_screen) and is_instance_valid(question_card)
+				check(quiz_retained, "The final answer retains the quiz screen while opening the prize")
+				if quiz_retained:
+					check(is_instance_valid(question_fade) and is_equal_approx(float(question_fade.get("opacity")), 1.0),
+						"The completed question is visible again behind the reward banner")
+					var prefix := "quiz_reward_%s_%d" % [language, width]
+					await check_live_reward_cover(main, outgoing_screen, question_card, prefix, true)
+				Engine.time_scale = previous_time_scale
+			else:
+				check(backdrop != null and backdrop.fill_color == main.PORTRAIT_BLUE, "The restored quiz prize has a blue backdrop")
 	check(ids.size() == 3, "All three quiz questions are distinct")
-	var expected_interstitial_slots: Array[int] = [0, 1]
+	var expected_interstitial_slots: Array[int] = [1, 2]
 	if language == "ru" and width == 960:
-		expected_interstitial_slots = [1] # The first answer was interrupted by a reload.
+		expected_interstitial_slots = [2] # The first answer was interrupted by a reload.
 	check(main.quiz_interstitial_attempts == expected_interstitial_slots,
 		"Quiz INT should be attempted once after either answer on nonfinal questions: %s" % str(main.quiz_interstitial_attempts))
 
@@ -853,48 +923,65 @@ func play_crossword(main: TestUI, width: int) -> void:
 	Engine.time_scale = 1.0
 	victory_bounce.custom_step(1.0)
 	if await ready_when(func(): return !main.game_screen_visible, "The game opens the reward without Continue"):
-		await check_crossword_reward_cover(main, old_screen, grid, width)
+		var prefix := "crossword_reward_%s_%d_level_%d" % [Database.current_language, width, main.single_player_active_level_index + 1]
+		await check_live_reward_cover(main, old_screen, grid, prefix)
 	Engine.time_scale = time_scale
 	if main.single_player_active_level_index == 1:
 		var action: Control = main._portrait_stage_reward.action if is_instance_valid(main._portrait_stage_reward) else null
 		await ready_when(func(): return is_instance_valid(action) and !action.get("button_disabled"), "The live transition reaches the coin prize Continue button")
 
-func check_crossword_reward_cover(main: TestUI, old_screen: Control, grid: Control, width: int) -> void:
+func check_live_reward_cover(main: TestUI, old_screen: Control, source_visual: Control, capture_prefix: String, fade_quiz: bool = false) -> void:
 	var cover: Node = main.content.find_child("ScreenCoverTransition", true, false)
 	var title: Label = main.content.find_child("RewardTitle", true, false) as Label
-	check(cover != null and cover.uses_live_source() and cover._snapshot == null, "The reward cover uses the live crossword")
-	check(title != null and title.text == main.tr("LEVEL_COMPLETED_TITLE"), "The live crossword gets the localized level completion title")
+	check(cover != null and cover.uses_live_source() and cover._snapshot == null, "The reward cover uses the live gameplay screen")
+	var expected_title := "ЗАВЕРШЕН" if Database.interface_language == "ru" else "COMPLETED"
+	check(title != null and title.text == expected_title, "The live gameplay screen gets the localized level completion title")
 	if cover == null or !cover.uses_live_source() or title == null:
 		return
 	var old_screen_id: int = old_screen.get_instance_id()
 	var title_block: Control = main._portrait_top_bar_content.get_meta(&"reward_title_block") as Control
+	var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
+	if fade_quiz:
+		if !await ready_when(func(): return main.COMPOSITED_FADE.get_opacity(source_visual) < 0.65, "The quiz UI starts fading"):
+			return
+		var question_opacity: float = main.COMPOSITED_FADE.get_opacity(source_visual)
+		check(question_opacity > 0.0 and is_zero_approx(main.COMPOSITED_FADE.get_opacity(title_block)) and is_zero_approx(cover.coverage)
+			and title_block.get("stage_rect") == main.PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_CENTER_RECT,
+			"Quiz UI fades before the banner appears or the background changes")
+		if !directory.is_empty():
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(directory.path_join(capture_prefix + "_fade.png"))
 	if !await ready_when(func(): return main.COMPOSITED_FADE.get_opacity(title_block) > 0.99, "The completion banner appears"):
 		return
-	check(is_instance_valid(old_screen) and old_screen.is_inside_tree() and grid.is_visible_in_tree()
-		and is_zero_approx(cover.coverage), "The solved crossword stays visible behind the banner before the background fades in")
+	if fade_quiz:
+		check(is_zero_approx(main.COMPOSITED_FADE.get_opacity(source_visual)), "The quiz UI is gone when the banner appears")
+	check(is_instance_valid(old_screen) and old_screen.is_inside_tree() and is_instance_valid(source_visual) and source_visual.is_visible_in_tree()
+		and is_zero_approx(cover.coverage), "The outgoing screen stays in the tree before the background fades in")
+	check(title_block.z_index > cover._live_layer.z_index, "The banner remains above the incoming background")
 	var title_panel := main.content.find_child("RewardTitlePanel", true, false) as Panel
 	check(title_panel != null and title_panel.get_theme_stylebox("panel").bg_color == main.PORTRAIT_BLUE,
-		"The crossword completion banner starts with the final dark blue fill")
-	check(main.content.find_child("SinglePlayerRewardChain", true, false) == null, "The live crossword transitions directly to its prize")
+		"The completion banner starts with the final dark blue fill")
+	check(main.content.find_child("SinglePlayerRewardChain", true, false) == null, "Gameplay transitions directly to its prize")
 	var settle_duration: float = main.PORTRAIT_SINGLE_REWARD_TITLE_SETTLE_DURATION * main.PORTRAIT_CROSSWORD_REWARD_TITLE_DURATION_MULTIPLIER
 	await get_tree().create_timer(settle_duration + 0.05).timeout
 	check(title_block.get("stage_rect") == main.PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_CENTER_RECT
 		and is_zero_approx(cover.coverage), "The settled completion banner holds before the move and backdrop fade")
-	var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
-	var capture_prefix: String = "crossword_reward_%s_%d_level_%d" % [
-		Database.current_language, width, main.single_player_active_level_index + 1
-	]
+	if fade_quiz:
+		var old_background := old_screen.get_node("PortraitGameBackground") as Control
+		check(is_zero_approx(main.COMPOSITED_FADE.get_opacity(source_visual))
+			and old_background.is_visible_in_tree() and is_equal_approx(old_background.modulate.a, 1.0),
+			"The quiz UI has faded by the hold while its background stays visible")
 	if !directory.is_empty():
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(directory.path_join(capture_prefix + "_title.png"))
-	if !await ready_when(func(): return cover.coverage > 0.15, "The blue patterned background starts covering the grid"):
+	if !await ready_when(func(): return cover.coverage > 0.15, "The blue patterned background starts covering gameplay"):
 		return
 	var banner_rect: Rect2 = title_block.get("stage_rect")
 	var top_rect: Rect2 = main.PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_TOP_RECT
 	check(banner_rect.position.y > top_rect.position.y
 		and banner_rect.position.y < main.PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_CENTER_RECT.position.y,
 		"The backdrop fades in while the completion banner is moving up")
-	check(cover.coverage < 1.0 and is_instance_valid(grid) and grid.is_visible_in_tree(), "The live crossword stays behind the partially opaque background")
+	check(cover.coverage < 1.0 and is_instance_valid(source_visual) and source_visual.is_visible_in_tree(), "The outgoing screen stays in the tree behind the partially opaque background")
 	if !directory.is_empty():
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(directory.path_join(capture_prefix + "_cover.png"))
@@ -908,6 +995,6 @@ func check_crossword_reward_cover(main: TestUI, old_screen: Control, grid: Contr
 	for counter: Control in [main._portrait_currency_counter_visual, main._portrait_star_counter_visual]:
 		check(is_instance_valid(counter) and backdrop != null and counter.get_global_rect().end.y <= backdrop.global_position.y,
 			"The resource counter stays entirely above the theme pattern")
-	if !await ready_when(func(): return cover.complete and !is_instance_id_valid(old_screen_id), "The fully opaque background releases the old crossword screen"):
+	if !await ready_when(func(): return cover.complete and !is_instance_id_valid(old_screen_id), "The fully opaque background releases the old gameplay screen"):
 		return
 	check(title.is_visible_in_tree() and main.content.find_child("FinalRewardThemePattern", true, false) != null, "The same completion banner stays above the patterned reward screen")
