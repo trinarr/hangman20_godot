@@ -103,9 +103,10 @@ glyphs and advance widths. They are derivatives named Hangman Flex UI and covere
 by the existing `fonts/RobotoFlex-OFL.txt`. No runtime Python dependency is added.
 
 `ui_fonts.gd` explicitly selects MSDF for headings, large button captions and
-some gameplay text. HUD resource values and the ticket countdown share the
-baked 760-weight default heading profile.
-Regular text, hint counters, quiz questions/explanations, word comments,
+some gameplay text. HUD resource values and hint inventory counts use the
+baked 680-weight profile. The ticket countdown uses the baked 600-weight
+profile with the regular text outline and shadow.
+Regular text, hint prices, quiz questions/explanations, word comments,
 settings/legal copy, leaderboard/tournament rows and the word-input caption use
 one shared original variable FontFile with MSDF disabled and light hinting. Game
 word letters retain that raster path as well. Small tournament-shortcut captions,

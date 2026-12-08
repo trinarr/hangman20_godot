@@ -2733,6 +2733,10 @@ func _play_single_player_from_home() -> void:
 		return
 	var resume: bool = GameState.has_resumable_single_player_level()
 	var level_index: int = GameState.get_resumable_single_player_level_index() if resume else _single_player_next_level_index()
+	var choosing_theme := !resume or GameState.has_saved_crossword_retry()
+	if choosing_theme and !_single_player_theme_selection_is_locked(level_index):
+		_show_single_player_level_popup(level_index)
+		return
 	if _single_player_hearts_enabled_for_level(level_index) and GameState.get_hearts() == 0:
 		# Let the player collect rewards already earned in a saved session.
 		var stage_reward: Dictionary = GameState.get_active_single_player_stage_reward()
@@ -4920,6 +4924,7 @@ func _stage_portrait_quiz_hint_counter(button: Control, hint_key: String) -> voi
 		"free_rect": free_rect,
 		"price": GameState.get_hint_cost(hint_key),
 		"price_font": UI_REGULAR_FONT,
+		"free_font": UI_FONTS.button_font(),
 		"panel_shader_shadow": true,
 		"panel_shadow_enabled": false,
 		"regular_display_text_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
@@ -9232,7 +9237,9 @@ func _refresh_portrait_game_runtime_state() -> void:
 
 	if is_instance_valid(_portrait_attempt_indicators):
 		_portrait_attempt_indicators.set_attempts(GameSession.attempt_limit, GameSession.get_remaining_attempts())
-	var bounce := Callable(self, "_prepare_portrait_word_letter_bounce") if pending_letter_marker_is_correct else Callable()
+	var bounce := Callable()
+	if pending_letter_marker_is_correct:
+		bounce = _prepare_portrait_word_letter_bounce
 	_portrait_crossword.set_input_enabled(GameSession.is_active and !GameSession.has_deferred_loss())
 	_portrait_crossword.refresh(GameSession.revealed, bounce)
 	_advance_portrait_word_feedback()
@@ -9399,16 +9406,18 @@ func _finish_portrait_word_letter_bounce(bounce_generation: int) -> void:
 	_advance_portrait_word_feedback()
 
 func _advance_portrait_word_feedback() -> void:
-	if _portrait_word_letter_bounce_active_count > 0:
+	if (
+		_portrait_word_letter_bounce_active_count > 0
+		or !is_instance_valid(_portrait_crossword)
+		or _portrait_crossword.is_word_wave_playing()
+	):
 		return
-	if is_instance_valid(_portrait_crossword) and _portrait_crossword.has_pending_word_wave():
-		_portrait_crossword.play_next_word_wave()
-		return
-	if _portrait_crossword_victory_pending and is_instance_valid(_portrait_crossword):
+	if _portrait_crossword_victory_pending:
 		_portrait_crossword_victory_pending = false
 		_play_result_sound_once(true, last_result_data)
-		_portrait_crossword.play_victory_bounce(_finish_crossword_victory.bind(result_transition_generation))
-		return
+		_portrait_crossword.play_victory_wave(_finish_crossword_victory.bind(result_transition_generation))
+	elif GameSession.is_active:
+		_portrait_crossword.play_next_word_wave()
 
 func _finish_crossword_victory(generation: int) -> void:
 	if generation == result_transition_generation and game_screen_visible:
@@ -9715,6 +9724,7 @@ func _create_portrait_button_badge(button: Control, config: Dictionary = {}) -> 
 		"price_font_size": int(config.get("price_font_size", 16)),
 		"price_font": config.get("price_font", UI_REGULAR_FONT),
 		"free_font_size": int(config.get("free_font_size", 17)),
+		"free_font": config.get("free_font", UI_REGULAR_FONT),
 		"ad_icon_scale": float(config.get("ad_icon_scale", 1.0)),
 		"price_color": config.get("price_color", PORTRAIT_BLUE),
 		"panel_shader_shadow": bool(config.get("panel_shader_shadow", false)),
@@ -9863,7 +9873,7 @@ func _set_portrait_button_badge_state(
 		PORTRAIT_BUTTON_BADGE_STATE_FREE:
 			_apply_portrait_panel_style(badge, PORTRAIT_FREE_HINT_BADGE_GREEN, rect.size.x * 0.5)
 			label.visible = true
-			label.add_theme_font_override("font", UI_REGULAR_FONT)
+			label.add_theme_font_override("font", component.get("free_font", UI_REGULAR_FONT) as Font)
 			label.position = Vector2.ZERO
 			label.size = rect.size
 			label.text = str(maxi(int(component.get("count", 0)), 0))
@@ -10090,7 +10100,7 @@ func _create_portrait_hint_counter_badge_label(parent: Control, text: String) ->
 	label.text = text
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.add_theme_font_override("font", UI_REGULAR_FONT)
+	label.add_theme_font_override("font", UI_FONTS.button_font())
 	label.add_theme_font_size_override("font_size", 17)
 	label.add_theme_color_override("font_color", Color.WHITE)
 	label.z_index = 1
@@ -10139,6 +10149,7 @@ func _stage_portrait_hint_counter(button: Control, hint_key: String) -> void:
 		"ad_rect": badge_rect,
 		"free_rect": badge_rect,
 		"count": count,
+		"free_font": UI_FONTS.button_font(),
 		"panel_shader_shadow": true,
 		"panel_shadow_enabled": false,
 		"regular_display_text_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],

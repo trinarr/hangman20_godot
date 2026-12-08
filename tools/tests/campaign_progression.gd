@@ -792,12 +792,47 @@ func check_failed_crossword_retry(main: TestUI, language: String, level_index: i
 	check(GameState.get_hearts() == tickets - 1 and GameState.has_saved_crossword_retry(), "Reload restores the charged ticket and retry checkpoint")
 	main.show_menu()
 	check_home_failed_level_title(main, language, level_index)
+	var retry_snapshot: Dictionary = GameState.get_active_single_player_session()
+	var previous_theme: int = GameState.get_single_level_selected_theme(language, level_index)
 	main._play_single_player_from_home()
-	if !await ready_when(func(): return main.game_screen_visible and GameSession.is_active, "Home Continue opens the retry"):
+	if !await ready_when(func(): return get_tree().get_first_node_in_group(&"single_player_theme_popup") != null, "Home offers the theme roll before another attempt"):
 		return
-	check(main.single_player_active_level_index == level_index and GameSession.is_active and GameSession.crossword.entries == entries and GameSession.revealed == initial_cells and GameSession.mistakes == 0, "Retry restores the same grid at its initial state")
-	check(GameSession.round_id != round_id and !GameSession.has_deferred_loss() and GameSession.get_remaining_attempts() == GameSession.attempt_limit, "Home starts a new round with a full attempt counter")
-	check(main.content.find_child("LevelCompletionRewardPrize", true, false) == null, "Retry opens gameplay directly")
+	check(!GameSession.is_active and main.single_player_popup_level_index == level_index, "Theme selection stays on the failed level before starting a new round")
+	main._close_single_player_theme_popup_to_menu()
+	check(GameState.get_active_single_player_session() == retry_snapshot, "Dismissing the theme roll preserves the saved retry")
+	if language == "en" and level_index == 9:
+		GameState.hearts = 0
+		GameState.heart_recovery_at = int(Time.get_unix_time_from_system()) + GameState.HEART_RECOVERY_SECONDS
+		main._play_single_player_from_home()
+		check(get_tree().get_first_node_in_group(&"single_player_theme_popup") != null
+			and get_tree().get_first_node_in_group(&"heart_refill_popup") == null, "An empty ticket balance still lets Home offer themes")
+		main._start_single_player_popup_level(level_index)
+		check(get_tree().get_first_node_in_group(&"heart_refill_popup") != null
+			and get_tree().get_first_node_in_group(&"single_player_theme_popup") != null
+			and !GameSession.is_active, "Play requests tickets over the open theme roll")
+		main._close_heart_refill_popup()
+		GameState.hearts = tickets - 1
+	else:
+		main._play_single_player_from_home()
+	var chosen_theme := previous_theme
+	if level_index == 9:
+		var other_themes: Array = main._single_player_level_theme_options(level_index).filter(func(theme: int) -> bool: return theme != previous_theme)
+		check(!other_themes.is_empty(), "The failed level offers another theme")
+		if !other_themes.is_empty():
+			chosen_theme = int(other_themes.front())
+	main._select_single_player_popup_theme(level_index, chosen_theme)
+	main._start_single_player_popup_level(level_index)
+	if !await ready_when(func(): return main.game_screen_visible and GameSession.is_active, "Play starts the new round after theme confirmation"):
+		return
+	check(main.single_player_active_level_index == level_index and GameSession.theme_id == chosen_theme and GameSession.mistakes == 0,
+		"The confirmed theme starts a clean round on the same level")
+	if chosen_theme == previous_theme:
+		check(GameSession.crossword.entries == entries and GameSession.revealed == initial_cells, "Keeping the theme restarts the same grid from its initial state")
+	else:
+		check(GameSession.crossword.entries != entries, "Changing the theme builds a new grid")
+	check(GameSession.round_id != round_id and !GameSession.has_deferred_loss() and GameSession.get_remaining_attempts() == GameSession.attempt_limit,
+		"Play starts a new round with a full attempt counter")
+	check(!GameState.has_saved_crossword_retry() and GameState.get_hearts() == tickets - 1, "Starting the round replaces the retry without spending another ticket")
 
 func check_home_failed_level_title(main: TestUI, language: String, level_index: int) -> void:
 	var button: Control = main.content.find_child("HomeSinglePlayerButton", true, false)
@@ -889,6 +924,7 @@ func play_crossword(main: TestUI, width: int) -> void:
 			var number: Label = grid._number_labels[index]
 			if number != null and number.visible and grid._glyphs[index].visible:
 				visible_codes[number.text] = grid._glyphs[index].text
+	var last_cell := -1
 	for move: int in range(GameSession.revealed.count(false)):
 		if grid._waiting_for_next_word() and !await ready_when(func(): return !grid._waiting_for_next_word(), "The crossword advances after the word wave"):
 			return
@@ -902,33 +938,68 @@ func play_crossword(main: TestUI, width: int) -> void:
 			if letter.is_empty():
 				check(false, "The tutorial supplies every letter needed to solve the crossword")
 				return
+		last_cell = cell
 		main._press_letter(letter)
 	if GameSession.is_active:
 		check(false, "All crossword guesses finish the level")
 		return
 	check(!grid._input_enabled and main._portrait_game_keyboard_buttons.all(func(entry: Dictionary) -> bool: return entry.button.disabled), "Solving the grid locks all answers")
-	check(grid.has_pending_word_wave() and !grid._victory_shown, "The last word plays its wave before the victory bounce")
-	if !await ready_when(func(): return is_instance_valid(grid) and grid._victory_bounce != null, "The victory bounce starts after all word waves"):
-		return
-	var victory_bounce: Tween = grid._victory_bounce
-	victory_bounce.pause()
-	victory_bounce.custom_step(grid._bounce_grow * 0.5)
-	for index: int in range(grid._glyphs.size()):
-		if grid._glyphs[index] == null:
-			continue
-		check(grid._tiles[index].get_theme_stylebox("panel").bg_color == PALETTE.MARKER_SUCCESS and grid._glyphs[index].scale.x > 1.0, "All letters bounce together on green cells")
-	check(main.game_screen_visible, "The reward waits for the victory bounce to finish")
-	var old_screen: Control = main.content
+	check(
+		last_cell >= 0 and grid._glyphs[last_cell].scale == main.PORTRAIT_WORD_LETTER_BOUNCE_START_SCALE
+		and main._portrait_word_letter_bounce_active_count > 0 and grid._victory_wave == null,
+		"The standard bounce of the last guessed letter starts before the victory wave"
+	)
 	var time_scale: float = Engine.time_scale
 	Engine.time_scale = 1.0
-	victory_bounce.custom_step(1.0)
-	if await ready_when(func(): return !main.game_screen_visible, "The game opens the reward without Continue"):
-		var prefix := "crossword_reward_%s_%d_level_%d" % [Database.current_language, width, main.single_player_active_level_index + 1]
+	if !await ready_when(func(): return is_instance_valid(grid) and grid._victory_wave != null, "The victory wave starts after the last letter settles"):
+		Engine.time_scale = time_scale
+		return
+	var wave: Tween = grid._victory_wave
+	wave.pause()
+	check(main._portrait_word_letter_bounce_active_count == 0, "The last guessed letter finishes its standard bounce before the victory wave")
+	check(!grid.has_pending_word_wave(), "Victory includes no separate word wave")
+	var prefix := "crossword_reward_%s_%d_level_%d" % [Database.current_language, width, main.single_player_active_level_index + 1]
+	await check_victory_wave_steps(grid, wave, prefix if main.single_player_active_level_index == 3 else "")
+	check(main.game_screen_visible, "The reward waits for the last letters to settle")
+	var old_screen: Control = main.content
+	wave.custom_step(grid._bounce_grow + grid._bounce_settle)
+	if await ready_when(func(): return !main.game_screen_visible, "The reward opens as soon as the victory wave finishes"):
 		await check_live_reward_cover(main, old_screen, grid, prefix)
 	Engine.time_scale = time_scale
 	if main.single_player_active_level_index == 1:
 		var action: Control = main._portrait_stage_reward.action if is_instance_valid(main._portrait_stage_reward) else null
 		await ready_when(func(): return is_instance_valid(action) and !action.get("button_disabled"), "The live transition reaches the coin prize Continue button")
+
+func check_victory_wave_steps(grid: Control, wave: Tween, capture_prefix: String) -> void:
+	var vertical: bool = bool(grid.model.entries[grid._selected_word].vertical) != grid.model.should_transpose()
+	var axis := Vector2.DOWN if vertical else Vector2.RIGHT
+	var lanes: Dictionary[float, Array] = {}
+	for index: int in range(grid._glyphs.size()):
+		if grid._glyphs[index] != null:
+			var coordinate: float = grid._tiles[index].position.dot(axis)
+			if !lanes.has(coordinate):
+				lanes[coordinate] = []
+			lanes[coordinate].append(index)
+	var coordinates := lanes.keys()
+	coordinates.sort()
+	var first: float = coordinates.front()
+	var span: float = coordinates.back() - first
+	var step: float = minf(grid._wave_step, grid._wave_max_travel / maxf(span / grid.PITCH, 1.0))
+	var sample_offset: float = minf(step, grid._bounce_grow) * 0.5
+	var directory := OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
+	for lane: int in range(coordinates.size()):
+		var sample: float = (coordinates[lane] - first) / grid.PITCH * step + sample_offset
+		wave.custom_step(maxf(0.0, sample - wave.get_total_elapsed_time()))
+		for index: int in lanes[coordinates[lane]]:
+			check(grid._glyphs[index].scale.x > 1.0 and grid._tiles[index].get_theme_stylebox("panel").bg_color != grid._styles[0].bg_color,
+				"Each letter bounces as its cell turns green when the wave reaches its lane")
+		if lane == 0 and coordinates.size() > 1:
+			for index: int in lanes[coordinates.back()]:
+				check(grid._glyphs[index].scale == Vector2.ONE and grid._tiles[index].get_theme_stylebox("panel").bg_color == grid._styles[0].bg_color,
+					"Trailing letters stay at rest until the wave reaches them")
+		if lane == int(coordinates.size() / 2) and !capture_prefix.is_empty() and !directory.is_empty():
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(directory.path_join(capture_prefix + "_victory_wave.png"))
 
 func check_live_reward_cover(main: TestUI, old_screen: Control, source_visual: Control, capture_prefix: String, fade_quiz: bool = false) -> void:
 	var cover: Node = main.content.find_child("ScreenCoverTransition", true, false)

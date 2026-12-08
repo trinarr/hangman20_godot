@@ -49,19 +49,32 @@ func check_ticket_counter(main: TestUI, suffix: String) -> void:
 	var limit: int = GameState.MAX_HEARTS
 	check(count.text == "%d / %d" % [limit - 2, limit] and timer.visible, "Home builds the ticket ratio and countdown")
 	check(is_equal_approx(timer.get_global_rect().get_center().x, count.get_global_rect().get_center().x), "Countdown is centered above the ticket ratio")
-	var font: Font = main.UI_FONTS.display_font()
+	var font: Font = main.UI_FONTS.button_font()
 	var coin_label := get_tree().get_first_node_in_group(&"soft_currency_balance_label") as Label
 	var star_label := get_tree().get_first_node_in_group(&"stars_balance_label") as Label
+	var adjacent_value_center := (coin_label.get_global_rect().get_center().x + star_label.get_global_rect().get_center().x) * 0.5
 	check(
-		count.get_theme_font("font") == font and timer.get_theme_font("font") == font
-		and coin_label.get_theme_font("font") == font and star_label.get_theme_font("font") == font,
-		"All resource values and the countdown use the 760-weight MSDF profile"
+		is_equal_approx(count.get_global_rect().get_center().x, adjacent_value_center),
+		"The ticket ratio uses the same horizontal alignment as the adjacent counters"
 	)
+	for label: Label in [coin_label, count, star_label]:
+		check(label.get_theme_font("font") == font, "The counter text uses the 680-weight MSDF profile")
+		var effect := label.get_node_or_null("DisplayTextShaderEffect") as DisplayTextEffect
+		check(
+			effect != null and effect._outline_scale == 1.0
+			and effect._shadow_offset_scale == 1.0 and effect._shadow_spread_scale == 1.0,
+			"The counter text uses the full heading outline and shadow"
+		)
+	var timer_effect := timer.get_node_or_null("DisplayTextShaderEffect") as DisplayTextEffect
+	var text_style = main.BUTTON_TEXT_STYLE_SCRIPT
 	check(
-		timer.get_global_rect().end.y <= count.get_global_rect().position.y
-		and bindings._portrait_heart_icon_visual.get_global_rect().end.x <= count.get_global_rect().position.x,
-		"Countdown is above the plate and the ratio is beside the artwork"
+		timer.get_theme_font("font") == main.UI_FONTS.keyboard_font() and timer_effect != null
+		and timer_effect._outline_scale == text_style.REGULAR_DISPLAY_OUTLINE_SCALE
+		and timer_effect._shadow_offset_scale == text_style.REGULAR_DISPLAY_SHADOW_OFFSET_SCALE
+		and timer_effect._shadow_spread_scale == text_style.REGULAR_DISPLAY_SHADOW_SPREAD_SCALE,
+		"The countdown uses the 600-weight profile with the regular outline and shadow"
 	)
+	check(timer.get_global_rect().end.y <= count.get_global_rect().position.y, "Countdown is above the plate")
 	await capture("home_tickets_recovering_" + suffix)
 	GameState.hearts = limit + 2
 	GameState._on_heart_tick()

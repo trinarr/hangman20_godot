@@ -159,13 +159,13 @@ func check_reveal_letter_hint() -> void:
 	check(badge != null and badge.get_global_rect().size.is_equal_approx(Vector2.ONE * 28.0 * 0.88 * stage_scale),
 		"The inventory badge retains its original size on the smaller button")
 	var badge_text := button.get_meta(&"portrait_hint_counter_label") as Label
-	var counter_font: Font = main.UI_REGULAR_FONT
+	var counter_font: Font = main.UI_FONTS.button_font()
 	var effect := badge_text.get_node_or_null("DisplayTextShaderEffect")
 	check(badge_text.get_theme_font("font") == counter_font and is_instance_valid(effect)
 		and badge_text.get_theme_font_size("font_size") == 17
 		and effect.get("_shadow_color") == main.PORTRAIT_UI_PALETTE.NAV_TEXT_SHADOW
 		and is_equal_approx(effect.get("_shadow_offset_scale"), main.BUTTON_TEXT_STYLE_SCRIPT.REGULAR_DISPLAY_SHADOW_OFFSET_SCALE),
-		"The letter hint uses the regular font with the badge shadow")
+		"The letter hint uses the 680-weight MSDF font with the badge shadow")
 	button.pressed.emit()
 	var holder := button.get_meta(&"portrait_hint_counter_holder") as Control
 	var rolling_text := holder.get_children().back() as Label
@@ -173,7 +173,7 @@ func check_reveal_letter_hint() -> void:
 	check(rolling_text != null and rolling_text != badge_text and rolling_text.get_theme_font("font") == counter_font
 		and rolling_text.get_theme_font_size("font_size") == 17
 		and is_instance_valid(rolling_effect) and rolling_effect.get("_shadow_color") == main.PORTRAIT_UI_PALETTE.NAV_TEXT_SHADOW,
-		"The rolling count keeps the regular font and badge shadow")
+		"The rolling count keeps the 680-weight font and badge shadow")
 	check(GameSession.open_hint_used and GameSession.revealed.count(true) == revealed_before + 1
 		and GameState.get_hint_count(GameState.HINT_OPEN_LETTER) == 0, "The button uses one hint and reveals exactly one cell")
 	check(!GameSession.revealed[primary_word[0]] and GameSession.revealed[selected_word[1]] != GameSession.revealed[selected_word[2]],

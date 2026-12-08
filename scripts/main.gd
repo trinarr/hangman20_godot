@@ -1644,6 +1644,7 @@ func _confirm_single_player_theme_selection(level_index: int, theme_index: int) 
 		return
 	var language: String = Database.current_language
 	var existing_theme: int = GameState.get_single_level_selected_theme(language, level_index)
+	var retry_entries: Array = []
 	if existing_theme != theme_index:
 		if existing_theme >= 0:
 			# A saved choice identifies the current chain, not a permanent UI lock.
@@ -1664,10 +1665,15 @@ func _confirm_single_player_theme_selection(level_index: int, theme_index: int) 
 			GameState.set_single_level_question_slots(language, level_index, slots, false)
 		# Commit the format, theme and reserved IDs in the same save.
 		GameState.select_single_level_theme(language, level_index, theme_index, word_count)
+	elif GameState.has_saved_crossword_retry():
+		var retry_session: Dictionary = GameState.get_active_single_player_session()
+		if int(retry_session.get("level_index", -1)) == level_index:
+			retry_entries = Array(retry_session.data.result.get("retry_crossword_entries", [])).duplicate(true)
+			GameState.prepare_crossword_retry(language, level_index)
 	_invalidate_single_player_level_cache()
 	single_player_active_level_index = level_index
 	single_player_active_word_slot = -1
-	_start_next_single_player_word(level_index)
+	_start_next_single_player_word(level_index, retry_entries)
 
 func _start_single_player_popup_level(level_index: int) -> void:
 	if level_index != single_player_popup_level_index or single_player_popup_selected_theme < 0:

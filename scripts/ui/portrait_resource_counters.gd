@@ -11,7 +11,7 @@ var actions: Dictionary
 
 const BUTTON_TEXT_STYLE_SCRIPT: GDScript = preload("res://scripts/ui/button_text_style.gd")
 const UI_FONTS: GDScript = preload("res://scripts/ui/ui_fonts.gd")
-var counter_font: Font = UI_FONTS.display_font()
+var counter_font: Font = UI_FONTS.button_font()
 const SOFT_CURRENCY_COIN_TEXTURE: Texture2D = preload("res://flash_assets/soft_currency_coin.png")
 const STAR_CURRENCY_TEXTURE: Texture2D = preload("res://flash_assets/star_currency_icon.png")
 const LIFE_TICKET_ICON_TEXTURE: Texture2D = preload("res://flash_assets/life_ticket_icon.png")
@@ -177,7 +177,7 @@ func _stage_currency_counter(
 		HORIZONTAL_ALIGNMENT_CENTER
 	)
 	balance_label.add_theme_font_override("font", counter_font)
-	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(balance_label)
+	BUTTON_TEXT_STYLE_SCRIPT.apply_display(balance_label)
 	balance_label.add_to_group(&"soft_currency_balance_label")
 	balance_label.z_index = 21
 	_fit_single_line_label_to_width(balance_label, balance_text, balance_rect.size.x, balance_font_size, balance_min_font_size)
@@ -288,7 +288,7 @@ func _stage_centered_coin_only_counter(
 		HORIZONTAL_ALIGNMENT_CENTER
 	)
 	balance_label.add_theme_font_override("font", counter_font)
-	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(balance_label)
+	BUTTON_TEXT_STYLE_SCRIPT.apply_display(balance_label)
 	balance_label.add_to_group(&"soft_currency_balance_label")
 	balance_label.z_index = 21
 	_fit_single_line_label_to_width(balance_label, balance_text, balance_rect.size.x, balance_font_size, balance_min_font_size)
@@ -366,7 +366,7 @@ func _stage_star_counter(
 		HORIZONTAL_ALIGNMENT_CENTER
 	)
 	balance_label.add_theme_font_override("font", counter_font)
-	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(balance_label)
+	BUTTON_TEXT_STYLE_SCRIPT.apply_display(balance_label)
 	balance_label.add_to_group(&"stars_balance_label")
 	balance_label.z_index = 21
 	_fit_single_line_label_to_width(
@@ -508,16 +508,15 @@ func _stage_heart_counter(
 	counter_state._portrait_heart_icon_visual = heart_icon
 
 	var count_rect := RESOURCE_COUNTER_STYLE.value_rect(counter_rect)
-	var count_left := icon_rect.end.x + 2.0 * counter_scale
-	count_rect.size.x = maxf(1.0, count_rect.end.x - count_left)
-	count_rect.position.x = count_left
+	# Fit long ratios around the common value center and reserve room for the icon outline.
+	var count_fit_width := clampf(2.0 * (count_rect.get_center().x - icon_rect.end.x - 3.0), 1.0, count_rect.size.x)
 	var count_font_size := maxi(1, roundi(25.0 * counter_scale * PORTRAIT_RESOURCE_COUNTER_FONT_SCALE))
 	var count_label := _stage_label(count_rect, "", count_font_size, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, counter_font)
-	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(count_label)
+	BUTTON_TEXT_STYLE_SCRIPT.apply_display(count_label)
 	count_label.name = "TicketCount"
 	count_label.z_index = 21
 	counter_state.heart_count_label = count_label
-	counter_state.fit_heart_count = _fit_single_line_label_to_width.bind(count_rect.size.x, count_font_size, 1)
+	counter_state.fit_heart_count = _fit_single_line_label_to_width.bind(count_fit_width, count_font_size, 1)
 
 	var timer_height := 20.0 * counter_scale
 	var timer_rect := Rect2(
@@ -525,7 +524,7 @@ func _stage_heart_counter(
 		Vector2(count_rect.size.x, timer_height)
 	)
 	var timer_font_size := maxi(1, roundi(17.0 * counter_scale))
-	var timer_label := _stage_label(timer_rect, "", timer_font_size, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, counter_font)
+	var timer_label := _stage_label(timer_rect, "", timer_font_size, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, UI_FONTS.keyboard_font())
 	timer_label.name = "TicketRecoveryTimer"
 	timer_label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(timer_label)

@@ -69,15 +69,15 @@ func run() -> void:
 			var balance: int = state.get_hint_count(hint_key)
 			var badge: Dictionary = replace.get_meta(&"quiz_hint_badge_component")
 			var label: Label = badge["label"]
-			var counter_font: Font = main.UI_REGULAR_FONT
 			for count: int in [2, 0]:
 				state.hint_counts[hint_key] = count
 				main._refresh_portrait_quiz_hint_counter(replace, hint_key)
 				var value: int = count if count > 0 else state.get_hint_cost(hint_key)
+				var font: Font = main.UI_FONTS.button_font() if count > 0 else main.UI_REGULAR_FONT
 				var effect := label.get_node_or_null("DisplayTextShaderEffect") as CanvasItem
-				check(label.text == str(value) and label.get_theme_font("font") == counter_font
+				check(label.text == str(value) and label.get_theme_font("font") == font
 					and label.get_theme_font_size("font_size") == (17 if count > 0 else 16)
-					and effect != null and effect.visible == (count > 0), "Quiz inventory and price use the regular font, with a shadow on the inventory count")
+					and effect != null and effect.visible == (count > 0), "Quiz inventory uses the 680-weight MSDF font with shadow, and prices keep the regular font")
 			state.hint_counts[hint_key] = balance
 		main._set_quiz_hint_buttons_temporarily_disabled(true)
 		main._set_quiz_hint_buttons_temporarily_disabled(false)

@@ -58,7 +58,7 @@ var _completed_words: Dictionary = {}
 var _word_wave_queue: Array[PackedInt32Array] = []
 var _word_wave: Tween
 var _entrance_wave: Tween
-var _victory_bounce: Tween
+var _victory_wave: Tween
 var _victory_shown: bool = false
 var _tiles: Array[Panel] = []
 var _glyphs: Array[Label] = []
@@ -297,6 +297,9 @@ func _exit_tree() -> void:
 	if _word_wave != null:
 		_word_wave.kill()
 		_word_wave = null
+	if _victory_wave != null:
+		_victory_wave.kill()
+		_victory_wave = null
 	_word_wave_queue.clear()
 	if get_viewport().size_changed.is_connected(_layout):
 		get_viewport().size_changed.disconnect(_layout)
@@ -384,7 +387,10 @@ func primary_word_completed_in_grid() -> bool:
 	return _completed_words.has(0)
 
 func has_pending_word_wave() -> bool:
-	return _word_wave != null or !_word_wave_queue.is_empty()
+	return is_word_wave_playing() or !_word_wave_queue.is_empty()
+
+func is_word_wave_playing() -> bool:
+	return _word_wave != null
 
 func _waiting_for_next_word() -> bool:
 	return _input_enabled and _completed_words.has(_selected_word) and has_pending_word_wave()
@@ -433,16 +439,41 @@ func play_entrance_wave(start_delay: float, travel: float, duration: float, star
 			.set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_entrance_wave.finished.connect(on_finished, CONNECT_ONE_SHOT)
 
-func play_victory_bounce(on_finished: Callable) -> void:
-	if _victory_shown:
+func play_victory_wave(on_finished: Callable) -> void:
+	if _victory_wave != null or _victory_shown:
 		return
+	_word_wave_queue.clear()
+	# Follow the final active word in the displayed grid, including transposed boards.
+	var vertical: bool = bool(model.entries[_selected_word].vertical) != model.should_transpose()
+	var axis := Vector2.DOWN if vertical else Vector2.RIGHT
+	var first := INF
+	var last := -INF
+	for index: int in range(_tiles.size()):
+		if _glyphs[index] != null:
+			var position_on_axis := _tiles[index].position.dot(axis)
+			first = minf(first, position_on_axis)
+			last = maxf(last, position_on_axis)
+	var step: float = minf(_wave_step, _wave_max_travel / maxf((last - first) / PITCH, 1.0))
+	var green := _styles[4]
+	_victory_wave = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel(true)
+	for index: int in range(_tiles.size()):
+		var glyph := _glyphs[index]
+		if glyph == null:
+			continue
+		var tile := _tiles[index]
+		var delay := step * (tile.position.dot(axis) - first) / PITCH
+		var style := tile.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
+		tile.add_theme_stylebox_override("panel", style)
+		add_letter_bounce(_victory_wave, glyph, Vector2.ONE, delay)
+		_victory_wave.tween_property(style, "bg_color", green.bg_color, _bounce_grow).set_delay(delay)
+		_victory_wave.tween_property(style, "border_color", green.border_color, _bounce_grow).set_delay(delay)
+	_victory_wave.finished.connect(_finish_victory_wave.bind(on_finished), CONNECT_ONE_SHOT)
+
+func _finish_victory_wave(on_finished: Callable) -> void:
+	_victory_wave = null
 	_victory_shown = true
 	_sync_tile_styles()
-	_victory_bounce = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel(true)
-	for glyph: Label in _glyphs:
-		if glyph != null:
-			add_letter_bounce(_victory_bounce, glyph, Vector2.ONE)
-	_victory_bounce.finished.connect(on_finished, CONNECT_ONE_SHOT)
+	on_finished.call()
 
 func add_letter_bounce(tween: Tween, glyph: Label, start_scale: Vector2, delay: float = 0.0) -> void:
 	glyph.pivot_offset = glyph.size * 0.5
@@ -547,7 +578,7 @@ func _sync_tile_styles() -> void:
 		elif active_word.has(index):
 			style_index = 3
 		var tile: Panel = _tiles[index]
-		var style: StyleBoxFlat = _styles[style_index]
+		var style: StyleBoxFlat = tile.get_theme_stylebox("panel") if _victory_wave != null else _styles[style_index]
 		if tile.get_theme_stylebox("panel") != style:
 			tile.add_theme_stylebox_override("panel", style)
 		var border_width: float = style.get_border_width(SIDE_RIGHT)

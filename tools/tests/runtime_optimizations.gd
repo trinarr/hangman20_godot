@@ -530,6 +530,7 @@ func test_crossword() -> void:
 			for i: int in range(board.letters.size()):
 				if board.letters[i] == shared_letter:
 					check(!reopened._number_labels[i].visible, "Filling the last matching cell hides the number on every copy")
+			var victory_wave: Tween
 			if language == "en" and size.x == 690:
 				for i: int in range(board.entries[0].text.length()):
 					if !GameSession.revealed[i]:
@@ -545,11 +546,14 @@ func test_crossword() -> void:
 						break
 					main._press_letter(board.letters[reopened.selected_cell])
 				check(!GameSession.is_active and main.game_finished, "Solving the complete grid did not finish its stage")
-				check(main._portrait_crossword_victory_pending and reopened.has_pending_word_wave(), "Victory waits for the last word wave")
+				victory_wave = reopened._victory_wave
+				check(victory_wave != null or main._portrait_crossword_victory_pending, "Solving the board starts or queues the victory wave")
 				check(reopened.selected_cell == -1 and !reopened._comment_label.visible, "A completed grid clears the selection and comment")
 			main._clear()
 			await get_tree().process_frame
 			check(!is_instance_valid(root), "Leaving the screen retained the previous crossword")
+			check(!is_instance_valid(reopened), "Leaving the screen removes the active crossword")
+			check(victory_wave == null or !victory_wave.is_valid(), "Leaving the screen cancels the active victory wave")
 			check(!main._portrait_crossword_victory_pending, "Leaving the screen cancels the deferred victory animation")
 
 	main.game_finished = false
