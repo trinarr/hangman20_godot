@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://ciakwfsjy57sa"]
 
-[ext_resource type="Script" path="res://tools/tests/api_efficiency.gd" id="1"]
+[ext_resource type="Script" uid="uid://dvac5jdtibqka" path="res://tools/tests/api_efficiency.gd" id="1"]
 
-[node name="ApiEfficiencyTests" type="Node"]
+[node name="ApiEfficiencyTests" type="Node" unique_id=145466248]
 script = ExtResource("1")

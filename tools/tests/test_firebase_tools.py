@@ -128,6 +128,17 @@ func run() -> void:
             prepare(root, config, template, check=True)
             self.assertEqual(snapshot, (build.read_bytes(), settings.read_bytes()))
             self.assertEqual((template / "google-services.json").read_bytes(), config.read_bytes())
+            for variant in ("standardDebug", "standardRelease"):
+                manifest = template / "src" / variant / "AndroidManifest.xml"
+                application = ET.parse(manifest).getroot().find("application")
+                self.assertEqual(application.get("{http://schemas.android.com/apk/res/android}name"),
+                                 "com.trinarr.analytics.AnalyticsApplication")
+                self.assertEqual(application.get("{http://schemas.android.com/tools}replace"), "android:name")
+                manifest.unlink()
+                with self.assertRaisesRegex(ValueError, "missing or outdated"):
+                    prepare(root, config, template, check=True)
+                prepare(root, config, template)
+            prepare(root, config, template, check=True)
 
     def test_shipped_bridges_have_analytics_apis_and_safe_startup(self):
         for variant in ("debug", "release"):

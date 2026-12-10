@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://bqn8rw0wsdx61"]
 
-[ext_resource type="Script" path="res://tools/tests/portrait_popup_component.gd" id="1"]
+[ext_resource type="Script" uid="uid://yg882qw8xchn" path="res://tools/tests/portrait_popup_component.gd" id="1"]
 
-[node name="PortraitPopupComponent" type="Node"]
+[node name="PortraitPopupComponent" type="Node" unique_id=81394162]
 script = ExtResource("1")

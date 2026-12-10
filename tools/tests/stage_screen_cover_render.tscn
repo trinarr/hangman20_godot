@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://ud3ikre2gk5x"]
 
-[ext_resource type="Script" path="res://tools/tests/stage_screen_cover_render.gd" id="1"]
+[ext_resource type="Script" uid="uid://dgdban76j1fny" path="res://tools/tests/stage_screen_cover_render.gd" id="1"]
 
-[node name="StageScreenCoverRenderTest" type="Node"]
+[node name="StageScreenCoverRenderTest" type="Node" unique_id=1483289933]
 script = ExtResource("1")

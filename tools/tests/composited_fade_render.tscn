@@ -1,4 +1,6 @@
-[gd_scene load_steps=2 format=3]
-[ext_resource type="Script" path="res://tools/tests/composited_fade_render.gd" id="1"]
-[node name="CompositedFadeRender" type="Node"]
+[gd_scene format=3 uid="uid://b3xyat12ituo1"]
+
+[ext_resource type="Script" uid="uid://n7x82ytc7h7b" path="res://tools/tests/composited_fade_render.gd" id="1"]
+
+[node name="CompositedFadeRender" type="Node" unique_id=309285356]
 script = ExtResource("1")

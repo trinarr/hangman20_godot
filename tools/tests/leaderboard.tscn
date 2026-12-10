@@ -1,4 +1,6 @@
-[gd_scene load_steps=2 format=3]
-[ext_resource type="Script" path="res://tools/tests/leaderboard.gd" id="1"]
-[node name="LeaderboardTests" type="Node"]
+[gd_scene format=3 uid="uid://bjhqstnq0a7xa"]
+
+[ext_resource type="Script" uid="uid://b0wq7ey54cli5" path="res://tools/tests/leaderboard.gd" id="1"]
+
+[node name="LeaderboardTests" type="Node" unique_id=1609048096]
 script = ExtResource("1")

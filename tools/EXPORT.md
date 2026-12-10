@@ -4,12 +4,12 @@
 
 ## Подготовка среды
 
-1. Установите выбранный редактор Godot и export templates **той же версии**. Последние настольные тесты выполнены на 4.7.2 stable; RuStore Debug APK проверен на Android 14 (03.11.2026), release на этой версии пока не подтверждён. Открытые проблемы нативных SDK перечислены в [аудите](../docs/PROJECT_AUDIT.md).
-2. Установите OpenJDK 17 и Android SDK. В Editor Settings → Export → Android задайте Java SDK Path и Android SDK Path. Подготовка описана в [документации Godot 4.7](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_android.html).
-3. Через меню Project установите Android/Gradle Build Template выбранного редактора. Он создаёт `android/build/`; Gradle используется для подключённых Android-библиотек. См. [Gradle builds](https://docs.godotengine.org/en/4.7/tutorials/export/android_gradle_build.html). Перед заменой вручную изменённого шаблона сохраните нужные локальные правки.
+1. Установите Godot **4.8 stable** и export templates **той же версии**. Статус приёмки Android приведён в [аудите](../docs/PROJECT_AUDIT.md).
+2. Установите OpenJDK 17 и Android SDK. В Editor Settings → Export → Android задайте Java SDK Path и Android SDK Path. Подготовка описана в [документации Godot](https://docs.godotengine.org/en/latest/tutorials/export/exporting_for_android.html).
+3. Через меню Project установите Android/Gradle Build Template выбранного редактора. Он создаёт `android/build/`, где Gradle собирает подключённые Android-библиотеки. Перед заменой вручную изменённого шаблона сохраните нужные локальные правки. [Gradle builds](https://docs.godotengine.org/en/latest/tutorials/export/android_gradle_build.html)
 4. Установите Platform Tools, Command-line Tools, SDK Platform и Build Tools, требуемые фактическим `android/build/config.gradle`. Для NDK/CMake сверяйтесь с шаблоном и выбранным редактором. Пример из документации другой версии не задаёт параметры локальной сборки.
 
-`android/` игнорируется Git и не придёт с чистым checkout. При проверке документации локальный `android/.build_version` содержал `4.7.2.stable`, а `config.gradle` задавал compile SDK 36, Build Tools 36.1.0, Java 17 и NDK 29.0.14206865. Это снимок локального шаблона: после переустановки читайте его новый файл, а не копируйте числа из этого абзаца.
+`android/` игнорируется Git и создаётся при установке шаблона. У шаблона 4.8 `android/.build_version` содержит `4.8.stable`, а `config.gradle` задаёт compile SDK 36, Build Tools 36.1.0, Java 17 и NDK 29.0.14206865. После переустановки сверяйте параметры с установленным шаблоном.
 
 ## Облегчённый движок для release
 
@@ -20,14 +20,14 @@
 шейдеры, шрифты и SVG сохраняются; конфетти рассчитывает движение в собственном
 2D-скрипте и не требует физического движка.
 
-Для воспроизведения нужны исходники тега `4.7.2-stable`, SCons 4.4+,
+Для воспроизведения нужны исходники тега `4.8-stable`, SCons 4.4+,
 NDK версии из `platform/android/detect.py` этих исходников и официальный
 `android/build/libs/release/godot-lib.template_release.aar` той же версии.
 В исходниках предварительно выполните `python misc/scripts/install_swappy_android.py`.
 Затем из корня проекта:
 
 ```powershell
-python tools/build_godot_android_release.py --source 'C:/path/to/godot-4.7.2' --android-sdk 'C:/path/to/Android/Sdk' --jobs 6
+python tools/build_godot_android_release.py --source 'C:/path/to/godot-4.8' --android-sdk 'C:/path/to/Android/Sdk' --jobs 6
 ```
 
 Запускатель компилирует ARM32, ARM64, x86 и x86_64, затем создаёт
@@ -38,8 +38,8 @@ AAR сохраняются, все четыре пары нативных биб
 и SHA-256 библиотек. `--package-only` разрешён только при совпадении этих записей
 с текущим профилем и файлами. ELF-формат, ABI, загрузочные сегменты и выравнивание
 64-битных библиотек на 16 КиБ проверяются до упаковки. Исходники должны быть
-чистыми на закреплённом commit `4.7.2-stable`, без `custom.py`; версия Java-обёртки
-в manifest входного AAR должна совпадать.
+чистыми на закреплённом commit тега `4.8-stable`, без `custom.py`. Версия Java-обёртки
+в manifest входного AAR должна быть `4.8.0.stable`.
 После успешной сборки сохраните оригинальный AAR в `builds/` и скопируйте новый
 в `android/build/libs/release/godot-lib.template_release.aar`. Эту общую библиотеку
 используют существующие release-пресеты RuStore и Google Play; новый пресет не нужен.
@@ -118,7 +118,7 @@ python tools/prepare_startup_android.py
 python tools/prepare_startup_android.py --check
 ```
 
-`prepare_startup_android.py` устанавливает мост загрузки `HomeStartupGate` и мост нативной оценки в генерируемый `GodotApp.java`. Повторите команду после правок этих мостов или замены Android-шаблона. `export_android.py` проверяет исходники перед экспортом, затем методы мостов и состав SDK оценки в DEX готового APK/AAB. Режим `--check-only` проверяет настройки магазина и выбранного Firebase-клиента без SDK. Для прямого экспорта из редактора подготовьте шаблон заранее.
+`prepare_startup_android.py` устанавливает мост загрузки `HomeStartupGate` и мост нативной оценки в `android/build/dataLib/src/main/java/com/godot/game/GodotApp.java`. Модуль `dataLib` компилирует адаптер выбранного магазина, а Godot включает его SDK в пакет через `fusedDepsLib`. Повторите команду после правок мостов или замены Android-шаблона. `export_android.py` проверяет исходники перед экспортом, затем методы мостов и состав SDK оценки в DEX готового APK/AAB. Режим `--check-only` проверяет настройки магазина и выбранного Firebase-клиента без SDK. Для прямого экспорта из редактора подготовьте шаблон заранее.
 
 После правок запуска проверьте на DEV APK холодный старт и возврат в приложение во время загрузки, включая выключение и включение экрана. Поиск `[Startup] phase=` в `adb logcat` показывает, на каком этапе остановился загрузчик. Проверьте снятие Android-сплеша, появление обязательного попапа на чистом профиле и восстановление существующей партии. Контракт фаз описан в [архитектуре загрузчика](../docs/ARCHITECTURE.md#контент-и-ресурсы).
 
@@ -137,7 +137,9 @@ python tools/prepare_firebase_android.py --preset 'Hangman 2.0 DEV Debug'
 python tools/prepare_firebase_android.py --preset 'Hangman 2.0 DEV Debug' --check
 ```
 
-Скрипт проверяет package ID выбранного `--preset` (без флага — первого release-пресета), требует ровно один соответствующий Android-клиент в JSON, копирует клиентский `config/firebase/google-services.json` в app-модуль и подключает Google Services Gradle plugin. Его повторный запуск не дублирует правки. `android/` остаётся генерируемым каталогом; исходная конфигурация и скрипт подготовки отслеживаются Git. Исходный JSON и исходники/бинарники addon исключены из игровых assets; нативные ресурсы Firebase и классы входят в APK через Gradle. Google Analytics должен быть включён для проекта в консоли Firebase. Для DEV используется тот же Firebase-проект `hangman20godot`: текущий клиентский JSON содержит и `com.trinarr.Hangman20`, и `com.trinarr.Hangman20.dev`. Новый Firebase-проект не нужен. Не подменяйте package name вручную в JSON: добавьте Android-приложение в Firebase и скачайте конфигурацию. `export_android.py --check-only` теперь проверяет магазин и Firebase-клиента без SDK; настоящий экспорт дополнительно требует актуальную копию конфигурации в Gradle-шаблоне.
+Скрипт проверяет package ID выбранного `--preset` (без флага используется первый release-пресет), требует ровно один соответствующий Android-клиент в JSON, копирует клиентский `config/firebase/google-services.json` в app-модуль и подключает Google Services Gradle plugin. Манифесты вариантов `standardDebug` и `standardRelease` выбирают `AnalyticsApplication` при слиянии с автоматически генерируемыми манифестами Godot 4.8. Этот класс отслеживает жизненный цикл Activity для отложенной инициализации SDK после согласия. Скрипт подготовки можно запускать повторно. `export_android.py --check-only` проверяет магазин и Firebase-клиента без SDK, а настоящий экспорт дополнительно проверяет подготовку Gradle-шаблона.
+
+Каталог `android/` генерируется локально. Git отслеживает исходную конфигурацию и скрипт подготовки. Правила экспорта исключают исходный JSON и файлы addon из игровых assets. Нативные ресурсы Firebase и классы входят в APK через Gradle. Google Analytics должен быть включён в консоли Firebase. Для DEV используется тот же Firebase-проект `hangman20godot`, а текущий клиентский JSON содержит `com.trinarr.Hangman20` и `com.trinarr.Hangman20.dev`. При добавлении package ID зарегистрируйте Android-приложение в Firebase и скачайте обновлённую конфигурацию.
 
 Для пересборки **обоих** Android-мостов (Firebase и Yandex ILRD), укажите Gradle 8.14.7 и Android SDK 36; JDK 17 должен быть доступен через `JAVA_HOME`/`PATH` (текущий патч — Temurin 17.0.21+9). В Godot задайте тот же JDK через Java SDK Path:
 

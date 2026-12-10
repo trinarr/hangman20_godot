@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://bc7qvtwdj8w6v"]
 
-[ext_resource type="Script" path="res://tools/tests/gameplay_layout.gd" id="1"]
+[ext_resource type="Script" uid="uid://ophml631dy4y" path="res://tools/tests/gameplay_layout.gd" id="1"]
 
-[node name="GameplayLayoutTest" type="Node"]
+[node name="GameplayLayoutTest" type="Node" unique_id=1620581358]
 script = ExtResource("1")

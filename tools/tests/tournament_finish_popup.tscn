@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://cj43ijc01r28w"]
 
-[ext_resource type="Script" path="res://tools/tests/tournament_finish_popup.gd" id="1"]
+[ext_resource type="Script" uid="uid://ces6nrncokx8n" path="res://tools/tests/tournament_finish_popup.gd" id="1"]
 
-[node name="TournamentFinishPopupTest" type="Node"]
+[node name="TournamentFinishPopupTest" type="Node" unique_id=1082384772]
 script = ExtResource("1")

@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://bfy0kyfsb7p05"]
 
-[ext_resource type="Script" path="res://tools/tests/firebase_analytics.gd" id="1"]
+[ext_resource type="Script" uid="uid://c143uysibvt7r" path="res://tools/tests/firebase_analytics.gd" id="1"]
 
-[node name="FirebaseAnalyticsTests" type="Node"]
+[node name="FirebaseAnalyticsTests" type="Node" unique_id=1316578444]
 script = ExtResource("1")

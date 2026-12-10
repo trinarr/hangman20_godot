@@ -43,7 +43,7 @@ class ReleaseAarTests(unittest.TestCase):
         self.base = self.root / "official.aar"
         self.output = self.root / "optimized.aar"
         manifest = ('<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application>'
-                    '<meta-data android:name="org.godotengine.library.version" android:value="4.7.2.stable"/>'
+                    '<meta-data android:name="org.godotengine.library.version" android:value="4.8.0.stable"/>'
                     '</application></manifest>')
         self.members = {"classes.jar": b"unchanged Java bridge", "AndroidManifest.xml": manifest.encode()}
         for abi in BUILDER.ARCHITECTURES.values():
@@ -112,7 +112,7 @@ class ReleaseAarTests(unittest.TestCase):
                 self.assertEqual(call.kwargs["env"][name], str(self.root / "bin/build_tmp"))
 
     def test_wrong_java_version_rejected(self):
-        self.members['AndroidManifest.xml'] = self.members['AndroidManifest.xml'].replace(b'4.7.2.stable', b'4.6.stable')
+        self.members['AndroidManifest.xml'] = self.members['AndroidManifest.xml'].replace(b'4.8.0.stable', b'4.7.2.stable')
         self.write_base()
         with self.assertRaisesRegex(ValueError, 'Java wrapper'):
             BUILDER.package(self.root, self.base, self.output)

@@ -1,4 +1,6 @@
-[gd_scene load_steps=2 format=3]
-[ext_resource type="Script" path="res://tools/tests/home_font_warmup.gd" id="1"]
-[node name="HomeFontWarmupTest" type="Node"]
+[gd_scene format=3 uid="uid://cwfd8e7y6tg62"]
+
+[ext_resource type="Script" uid="uid://pma3fmo4g4fu" path="res://tools/tests/home_font_warmup.gd" id="1"]
+
+[node name="HomeFontWarmupTest" type="Node" unique_id=1752491921]
 script = ExtResource("1")

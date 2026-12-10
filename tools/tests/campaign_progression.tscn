@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://da7s0e3yljrr5"]
 
-[ext_resource type="Script" path="res://tools/tests/campaign_progression.gd" id="1"]
+[ext_resource type="Script" uid="uid://cdfqcmajm67eq" path="res://tools/tests/campaign_progression.gd" id="1"]
 
-[node name="CampaignProgression" type="Node"]
+[node name="CampaignProgression" type="Node" unique_id=7905134]
 script = ExtResource("1")

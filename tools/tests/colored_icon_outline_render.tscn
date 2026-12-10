@@ -1,4 +1,6 @@
-[gd_scene load_steps=2 format=3]
-[ext_resource type="Script" path="res://tools/tests/colored_icon_outline_render.gd" id="1"]
-[node name="ColoredIconOutlineRender" type="Node"]
+[gd_scene format=3 uid="uid://d3ev44ql6b7pd"]
+
+[ext_resource type="Script" uid="uid://chiv3qyxbc1e5" path="res://tools/tests/colored_icon_outline_render.gd" id="1"]
+
+[node name="ColoredIconOutlineRender" type="Node" unique_id=1152966905]
 script = ExtResource("1")

@@ -1,4 +1,6 @@
-[gd_scene load_steps=2 format=3]
-[ext_resource type="Script" path="res://tools/tests/font_raster_ui_render.gd" id="1"]
-[node name="FontRasterUIRender" type="Node"]
+[gd_scene format=3 uid="uid://6owyw6pxfgrg"]
+
+[ext_resource type="Script" uid="uid://dixsb5a3wrtet" path="res://tools/tests/font_raster_ui_render.gd" id="1"]
+
+[node name="FontRasterUIRender" type="Node" unique_id=669944212]
 script = ExtResource("1")

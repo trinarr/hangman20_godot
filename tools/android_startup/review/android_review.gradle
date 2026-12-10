@@ -1,10 +1,15 @@
 // Godot passes the preset's remote dependencies to Gradle. Compile only the
 // adapter whose SDK is in that list, including for direct editor exports.
-def reviewDependencies = getGodotPluginsRemoteBinaries()
-def googleReview = reviewDependencies.any { it.startsWith('com.google.android.play:review:') }
-def ruStoreReview = reviewDependencies.any { it.startsWith('ru.rustore.sdk:review:') }
+def reviewDependencies = rootProject.getGodotPluginsRemoteBinaries()
+def googleReview = reviewDependencies.find { it.startsWith('com.google.android.play:review:') }
+def ruStoreReview = reviewDependencies.find { it.startsWith('ru.rustore.sdk:review:') }
 if (googleReview && ruStoreReview) {
     throw new GradleException('Select a single store for Android in-app reviews')
 }
 def reviewStore = googleReview ? 'google_play' : (ruStoreReview ? 'rustore' : 'disabled')
 android.sourceSets.main.java.srcDir("review/${reviewStore}")
+// The export template packages these SDKs through :fusedDepsLib.
+def reviewDependency = googleReview ?: ruStoreReview
+if (reviewDependency) {
+    dependencies.add('compileOnly', reviewDependency)
+}

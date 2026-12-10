@@ -219,11 +219,12 @@ public class HomeStartupGateTest {
                 with self.assertRaisesRegex(ValueError, 'store SDK'):
                     verify_package(package, 'rustore')
     def fixture(self, root):
-        directory = root / "src/main/java/com/godot/game"
+        directory = root / "dataLib/src/main/java/com/godot/game"
         directory.mkdir(parents=True)
         path = directory / "GodotApp.java"
         path.write_text("public class GodotApp {\n void onCreate() {\n" + ORIGINAL + "\n }\n}\n", encoding="utf-8")
         (root / "build.gradle").write_text("apply from: 'config.gradle'\n", encoding="utf-8")
+        (root / "dataLib/build.gradle").write_text("plugins { id 'com.android.library' }\n", encoding="utf-8")
         return path
 
     def test_gate_is_required_repeatable_and_restores_helper(self):
@@ -269,14 +270,18 @@ public class HomeStartupGateTest {
             activity = self.fixture(root)
             prepare(root)
             self.assertEqual(activity.read_text(encoding="utf-8").count(REVIEW_METHODS), 1)
-            self.assertIn("apply from: 'android_review.gradle'", (root / "build.gradle").read_text())
-            adapter = root / "review/rustore/StoreReview.java"
+            hook = "apply from: 'android_review.gradle'"
+            self.assertIn(hook, (root / "dataLib/build.gradle").read_text(encoding="utf-8"))
+            self.assertNotIn(hook, (root / "build.gradle").read_text(encoding="utf-8"))
+            self.assertTrue(activity.with_name("InAppReview.java").is_file())
+            adapter = root / "dataLib/review/rustore/StoreReview.java"
             adapter.unlink()
             with self.assertRaisesRegex(ValueError, "in-app review preparation"):
                 prepare(root, check=True)
             prepare(root)
             prepare(root, check=True)
             self.assertEqual(activity.read_text(encoding="utf-8").count(REVIEW_METHODS), 1)
+            self.assertEqual((root / "dataLib/build.gradle").read_text(encoding="utf-8").count(hook), 1)
 
     def test_prepared_template_migrates_from_process_wide_gate(self):
         with tempfile.TemporaryDirectory() as temporary:

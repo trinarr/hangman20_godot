@@ -90,8 +90,11 @@ def verify_package(path: Path, review_store: str | None = None) -> None:
 
 
 def prepare(template: Path, check: bool = False) -> None:
-    directory = template / "src/main/java/com/godot/game"
+    module = template / "dataLib"
+    directory = module / "src/main/java/com/godot/game"
     activity = directory / "GodotApp.java"
+    if not activity.is_file():
+        raise ValueError(f"Install the Godot 4.8 Android/Gradle Build Template; missing {activity}")
     source = activity.read_text(encoding="utf-8")
     updated = source
     if ORIGINAL in source and REPLACEMENT not in source and "finishHomeStartup" not in source:
@@ -120,11 +123,14 @@ def prepare(template: Path, check: bool = False) -> None:
         raise ValueError("Duplicate release engine guard")
     if engine_apply not in updated_build:
         updated_build = updated_build.replace(anchor, anchor + "\n" + engine_apply, 1)
+    review_build = module / "build.gradle"
+    review_build_source = review_build.read_text(encoding="utf-8")
     review_apply = "apply from: 'android_review.gradle'"
-    if build_source.count(review_apply) > 1:
+    if review_build_source.count(review_apply) > 1:
         raise ValueError("Duplicate Android in-app review configuration")
-    if review_apply not in updated_build:
-        updated_build += "\n" + review_apply + "\n"
+    updated_review_build = review_build_source
+    if review_apply not in review_build_source:
+        updated_review_build = review_build_source.rstrip() + "\n\n" + review_apply + "\n"
     guard = template / "dev_build_guard.gradle"
     expected_guard = (ROOT / "tools/android_startup/dev_build_guard.gradle").read_bytes()
     engine_guard = template / "release_engine_guard.gradle"
@@ -132,13 +138,14 @@ def prepare(template: Path, check: bool = False) -> None:
     review_root = ROOT / "tools/android_startup/review"
     review_files = {
         directory / "InAppReview.java": (review_root / "InAppReview.java").read_bytes(),
-        template / "android_review.gradle": (review_root / "android_review.gradle").read_bytes(),
-        **{template / "review" / store / "StoreReview.java": (review_root / store / "StoreReview.java").read_bytes()
+        module / "android_review.gradle": (review_root / "android_review.gradle").read_bytes(),
+        **{module / "review" / store / "StoreReview.java": (review_root / store / "StoreReview.java").read_bytes()
            for store in (*REVIEW_SDK_MARKERS, "disabled")},
     }
     if check:
         if (source != updated or not helper.exists() or helper.read_bytes() != expected
-                or build_source != updated_build or not guard.exists() or guard.read_bytes() != expected_guard
+                or build_source != updated_build or review_build_source != updated_review_build
+                or not guard.exists() or guard.read_bytes() != expected_guard
                 or not engine_guard.exists() or engine_guard.read_bytes() != expected_engine_guard
                 or any(not path.exists() or path.read_bytes() != data for path, data in review_files.items())):
             raise ValueError("Android startup or in-app review preparation is missing or outdated")
@@ -147,6 +154,7 @@ def prepare(template: Path, check: bool = False) -> None:
             activity.write_text(updated, encoding="utf-8", newline="\n")
         helper.write_bytes(expected)
         build.write_text(updated_build, encoding="utf-8", newline="\n")
+        review_build.write_text(updated_review_build, encoding="utf-8", newline="\n")
         guard.write_bytes(expected_guard)
         engine_guard.write_bytes(expected_engine_guard)
         for path, data in review_files.items():
@@ -159,7 +167,10 @@ def main() -> None:
     parser.add_argument("--template", type=Path, default=ROOT / "android/build")
     parser.add_argument("--check", action="store_true")
     args = parser.parse_args()
-    prepare(args.template, args.check)
+    try:
+        prepare(args.template, args.check)
+    except (OSError, ValueError) as error:
+        parser.exit(1, str(error) + "\n")
     print("Android startup template verified" if args.check else "Android startup template prepared")
 
 

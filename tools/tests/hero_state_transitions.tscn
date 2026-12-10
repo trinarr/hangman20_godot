@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://ygu2yigyxagw"]
 
-[ext_resource type="Script" path="res://tools/tests/hero_state_transitions.gd" id="1"]
+[ext_resource type="Script" uid="uid://cw0127u2gf481" path="res://tools/tests/hero_state_transitions.gd" id="1"]
 
-[node name="HeroStateTransitions" type="Node"]
+[node name="HeroStateTransitions" type="Node" unique_id=31934246]
 script = ExtResource("1")

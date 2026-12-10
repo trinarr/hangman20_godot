@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://douhbitobw7v6"]
 
-[ext_resource type="Script" path="res://tools/tests/profile_bootstrap.gd" id="1"]
+[ext_resource type="Script" uid="uid://dcws7erimnwg5" path="res://tools/tests/profile_bootstrap.gd" id="1"]
 
-[node name="ProfileBootstrap" type="Node"]
+[node name="ProfileBootstrap" type="Node" unique_id=1653420225]
 script = ExtResource("1")
