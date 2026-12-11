@@ -86,6 +86,8 @@
     },
     "hints": {
       "starting_count": 2,
+      "refill_purchase_count": 5,
+      "refill_ad_count": 1,
       "costs": {
         "open_letter": 35,
         "comment": 35,
@@ -126,6 +128,10 @@
       "cooldown_seconds": 7200
     },
     "heart_refill_ad": {
+      "maximum_views": 5,
+      "cooldown_seconds": 7200
+    },
+    "hint_refill_ad": {
       "maximum_views": 5,
       "cooldown_seconds": 7200
     },

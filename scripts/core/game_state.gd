@@ -23,7 +23,7 @@ const SAVE_PATH := "user://save_hangman.json"
 const SAVE_TMP_PATH := "user://save_hangman.tmp"
 const SAVE_BACKUP_PATH := "user://save_hangman.bak"
 const WORD_CONTENT: GDScript = preload("res://scripts/core/word_content_migration.gd")
-const SAVE_FORMAT_VERSION: int = 14
+const SAVE_FORMAT_VERSION: int = 15
 const PLAYER_PROFILE = preload("res://scripts/core/player_profile.gd")
 const PROFILE_NICKNAMES = preload("res://scripts/core/profile_nicknames.gd")
 const SAVE_MIGRATION_BASE_VERSION: int = 2
@@ -149,6 +149,12 @@ var HINT_COSTS: Dictionary = {
 	HINT_QUIZ_FIFTY_FIFTY: GAME_DESIGN.get_int("economy.hints.costs.quiz_fifty_fifty"),
 	HINT_QUIZ_REPLACE_QUESTION: GAME_DESIGN.get_int("economy.hints.costs.quiz_replace_question"),
 }
+var HINT_REFILL_PURCHASE_COUNT: int = GAME_DESIGN.get_int_range("economy.hints.refill_purchase_count", 1, 100)
+var HINT_REFILL_AD_COUNT: int = GAME_DESIGN.get_int_range("economy.hints.refill_ad_count", 1, 100)
+var HINT_REFILL_AD_MAX_VIEWS: int = GAME_DESIGN.get_int_range("economy.hint_refill_ad.maximum_views", 1, 100)
+var HINT_REFILL_AD_COOLDOWN_SECONDS: int = GAME_DESIGN.get_int("economy.hint_refill_ad.cooldown_seconds")
+var hint_refill_ad_views_remaining: int = HINT_REFILL_AD_MAX_VIEWS
+var hint_refill_ad_cooldown_until: int = 0
 
 # Keep published numeric values stable for saved references.
 enum GameMode {
@@ -495,12 +501,18 @@ func load_game() -> void:
 			var request: Variant = action_requests[request_id]
 			if request is Dictionary and request.get("context") is Dictionary:
 				# Preserve identity across reload; only an earned receipt is replayed.
-				if str(request.get("action", "")) in ["coin_refill", "heart_refill", "hint_open", "hint_remove", "extra_attempt", "theme_reroll"]:
+				if str(request.get("action", "")) in ["coin_refill", "heart_refill", "hint_refill", "hint_open", "hint_remove", "extra_attempt", "theme_reroll"]:
 					rewarded_action_requests[str(request_id)] = request.duplicate(true)
 	_load_hint_counts_from_save(parsed)
 	_load_hearts_from_save(parsed)
 	_load_coin_refill_ad_state_from_save(parsed)
 	_load_heart_refill_ad_state_from_save(parsed)
+	hint_refill_ad_views_remaining = clampi(
+		int(parsed.get("hint_refill_ad_views_remaining", HINT_REFILL_AD_MAX_VIEWS)),
+		0, HINT_REFILL_AD_MAX_VIEWS
+	)
+	hint_refill_ad_cooldown_until = maxi(int(parsed.get("hint_refill_ad_cooldown_until", 0)), 0)
+	_refresh_hint_refill_ad_cooldown(false)
 	_load_extra_attempt_ad_state_from_save(parsed)
 	ads_unlocked = bool(parsed.get("ads_unlocked", false))
 	var guided_state_was_missing: bool = !parsed.has("guided_onboarding_completed")
@@ -630,6 +642,11 @@ func _apply_save_migration_step(_payload: Dictionary, from_version: int) -> bool
 					if state is Dictionary:
 						_remove_word_starter_variant(state.get("active_session"))
 			_payload["save_version"] = 14
+			return true
+		14:
+			_payload["hint_refill_ad_views_remaining"] = HINT_REFILL_AD_MAX_VIEWS
+			_payload["hint_refill_ad_cooldown_until"] = 0
+			_payload["save_version"] = 15
 			return true
 		_:
 			push_error("Missing save migration step from version %d" % from_version)
@@ -824,6 +841,8 @@ func _home_profile_save_game() -> bool:
 		"coin_refill_ad_cooldown_until": coin_refill_ad_cooldown_until,
 		"heart_refill_ad_views_remaining": heart_refill_ad_views_remaining,
 		"heart_refill_ad_cooldown_until": heart_refill_ad_cooldown_until,
+		"hint_refill_ad_views_remaining": hint_refill_ad_views_remaining,
+		"hint_refill_ad_cooldown_until": hint_refill_ad_cooldown_until,
 		"extra_attempt_ad_views_remaining": extra_attempt_ad_views_remaining,
 		"extra_attempt_ad_cooldown_until": extra_attempt_ad_cooldown_until,
 		"ads_unlocked": ads_unlocked,
@@ -1995,6 +2014,40 @@ func _home_profile_compact_single_player_history() -> void:
 func get_hint_count(hint_key: String) -> int:
 	return maxi(int(hint_counts.get(hint_key, 0)), 0)
 
+func get_hint_refill_ad_views_remaining() -> int:
+	_refresh_hint_refill_ad_cooldown(true)
+	return hint_refill_ad_views_remaining
+
+func get_hint_refill_ad_cooldown_seconds() -> int:
+	_refresh_hint_refill_ad_cooldown(true)
+	return maxi(hint_refill_ad_cooldown_until - _coin_refill_ad_now(), 0)
+
+func _refresh_hint_refill_ad_cooldown(persist: bool) -> void:
+	if hint_refill_ad_views_remaining > 0:
+		hint_refill_ad_cooldown_until = 0
+		return
+	var now: int = _coin_refill_ad_now()
+	if hint_refill_ad_cooldown_until <= 0:
+		hint_refill_ad_cooldown_until = now + HINT_REFILL_AD_COOLDOWN_SECONDS
+	elif now >= hint_refill_ad_cooldown_until:
+		hint_refill_ad_views_remaining = HINT_REFILL_AD_MAX_VIEWS
+		hint_refill_ad_cooldown_until = 0
+	else:
+		return
+	if persist:
+		save_game()
+
+# Called inside the earned receipt's save batch, alongside receipt removal.
+func grant_hint_refill_ad_reward(hint_key: String) -> void:
+	if !is_refillable_hint(hint_key):
+		return
+	_refresh_hint_refill_ad_cooldown(false)
+	if hint_refill_ad_views_remaining > 0:
+		hint_refill_ad_views_remaining -= 1
+		if hint_refill_ad_views_remaining == 0:
+			hint_refill_ad_cooldown_until = _coin_refill_ad_now() + HINT_REFILL_AD_COOLDOWN_SECONDS
+	hint_counts[hint_key] = get_hint_count(hint_key) + HINT_REFILL_AD_COUNT
+
 func get_coin_refill_ad_views_remaining() -> int:
 	_refresh_coin_refill_ad_cooldown(true)
 	return clampi(coin_refill_ad_views_remaining, 0, COIN_REFILL_AD_MAX_VIEWS)
@@ -2348,11 +2401,37 @@ func is_single_player_hint_unlocked(lang: String, hint_key: String) -> bool:
 func get_hint_cost(hint_key: String) -> int:
 	return maxi(int(HINT_COSTS.get(hint_key, 0)), 0)
 
+func is_refillable_hint(hint_key: String) -> bool:
+	return hint_key in [HINT_OPEN_LETTER, HINT_QUIZ_FIFTY_FIFTY, HINT_QUIZ_REPLACE_QUESTION]
+
+func get_hint_refill_cost(hint_key: String) -> int:
+	return get_hint_cost(hint_key) * HINT_REFILL_PURCHASE_COUNT
+
+func purchase_hint_refill(hint_key: String) -> bool:
+	if !is_refillable_hint(hint_key) or get_hint_count(hint_key) > 0:
+		return false
+	var cost: int = get_hint_refill_cost(hint_key)
+	var previous_balance: int = get_soft_currency()
+	if cost <= 0 or previous_balance < cost:
+		return false
+	soft_currency = previous_balance - cost
+	hint_counts[hint_key] = HINT_REFILL_PURCHASE_COUNT
+	if !save_game():
+		soft_currency = previous_balance
+		hint_counts[hint_key] = 0
+		return false
+	soft_currency_changed.emit(soft_currency)
+	_analytics_economy(-cost, "coins", "coins", "hint_refill", false)
+	_analytics_economy(HINT_REFILL_PURCHASE_COUNT, hint_key, "coins", "hint_refill", false)
+	return true
+
 func can_pay_for_hint(hint_key: String) -> bool:
 	if !HINT_COSTS.has(hint_key):
 		return false
 	if get_hint_count(hint_key) > 0:
 		return true
+	if is_refillable_hint(hint_key):
+		return false
 	var cost: int = get_hint_cost(hint_key)
 	return cost > 0 and get_soft_currency() >= cost
 
@@ -2367,6 +2446,8 @@ func pay_for_hint(hint_key: String, persist: bool = true) -> int:
 			return HintPayment.FAILED
 		_analytics_economy(-1, hint_key, "inventory", hint_key, !persist or _save_batch_depth > 0)
 		return HintPayment.FREE_HINT
+	if is_refillable_hint(hint_key):
+		return HintPayment.FAILED
 
 	var cost: int = get_hint_cost(hint_key)
 	if cost <= 0 or !spend_soft_currency(cost, persist, hint_key):

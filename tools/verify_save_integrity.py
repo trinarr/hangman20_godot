@@ -87,7 +87,7 @@ def main() -> None:
     project = read("project.godot")
 
     for token in (
-        "SAVE_FORMAT_VERSION: int = 14",
+        "SAVE_FORMAT_VERSION: int = 15",
         '"player_frame_id": player_frame_id',
         '_payload["save_version"] = 4',
         '_payload["save_version"] = 5',
@@ -100,6 +100,9 @@ def main() -> None:
         '_payload["save_version"] = 12',
         '_payload["save_version"] = 13',
         '_payload["save_version"] = 14',
+        '_payload["save_version"] = 15',
+        '"hint_refill_ad_views_remaining": hint_refill_ad_views_remaining',
+        '"hint_refill_ad_cooldown_until": hint_refill_ad_cooldown_until',
         '"pending_profile_update": _pending_profile_update',
         '"player_name_free_change_used": player_name_free_change_used',
         'TOURNAMENT_MODEL.normalize(_payload.get("tournament", {}))',

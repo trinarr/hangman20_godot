@@ -736,6 +736,7 @@ var _portrait_hint_counter_refresh_requested: bool = false
 const PORTRAIT_BUTTON_BADGE_STATE_COINS := "coins"
 const PORTRAIT_BUTTON_BADGE_STATE_AD := "ad"
 const PORTRAIT_BUTTON_BADGE_STATE_FREE := "free"
+const PORTRAIT_BUTTON_BADGE_STATE_PLUS := "plus"
 var single_player_popup_refresh_button: Control = null
 var _single_player_popup_refresh_visuals: Array[CanvasItem] = []
 var _single_player_popup_refresh_badge_component: Dictionary = {}
@@ -856,6 +857,9 @@ func _portrait_handle_modal_back_request() -> bool:
 		return true
 	if !get_tree().get_nodes_in_group(&"heart_refill_popup").is_empty():
 		_close_heart_refill_popup()
+		return true
+	if get_tree().get_first_node_in_group(&"hint_refill_popup") != null:
+		_close_hint_refill_popup()
 		return true
 	if !get_tree().get_nodes_in_group(&"single_player_last_chance_popup").is_empty():
 		_decline_single_player_extra_attempt()
@@ -4899,42 +4903,7 @@ func _position_quiz_answer_group(group: Control, buttons: Array[Button], reward_
 		y += button_height + gap
 
 func _stage_portrait_quiz_hint_counter(button: Control, hint_key: String) -> void:
-	if button == null or !is_instance_valid(button):
-		return
-	var free_size := Vector2(PORTRAIT_GAME_HINT_COUNTER_SIZE, PORTRAIT_GAME_HINT_COUNTER_SIZE)
-	var free_rect := Rect2(
-		Vector2(
-			button.size.x - free_size.x * 0.82,
-			-free_size.y * 0.18
-		),
-		free_size
-	)
-	var price_size := Vector2(58.0, PORTRAIT_GAME_HINT_COUNTER_SIZE)
-	var price_rect := Rect2(
-		Vector2(
-			button.size.x - price_size.x * 0.82 + 6.0,
-			-price_size.y * 0.18
-		),
-		price_size
-	)
-	var count: int = GameState.get_hint_count(hint_key)
-	var component := _create_portrait_button_badge(button, {
-		"coin_rect": price_rect,
-		"ad_rect": free_rect,
-		"free_rect": free_rect,
-		"price": GameState.get_hint_cost(hint_key),
-		"price_font": UI_REGULAR_FONT,
-		"free_font": UI_FONTS.button_font(),
-		"panel_shader_shadow": true,
-		"panel_shadow_enabled": false,
-		"regular_display_text_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
-		"count": count,
-		"state": (
-			PORTRAIT_BUTTON_BADGE_STATE_FREE
-			if count > 0
-			else PORTRAIT_BUTTON_BADGE_STATE_COINS
-		),
-	})
+	var component := _create_portrait_hint_stock_badge(button, hint_key)
 	button.set_meta(&"quiz_hint_key", hint_key)
 	button.set_meta(&"quiz_hint_badge_component", component)
 
@@ -4963,11 +4932,10 @@ func _refresh_portrait_quiz_hint_counter(button: Control, hint_key: String) -> v
 		(
 			PORTRAIT_BUTTON_BADGE_STATE_FREE
 			if count > 0
-			else PORTRAIT_BUTTON_BADGE_STATE_COINS
+			else PORTRAIT_BUTTON_BADGE_STATE_PLUS
 		),
 		{
 			"count": count,
-			"price": GameState.get_hint_cost(hint_key),
 		}
 	)
 
@@ -5049,21 +5017,20 @@ func _animate_portrait_quiz_hint_counter_roll(
 func _pay_for_quiz_hint(hint_key: String, button: Control) -> bool:
 	if _portrait_hint_progression_locked(hint_key):
 		return false
-	if !GameState.can_pay_for_hint(hint_key):
-		_open_coin_store(Callable(self, "_return_to_quiz_from_coin_store"))
-		return false
 	var previous_count: int = GameState.get_hint_count(hint_key)
+	if previous_count == 0:
+		_show_hint_refill_popup(hint_key)
+		return false
 	var payment: int = GameState.pay_for_hint(
 		hint_key,
 		false
 	)
 	if payment == GameState.HintPayment.FAILED:
-		_open_coin_store(Callable(self, "_return_to_quiz_from_coin_store"))
+		_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
 		return false
 	var current_count: int = GameState.get_hint_count(hint_key)
 	var free_counter_animated: bool = (
-		previous_count > 0
-		and current_count < previous_count
+		current_count > 0 and current_count < previous_count
 		and _animate_portrait_quiz_hint_counter_roll(
 			button,
 			hint_key,
@@ -5074,22 +5041,24 @@ func _pay_for_quiz_hint(hint_key: String, button: Control) -> bool:
 		_refresh_portrait_quiz_hint_counter(button, hint_key)
 	Analytics.track("hint_used", {
 		"hint_type": hint_key,
-		"source": "inventory" if payment == GameState.HintPayment.FREE_HINT else "coins",
+		"source": "inventory",
 		"game_mode": "single_player", "stage_type": "quiz",
 	})
 	return true
 
 func _return_to_quiz_from_coin_store() -> void:
-	# The coin store is a modal overlay, so closing it must not rebuild the quiz
-	# screen or replay its entrance choreography. Refresh only the UI values that
-	# may have changed while the popup was open and leave every quiz node in place.
 	if !_quiz_screen_active:
 		return
 	var balance_text: String = _soft_currency_balance_text(GameState.get_soft_currency())
 	for balance_node: Node in get_tree().get_nodes_in_group(&"soft_currency_balance_label"):
 		var balance_label := balance_node as Label
-		if balance_label != null and is_instance_valid(balance_label):
+		if is_instance_valid(balance_label):
 			balance_label.text = balance_text
+	_refresh_quiz_hint_stock()
+
+func _refresh_quiz_hint_stock() -> void:
+	if !_quiz_screen_active:
+		return
 	for hint_button: Control in _quiz_hint_buttons:
 		if hint_button == null or !is_instance_valid(hint_button):
 			continue
@@ -5433,6 +5402,9 @@ func _on_quiz_replace_question_pressed() -> void:
 		or _quiz_replace_question_used
 		or _quiz_question_replacing
 	):
+		return
+	if GameState.get_hint_count(GameState.HINT_QUIZ_REPLACE_QUESTION) == 0:
+		_show_hint_refill_popup(GameState.HINT_QUIZ_REPLACE_QUESTION)
 		return
 	var next_question: Dictionary = _quiz_replacement_question()
 	if next_question.is_empty():
@@ -6724,6 +6696,162 @@ func _on_heart_refill_ad_pressed() -> void:
 			_refresh_heart_refill_ad_button(node as Control, true)
 		return
 	_show_portrait_rewarded_action(&"heart_refill")
+
+func _show_hint_refill_popup(hint_key: String) -> void:
+	if (
+		!GameState.is_refillable_hint(hint_key) or GameState.get_hint_count(hint_key) != 0
+		or get_tree().get_first_node_in_group(PORTRAIT_MODAL_POPUP_GROUP) != null
+	):
+		return
+	var icon: Texture2D
+	var description: String
+	match hint_key:
+		GameState.HINT_OPEN_LETTER:
+			icon = PORTRAIT_HINT_REVEAL_LETTER_ICON
+			description = tr("HINT_REFILL_REVEAL")
+		GameState.HINT_QUIZ_REPLACE_QUESTION:
+			icon = PORTRAIT_QUIZ_HINT_REPLACE_QUESTION_ICON
+			description = tr("HINT_REFILL_REPLACE")
+		GameState.HINT_QUIZ_FIFTY_FIFTY:
+			icon = PORTRAIT_QUIZ_HINT_FIFTY_FIFTY_ICON
+			description = tr("HINT_REFILL_FIFTY_FIFTY")
+
+	var close_action := Callable(self, "_close_hint_refill_popup")
+	var store_return := Callable(self, "_sync_hint_refill_popup").bind(hint_key)
+	var show_ad: bool = _portrait_ads_enabled()
+	var bottom: float = (582.0 if show_ad else 503.0) + _portrait_popup_extra_bottom_space()
+	var previous_content := _portrait_popup_begin(
+		"HintRefillPopup", "hint_refill_popup", 150, close_action,
+		145.0, bottom, true, store_return
+	)
+	var popup := get_tree().get_first_node_in_group(&"hint_refill_popup")
+	popup.set_meta(&"hint_key", hint_key)
+	var rect := Rect2(28.0, 145.0, 424.0, bottom - 145.0)
+	_portrait_popup_shell(
+		rect, tr("HINT_REFILL_TITLE"), close_action,
+		28, PORTRAIT_BLUE, PORTRAIT_DARK_BLUE, PORTRAIT_ORANGE, "", true
+	)
+
+	var status_rect := PORTRAIT_REFILL_STATUS_RECT
+	var panel := _stage_panel(status_rect, PORTRAIT_UI_PALETTE.THEME_CARD, PORTRAIT_REFILL_STATUS_CORNER_RADIUS)
+	panel.z_index = 8
+	var icon_rect := Rect2(79.0, status_rect.get_center().y - 50.0, 100.0, 100.0)
+	_stage_refill_status_glow(panel, status_rect, icon_rect, &"HintRefillGlow")
+	var icon_holder := _stage_holder(icon_rect, Control.MOUSE_FILTER_IGNORE)
+	icon_holder.name = "HintRefillIcon"
+	icon_holder.z_index = 11
+	_add_portrait_icon_with_extrusion_to_holder(icon_holder, icon, "HintRefillVisual", 0)
+	var label := _stage_label(
+		Rect2(188.0, status_rect.position.y + 12.0, 224.0, status_rect.size.y - 24.0),
+		description, 22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER
+	)
+	label.name = "HintRefillDescription"
+	label.add_theme_font_override("font", UI_REGULAR_FONT)
+	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
+	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(label)
+	label.z_index = 12
+
+	if show_ad:
+		var ad_button := _stage_portrait_popup_main_button(
+			Rect2(90.0, 425.0, 300.0, 56.0),
+			Callable(self, "_show_portrait_rewarded_action").bind(&"hint_refill"),
+			"", 18, false, 0.32, false, false, false, LONG_BUTTON_COLOR_BLUE
+		)
+		ad_button.name = "HintRefillAdButton"
+		ad_button.z_index = 16
+		ad_button.add_to_group(&"hint_refill_ad_button")
+		ad_button.set("drop_shadow_enabled", true)
+		ad_button.set("icon_stage_size", Vector2(34.0, 28.0))
+		ad_button.set("icon_gap_stage", 8.0)
+		ad_button.set("icon_before_text", true)
+		ad_button.set("icon_shadow_enabled", true)
+		ad_button.call(
+			"set_color_palette", PORTRAIT_AD_BADGE_PURPLE,
+			PORTRAIT_UI_PALETTE.AD_PURPLE_PRESSED, PORTRAIT_UI_PALETTE.AD_PURPLE_SELECTED
+		)
+		var badge_size := Vector2.ONE * PORTRAIT_GAME_HINT_COUNTER_SIZE
+		_create_portrait_button_badge(ad_button, {
+			"free_rect": Rect2(Vector2(ad_button.size.x - badge_size.x * 0.82, -badge_size.y * 0.18), badge_size),
+			"free_font": UI_FONTS.button_font(),
+			"panel_shader_shadow": true,
+			"panel_shadow_enabled": false,
+			"regular_display_text_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
+			"state": PORTRAIT_BUTTON_BADGE_STATE_FREE,
+		})
+		ad_button.set_meta(&"watch_icon", _coin_refill_ad_icon_texture())
+		var timer := Timer.new()
+		timer.name = "HintRefillCooldownTimer"
+		timer.wait_time = PORTRAIT_COIN_REFILL_POLL_SECONDS
+		ad_button.add_child(timer)
+		timer.timeout.connect(_refresh_hint_refill_ad_button.bind(ad_button))
+		_refresh_hint_refill_ad_button(ad_button)
+		Analytics.watch_ad_offer(ad_button, "hint_refill")
+		_prepare_portrait_rewarded_placement(&"hint_refill")
+
+	var cost: int = GameState.get_hint_refill_cost(hint_key)
+	var purchase := _stage_portrait_popup_main_button(
+		Rect2(90.0, _portrait_popup_bottom_button_y(bottom, 56.0), 300.0, 56.0),
+		Callable(self, "_purchase_hint_refill").bind(hint_key),
+		"", 18, _portrait_rewarded_action == &"hint_refill",
+		0.32, false, false, false, LONG_BUTTON_COLOR_ORANGE
+	)
+	purchase.name = "HintRefillPurchaseButton"
+	purchase.z_index = 16
+	purchase.add_to_group(&"hint_refill_purchase_button")
+	purchase.set("drop_shadow_enabled", true)
+	_stage_portrait_popup_coin_purchase_content(
+		purchase, tr("HINT_REFILL_BUY") % GameState.HINT_REFILL_PURCHASE_COUNT, cost,
+		Color.WHITE if GameState.get_soft_currency() >= cost else PORTRAIT_INSUFFICIENT_PRICE_COLOR
+	)
+	content = previous_content
+
+func _refresh_hint_refill_ad_button(button: Control) -> void:
+	var remaining: int = GameState.get_hint_refill_ad_views_remaining()
+	var cooldown: bool = remaining == 0
+	var component: Dictionary = button.get_meta(&"portrait_button_badge_component")
+	var timer := button.get_node("HintRefillCooldownTimer") as Timer
+	button.set("button_disabled", cooldown or _portrait_rewarded_action == &"hint_refill")
+	if cooldown:
+		if timer.is_stopped():
+			timer.start()
+		button.set("button_text", _coin_refill_ad_cooldown_text(GameState.get_hint_refill_ad_cooldown_seconds()))
+		button.set("icon_texture", null)
+		_set_portrait_button_badge_visible(component, false)
+	else:
+		timer.stop()
+		button.set("button_text", tr("HINT_REFILL_GET") % GameState.HINT_REFILL_AD_COUNT)
+		button.set("icon_texture", button.get_meta(&"watch_icon"))
+		_set_portrait_button_badge_state(component, PORTRAIT_BUTTON_BADGE_STATE_FREE, {"count": remaining})
+
+func _close_hint_refill_popup() -> void:
+	_remove_popup_group_with_dimmer_fade(&"hint_refill_popup")
+
+func _purchase_hint_refill(hint_key: String) -> void:
+	if _portrait_rewarded_action == &"hint_refill" or GameState.get_hint_count(hint_key) > 0:
+		return
+	if GameState.get_soft_currency() < GameState.get_hint_refill_cost(hint_key):
+		if _portrait_ads_enabled():
+			_open_coin_store(Callable(self, "_sync_hint_refill_popup").bind(hint_key))
+		else:
+			_show_portrait_status_toast(tr("HINT_REFILL_INSUFFICIENT"))
+		return
+	if !GameState.purchase_hint_refill(hint_key):
+		_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
+		return
+	_sync_hint_refill_popup(hint_key)
+
+func _sync_hint_refill_popup(hint_key: String) -> void:
+	if GameState.get_hint_count(hint_key) <= 0:
+		return
+	var popup := get_tree().get_first_node_in_group(&"hint_refill_popup")
+	if (
+		popup != null and str(popup.get_meta(&"hint_key", "")) == hint_key
+		and !_portrait_coin_store_active and _portrait_rewarded_action != &"hint_refill"
+	):
+		_close_hint_refill_popup()
+	if game_screen_visible and is_instance_valid(_portrait_game_input_group):
+		_refresh_portrait_game_hints_if_needed()
+	_refresh_quiz_hint_stock()
 
 func _purchase_heart_refill() -> void:
 	if GameState.get_hearts() >= GameState.MAX_HEARTS:
@@ -9283,13 +9411,11 @@ func _refresh_portrait_game_keyboard() -> void:
 		entry["rest_disabled"] = disabled_value
 
 func _portrait_game_hint_state_signature() -> String:
-	return "%d:%d:%d:%d:%d:%d" % [
-		int(_portrait_ads_enabled()),
+	return "%d:%d:%d:%d" % [
 		int(GameSession.is_active),
-		int(GameSession.open_hint_used),
+		int(_portrait_hint_progression_locked(GameState.HINT_OPEN_LETTER)),
 		GameState.get_hint_count(GameState.HINT_OPEN_LETTER),
 		int(GameSession.can_use_open_letter_hint(_open_letter_hint_word_index())),
-		int(GameSession.can_use_open_letter_hint_ad(_open_letter_hint_word_index())),
 	]
 
 func _refresh_portrait_game_hints_if_needed(initial_entrance_layout: bool = false) -> void:
@@ -9322,7 +9448,7 @@ func _portrait_game_hint_button_for_key(hint_key: String) -> Control:
 			return hint_button
 	return null
 
-func _animate_portrait_hint_counter_roll(hint_key: String, from_count: int, to_count: int) -> void:
+func _animate_portrait_hint_counter_roll(hint_key: String, to_count: int) -> void:
 	var button: Control = _portrait_game_hint_button_for_key(hint_key)
 	if button == null or !is_instance_valid(button):
 		_portrait_hint_counter_animation_active = false
@@ -9377,16 +9503,14 @@ func _play_portrait_hint_spend_animation_if_needed(
 	if previous_count <= 0 or current_count >= previous_count:
 		return
 	_portrait_hint_counter_animation_active = true
-	# `GameSession.changed` already requested a hint-row rebuild after marking a
-	# one-shot hint as used. Keep that request alive while the free-count badge
-	# rolls to zero; otherwise the old active orange button survives indefinitely.
+	# Keep the pending hint-row refresh alive while the badge rolls.
 	_portrait_hint_counter_refresh_requested = true
 	if hint_key == GameState.HINT_OPEN_LETTER:
 		var used_button: Control = _portrait_game_hint_button_for_key(hint_key)
 		if used_button != null and is_instance_valid(used_button):
 			used_button.set("disabled", true)
 			used_button.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_animate_portrait_hint_counter_roll(hint_key, previous_count, current_count)
+	_animate_portrait_hint_counter_roll(hint_key, current_count)
 
 func _prepare_portrait_word_letter_bounce(letter_label: Label) -> void:
 	# Reserve the pulse before the deferred start since the result can arrive this frame.
@@ -9479,15 +9603,7 @@ func _stage_portrait_hint_buttons() -> void:
 	# Called while the shared game-input bottom group is active. Badges are
 	# children of the buttons, so keyboard + hints + badges translate together.
 	var open_locked: bool = _portrait_hint_progression_locked(GameState.HINT_OPEN_LETTER)
-	var open_hint_used: bool = GameSession.open_hint_used
-	var open_hint_ad_available: bool = (
-		_portrait_ads_enabled() and GameSession.can_use_open_letter_hint_ad(_open_letter_hint_word_index())
-	)
-	var round_inactive: bool = !GameSession.is_active
-	var open_hint_disabled: bool = (
-		open_locked or round_inactive
-		or (!open_hint_ad_available if open_hint_used else !GameSession.can_use_open_letter_hint(_open_letter_hint_word_index()))
-	)
+	var open_hint_disabled: bool = !GameSession.can_use_open_letter_hint(_open_letter_hint_word_index())
 	# Use the standard round-button component for all hint actions. The doodle art
 	# remains a separate child so badges and state changes can be reused unchanged.
 	var open_button := _stage_round_button(
@@ -9515,13 +9631,7 @@ func _stage_portrait_hint_buttons() -> void:
 		PORTRAIT_GAME_HINT_ART_SIZE * (PORTRAIT_CROSSWORD_LETTER_HINT_LOCAL_SIZE.x / PORTRAIT_GAME_HINT_BUTTON_SIZE.x)
 	)
 
-	# Prices and inventory badges only describe actions that still consume a hint.
-	# Used one-shot hints use the shared gray disabled state without a stale badge.
-	if open_hint_ad_available:
-		_prepare_portrait_rewarded_placement(&"hint_open")
-		Analytics.watch_ad_offer(open_button, "hint_open", GameSession.round_id)
-		_stage_portrait_hint_ad_counter(open_button)
-	elif !open_locked and !open_hint_used:
+	if !open_hint_disabled:
 		_stage_portrait_hint_counter(open_button, GameState.HINT_OPEN_LETTER)
 	_portrait_game_hint_signature = _portrait_game_hint_state_signature()
 
@@ -9790,7 +9900,7 @@ func _set_portrait_button_badge_state(
 	match state:
 		PORTRAIT_BUTTON_BADGE_STATE_AD:
 			rect = component.get("ad_rect", rect)
-		PORTRAIT_BUTTON_BADGE_STATE_FREE:
+		PORTRAIT_BUTTON_BADGE_STATE_FREE, PORTRAIT_BUTTON_BADGE_STATE_PLUS:
 			rect = component.get("free_rect", rect)
 	shadow.position = rect.position + Vector2(2.0, 2.0)
 	shadow.size = rect.size
@@ -9822,6 +9932,9 @@ func _set_portrait_button_badge_state(
 	ad_icon_holder.visible = false
 	ad_icon.visible = false
 	label.visible = false
+	var plus := holder.get_node_or_null("AddHintPlus") as Control
+	if plus != null:
+		plus.visible = state == PORTRAIT_BUTTON_BADGE_STATE_PLUS
 	match state:
 		PORTRAIT_BUTTON_BADGE_STATE_COINS:
 			_apply_portrait_panel_style(badge, Color.WHITE, corner_radius, Color(0.0, 0.0, 0.0, 0.0), 0.0)
@@ -9870,6 +9983,23 @@ func _set_portrait_button_badge_state(
 			var ad_icon_position := (rect.size - ad_icon_size) * 0.5
 			ad_icon_holder.position = ad_icon_position
 			ad_icon_holder.size = ad_icon_size
+		PORTRAIT_BUTTON_BADGE_STATE_PLUS:
+			_apply_portrait_panel_style(
+				badge, PORTRAIT_UI_PALETTE.SUCCESS, corner_radius,
+				PORTRAIT_UI_PALETTE.SUCCESS_BORDER, 1.5
+			)
+			if plus == null:
+				plus = Control.new()
+				plus.name = "AddHintPlus"
+				plus.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				holder.add_child(plus)
+				for arm_rect: Rect2 in RESOURCE_COUNTER_STYLE.add_badge_plus_rects(Rect2(Vector2.ZERO, rect.size)):
+					var arm := Panel.new()
+					arm.mouse_filter = Control.MOUSE_FILTER_IGNORE
+					arm.position = arm_rect.position
+					arm.size = arm_rect.size
+					_apply_portrait_panel_style(arm, Color.WHITE, minf(arm.size.x, arm.size.y) * 0.5)
+					plus.add_child(arm)
 		PORTRAIT_BUTTON_BADGE_STATE_FREE:
 			_apply_portrait_panel_style(badge, PORTRAIT_FREE_HINT_BADGE_GREEN, rect.size.x * 0.5)
 			label.visible = true
@@ -10108,34 +10238,14 @@ func _create_portrait_hint_counter_badge_label(parent: Control, text: String) ->
 	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(label)
 	return label
 
-func _stage_portrait_hint_ad_counter(button: Control) -> void:
-	if button == null or !is_instance_valid(button):
-		return
-	var badge_size := Vector2(PORTRAIT_GAME_HINT_COUNTER_SIZE, PORTRAIT_GAME_HINT_COUNTER_SIZE)
-	var badge_rect := Rect2(
-		Vector2(
-			button.size.x - badge_size.x * 0.82,
-			-badge_size.y * 0.18
-		),
-		badge_size
-	)
-	_create_portrait_button_badge(button, {
-		"coin_rect": badge_rect,
-		"ad_rect": badge_rect,
-		"free_rect": badge_rect,
-		"ad_icon_scale": 1.4025,
-		"panel_shader_shadow": true,
-		"panel_shadow_enabled": false,
-		"state": PORTRAIT_BUTTON_BADGE_STATE_AD,
-	})
-
 func _stage_portrait_hint_counter(button: Control, hint_key: String) -> void:
-	if button == null or !is_instance_valid(button):
-		return
+	var component := _create_portrait_hint_stock_badge(button, hint_key)
+	button.set_meta(&"portrait_hint_counter_badge", component.get("badge"))
+	button.set_meta(&"portrait_hint_counter_holder", component.get("holder"))
+	button.set_meta(&"portrait_hint_counter_label", component.get("label"))
+
+func _create_portrait_hint_stock_badge(button: Control, hint_key: String) -> Dictionary:
 	var count: int = GameState.get_hint_count(hint_key)
-	if count <= 0:
-		_stage_portrait_hint_price(button, GameState.get_hint_cost(hint_key))
-		return
 	var badge_size := Vector2(PORTRAIT_GAME_HINT_COUNTER_SIZE, PORTRAIT_GAME_HINT_COUNTER_SIZE)
 	var badge_rect := Rect2(
 		Vector2(
@@ -10144,41 +10254,14 @@ func _stage_portrait_hint_counter(button: Control, hint_key: String) -> void:
 		),
 		badge_size
 	)
-	var component := _create_portrait_button_badge(button, {
-		"coin_rect": badge_rect,
-		"ad_rect": badge_rect,
+	return _create_portrait_button_badge(button, {
 		"free_rect": badge_rect,
 		"count": count,
 		"free_font": UI_FONTS.button_font(),
 		"panel_shader_shadow": true,
 		"panel_shadow_enabled": false,
 		"regular_display_text_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
-		"state": PORTRAIT_BUTTON_BADGE_STATE_FREE,
-	})
-	button.set_meta(&"portrait_hint_counter_badge", component.get("badge"))
-	button.set_meta(&"portrait_hint_counter_holder", component.get("holder"))
-	button.set_meta(&"portrait_hint_counter_label", component.get("label"))
-
-func _stage_portrait_hint_price(button: Control, price: int) -> void:
-	if button == null or !is_instance_valid(button):
-		return
-	var badge_size := Vector2(58.0, PORTRAIT_GAME_HINT_COUNTER_SIZE)
-	var badge_rect := Rect2(
-		Vector2(
-			button.size.x - badge_size.x * 0.82 + 6.0,
-			-badge_size.y * 0.18
-		),
-		badge_size
-	)
-	_create_portrait_button_badge(button, {
-		"coin_rect": badge_rect,
-		"ad_rect": badge_rect,
-		"free_rect": badge_rect,
-		"price": price,
-		"price_font": UI_REGULAR_FONT,
-		"panel_shader_shadow": true,
-		"panel_shadow_enabled": false,
-		"state": PORTRAIT_BUTTON_BADGE_STATE_COINS,
+		"state": PORTRAIT_BUTTON_BADGE_STATE_FREE if count > 0 else PORTRAIT_BUTTON_BADGE_STATE_PLUS,
 	})
 
 func _play_hero_animation_range(nested_start_time: float, nested_end_time: float) -> void:
@@ -11870,6 +11953,8 @@ func _show_portrait_rewarded_action(action: StringName, level_index: int = -1) -
 		or _portrait_pending_refill_ad_rewards.has(action)
 	):
 		return false
+	if action == &"hint_refill" and !_action_reward_context_matches(action, _action_reward_context(action, level_index)):
+		return false
 	var ads_service: Node = _portrait_ads_service()
 	if ads_service == null or !ads_service.has_method("show_rewarded_video"):
 		_show_portrait_ad_not_ready_toast()
@@ -11920,6 +12005,9 @@ func _connect_portrait_rewarded_action_signals(ads_service: Node) -> void:
 			ads_service.connect(signal_name, callback)
 
 func _action_reward_context(action: StringName, level_index: int) -> Dictionary:
+	if action == &"hint_refill":
+		var popup := get_tree().get_first_node_in_group(&"hint_refill_popup")
+		return {"hint_key": str(popup.get_meta(&"hint_key", "")) if popup != null else ""}
 	var context := {
 		"round_id": GameSession.round_id,
 		"language": Database.current_language,
@@ -11937,6 +12025,7 @@ func _action_reward_origin(action: StringName) -> WeakRef:
 	match action:
 		&"coin_refill": group_name = &"coin_refill_popup"
 		&"heart_refill": group_name = &"heart_refill_popup"
+		&"hint_refill": group_name = &"hint_refill_popup"
 		&"extra_attempt": group_name = &"single_player_last_chance_popup"
 		&"theme_reroll": group_name = &"single_player_theme_popup"
 	if group_name != &"":
@@ -11948,6 +12037,14 @@ func _action_reward_origin(action: StringName) -> WeakRef:
 func _action_reward_context_matches(action: StringName, context: Dictionary) -> bool:
 	if action in [&"coin_refill", &"heart_refill"]:
 		return true
+	if action == &"hint_refill":
+		var popup := get_tree().get_first_node_in_group(&"hint_refill_popup")
+		var hint_key := str(context.get("hint_key", ""))
+		return (
+			popup != null and str(popup.get_meta(&"hint_key", "")) == hint_key
+			and GameState.is_refillable_hint(hint_key) and GameState.get_hint_count(hint_key) == 0
+			and GameState.get_hint_refill_ad_views_remaining() > 0 and !_portrait_coin_store_active
+		)
 	if str(context.get("language", "")) != Database.current_language:
 		return false
 	if action == &"theme_reroll":
@@ -12001,6 +12098,9 @@ func _deliver_action_request(request_id: String) -> void:
 		return
 	var action: StringName = StringName(str(request.get("action", "")))
 	var context: Dictionary = request["context"]
+	if action == &"hint_refill":
+		_deliver_hint_refill_request(request_id, request, str(context.get("hint_key", "")))
+		return
 	var same_context: bool = _action_reward_context_matches(action, context)
 	var is_open: bool = request_id == _portrait_rewarded_request_id
 	var delivered: bool = true
@@ -12072,6 +12172,25 @@ func _deliver_action_request(request_id: String) -> void:
 	elif delivered and action == &"theme_reroll" and same_context:
 		_present_pending_single_player_theme_ad_reroll(int(context.get("level_index", -1)))
 
+func _deliver_hint_refill_request(request_id: String, request: Dictionary, hint_key: String) -> void:
+	var previous_count: int = GameState.get_hint_count(hint_key)
+	var previous_views: int = GameState.hint_refill_ad_views_remaining
+	var previous_cooldown: int = GameState.hint_refill_ad_cooldown_until
+	GameState.begin_save_batch()
+	GameState.rewarded_action_requests.erase(request_id)
+	GameState.grant_hint_refill_ad_reward(hint_key)
+	if !GameState.end_save_batch():
+		GameState.rewarded_action_requests[request_id] = request
+		if GameState.is_refillable_hint(hint_key):
+			GameState.hint_counts[hint_key] = previous_count
+		GameState.hint_refill_ad_views_remaining = previous_views
+		GameState.hint_refill_ad_cooldown_until = previous_cooldown
+		return
+	Analytics.economy(GameState.get_hint_count(hint_key) - previous_count, hint_key, "rewarded", "hint_refill", false, "hint_refill")
+	if request_id == _portrait_rewarded_request_id:
+		_portrait_rewarded_action_earned = true
+	_sync_hint_refill_popup(hint_key)
+
 func _on_action_request_closed(request_id: String) -> void:
 	# Closing changes the UI only. Keep the receipt for an out-of-order reward.
 	if request_id != _portrait_rewarded_request_id:
@@ -12132,6 +12251,11 @@ func _set_portrait_rewarded_action_control_enabled(
 				var coin_refill_button := node as Control
 				if coin_refill_button != null and is_instance_valid(coin_refill_button):
 					_refresh_coin_refill_ad_button(coin_refill_button, enabled)
+		&"hint_refill":
+			for node: Node in get_tree().get_nodes_in_group(&"hint_refill_ad_button"):
+				_refresh_hint_refill_ad_button(node as Control)
+			for node: Node in get_tree().get_nodes_in_group(&"hint_refill_purchase_button"):
+				node.set("button_disabled", !enabled)
 		&"extra_attempt":
 			for node: Node in get_tree().get_nodes_in_group(&"single_player_last_chance_ad_button"):
 				var attempt_ad_button := node as Control
@@ -12264,6 +12388,11 @@ func _on_portrait_rewarded_action_closed() -> void:
 		if previous_balance >= 0 and final_balance > previous_balance:
 			_play_coin_refill_reward_animation(previous_balance, final_balance)
 	elif earned_reward and action == &"extra_attempt":
+		_set_portrait_rewarded_action_control_enabled(action, level_index, true)
+	elif action == &"hint_refill":
+		var popup: Node = _portrait_rewarded_origin.get_ref() if _portrait_rewarded_origin != null else null
+		if is_instance_valid(popup):
+			_sync_hint_refill_popup(str(popup.get_meta(&"hint_key", "")))
 		_set_portrait_rewarded_action_control_enabled(action, level_index, true)
 	elif !earned_reward:
 		_portrait_coin_refill_animation_previous_balance = -1
@@ -13359,24 +13488,21 @@ func _open_letter_hint_word_index() -> int:
 	return _portrait_crossword.selected_word_index() if is_instance_valid(_portrait_crossword) else -1
 
 func _use_open_hint() -> void:
-	if _portrait_hint_progression_locked(GameState.HINT_OPEN_LETTER):
+	var word_index := _open_letter_hint_word_index()
+	if !GameSession.can_use_open_letter_hint(word_index):
 		return
-	if GameSession.open_hint_used:
-		if GameSession.can_use_open_letter_hint_ad(_open_letter_hint_word_index()):
-			_show_portrait_rewarded_action(&"hint_open")
+	var hint_key: String = GameState.HINT_OPEN_LETTER
+	var previous_count: int = GameState.get_hint_count(hint_key)
+	if previous_count == 0:
+		_show_hint_refill_popup(hint_key)
 		return
-	var previous_count: int = GameState.get_hint_count(GameState.HINT_OPEN_LETTER)
-	if previous_count > 0:
-		_portrait_hint_counter_animation_active = true
-		_portrait_hint_counter_refresh_requested = false
-	super._use_open_hint()
-	if previous_count > 0 and GameState.get_hint_count(GameState.HINT_OPEN_LETTER) >= previous_count:
+	_portrait_hint_counter_animation_active = previous_count > 1
+	_portrait_hint_counter_refresh_requested = false
+	if !GameSession.use_open_letter_hint(word_index):
 		_portrait_hint_counter_animation_active = false
-	_play_portrait_hint_spend_animation_if_needed(
-		GameState.HINT_OPEN_LETTER,
-		previous_count,
-		GameState.get_hint_count(GameState.HINT_OPEN_LETTER)
-	)
+		return
+	if previous_count > 1:
+		_play_portrait_hint_spend_animation_if_needed(hint_key, previous_count, previous_count - 1)
 
 func _fit_single_line_label_to_width(label: Label, text: String, available_width: float, max_font_size: int, min_font_size: int) -> void:
 	label.autowrap_mode = TextServer.AUTOWRAP_OFF

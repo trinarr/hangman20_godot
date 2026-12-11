@@ -174,8 +174,10 @@ func run() -> void:
 	check(native.events.back().parameters.success == 1 and native.events.back().parameters.completed == 1 and native.events.back().parameters.perfect == 0 and native.events.back().parameters.won_stages == 1 and native.events.back().parameters.total_stages == 2, "completed mixed-result level is completed but not perfect")
 	check(native.events.back().parameters.game_mode == "single_player" and native.events.back().parameters.outcome == "completed", "campaign completion has a stable mode and level outcome")
 	GameState.reset_single_level_attempt("ru", 5, false)
+	count = native.events.size()
 	GameState.mark_single_level_word_played("ru", 5, 0, 1, false, false, -1, false, false, -1, 0, "forfeit")
-	check(native.events[native.events.size() - 2].parameters.outcome == "forfeit", "campaign voluntary exit is distinct from a natural loss")
+	check(native.events.size() > count and native.events[count].event == "stage_complete"
+		and native.events[count].parameters.outcome == "forfeit", "campaign voluntary exit is distinct from a natural loss")
 	await _check_quiz_hints_and_coin_reroll()
 	count = native.events.size()
 	GameState.accepted_legal_documents_version = 0
@@ -213,16 +215,14 @@ func _check_quiz_hints_and_coin_reroll() -> void:
 	var ui := TestUI.new()
 	add_child(ui)
 	for hint: String in [GameState.HINT_QUIZ_FIFTY_FIFTY, GameState.HINT_QUIZ_REPLACE_QUESTION]:
-		for inventory: bool in [true, false]:
-			native.events.clear()
-			GameState.hint_counts[hint] = 1 if inventory else 0
-			GameState.soft_currency = GameState.get_hint_cost(hint)
-			check(ui._pay_for_quiz_hint(hint, null), "quiz hint payment succeeds")
-			check(native.events.size() == 1 and native.events[0].event == "hint_used" and native.events[0].parameters.hint_type == hint and native.events[0].parameters.source == ("inventory" if inventory else "coins"), "each quiz hint logs its inventory/coin use once")
-		GameState.hint_counts[hint] = 0
-		GameState.soft_currency = 0
 		native.events.clear()
-		check(!ui._pay_for_quiz_hint(hint, null) and native.events.is_empty(), "unaffordable quiz hint never logs use")
+		GameState.hint_counts[hint] = 1
+		GameState.soft_currency = GameState.get_hint_refill_cost(hint)
+		check(ui._pay_for_quiz_hint(hint, null), "quiz hint inventory payment succeeds")
+		check(native.events.size() == 1 and native.events[0].event == "hint_used" and native.events[0].parameters.hint_type == hint and native.events[0].parameters.source == "inventory", "each quiz hint logs its inventory use once")
+		native.events.clear()
+		check(!GameState.can_pay_for_hint(hint) and GameState.pay_for_hint(hint) == GameState.HintPayment.FAILED
+			and native.events.is_empty(), "empty quiz hint inventory never logs use or charges coins directly")
 	ui.single_player_popup_level_index = 4
 	GameState.soft_currency = 0
 	native.events.clear()
@@ -261,6 +261,9 @@ func _check_word_hints(native: Native) -> void:
 			GameState.hint_counts[hint] = 1 if inventory else 0
 			GameState.soft_currency = GameState.get_hint_cost(hint)
 			native.events.clear()
+			if hint == GameState.HINT_OPEN_LETTER and !inventory:
+				check(!activate.call() and native.count("hint_used") == 0, "empty reveal inventory cannot charge coins directly")
+				continue
 			check(activate.call(), "word hint activates after payment: " + hint)
 			var events: Array = native.events.filter(func(item: Dictionary) -> bool: return item.event == "hint_used")
 			check(events.size() == 1 and events[0].parameters.hint_type == hint and events[0].parameters.source == ("inventory" if inventory else "coins") and events[0].parameters.stage_type == "word", "word hint logs its actual source once: " + hint)

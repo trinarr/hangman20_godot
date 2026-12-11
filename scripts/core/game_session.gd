@@ -364,22 +364,13 @@ func can_use_open_letter_hint(word_index: int = 0) -> bool:
 		and !loss_deferred
 		and (mode != GameState.GameMode.SINGLE_PLAYER
 			or GameState.is_single_player_hint_unlocked(Database.current_language, GameState.HINT_OPEN_LETTER))
-		and !open_hint_used
+		and (!open_hint_used or open_hint_ad_reuse_available)
 		and !_open_letter_hint_candidates(word_index).is_empty()
 		and _hints_allowed()
 	)
 
 func can_use_open_letter_hint_ad(word_index: int = 0) -> bool:
-	return (
-		is_active
-		and !loss_deferred
-		and (mode != GameState.GameMode.SINGLE_PLAYER
-			or GameState.is_single_player_hint_unlocked(Database.current_language, GameState.HINT_OPEN_LETTER))
-		and open_hint_used
-		and open_hint_ad_reuse_available
-		and !_open_letter_hint_candidates(word_index).is_empty()
-		and _hints_allowed()
-	)
+	return open_hint_used and can_use_open_letter_hint(word_index)
 
 func has_word_hint() -> bool:
 	return word_hint_text.strip_edges() != ""
@@ -414,10 +405,9 @@ func use_open_letter_hint(word_index: int = 0) -> bool:
 	var payment: int = GameState.pay_for_hint(GameState.HINT_OPEN_LETTER, false)
 	if payment == GameState.HintPayment.FAILED:
 		return false
+	open_hint_ad_reuse_available = !open_hint_used
 	open_hint_used = true
-	open_hint_ad_reuse_available = true
-	var source := "inventory" if payment == GameState.HintPayment.FREE_HINT else "coins"
-	_apply_open_letter_hint(candidates, source)
+	_apply_open_letter_hint(candidates, "inventory")
 	return true
 
 func use_open_letter_hint_ad(word_index: int = 0) -> bool:

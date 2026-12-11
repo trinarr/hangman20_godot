@@ -129,13 +129,12 @@ func check_keyboard_layout(language: String, size: Vector2i) -> void:
 			frame.save_png(directory.path_join("game_keyboard_%s_%d.png" % [language, size.x]))
 	main._clear()
 
-func check_reveal_letter_hint() -> void:
-	var language: String = Database.current_language
+func check_reveal_letter_hint(language: String, size: Vector2i) -> void:
 	var bucket: Dictionary = GameState._single_player_bucket(language)
 	var previous_level: int = bucket["unlocked_level"]
 	var previous_hints: int = GameState.get_hint_count(GameState.HINT_OPEN_LETTER)
 	bucket["unlocked_level"] = GameState.GAME_DESIGN.get_int("progression.hints.all_unlocked_from_level") - 1
-	GameState.hint_counts[GameState.HINT_OPEN_LETTER] = 1
+	GameState.hint_counts[GameState.HINT_OPEN_LETTER] = 2
 	GameState.current_mode = GameState.GameMode.SINGLE_PLAYER
 	main.game_finished = false
 	var entries: Array = [
@@ -175,12 +174,71 @@ func check_reveal_letter_hint() -> void:
 		and is_instance_valid(rolling_effect) and rolling_effect.get("_shadow_color") == main.PORTRAIT_UI_PALETTE.NAV_TEXT_SHADOW,
 		"The rolling count keeps the 680-weight font and badge shadow")
 	check(GameSession.open_hint_used and GameSession.revealed.count(true) == revealed_before + 1
-		and GameState.get_hint_count(GameState.HINT_OPEN_LETTER) == 0, "The button uses one hint and reveals exactly one cell")
+		and GameState.get_hint_count(GameState.HINT_OPEN_LETTER) == 1, "The button uses one hint and reveals exactly one cell")
 	check(!GameSession.revealed[primary_word[0]] and GameSession.revealed[selected_word[1]] != GameSession.revealed[selected_word[2]],
 		"Only one of the repeated letters is revealed in the selected word")
+	await get_tree().create_timer(main.PORTRAIT_HINT_COUNTER_ROLL_DURATION + 0.05).timeout
+	await check_hint_refill(GameState.HINT_OPEN_LETTER, main._use_open_hint, language, size)
 	GameState.hint_counts[GameState.HINT_OPEN_LETTER] = previous_hints
 	bucket["unlocked_level"] = previous_level
 	main._clear()
+
+func check_hint_refill(hint_key: String, open_hint: Callable, language: String, size: Vector2i) -> void:
+	var previous_stock: int = GameState.get_hint_count(hint_key)
+	var previous_balance: int = GameState.get_soft_currency()
+	var cost: int = GameState.get_hint_refill_cost(hint_key)
+	GameState.hint_counts[hint_key] = 0
+	GameState.soft_currency = cost
+	var hint_button: Control
+	if hint_key == GameState.HINT_OPEN_LETTER:
+		main._refresh_portrait_game_hints_if_needed()
+		hint_button = main._portrait_game_hint_button_for_key(hint_key)
+	else:
+		main._refresh_quiz_hint_stock()
+		hint_button = main._quiz_hint_buttons[0 if hint_key == GameState.HINT_QUIZ_FIFTY_FIFTY else 1]
+	var stock: Dictionary = hint_button.get_meta(&"portrait_button_badge_component")
+	var stock_badge: Control = stock["badge"]
+	var plus := (stock["holder"] as Control).get_node_or_null("AddHintPlus") as Control
+	check(plus != null and plus.is_visible_in_tree() and !stock["label"].visible
+		and is_equal_approx(stock_badge.position.x, hint_button.size.x - stock_badge.size.x * 0.82)
+		and is_equal_approx(stock_badge.position.y, -stock_badge.size.y * 0.18),
+		"Zero stock shows a plus in the top right corner for " + hint_key)
+	var question := main._quiz_current_question
+	var revealed_before: int = GameSession.revealed.count(true)
+	open_hint.call()
+	var popup := get_tree().get_first_node_in_group(&"hint_refill_popup")
+	check(popup != null, "Empty hint opens the refill popup for " + hint_key)
+	if popup != null:
+		var copy := popup.find_child("HintRefillDescription", true, false) as Label
+		var art := popup.find_child("HintRefillVisual", true, false) as TextureRect
+		var ad_button := popup.find_child("HintRefillAdButton", true, false) as Control
+		var purchase := popup.find_child("HintRefillPurchaseButton", true, false) as Control
+		check(copy != null and art != null and ad_button != null and purchase != null,
+			"Refill shows its description, icon and both offers")
+		if ad_button != null and purchase != null:
+			var badge: Dictionary = ad_button.get_meta(&"portrait_button_badge_component")
+			check(badge["label"].text == "5" and ad_button.get_global_rect().end.y < purchase.get_global_rect().position.y,
+				"Five remaining views appear on the top offer")
+			check(ad_button.get("icon_texture") != null and ad_button.get("trailing_icon_texture") == null,
+				"The ad offer shows only the video icon")
+		check(main._quiz_current_question == question and GameSession.revealed.count(true) == revealed_before
+			and GameState.get_soft_currency() == cost, "Opening the refill popup has no gameplay effect")
+		var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
+		if !directory.is_empty() and DisplayServer.get_name() != "headless":
+			await get_tree().create_timer(0.55).timeout
+			await RenderingServer.frame_post_draw
+			get_viewport().get_texture().get_image().save_png(directory.path_join("hint_%s_%s_%d.png" % [hint_key, language, size.x]))
+		check(main._portrait_handle_modal_back_request() and get_tree().get_first_node_in_group(&"hint_refill_popup") == null,
+			"Back closes the refill popup")
+		open_hint.call()
+		main._purchase_hint_refill(hint_key)
+		check(GameState.get_hint_count(hint_key) == 5 and GameState.get_soft_currency() == 0
+			and get_tree().get_first_node_in_group(&"hint_refill_popup") == null,
+			"Buying a pack grants five uses and closes the popup")
+		check(main._quiz_current_question == question and GameSession.revealed.count(true) == revealed_before,
+			"Buying a pack leaves the current puzzle unchanged")
+	GameState.hint_counts[hint_key] = previous_stock
+	GameState.soft_currency = previous_balance
 
 func has_whatman_paper_color(color: Color) -> bool:
 	var expected := Color("#F0EFF6")
@@ -249,13 +307,16 @@ func check_crossword_paper(frame: Image, stage_scale: float, key_top: float) -> 
 	await RenderingServer.frame_post_draw
 	check(get_viewport().get_texture().get_image().get_pixelv(middle) == body, "paper restores its texture after the fade")
 
-func check_quiz_layout(language: String, size: Vector2i) -> void:
+func build_quiz() -> void:
 	main._quiz_mode_active = true
 	main._quiz_single_player_embedded = false
 	main._quiz_selected_theme_index = 0
 	main._quiz_current_question = Database.get_quiz_questions_by_theme_index(0)[0]
-	main._quiz_question_replacing = true
 	main._home_profile_show_quiz_game_screen()
+
+func check_quiz_layout(language: String, size: Vector2i) -> void:
+	main._quiz_question_replacing = true
+	build_quiz()
 	await get_tree().process_frame
 	var question := main.content.find_child("StageQuestionCard", true, false) as Control
 	var first_answer: Control = main._quiz_answer_buttons.front().get_meta(&"quiz_answer_holder")
@@ -280,14 +341,28 @@ func check_quiz_layout(language: String, size: Vector2i) -> void:
 	main._quiz_mode_active = false
 	main._clear()
 
+func check_quiz_refills(language: String, size: Vector2i) -> void:
+	build_quiz()
+	var deadline: int = Time.get_ticks_msec() + 5000
+	while main._quiz_question_ready_at_msec == 0 and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	check(main._quiz_question_ready_at_msec > 0, "Quiz is ready before opening hint refill")
+	var bucket: Dictionary = GameState._single_player_bucket(language)
+	var previous_level: int = bucket["unlocked_level"]
+	bucket["unlocked_level"] = GameState.GAME_DESIGN.get_int("progression.hints.all_unlocked_from_level") - 1
+	await check_hint_refill(GameState.HINT_QUIZ_FIFTY_FIFTY, main._on_quiz_fifty_fifty_pressed, language, size)
+	await check_hint_refill(GameState.HINT_QUIZ_REPLACE_QUESTION, main._on_quiz_replace_question_pressed, language, size)
+	bucket["unlocked_level"] = previous_level
+	main._quiz_mode_active = false
+	main._clear()
+
 func run() -> void:
 	GameState.accepted_legal_documents_version = GameState.LEGAL_DOCUMENTS_VERSION
 	GameState.ad_personalization_choice = GameState.AdPersonalizationChoice.ACCEPTED
 	main = TestUI.new()
 	add_child(main)
-	Database.load_languages("en", "en")
-	check_reveal_letter_hint()
-	for size: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536), Vector2i(1080, 1920)]:
+	var sizes := [Vector2i(960, 1600), Vector2i(690, 1536), Vector2i(1080, 1920)]
+	for size: Vector2i in sizes:
 		get_window().min_size = size
 		get_window().size = size
 		get_window().content_scale_size = size
@@ -296,6 +371,16 @@ func run() -> void:
 			Database.load_languages(language, language)
 			await check_keyboard_layout(language, size)
 			await check_quiz_layout(language, size)
+	GameState.ads_unlocked = true
+	for size: Vector2i in sizes:
+		get_window().min_size = size
+		get_window().size = size
+		get_window().content_scale_size = size
+		await get_tree().process_frame
+		for language: String in ["ru", "en"]:
+			Database.load_languages(language, language)
+			await check_quiz_refills(language, size)
+			await check_reveal_letter_hint(language, size)
 	main.queue_free()
 	print("GAMEPLAY_LAYOUT " + JSON.stringify({"checks": checks, "failures": failures}))
 	await get_tree().process_frame

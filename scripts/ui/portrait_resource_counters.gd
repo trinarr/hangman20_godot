@@ -565,27 +565,9 @@ func _stage_resource_add_badge(icon_rect: Rect2, counter_scale: float) -> Contro
 		maxf(1.0, 1.5 * counter_scale)
 	)
 	add_badge.z_index = 23
-	var plus_arm: float = add_badge_size * 0.58
-	var plus_stroke: float = maxf(2.0, add_badge_size * 0.20)
-	var plus_center: Vector2 = add_badge_rect.get_center()
-	var plus_horizontal := _stage_panel(
-		Rect2(
-			plus_center - Vector2(plus_arm, plus_stroke) * 0.5,
-			Vector2(plus_arm, plus_stroke)
-		),
-		Color.WHITE,
-		plus_stroke * 0.5
-	)
-	plus_horizontal.z_index = 24
-	var plus_vertical := _stage_panel(
-		Rect2(
-			plus_center - Vector2(plus_stroke, plus_arm) * 0.5,
-			Vector2(plus_stroke, plus_arm)
-		),
-		Color.WHITE,
-		plus_stroke * 0.5
-	)
-	plus_vertical.z_index = 24
+	for arm: Rect2 in RESOURCE_COUNTER_STYLE.add_badge_plus_rects(add_badge_rect):
+		var plus_arm := _stage_panel(arm, Color.WHITE, minf(arm.size.x, arm.size.y) * 0.5)
+		plus_arm.z_index = 24
 	content = badge_parent
 	return badge_visual
 

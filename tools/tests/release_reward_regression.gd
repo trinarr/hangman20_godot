@@ -295,8 +295,75 @@ func run_tests() -> void:
 	ui._on_action_request_rewarded(request_id, "", 1)
 	check(GameState.get_soft_currency() == before_coins + coin_refill_reward, "earned reward honoured after quota runs out")
 	check(GameState.coin_refill_ad_views_remaining == 0 and GameState.coin_refill_ad_cooldown_until == cooldown, "late grant neither makes quota negative nor extends cooldown")
+	_check_hint_refill_receipts(ui, ads, native)
 	await get_tree().create_timer(2.1).timeout
 	ads.free()
 	ui.free()
 	print("RELEASE_REWARD_REGRESSION " + JSON.stringify({"checks": checks, "failures": failures}))
 	get_tree().quit(1 if !failures.is_empty() else 0)
+
+func _check_hint_refill_receipts(ui: TestUI, ads: TestAds, native: NativeAds) -> void:
+	var legacy := GameState._migrate_save_payload({
+		"save_version": 14, "hint_counts": {GameState.HINT_OPEN_LETTER: 3},
+	})
+	check(legacy["hint_counts"][GameState.HINT_OPEN_LETTER] == 3
+		and legacy["hint_refill_ad_views_remaining"] == 5 and legacy["hint_refill_ad_cooldown_until"] == 0,
+		"migration preserves existing stock and initializes the ad quota")
+	var popup := Control.new()
+	popup.set_meta(&"hint_key", GameState.HINT_OPEN_LETTER)
+	ui.add_child(popup)
+	popup.add_to_group(&"hint_refill_popup")
+	var purchase := TestDoubleButton.new()
+	popup.add_child(purchase)
+	purchase.add_to_group(&"hint_refill_purchase_button")
+	GameState.hint_counts[GameState.HINT_OPEN_LETTER] = 0
+	GameState.hint_refill_ad_views_remaining = 5
+	GameState.hint_refill_ad_cooldown_until = 0
+	ads._rewarded_loaded = true
+	var shows_before: int = native.rewarded_shows
+	check(ui._show_portrait_rewarded_action(&"hint_refill") and native.rewarded_shows == shows_before + 1,
+		"hint refill placement opens a rewarded ad using the popup context")
+	check(purchase.button_disabled, "coin purchase is disabled during the rewarded refill")
+	var open_request: String = ui._portrait_rewarded_request_id
+	var revealed: Array = GameSession.revealed.duplicate()
+	ads._on_rewarded_for_request(open_request, "", 1)
+	check(GameState.get_hint_count(GameState.HINT_OPEN_LETTER) == 1 and GameSession.revealed == revealed
+		and popup.is_inside_tree(), "reward before close adds the hint to stock without revealing a letter")
+	ads._on_rewarded_closed_for_request(open_request)
+	check(get_tree().get_first_node_in_group(&"hint_refill_popup") == null,
+		"rewarded refill popup closes when the native ad is dismissed")
+
+	var hint_key: String = GameState.HINT_QUIZ_REPLACE_QUESTION
+	GameState.hint_counts[hint_key] = 0
+	GameState.hint_refill_ad_views_remaining = 2
+	GameState.hint_refill_ad_cooldown_until = 0
+	var cost: int = GameState.get_hint_refill_cost(hint_key)
+	GameState.soft_currency = cost
+	GameState._save_blocked_by_future_version = true
+	check(!GameState.purchase_hint_refill(hint_key) and GameState.get_hint_count(hint_key) == 0
+		and GameState.get_soft_currency() == cost, "failed hint pack write rolls back stock and coins")
+	GameState._save_blocked_by_future_version = false
+	var request := GameState.begin_rewarded_action_request("hint_refill", {"hint_key": hint_key})
+	ui._portrait_rewarded_request_id = request
+	ui._portrait_rewarded_action = &"hint_refill"
+	ui._on_action_request_closed(request)
+	GameState._save_blocked_by_future_version = true
+	ui._on_action_request_rewarded(request, "", 1)
+	check(GameState.get_hint_count(hint_key) == 0 and GameState.hint_refill_ad_views_remaining == 2,
+		"closed hint ad with a failed write preserves stock and quota")
+	GameState._save_blocked_by_future_version = false
+	check(GameState.save_game(), "earned hint refill receipt persists for restart")
+	GameState.load_game()
+	ui._retry_action_rewards()
+	ui._on_action_request_rewarded(request, "", 1)
+	check(GameState.get_hint_count(hint_key) == 1 and GameState.hint_refill_ad_views_remaining == 1
+		and !GameState.rewarded_action_requests.has(request), "restarted receipt grants one hint of the requested type exactly once")
+	var second_type: String = GameState.HINT_QUIZ_FIFTY_FIFTY
+	GameState.hint_counts[second_type] = 0
+	request = GameState.begin_rewarded_action_request("hint_refill", {"hint_key": second_type})
+	ui._on_action_request_rewarded(request, "", 1)
+	GameState.load_game()
+	check(GameState.get_hint_count(second_type) == 1 and GameState.get_hint_refill_ad_views_remaining() == 0
+		and GameState.get_hint_refill_ad_cooldown_seconds() > 0, "hint types share the saved ad limit and cooldown")
+	GameState.hint_refill_ad_cooldown_until = int(Time.get_unix_time_from_system()) - 1
+	check(GameState.get_hint_refill_ad_views_remaining() == 5, "hint ad quota resets after cooldown")

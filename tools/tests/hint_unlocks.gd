@@ -59,11 +59,11 @@ func run() -> void:
 		var fifty: Control = main._quiz_hint_buttons[0]
 		check(fifty.disabled == !fifty_unlocked, "50/50 unlocks from level 3")
 		check((fifty.get_node("HintArtHolder/HintArt").texture == lock) == !fifty_unlocked, "Locked 50/50 uses the standard lock icon")
-		check(fifty.has_meta("quiz_hint_badge_component") == fifty_unlocked, "Locked 50/50 has no stock or price badge")
+		check(fifty.has_meta("quiz_hint_badge_component") == fifty_unlocked, "Locked 50/50 has no stock badge")
 		var replace: Control = main._quiz_hint_buttons[1]
 		check(replace.disabled == !unlocked, "Quiz replacement unlock level %d" % level)
 		check((replace.get_node("HintArtHolder/HintArt").texture == lock) == !unlocked, "Quiz replacement locked icon")
-		check(replace.has_meta("quiz_hint_badge_component") == unlocked, "Locked quiz has no price or stock badge")
+		check(replace.has_meta("quiz_hint_badge_component") == unlocked, "Locked replacement has no stock badge")
 		if unlocked:
 			var hint_key: String = state.HINT_QUIZ_REPLACE_QUESTION
 			var balance: int = state.get_hint_count(hint_key)
@@ -72,12 +72,15 @@ func run() -> void:
 			for count: int in [2, 0]:
 				state.hint_counts[hint_key] = count
 				main._refresh_portrait_quiz_hint_counter(replace, hint_key)
-				var value: int = count if count > 0 else state.get_hint_cost(hint_key)
-				var font: Font = main.UI_FONTS.button_font() if count > 0 else main.UI_REGULAR_FONT
 				var effect := label.get_node_or_null("DisplayTextShaderEffect") as CanvasItem
-				check(label.text == str(value) and label.get_theme_font("font") == font
-					and label.get_theme_font_size("font_size") == (17 if count > 0 else 16)
-					and effect != null and effect.visible == (count > 0), "Quiz inventory uses the 680-weight MSDF font with shadow, and prices keep the regular font")
+				if count > 0:
+					check(label.visible and label.text == str(count) and label.get_theme_font("font") == main.UI_FONTS.button_font()
+						and label.get_theme_font_size("font_size") == 17 and effect != null and effect.visible,
+						"Quiz inventory uses the 680-weight MSDF font with shadow")
+				else:
+					var plus := (badge["holder"] as Control).get_node_or_null("AddHintPlus") as Control
+					check(!label.visible and plus != null and plus.visible and !badge["coin"].visible,
+						"An empty quiz inventory shows a plus in the counter position")
 			state.hint_counts[hint_key] = balance
 		main._set_quiz_hint_buttons_temporarily_disabled(true)
 		main._set_quiz_hint_buttons_temporarily_disabled(false)

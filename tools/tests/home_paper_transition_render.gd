@@ -149,7 +149,7 @@ func check_crossword_opening(language: String, size: Vector2i) -> void:
 	GameState.clear_active_single_player_session(false)
 	GameState.ensure_single_player_next_level_unlocked(language, 2)
 	var free_hint: bool = size.x == 960
-	var hint_cost: int = GameState.get_hint_cost(GameState.HINT_OPEN_LETTER)
+	var hint_cost: int = GameState.get_hint_refill_cost(GameState.HINT_OPEN_LETTER)
 	GameState.hint_counts[GameState.HINT_OPEN_LETTER] = int(free_hint)
 	GameState.soft_currency = hint_cost
 	var main := TestUI.new()
@@ -387,9 +387,13 @@ func check_crossword_opening(language: String, size: Vector2i) -> void:
 	if is_instance_valid(hint) and !hint.disabled:
 		var revealed_before: int = GameSession.revealed.count(true)
 		tap_at(hint.get_global_rect().get_center())
-		check(GameSession.revealed.count(true) == revealed_before + 1 and GameSession.open_hint_used
-			and GameState.get_hint_count(GameState.HINT_OPEN_LETTER) == 0
-			and GameState.get_soft_currency() == (hint_cost if free_hint else 0),
-			"A hint tap reveals one cell and spends either one hint or its coin price in " + scenario)
+		if free_hint:
+			check(GameSession.revealed.count(true) == revealed_before + 1 and GameSession.open_hint_used
+				and GameState.get_hint_count(GameState.HINT_OPEN_LETTER) == 0 and GameState.get_soft_currency() == hint_cost,
+				"A stocked hint tap reveals one cell in " + scenario)
+		else:
+			check(GameSession.revealed.count(true) == revealed_before and !GameSession.open_hint_used
+				and GameState.get_soft_currency() == hint_cost and get_tree().get_first_node_in_group(&"hint_refill_popup") != null,
+				"An empty hint tap opens the refill offer in " + scenario)
 	main.queue_free()
 	await frame()

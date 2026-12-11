@@ -186,6 +186,7 @@ static func _validate_loaded_config() -> void:
 	for ad_path: String in [
 		"economy.coin_refill_ad",
 		"economy.heart_refill_ad",
+		"economy.hint_refill_ad",
 		"economy.extra_attempt_ad",
 	]:
 		if get_int(ad_path + ".maximum_views") <= 0:

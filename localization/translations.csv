@@ -48,6 +48,13 @@ TICKET_REFILL_TITLE,БОЛЬШЕ БИЛЕТОВ!,MORE TICKETS!
 TICKET_NEXT,Следующий билет:,Next ticket:
 TICKET_GET_ONE,ПОЛУЧИТЬ 1,GET 1
 TICKET_REFILL,ВОСПОЛНИТЬ,REFILL
+HINT_REFILL_TITLE,Нет подсказок?,Out of hints?
+HINT_REFILL_REVEAL,Открывает случайную правильную букву,Reveals a random correct letter
+HINT_REFILL_REPLACE,Заменяет текущий вопрос,Replaces the current question
+HINT_REFILL_FIFTY_FIFTY,Убирает 2 неверных ответа,Removes two wrong answers
+HINT_REFILL_GET,Получить %d,Get %d
+HINT_REFILL_BUY,Купить %d,Buy %d
+HINT_REFILL_INSUFFICIENT,Не хватает монет,Not enough coins
 REWARD_STAGE_COMPLETED,ЭТАП ПРОЙДЕН,STAGE COMPLETE
 REWARD_STAGE_FAILED,НЕУДАЧА!,FAILURE!
 REWARD_GET,Получить,Get

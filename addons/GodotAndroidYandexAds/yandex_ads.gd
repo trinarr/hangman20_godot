@@ -26,7 +26,7 @@ const GAME_DESIGN = preload("res://scripts/core/game_design_config.gd")
 # Gameplay placements share one cached ad per format. Reward receipts still
 # identify the action independently of the advertising unit.
 const REWARDED_PLACEMENTS: Array[StringName] = [
-	&"stage_coin", &"hint_open", &"coin_refill", &"heart_refill",
+	&"stage_coin", &"hint_open", &"hint_refill", &"coin_refill", &"heart_refill",
 	&"extra_attempt", &"theme_reroll", &"final",
 ]
 const INTERSTITIAL_PLACEMENTS: Array[StringName] = [
