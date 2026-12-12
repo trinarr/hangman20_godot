@@ -35,7 +35,7 @@ class FrameTexture extends Texture2DRD:
 			if device != null and texture.is_valid():
 				device.free_rid(texture)
 
-static func _copy_frame(source: Texture2D) -> Texture2D:
+static func copy_gpu_frame(source: Texture2D) -> Texture2D:
 	# Direct access to the global device requires the render thread.
 	if ProjectSettings.get_setting("rendering/driver/threads/thread_model", 1) == 2:
 		return null
@@ -67,7 +67,7 @@ static func _copy_frame(source: Texture2D) -> Texture2D:
 static func capture(viewport: Viewport) -> Texture2D:
 	if DisplayServer.get_name() == "headless":
 		return null
-	var copy := _copy_frame(viewport.get_texture())
+	var copy := copy_gpu_frame(viewport.get_texture())
 	if copy != null:
 		return copy
 	var frame: Image = viewport.get_texture().get_image()

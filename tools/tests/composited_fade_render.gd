@@ -127,7 +127,6 @@ func run() -> void:
 		check(same_z_band(main.content.find_child("QuizWrongFeedbackVisual", true, false).get_node("CompositedVisuals")), "Heart face and extrusion stay inside the group in " + language)
 		main.show_menu()
 		await get_tree().create_timer(0.5).timeout
-	await check_reward_marker(main, stage, background_only)
 	await check_unlock_progress(main, stage, background_only)
 	await check_stage_reward(main)
 	await check_level_summary_sequence(main)
@@ -468,27 +467,6 @@ func check_branch(stage: Control, background_only: Image) -> void:
 	FADE.wrap(answer).queue_free()
 	await frame()
 
-func check_reward_marker(main: Node, stage: Control, background_only: Image) -> void:
-	main._clear()
-	var holder := Control.new()
-	holder.position = Vector2(20, 100)
-	stage.add_child(holder)
-	var marker: Control = main._stage_single_player_reward_status_icon(holder, Rect2(0, 0, 100, 100), true, false)
-	var controller := FADE.branch(holder)
-	check(pixel_error(await frame(), background_only, background_only, 0.0) < 0.025, "Initially hidden reward marker stays hidden after ancestor collection")
-	for repeat in range(2):
-		main._animate_single_player_failed_reward_marker(marker)
-		await get_tree().create_timer(1.0).timeout
-		var revealed := await frame()
-		check(pixel_error(revealed, background_only, background_only, 0.0) > 0.1, "Reward marker becomes visible after reveal %d" % repeat)
-		controller.set("opacity", 0.5)
-		check(pixel_error(await frame(), background_only, revealed, 0.5) < 0.025, "Revealed marker still follows parent opacity")
-		controller.set("opacity", 0.0)
-		check(pixel_error(await frame(), background_only, background_only, 0.0) < 0.025, "Closing the reward branch hides its revealed marker")
-		controller.set("opacity", 1.0)
-	holder.queue_free()
-	await frame()
-
 func check_unlock_progress(main: Node, stage: Control, background_only: Image) -> void:
 	main._clear()
 	await check_unlock_track_pixels(main, stage)
@@ -518,13 +496,14 @@ func check_unlock_progress(main: Node, stage: Control, background_only: Image) -
 		progress = main._create_theme_unlock_progress(stage, Rect2(Vector2(20, 100), main.PORTRAIT_LEVEL_THEME_PROGRESS_SIZE), {"total":10, "from":9, "to":10, "theme_id":Database.THEME_IDS[0], "unlocked":true})
 		controller = FADE.branch(progress)
 		await main._animate_theme_unlock_progress(progress)
-		await frame()
+		var unlocked_frame := await frame()
 		var count := progress.find_child("UnlockCount", true, false) as Label
 		var count_fade := FADE.wrap(count)
 		check(count.text == TranslationServer.translate("NEW_THEME_UNLOCKED"), "Completed progress shows the unlocked caption in " + language)
 		var icon := progress.get_node("UnlockThemeIcon") as Control
-		check(is_equal_approx(float(icon.get_node("Artwork").material.get_shader_parameter("outline_pixels")), 5.0),
-			"Reward category icon keeps a five-pixel outline after unlocking")
+		var outline_pixels := 3.0 * minf(unlocked_frame.get_width() / 480.0, unlocked_frame.get_height() / 800.0)
+		check(is_equal_approx(float(icon.get_node("Artwork").material.get_shader_parameter("outline_pixels")), outline_pixels),
+			"Reward category icon keeps a three-stage-unit outline after unlocking")
 		var bar_frame := progress.get_node("UnlockBarFrame") as Control
 		check(is_equal_approx(icon.position.x + icon.size.x * 0.5, bar_frame.position.x + bar_frame.size.x - 4.0),
 			"Category icon center sits four stage units inside the right edge")

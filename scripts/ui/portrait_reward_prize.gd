@@ -3,7 +3,6 @@ const FADE = preload("res://scripts/ui/composited_fade.gd")
 ## Shared reward presentation for campaign stages, level summaries and tournaments.
 ## The caller supplies the prize, controls, and callbacks for its reward policy.
 
-var UI_REGULAR_FONT: Font = UI_FONTS.regular_font()
 
 const SOFT_CURRENCY_COIN_TEXTURE: Texture2D = preload("res://flash_assets/soft_currency_coin.png")
 
@@ -260,10 +259,10 @@ func _enable_final_reward_continue_attention(button: Control) -> void:
 		return
 	button.set("attention_bounce_enabled", true)
 
-func _stage_main_reward_coin_pack_transition(rect: Rect2, outline_pixels: float = -1.0) -> Control:
-	return _stage_main_reward_resource_transition(rect, COIN_PACK_04_TEXTURE, outline_pixels)
+func _stage_main_reward_coin_pack_transition(rect: Rect2, outline_units: float = LARGE_REWARD_OUTLINE_UNITS) -> Control:
+	return _stage_main_reward_resource_transition(rect, COIN_PACK_04_TEXTURE, outline_units)
 
-func _stage_main_reward_resource_transition(rect: Rect2, texture: Texture2D, outline_pixels: float = -1.0) -> Control:
+func _stage_main_reward_resource_transition(rect: Rect2, texture: Texture2D, outline_units: float = LARGE_REWARD_OUTLINE_UNITS) -> Control:
 	# FlashStageTexture draws its image on the parent CanvasItem itself, so negative-z
 	# child extrusion layers can be visually swallowed by the main draw. Mirror the
 	# chest implementation instead: use a transparent stage holder, place the shadow
@@ -271,15 +270,14 @@ func _stage_main_reward_resource_transition(rect: Rect2, texture: Texture2D, out
 	var holder := _stage_holder(rect, Control.MOUSE_FILTER_IGNORE)
 	holder.name = "SingleStageLevelCoinReward"
 	holder.z_index = 20
-	_build_reward_resource_visual(holder, texture, outline_pixels)
+	_build_reward_resource_visual(holder, texture, outline_units)
 	return holder
 
-func _build_reward_resource_visual(holder: Control, texture: Texture2D, outline_pixels: float = -1.0) -> void:
+func _build_reward_resource_visual(holder: Control, texture: Texture2D, outline_units: float = LARGE_REWARD_OUTLINE_UNITS) -> void:
 	var shadows := _attach_main_reward_icon_shadow(
 		holder,
 		texture,
-		"SingleStageLevelCoinRewardShadow",
-		outline_pixels if outline_pixels >= 0.0 else LARGE_REWARD_OUTLINE_UNITS
+		"SingleStageLevelCoinRewardShadow"
 	)
 	var visual := TextureRect.new()
 	visual.name = "CoinPackVisual"
@@ -290,32 +288,20 @@ func _build_reward_resource_visual(holder: Control, texture: Texture2D, outline_
 	holder.add_child(visual)
 	visual.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	visual.z_index = 0
-	if outline_pixels >= 0.0:
-		UI_MATERIALS.OUTLINE.apply(visual, texture, outline_pixels)
-	else:
-		_bind_large_reward_outline(holder, [visual], shadows)
+	bind_reward_outline(holder, outline_units, [visual], shadows)
 
-func _bind_large_reward_outline(holder: Control, visuals: Array[TextureRect], shadows: Array[TextureRect],
+func bind_reward_outline(holder: Control, outline_units: float, visuals: Array[TextureRect], shadows: Array[TextureRect],
 	flash_material: ShaderMaterial = null) -> void:
 	var face_material := UI_MATERIALS.OUTLINE.material().duplicate() as ShaderMaterial
+	var outline_materials: Array[ShaderMaterial] = [face_material]
 	for visual: TextureRect in visuals:
 		if UI_MATERIALS.OUTLINE.supports(visual.texture):
 			visual.material = face_material
-	var viewport := holder.get_viewport()
-	var sync_width := func() -> void:
-		# Include the root viewport's stretch and leave transient prize bounces out.
-		var fit: float = PORTRAIT_STAGE_LAYOUT.fit_scale(viewport.get_visible_rect().size)
-		var stretch := viewport.get_stretch_transform().get_scale().abs()
-		var pixels := LARGE_REWARD_OUTLINE_UNITS * fit * minf(stretch.x, stretch.y)
-		face_material.set_shader_parameter("outline_pixels", pixels)
-		for shadow: TextureRect in shadows:
-			if is_instance_valid(shadow):
-				(shadow.material as ShaderMaterial).set_shader_parameter("outline_pixels", pixels)
-		if flash_material != null:
-			flash_material.set_shader_parameter("outline_pixels", pixels)
-	sync_width.call()
-	viewport.size_changed.connect(sync_width)
-	holder.tree_exiting.connect(func() -> void: viewport.size_changed.disconnect(sync_width), CONNECT_ONE_SHOT)
+	for shadow: TextureRect in shadows:
+		outline_materials.append(shadow.material as ShaderMaterial)
+	if flash_material != null:
+		outline_materials.append(flash_material)
+	UI_MATERIALS.OUTLINE.bind_stage_width(holder, outline_units, outline_materials)
 
 func _set_main_reward_icon_shadow_texture(holder: Control, texture: Texture2D) -> void:
 	if holder == null or !is_instance_valid(holder) or texture == null:
@@ -342,8 +328,7 @@ func stage_reward_chest(rect: Rect2, closed_texture: Texture2D, open_texture: Te
 	var shadows := _attach_main_reward_icon_shadow(
 		holder,
 		closed_texture,
-		"FinalRewardChestShadow",
-		LARGE_REWARD_OUTLINE_UNITS
+		"FinalRewardChestShadow"
 	)
 	# Keep the chest shadow completely hidden throughout the white pressure/flash
 	# effect. It is revealed only after that overlay has fully faded away.
@@ -385,7 +370,7 @@ func stage_reward_chest(rect: Rect2, closed_texture: Texture2D, open_texture: Te
 	flash_overlay.z_index = 1
 	FADE.set_opacity(flash_overlay, 0.0)
 	flash_overlay.visible = false
-	_bind_large_reward_outline(holder, [closed_visual, open_visual], shadows, flash_material)
+	bind_reward_outline(holder, LARGE_REWARD_OUTLINE_UNITS, [closed_visual, open_visual], shadows, flash_material)
 
 	holder.set_meta(&"reward_chest_closed_visual", closed_visual)
 	holder.set_meta(&"reward_chest_open_visual", open_visual)
@@ -600,6 +585,12 @@ func _play_level_reward_confetti(chest_icon: Control) -> void:
 	chest_icon.tree_exiting.connect(Callable(confetti, "queue_free"), CONNECT_ONE_SHOT)
 	confetti.call("burst")
 
+func prepare_payouts(parent: Control, payouts: Array[Control], center: Vector2, coins: int, stars: int) -> void:
+	var previous := content
+	content = parent
+	payouts.assign(stage_chest_payout(center, coins, stars))
+	content = previous
+
 func stage_chest_payout(center: Vector2, coins: int, stars: int) -> Array[Control]:
 	var offset: float = CHEST_PAYOUT_HORIZONTAL_OFFSET if stars > 0 else 0.0
 	var amount_offset_y: float = PAYOUT_AMOUNT_OFFSET_Y if stars > 0 else 4.0
@@ -676,8 +667,7 @@ func animate_chest_payout(chest: Control, rewards: Array[Control], transition: T
 func _attach_main_reward_icon_shadow(
 	holder: Control,
 	texture: Texture2D,
-	prefix: String,
-	outline_pixels: float
+	prefix: String
 ) -> Array[TextureRect]:
 	var layers: Array[TextureRect] = []
 	if holder == null or !is_instance_valid(holder) or texture == null:
@@ -697,7 +687,7 @@ func _attach_main_reward_icon_shadow(
 		PORTRAIT_DARK_BLUE.b,
 		PORTRAIT_UI_PALETTE.NAV_TEXT_SHADOW.a
 	)
-	var shadow_material: ShaderMaterial = UI_MATERIALS.icon_shadow(shadow_color, outline_pixels)
+	var shadow_material: ShaderMaterial = UI_MATERIALS.icon_shadow(shadow_color, UI_MATERIALS.OUTLINE.DEFAULT_PIXELS)
 	PORTRAIT_ICON_EXTRUSION.set_shadow_material(layers, shadow_material)
 	_layout_portrait_icon_holder_extrusion(holder, layers, 0.5)
 	var resize_callback := Callable(self, "_layout_portrait_icon_holder_extrusion").bind(

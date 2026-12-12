@@ -56,6 +56,7 @@ func inspect_rows(main: Node, view: Control, page: Control) -> void:
 				var face: Control = card.get_node("CardFace")
 				var avatar: Button = face.get_node("PlayerAvatar")
 				var counter: Control = face.get_node("PlayerScore")
+				check(counter.get_node("ScoreValue").get_theme_font("font") == page.FONTS.keyboard_font(), "Tournament score uses the popup description font")
 				var prize: TextureRect = face.get_node("TournamentRowReward")
 				var nickname: Label = face.get_node("PlayerName")
 				check(card.get_meta("rank") == rank and avatar.size.is_equal_approx(Vector2.ONE * SCREEN.ROW.AVATAR_SIZE) and card.custom_minimum_size.y == SCREEN.ROW.ROW_HEIGHT, "Prize ranks use ordinary list rows in 1-2-3 order")
@@ -65,6 +66,7 @@ func inspect_rows(main: Node, view: Control, page: Control) -> void:
 				check(face.get_node("TournamentRewardShadowExtrusion01").material.get_shader_parameter("shadow_color") == counter.get_node("ScoreStarShadowExtrusion01").material.get_shader_parameter("shadow_color") and prize.z_index == 1, "Reward and star share the exact shadow colour and artwork depth")
 				if rank != 1:
 					var amount: Label = face.get_node("TournamentRowRewardAmount")
+					check(amount.get_theme_font("font") == page.FONTS.keyboard_font(), "Tournament coin amount uses the popup description font")
 					check(is_equal_approx(amount.position.y, prize.get_rect().end.y - 18) and amount.get_theme_font_size("font_size") == roundi(16 * 1.15), "Larger coin amount overlaps its reward icon")
 					check(face.get_node("TournamentRowRewardAmount").text == "x%d" % int(page._snapshot.rewards[rank - 1]), "Coin row displays its configured reward")
 				var expected: Dictionary = page._snapshot.rows[rank - 1]

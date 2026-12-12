@@ -100,10 +100,10 @@ func _label(font_size: int) -> Label:
 	var label := Label.new()
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_override("font", FONTS.regular_font())
+	label.add_theme_font_override("font", FONTS.button_font())
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", Color.WHITE)
-	TEXT_STYLE.apply_regular_display(label)
+	TEXT_STYLE.apply_display(label)
 	return label
 
 func set_progress(value: float) -> void:

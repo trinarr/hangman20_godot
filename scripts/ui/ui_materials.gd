@@ -11,7 +11,6 @@ static var _text_shadows: Dictionary = {}
 static var _icon_shadows: Dictionary = {}
 static var _outlined_icon_shadows: Dictionary = {}
 static var _grayscale: ShaderMaterial = null
-static var _outlined_grayscale: ShaderMaterial = null
 
 static func text_shadow(color: Color) -> ShaderMaterial:
 	return _shadow_material(_text_shadows, TEXT_SHADOW_SHADER, color)
@@ -38,14 +37,14 @@ static func _shadow_material(cache: Dictionary, shader: Shader, color: Color) ->
 	cache[color] = material
 	return material
 
-static func grayscale(texture: Texture2D = null) -> ShaderMaterial:
+static func grayscale(owner: CanvasItem, texture: Texture2D) -> ShaderMaterial:
 	if OUTLINE.supports(texture):
-		if _outlined_grayscale == null:
-			_outlined_grayscale = ShaderMaterial.new()
-			_outlined_grayscale.shader = GRAYSCALE_SHADER
-			_outlined_grayscale.set_shader_parameter("colored_outline", true)
-			_outlined_grayscale.set_shader_parameter("outline_color", OUTLINE.PALETTE.TEXT_DARK)
-		return _outlined_grayscale
+		var outlined := ShaderMaterial.new()
+		outlined.shader = GRAYSCALE_SHADER
+		outlined.set_shader_parameter("colored_outline", true)
+		outlined.set_shader_parameter("outline_color", OUTLINE.PALETTE.TEXT_DARK)
+		OUTLINE.bind_stage_width(owner, OUTLINE.DEFAULT_UNITS, [outlined])
+		return outlined
 	if _grayscale == null:
 		_grayscale = ShaderMaterial.new()
 		_grayscale.shader = GRAYSCALE_SHADER

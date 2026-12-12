@@ -388,7 +388,7 @@ func check_rendered_rank_gap(image: Image, label: Label, promoted: bool) -> void
 		var gap := float(spans[1].x - spans[0].y - 1) / scale
 		# Control translations snap in stage units before viewport scaling;
 		# at 1080px one such rounding step spans more than two screen pixels.
-		check(absf(gap - 4.0) <= 1.0, "Rendered rank gap is four logical units within stage-pixel rounding: %.3f" % gap)
+		check(absf(gap - 4.0) <= 1.0, "Rendered %s rank gap is four logical units within stage-pixel rounding: %.3f" % ["promotion" if promoted else "demotion", gap])
 
 func check_arrow_shadow_pixels(with_shadow: Image, without_shadow: Image, arrow: Control) -> void:
 	var pixels := Vector2(with_shadow.get_size()) / get_viewport().get_visible_rect().size
@@ -480,7 +480,8 @@ func inspect_rank_progress() -> void:
 					check(arrow.position.y > label.size.y * 0.5 if id == "6" else arrow.get_rect().end.y < label.size.y * 0.5, "Promotion sits below the number and demotion sits above it")
 					check(arrow.size.is_equal_approx(Vector2.ONE * 16.1), "Rank arrow grows fifteen percent without changing its proportions")
 					check(arrow.mouse_filter == Control.MOUSE_FILTER_IGNORE and arrow.position.y >= 0 and arrow.get_rect().end.y <= 68, "Direction stays inside the card without intercepting input")
-					check(visual.material.get_shader_parameter("outline_color") == reference_outline.get_shader_parameter("outline_color") and visual.material.get_shader_parameter("outline_pixels") == reference_outline.get_shader_parameter("outline_pixels"), "Arrow uses the standard icon contour without scaling its screen-pixel thickness with the UI")
+					var outline_pixels: float = 1.2 * icon_style.OUTLINE.STAGE_LAYOUT.pixel_scale(visual.get_viewport())
+					check(visual.material.get_shader_parameter("outline_color") == reference_outline.get_shader_parameter("outline_color") and is_equal_approx(visual.material.get_shader_parameter("outline_pixels"), outline_pixels), "Arrow uses the standard logical outline")
 					check(shadow.material.get_shader_parameter("shadow_color") == reference_shadow.material.get_shader_parameter("shadow_color") and shadow.offset_step.is_equal_approx(reference_shadow.offset_step), "Arrow reuses the current navigation icon shadow color, opacity and offset")
 					check(shadow.material.get_shader_parameter("colored_outline") == true and shadow.material.get_shader_parameter("outline_pixels") == visual.material.get_shader_parameter("outline_pixels"), "Arrow shadow includes the same outlined silhouette as its front")
 			check(view.pinned.get_node("CardFace/PlayerRank").get_theme_color("font_color") == SCREEN.PALETTE.TEXT_DARK and view.pinned.get_node("CardFace/PlayerRankDirection").color == SCREEN.PALETTE.SUCCESS, "Pinned own rank stays dark while its arrow shows the same improvement as its list row")
@@ -796,7 +797,7 @@ func inspect_error_ui(main: Node, data: Dictionary) -> void:
 			check(block.get_center().distance_to(get_viewport().get_visible_rect().get_center()) < 1.0, "Error text and Retry form a centered block at every aspect ratio")
 			check(text_rect.end.y < button_rect.position.y and text_rect.position.x >= 0 and button_rect.end.x <= get_viewport().get_visible_rect().size.x, "Error text stays above the button without clipping")
 			check(view._retry is StageLongButton and !view._retry.use_stage_layout and view._retry.color_preset == SCREEN.LONG_BUTTON.ColorPreset.ORANGE, "Retry uses the standard orange button without double viewport scaling")
-			check(view._status.get_theme_font("font") == SCREEN.FONTS.question_comment_font() and view._status.has_node("DisplayTextShaderEffect"), "Error text uses the word-comment font and regular display treatment")
+			check(view._status.get_theme_font("font") == SCREEN.FONTS.keyboard_font() and view._status.has_node("DisplayTextShaderEffect"), "Error text uses the popup description font and regular display treatment")
 			check(!view.scroll.visible and view.rows.get_child_count() == 0 and !is_instance_valid(view.pinned), "Error has no cached list or pinned player")
 			var directory := OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 			if !directory.is_empty() and DisplayServer.get_name() != "headless":
@@ -809,7 +810,7 @@ func inspect_error_ui(main: Node, data: Dictionary) -> void:
 			view._retry.pressed.emit()
 			check(view._loading and !view._has_error and view._status.visible and !view._retry.visible and view._status.text == tr("LEADERBOARD_LOADING"), "Retry immediately enters Loading without a visible button")
 			check(view._status.get_global_rect().get_center().distance_to(get_viewport().get_visible_rect().get_center()) < 1.0, "Loading text is centered at every viewport size")
-			check(view._status.get_theme_font("font") == SCREEN.FONTS.question_comment_font() and view._status.has_node("DisplayTextShaderEffect"), "Loading uses the same text styling as the error")
+			check(view._status.get_theme_font("font") == SCREEN.FONTS.keyboard_font() and view._status.has_node("DisplayTextShaderEffect"), "Loading uses the same text styling as the error")
 			view._retry.pressed.emit()
 			check(view._loading and !view._retry.visible, "Repeated Retry does not reset or cancel the active loading state")
 			if !directory.is_empty() and DisplayServer.get_name() != "headless":

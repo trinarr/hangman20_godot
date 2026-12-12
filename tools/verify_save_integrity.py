@@ -699,6 +699,7 @@ def main() -> None:
     )
     forfeit = function_body(main_source, "_forfeit_single_player_round")
     forfeit_finish = function_body(main_source, "_finish_forfeit_exit")
+    forfeit_screen = function_body(portrait, "_show_single_player_forfeit_reward_screen")
     forfeit_result = function_body(main_source, "_single_player_forfeit_reward_data")
     strip_forfeit_rewards = function_body(
         main_source, "_single_player_strip_win_rewards_for_forfeit"
@@ -714,9 +715,10 @@ def main() -> None:
         and 'result["single_player_chain_failed"] = false' in forfeit_result
         and "spend_stars" in strip_forfeit_rewards
         and "clear_pending_single_player_reward" in strip_forfeit_rewards
-        and "is_failed_slot" in reward_screen
-        and "REWARD_STATUS_CROSS_TEXTURE" in portrait,
-        "Forced stage exits must persist a failed node and open the reward chain",
+        and 'Callable(self, "_show_single_player_reward_chain_screen")' in forfeit_screen
+        and 'Callable(self, "_result_back_action")' in forfeit_screen
+        and "show_reward_action.call()" in forfeit_screen,
+        "Forced stage exits must persist the result and resume through the reward or retry flow",
     )
     pending_claim = function_body(game_state, "claim_pending_single_player_reward")
     require(

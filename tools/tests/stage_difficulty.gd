@@ -100,3 +100,7 @@ func check_separator_cells(main: Node) -> void:
 		if symbol != " ":
 			var label := tile.find_child("Separator", true, false) as Label
 			check(label != null and label.text == symbol, "Punctuation remains visible inside its cell: " + symbol)
+			var glyph: Label = grid.letter_glyph(0)
+			check(label.get_theme_font("font") == glyph.get_theme_font("font")
+				and label.get_theme_font_size("font_size") == glyph.get_theme_font_size("font_size"),
+				"Punctuation uses the same font as letters: " + symbol)

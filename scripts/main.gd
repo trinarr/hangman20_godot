@@ -84,7 +84,6 @@ var UI_DISPLAY_FONT: Font = UI_FONTS.display_font()
 var UI_BUTTON_FONT: Font = UI_FONTS.button_font()
 var UI_REGULAR_FONT: Font = UI_FONTS.regular_font()
 var UI_PRIMARY_FONT: Font = UI_FONTS.regular_font()
-var UI_QUESTION_COMMENT_FONT: Font = UI_FONTS.question_comment_font()
 const UI_HEADING_FONT_SCALE: float = 1.12
 
 const SOFT_CURRENCY_COIN_TEXTURE: Texture2D = preload("res://flash_assets/soft_currency_coin.png")

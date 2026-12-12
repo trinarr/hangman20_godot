@@ -236,7 +236,6 @@
         "current_node_scale": 1.2,
         "side_node_scale": 0.9,
         "chain_icon_scale": 0.612,
-        "status_icon_scale": 0.574,
         "coin_dim_alpha": 0.45,
         "check_start_scale": 0.42,
         "check_peak_scale": 1.16,

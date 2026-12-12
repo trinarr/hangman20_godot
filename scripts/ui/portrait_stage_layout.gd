@@ -29,6 +29,10 @@ static func fit_scale(viewport_size: Vector2) -> float:
 		return 1.0
 	return min(viewport_size.x / BASE_SIZE.x, viewport_size.y / BASE_SIZE.y)
 
+static func pixel_scale(viewport: Viewport) -> float:
+	var stretch := viewport.get_stretch_transform().get_scale().abs()
+	return fit_scale(viewport.get_visible_rect().size) * minf(stretch.x, stretch.y)
+
 static func horizontal_offset(viewport_size: Vector2) -> float:
 	var scale_value: float = fit_scale(viewport_size)
 	return (viewport_size.x - BASE_SIZE.x * scale_value) * 0.5

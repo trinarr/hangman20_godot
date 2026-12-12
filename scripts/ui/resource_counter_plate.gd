@@ -28,16 +28,25 @@ static func text_ink_bounds(text: String, font: Font, font_size: int) -> Rect2:
 			var ink := Rect2()
 			if font_rid.is_valid() and glyph_size.x > 0:
 				var glyph_index := int(glyph["index"])
-				var offset := server.font_get_glyph_offset(font_rid, glyph_size, glyph_index)
-				var extent := server.font_get_glyph_size(font_rid, glyph_size, glyph_index)
-				var uv := server.font_get_glyph_uv_rect(font_rid, glyph_size, glyph_index)
-				ink = Rect2(offset, extent)
-				if uv.has_area():
-					var atlas := server.font_get_texture_image(font_rid, glyph_size, server.font_get_glyph_texture_idx(font_rid, glyph_size, glyph_index))
-					if atlas != null:
-						var used := atlas.get_region(Rect2i(uv)).get_used_rect()
-						var pixel_scale := extent / uv.size
-						ink = Rect2(offset + Vector2(used.position) * pixel_scale, Vector2(used.size) * pixel_scale)
+				if server.font_is_multichannel_signed_distance_field(font_rid):
+					# The MSDF atlas includes a distance field around the glyph ink.
+					var contours := server.font_get_glyph_contours(font_rid, glyph_size.x, glyph_index)
+					var points: PackedVector3Array = contours.get("points", PackedVector3Array())
+					if !points.is_empty():
+						ink.position = Vector2(points[0].x, points[0].y)
+						for point: Vector3 in points:
+							ink = ink.expand(Vector2(point.x, point.y))
+				else:
+					var offset := server.font_get_glyph_offset(font_rid, glyph_size, glyph_index)
+					var extent := server.font_get_glyph_size(font_rid, glyph_size, glyph_index)
+					var uv := server.font_get_glyph_uv_rect(font_rid, glyph_size, glyph_index)
+					ink = Rect2(offset, extent)
+					if uv.has_area():
+						var atlas := server.font_get_texture_image(font_rid, glyph_size, server.font_get_glyph_texture_idx(font_rid, glyph_size, glyph_index))
+						if atlas != null:
+							var used := atlas.get_region(Rect2i(uv)).get_used_rect()
+							var pixel_scale := extent / uv.size
+							ink = Rect2(offset + Vector2(used.position) * pixel_scale, Vector2(used.size) * pixel_scale)
 			# Only score digits, separators and the small supported font sizes are
 			# cached. Never retain atlas images or perform GPU readback per row.
 			_glyph_ink[key] = ink
@@ -103,7 +112,7 @@ func _ready() -> void:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.clip_text = true
 	label.clip_contents = true
-	label.add_theme_font_override("font", FONTS.regular_font())
+	label.add_theme_font_override("font", FONTS.keyboard_font())
 	label.add_theme_color_override("font_color", Color.WHITE)
 	TEXT.apply_regular_display(label)
 	add_child(label)
@@ -117,7 +126,7 @@ func set_value(text: String) -> void:
 		return
 	var label := _value_label
 	label.position.x = _value_origin_x
-	var font := FONTS.regular_font()
+	var font := label.get_theme_font("font")
 	var font_size := roundi(24.0 * size.y / 48.0 * STYLE.FONT_SCALE)
 	var effect := label.get_node("DisplayTextShaderEffect")
 	# Center the visible glyph ink, including its outline and extrusion,

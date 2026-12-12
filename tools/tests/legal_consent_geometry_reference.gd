@@ -34,8 +34,9 @@ func build_reference() -> void:
 	reference_text.focus_mode = Control.FOCUS_NONE
 	reference_text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	reference_text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	reference_text.add_theme_font_override("normal_font", UI_REGULAR_FONT)
-	reference_text.add_theme_font_override("bold_font", UI_REGULAR_FONT)
+	var description_font: Font = UI_FONTS.keyboard_font()
+	reference_text.add_theme_font_override("normal_font", description_font)
+	reference_text.add_theme_font_override("bold_font", description_font)
 	reference_text.add_theme_font_size_override("normal_font_size", 22)
 	reference_text.add_theme_font_size_override("bold_font_size", 22)
 	reference_text.add_theme_color_override("default_color", Color.WHITE)

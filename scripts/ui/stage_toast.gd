@@ -136,11 +136,11 @@ func _ensure_content() -> void:
 	_message_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	_message_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
 	_message_label.clip_text = false
-	_message_label.add_theme_font_override("font", UI_FONTS.button_font_raster())
+	_message_label.add_theme_font_override("font", UI_FONTS.keyboard_font())
 	_message_label.add_theme_font_size_override("font_size", TOAST_TEXT_FONT_SIZE)
 	_message_label.add_theme_color_override("font_color", Color.WHITE)
 	_message_label.z_index = 2
-	BUTTON_TEXT_STYLE_SCRIPT.apply_display(_message_label)
+	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(_message_label)
 	add_child(_message_label)
 
 func _layout_message() -> void:

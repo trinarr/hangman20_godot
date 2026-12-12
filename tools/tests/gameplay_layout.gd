@@ -235,35 +235,38 @@ func check_hint_refill(hint_key: String, open_hint: Callable, language: String, 
 			check(is_instance_valid(count_effect) and is_equal_approx(count_effect.get("_outline_scale"), 1.0)
 				and is_equal_approx(count_effect.get("_shadow_offset_scale"), 1.0),
 				"Remaining ad views use the currency counter outline and shadow")
-			var ad_content := ad_button.get_node("OfferContent")
-			var purchase_content := purchase.get_node("OfferContent")
-			var ad_caption := ad_content.get_node("Caption") as Label
-			var purchase_caption := purchase_content.get_node("Caption") as Label
-			var ad_icon := ad_content.get_node("DetailIcon/Icon") as TextureRect
-			var price := purchase_content.get_node("Price") as Label
-			check(ad_caption.text == (main.tr("HINT_REFILL_GET") % GameState.HINT_REFILL_AD_COUNT).to_upper()
-				and purchase_caption.text == (main.tr("HINT_REFILL_GET") % GameState.HINT_REFILL_PURCHASE_COUNT).to_upper(),
-				"Both offers put the localized quantity on the top row")
-			check(ad_caption.get_minimum_size().x + 16.0 <= ad_button.size.x
-				and purchase_caption.get_minimum_size().x + 16.0 <= purchase.size.x,
-				"The localized captions have horizontal padding")
-			check(ad_icon.texture != null and ad_icon.get_global_rect().position.y > ad_caption.get_global_rect().end.y
-				and price.text == str(cost) and price.get_global_rect().position.y > purchase_caption.get_global_rect().end.y
-				and purchase_content.get_node("DetailIcon/Icon").texture == main.SOFT_CURRENCY_COIN_TEXTURE,
-				"The bottom rows contain the video icon and the coin price")
+			var ad_caption := popup.find_child("HintRefillAdCaption", true, false) as Label
+			var purchase_caption := popup.find_child("HintRefillPurchaseCaption", true, false) as Label
+			check(ad_caption != null and purchase_caption != null
+				and ad_caption.text == (main.tr("HINT_REFILL_GET") % GameState.HINT_REFILL_AD_COUNT).to_upper()
+				and purchase_caption.text == (main.tr("HINT_REFILL_GET") % GameState.HINT_REFILL_PURCHASE_COUNT).to_upper()
+				and ad_caption.get_global_rect().end.y < ad_rect.position.y
+				and purchase_caption.get_global_rect().end.y < purchase_rect.position.y,
+				"Both localized quantities sit above their buttons")
+			var ad_icon := ad_button.get_node("Icon") as TextureRect
+			var ad_text := ad_button.get_node("Text") as Label
+			var price := purchase.get_node("Price") as Label
+			var coin := purchase.get_node("PriceCoin") as TextureRect
+			check(ad_icon.texture != null and ad_button.get("button_text") == main.tr("COMMON_FREE").to_upper()
+				and price.text == str(cost) and coin.texture == main.SOFT_CURRENCY_COIN_TEXTURE
+				and !purchase.has_node("PurchaseCaption"),
+				"The buttons show Free with the ad icon and the price with the coin")
+			check(ad_icon.position.x >= 8.0 and ad_text.position.x + ad_text.size.x <= ad_button.size.x - 8.0,
+				"The localized Free label and icon fit inside the rounded ends")
 			var previous_views: int = GameState.hint_refill_ad_views_remaining
 			var previous_cooldown: int = GameState.hint_refill_ad_cooldown_until
 			GameState.hint_refill_ad_views_remaining = 0
 			GameState.hint_refill_ad_cooldown_until = int(Time.get_unix_time_from_system()) + 60
 			main._refresh_hint_refill_ad_button(ad_button)
 			check(ad_button.get("button_disabled") and !ad_icon.is_visible_in_tree()
-				and ad_content.get_node("Cooldown").visible and !badge["label"].visible,
-				"Cooldown replaces the ad icon on the bottom row")
+				and str(ad_button.get("button_text")).contains(":") and !badge["label"].visible,
+				"Cooldown replaces the Free label and icon on the ad button")
 			GameState.hint_refill_ad_views_remaining = previous_views
 			GameState.hint_refill_ad_cooldown_until = previous_cooldown
 			main._refresh_hint_refill_ad_button(ad_button)
-			check(!ad_button.get("button_disabled") and ad_icon.is_visible_in_tree() and !ad_content.get_node("Cooldown").visible,
-				"Restoring the quota restores the ad icon")
+			check(!ad_button.get("button_disabled") and ad_icon.is_visible_in_tree()
+				and ad_button.get("button_text") == main.tr("COMMON_FREE").to_upper(),
+				"Restoring the quota restores the Free label and ad icon")
 		check(main._quiz_current_question == question and GameSession.revealed.count(true) == revealed_before
 			and GameState.get_soft_currency() == cost, "Opening the refill popup has no gameplay effect")
 		var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")

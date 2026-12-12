@@ -52,7 +52,7 @@ func _ready() -> void:
 	art.size = Vector2(20, 20)
 	edit.add_child(art)
 	ICON_EXTRUSION._add_portrait_icon_with_extrusion_to_holder(art, PENCIL, "Pencil", 1, 0.50, 0.70)
-	_nickname = _label(identity, Rect2(0, 124, 444, 46), "", 26, FONTS.regular_font())
+	_nickname = _label(identity, Rect2(0, 124, 444, 46), "", 26)
 	_nickname.name = "PlayerNickname"
 	_nickname.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	_nickname.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
@@ -81,10 +81,10 @@ func _stat_row(parent: Control, key: String, index: int) -> void:
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	parent.add_child(row)
 	_vector_icon(row, key, Rect2(18, 18, 28, 28))
-	var description := _label(row, Rect2(60, 4, 274, 56), tr("PROFILE_STAT_" + key.to_upper()), 20, FONTS.regular_font())
+	var description := _label(row, Rect2(60, 4, 274, 56), tr("PROFILE_STAT_" + key.to_upper()), 20)
 	description.name = "StatDescription"
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var value := _label(row, Rect2(344, 4, 82, 56), "0", 26, FONTS.regular_font())
+	var value := _label(row, Rect2(344, 4, 82, 56), "0", 26)
 	value.name = "StatValue"
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_values[key] = value
@@ -146,14 +146,14 @@ func _panel(parent: Control, rect: Rect2, color: Color) -> Panel:
 		parent.add_child(panel)
 	return panel
 
-func _label(parent: Control, rect: Rect2, text: String, font_size: int, font: Font) -> Label:
+func _label(parent: Control, rect: Rect2, text: String, font_size: int) -> Label:
 	var label := Label.new()
 	label.position = rect.position
 	label.size = rect.size
 	label.text = text
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_override("font", font)
+	label.add_theme_font_override("font", FONTS.keyboard_font())
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", Color.WHITE)
 	parent.add_child(label)

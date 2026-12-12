@@ -25,6 +25,7 @@ func _ready() -> void:
 	_spent_material.set_shader_parameter("colored_outline", true)
 	_spent_material.set_shader_parameter("outline_color", MATERIALS.OUTLINE.PALETTE.TEXT_DARK)
 	_spent_material.set_shader_parameter("fill_color", SPENT_HEART_FILL)
+	MATERIALS.OUTLINE.bind_stage_width(self, MATERIALS.OUTLINE.DEFAULT_UNITS, [_spent_material])
 	_refresh_icons()
 
 func set_attempts(new_total: int, new_remaining: int) -> void:
@@ -48,11 +49,13 @@ func _refresh_icons() -> void:
 		ICON_EXTRUSION._add_portrait_icon_with_extrusion_to_holder(
 			holder, HEART_TEXTURE, "AttemptHeart", 1, COUNTER_STYLE.ICON_SHADOW_ALPHA
 		)
-	var available: Material = MATERIALS.OUTLINE.material()
 	for index: int in range(total):
 		var holder := _row.get_child(index)
 		var icon := holder.get_node("AttemptHeart") as TextureRect
 		var shadow := holder.get_node("AttemptHeartExtrusion01") as TextureRect
 		var has_attempt: bool = index < remaining
-		icon.material = available if has_attempt else _spent_material
+		if has_attempt:
+			MATERIALS.OUTLINE.apply(icon, HEART_TEXTURE)
+		else:
+			icon.material = _spent_material
 		shadow.visible = has_attempt

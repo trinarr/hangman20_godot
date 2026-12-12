@@ -219,15 +219,19 @@ func draw_frame() -> void:
 func check_loading_text_shadows(loader: Node) -> void:
 	await draw_frame()
 	var version: Label = loader.screen._version
-	check(version.get_theme_font_size("font_size") == VERSION.FONT_SIZE and version.get_theme_color("font_color") == VERSION.FONT_COLOR, "Loading version uses the small muted Settings style")
-	check(version.get_theme_font("font") == preload("res://scripts/ui/ui_fonts.gd").regular_font(), "Loading version uses the Settings regular font")
-	check(version.get_node_or_null("DisplayTextShaderEffect") == null and version.get_theme_color("font_shadow_color").a == 0.0 and version.get_theme_constant("outline_size") == 0, "Loading version has no shadow or outline layers")
-	for label: Label in [loader.screen._percentage]:
+	check(version.get_theme_font_size("font_size") == VERSION.FONT_SIZE and version.get_theme_color("font_color") == VERSION.FONT_COLOR, "Loading version uses the Settings size and color")
+	check(version.get_theme_font("font") == VERSION.FONTS.keyboard_font(), "Loading version uses the popup description font")
+	check(version.get_node_or_null("DisplayTextShaderEffect") == null
+		and version.get_theme_color("font_shadow_color") == Color.TRANSPARENT
+		and version.get_theme_constant("outline_size") == 0, "Loading version has no outline or shadow")
+	var percentage: Label = loader.screen._percentage
+	check(percentage.get_theme_font("font") == VERSION.FONTS.button_font(), "Loading percentage uses the button font")
+	for label: Label in [percentage]:
 		var effect: Control = label.get_node_or_null("DisplayTextShaderEffect")
-		check(effect != null, "Loading text uses the shared regular text effect")
+		check(effect != null, "Loading text uses the shared display effect")
 		if effect == null:
 			continue
-		check(effect._shadow_labels.size() == 4 and is_equal_approx(effect._shadow_offset_scale, 0.70), "Loading text keeps the standard four regular shadow layers")
+		check(effect._shadow_labels.size() == 4 and is_equal_approx(effect._shadow_offset_scale, 1.0), "Loading percentage uses the standard button shadow")
 		var frame: Image = get_viewport().get_texture().get_image()
 		var pixel_scale: Vector2 = Vector2(frame.get_size()) / get_viewport().get_visible_rect().size
 		var bounds: Rect2 = label.get_global_rect().grow(12.0)

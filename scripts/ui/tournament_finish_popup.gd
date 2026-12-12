@@ -4,7 +4,6 @@ const GROUP: StringName = &"tournament_finish_popup"
 const ROW = preload("res://scripts/ui/leaderboard_row.gd")
 const PORTRAITS = preload("res://scripts/ui/leaderboard_portraits.gd")
 const TOURNAMENT = preload("res://scripts/ui/portrait_tournament.gd")
-const TEXT_STYLE = preload("res://scripts/ui/button_text_style.gd")
 const COUNTDOWN = preload("res://scripts/ui/tournament_countdown.gd")
 var host: Node
 var popup: CanvasLayer
@@ -91,21 +90,18 @@ func _build(snapshot: Dictionary) -> void:
 		reward_rect.position.y = panel_rect.get_center().y - block_height * 0.5
 	host._stage_refill_status_glow(panel, panel_rect, reward_rect, &"TournamentFinishRewardGlow")
 	var reward: Control = host._stage_texture(reward_rect, reward_texture)
-	host.UI_MATERIALS.OUTLINE.apply(reward, reward_texture, host.UI_MATERIALS.OUTLINE.POPUP_PIXELS)
+	host.UI_MATERIALS.OUTLINE.apply(reward, reward_texture, host.UI_MATERIALS.OUTLINE.POPUP_UNITS)
 	reward.name = "TournamentFinishReward"
 	reward.z_index = 11
 	if !gift:
-		var amount: Label = host._stage_label(Rect2(67, reward_rect.end.y - amount_overlap, 144, amount_height), "x%d" % int(snapshot.reward), 26,
-			Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+		var amount: Label = host._stage_popup_body_label(
+			Rect2(67, reward_rect.end.y - amount_overlap, 144, amount_height), "x%d" % int(snapshot.reward), 26
+		)
 		amount.name = "TournamentFinishAmount"
-		TEXT_STYLE.apply_display(amount)
 		amount.z_index = 11
-	var description: Label = host._stage_label(Rect2(211, 247, 207, 126), tr("TOURNAMENT_FINISH_PROMPT"),
-		22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER)
+	var description: Label = host._stage_popup_body_label(Rect2(211, 247, 207, 126), tr("TOURNAMENT_FINISH_PROMPT"))
 	description.name = "TournamentFinishDescription"
-	description.add_theme_font_override("font", host.UI_REGULAR_FONT)
 	description.clip_text = false
-	TEXT_STYLE.apply_regular_display(description)
 	description.z_index = 11
 	var portraits := PORTRAITS.new()
 	stage.add_child(portraits)

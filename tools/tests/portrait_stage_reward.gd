@@ -134,6 +134,9 @@ func check_first_level_reward() -> void:
 			var progress_stage := main.content.find_child("ThemeUnlockProgressStage", true, false) as Control
 			check(progress_stage != null and progress_stage.get("stage_rect") == main._portrait_level_theme_progress_rect(main.PORTRAIT_LEVEL_THEME_PROGRESS_SIZE), "One-stage coin reward uses the theme progress slot under the level title")
 			var initial_progress := main.content.find_child("ThemeUnlockProgress", true, false) as Control
+			check(!initial_progress.has_node("UnlockBarFrame") and !initial_progress.has_node("UnlockThemeIcon"), "Hidden progress defers its icon and shadow")
+			var previous_coin: Control = main._portrait_currency_counter_visual
+			var previous_star: Control = main._portrait_star_counter_visual
 			check(initial_progress != null and !initial_progress.visible and initial_progress.get_node("UnlockBar").value == 0.0, "Theme progress starts hidden at the pre-level value")
 			check(!bool(GameState.get_active_single_player_stage_reward().get("presentation_started", false)), "Hidden first prize has no presentation marker")
 			if language == "ru" and dimensions.x == 960:
@@ -141,6 +144,7 @@ func check_first_level_reward() -> void:
 			main._clear()
 			GameState.load_game()
 			main._resume_saved_single_player_level()
+			check(main._portrait_currency_counter_visual == previous_coin and main._portrait_star_counter_visual == previous_star, "Resume reuses both reward counters")
 			check_blue_reward_background("The restored coin prize starts with a full blue background")
 			check(is_instance_valid(main._portrait_stage_reward) and GameState.soft_currency == before, "Restart before visibility reopens the first prize without paying it early")
 			await check_direct_prize_flight()
@@ -149,6 +153,7 @@ func check_first_level_reward() -> void:
 			var restored_progress := main.content.find_child("ThemeUnlockProgress", true, false) as Control
 			await campaign_wait(func() -> bool: return !button.button_disabled or restored_progress.visible, "First level begins revealing progress and Continue")
 			check(!button.button_disabled and restored_progress.visible, "The first level reveals theme progress and Continue in the same frame")
+			check(restored_progress.has_node("UnlockThemeIcon/Artwork"), "Progress builds the icon on first reveal")
 			await get_tree().create_timer(3.0).timeout
 			check(get_tree().get_nodes_in_group("single_player_theme_popup").is_empty(), "First prize waits for its Continue before opening theme selection")
 			var prize: Control = main.content.find_child("StageCoinLargeReward", true, false)
@@ -164,6 +169,9 @@ func check_first_level_reward() -> void:
 				await RenderingServer.frame_post_draw
 				var image := get_viewport().get_texture().get_image()
 				var pixels := 3.0 * minf(image.get_width() / 480.0, image.get_height() / 800.0)
+				var theme_artwork := restored_progress.get_node("UnlockThemeIcon/Artwork") as TextureRect
+				check(is_equal_approx(theme_artwork.material.get_shader_parameter("outline_pixels"), pixels),
+					"Theme unlock artwork uses three stage units at %s" % dimensions)
 				for prize_name: String in ["StageCoinLargeReward", "StageStarLargeReward"]:
 					var holder := main.content.find_child(prize_name, true, false) as Control
 					var visual := holder.find_child("CoinPackVisual", true, false) as TextureRect
@@ -456,6 +464,9 @@ func run() -> void:
 	main._portrait_single_reward_resume_without_intro = true
 	main._show_single_player_reward_chain_screen()
 	check_blue_reward_background("The hard crossword chest starts with a full blue background before the patterned cover")
+	check(main.content.find_child("ChestCoinPayout", true, false) == null, "First frame skips hidden chest payouts")
+	if !await campaign_wait(func(): return main.content.find_child("ChestStarPayout", true, false) != null, "Chest prepares both prizes before opening"):
+		return
 	var capture_dir: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 	if !capture_dir.is_empty() and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
@@ -472,7 +483,10 @@ func run() -> void:
 	var saw_early_payout_glint := false
 	var saw_launch_on_burst := false
 	var saw_glow_during_settle := false
-	var summary_deadline: int = Time.get_ticks_msec() + 7000
+	# Sample the short burst and settle phases even on a slow hidden GPU window.
+	var previous_speed := Engine.time_scale
+	Engine.time_scale = 0.25
+	var summary_deadline: int = Time.get_ticks_msec() + 22000
 	while Time.get_ticks_msec() < summary_deadline:
 		var chest_alpha: float = main.COMPOSITED_FADE.get_opacity(chest)
 		var chest_open: bool = chest.get_node("ChestOpenVisual").visible
@@ -503,7 +517,11 @@ func run() -> void:
 		if chest.visible:
 			saw_early_payout_glint = saw_early_payout_glint or coins.has_node("PayoutVisual/RewardCoinSparkleLayer") \
 				or stars.has_node("PayoutVisual/RewardCoinSparkleLayer")
+		if saw_payout and !chest.visible and Engine.time_scale != previous_speed:
+			Engine.time_scale = previous_speed
+			summary_deadline = Time.get_ticks_msec() + 4000
 		await get_tree().process_frame
+	Engine.time_scale = previous_speed
 	check(saw_launch_on_burst, "Both prizes launch while the open chest still carries the burst flash")
 	check(saw_glow_during_settle, "Both glows fade in while the prize icons shrink")
 	check(saw_chest_fade and saw_payout, "The open chest fades into the coin and star prizes")
@@ -690,5 +708,31 @@ func check_prize_without_double() -> void:
 	if await campaign_wait(func(): return is_instance_valid(main._portrait_stage_reward) and main.COMPOSITED_FADE.get_opacity(main._portrait_stage_reward.action)>0.99, "Unshown prize is independent of an already resolved doubling choice"):
 		check(GameState.soft_currency==before+25, "Base prize remains payable without a pending doubling offer")
 		check(main._portrait_stage_reward.action.name==&"StageCoinRewardContinueButton" and main._portrait_final_reward_double_button==null, "Ad availability cannot resurrect resolved doubling")
+		if RenderingServer.get_rendering_device() != null:
+			await check_reward_store_snapshot()
 	main._clear()
 	main.ads_enabled = false
+
+func check_reward_store_snapshot() -> void:
+	await RenderingServer.frame_post_draw
+	var page: Control = main.content
+	var balance := GameState.get_soft_currency()
+	var views := GameState.coin_refill_ad_views_remaining
+	var until := GameState.coin_refill_ad_cooldown_until
+	GameState.coin_refill_ad_views_remaining = 0
+	GameState.coin_refill_ad_cooldown_until = GameState._coin_refill_ad_now() + 60
+	main._open_coin_store(Callable(main, "_return_to_single_player_reward_from_coin_store"))
+	var store := get_tree().get_first_node_in_group(&"coin_refill_popup")
+	var frame := store.find_child("PopupBackdropSnapshot", true, false)
+	var button := store.find_child("CoinRefillAdButton", true, false)
+	var timer := button.get_node_or_null("CoinRefillCooldownTimer") as Timer
+	check(frame != null and timer != null and !timer.is_stopped() and button.button_disabled, "Ad cooldown runs above the frozen reward")
+	GameState.coin_refill_ad_views_remaining = 1
+	GameState.coin_refill_ad_cooldown_until = 0
+	if timer != null:
+		timer.timeout.emit()
+	check(!button.button_disabled and is_instance_valid(frame) and frame.texture != null, "Ad offer becomes available while the reward stays frozen")
+	main._close_coin_store()
+	check(main.content == page and GameState.get_soft_currency() == balance and (!is_instance_valid(frame) or frame.texture == null), "Shop returns to the same reward without replaying the grant")
+	GameState.coin_refill_ad_views_remaining = views
+	GameState.coin_refill_ad_cooldown_until = until

@@ -97,7 +97,6 @@ func _ready() -> void:
 	scroll.visual_offset_changed.connect(_sync_window)
 	scroll.resized.connect(_sync_window)
 	_status = _label(self, Rect2(35, 172, 410, 80), "", 24, Color.WHITE)
-	_status.add_theme_font_override("font", FONTS.question_comment_font())
 	_status.clip_text = false
 	TEXT_STYLE.apply_regular_display(_status)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -381,7 +380,7 @@ func _label(parent: Control, rect: Rect2, text: String, font_size: int, color: C
 	label.clip_text = true
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_override("font", FONTS.regular_font())
+	label.add_theme_font_override("font", FONTS.keyboard_font())
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	parent.add_child(label)

@@ -8,7 +8,6 @@ var _tabbed_closing := false
 const PROFILE_SCREEN = preload("res://scripts/ui/portrait_profile.gd")
 const AVATAR_BUTTON = preload("res://scripts/ui/profile_avatar_button.gd")
 const RESOURCE_COUNTER_STYLE = preload("res://scripts/ui/resource_counter_style.gd")
-const TWO_ROW_BUTTON_CONTENT = preload("res://scripts/ui/portrait_two_row_button_content.gd")
 var _portrait_profile: Control
 var _profile_return_action: Callable
 var _profile_leaderboard: Control
@@ -21,6 +20,8 @@ var _portrait_leaderboard: Control
 
 
 const SCREEN_COVER_TRANSITION = preload("res://scripts/ui/screen_cover_transition.gd")
+const POPUP_SNAPSHOT = preload("res://scripts/ui/popup_backdrop_snapshot.gd")
+var _popup_background_frame := -1
 const STAGE_REWARD_COMPONENT = preload("res://scripts/ui/portrait_stage_reward.gd")
 const TOURNAMENT_REWARD_COMPONENT = preload("res://scripts/ui/portrait_tournament_reward.gd")
 const TOURNAMENT_FINISH_POPUP = preload("res://scripts/ui/tournament_finish_popup.gd")
@@ -51,8 +52,6 @@ const ROUNDED_RECT_TEXTURE_MASK_SHADER: Shader = preload(
 )
 var _reward_chest_closed_texture_cache: Texture2D = null
 var _reward_chest_open_texture_cache: Texture2D = null
-const REWARD_STATUS_CHECK_TEXTURE: Texture2D = preload("res://flash_assets/reward_status_check_wide.png")
-const REWARD_STATUS_CROSS_TEXTURE: Texture2D = preload("res://flash_assets/reward_status_cross_wide.png")
 const WATCH_AD_ICON_TEXTURE: Texture2D = preload("res://flash_assets/watch_ad_icon.png")
 const MAIN_MENU_LOGO_TEXTURE: Texture2D = preload("res://flash_assets/main_menu_logo_word_trials.png")
 const FINAL_REWARD_ROTATING_GLOW_TEXTURE: Texture2D = preload(
@@ -210,21 +209,6 @@ var PORTRAIT_SINGLE_REWARD_CURRENT_NODE_SCALE: float = PORTRAIT_GAME_DESIGN.get_
 )
 var PORTRAIT_SINGLE_REWARD_CHAIN_ICON_SCALE: float = PORTRAIT_GAME_DESIGN.get_float(
 	"timings.animations.reward_chain.chain_icon_scale"
-)
-var PORTRAIT_SINGLE_REWARD_STATUS_ICON_SCALE: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.reward_chain.status_icon_scale"
-)
-var PORTRAIT_SINGLE_REWARD_CHECK_BOUNCE_START_SCALE: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.reward_chain.check_start_scale"
-)
-var PORTRAIT_SINGLE_REWARD_CHECK_BOUNCE_PEAK_SCALE: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.reward_chain.check_peak_scale"
-)
-var PORTRAIT_SINGLE_REWARD_CHECK_BOUNCE_GROW_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.reward_chain.check_grow_seconds"
-)
-var PORTRAIT_SINGLE_REWARD_CHECK_BOUNCE_SETTLE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.reward_chain.check_settle_seconds"
 )
 var PORTRAIT_SINGLE_REWARD_FLY_COIN_COUNT: int = PORTRAIT_GAME_DESIGN.get_int_range(
 	"timings.animations.reward_chain.flying_icon_count",
@@ -822,6 +806,8 @@ func _on_ad_region_changed() -> void:
 	call_deferred("_show_user_consent_on_single_player_stage_if_needed")
 
 func _remove_popup_group_with_dimmer_fade(group_name: StringName) -> void:
+	if get_tree().has_group(group_name):
+		_popup_background_frame = Engine.get_frames_drawn()
 	super._remove_popup_group_with_dimmer_fade(group_name)
 	if !GameState.has_answered_ad_personalization_choice():
 		call_deferred("_show_user_consent_on_single_player_stage_if_needed")
@@ -1089,6 +1075,8 @@ func _clear(preserved_content: Control = null) -> void:
 	_cancel_portrait_reward_presentation()
 	if is_instance_valid(_resource_counter_presentation):
 		_resource_counter_presentation.stop()
+		if is_instance_valid(_portrait_top_bar_content) and _portrait_top_bar_content.get_parent() != preserved_content:
+			_resource_counter_presentation.recycle_reward_counters(_portrait_top_bar_content)
 	_quiz_screen_active = false
 	_quiz_question_replacing = false
 	_quiz_advance_slide_out = null
@@ -1127,6 +1115,7 @@ func _clear(preserved_content: Control = null) -> void:
 	_portrait_hint_counter_animation_active = false
 	_portrait_hint_counter_refresh_requested = false
 	super._clear(preserved_content)
+	_popup_background_frame = Engine.get_frames_drawn()
 	_game_popup_request = &""
 	for popup: CanvasLayer in [_game_settings_popup, _crossword_exit_popup]:
 		if is_instance_valid(popup):
@@ -1416,7 +1405,7 @@ func _open_coin_store(return_action: Callable = Callable()) -> void:
 
 func _close_coin_store() -> void:
 	_portrait_coin_store_active = false
-	# Coin refill is an overlay: retain the live background and its animations.
+	# Coin refill is an overlay: retain the underlying page.
 	# Other callbacks (quiz refresh, stacked offers) still perform their own work.
 	var same_screen_methods: Array[StringName] = [
 		&"show_menu", &"show_game_screen", &"_return_to_game_from_coin_store",
@@ -1482,6 +1471,7 @@ func _stage_coin_refill_ad_counter(button: Control) -> void:
 		"ad_rect": badge_rect,
 		"free_rect": badge_rect,
 		"count": GameState.get_coin_refill_ad_views_remaining(),
+		"free_font": UI_FONTS.button_font(),
 		"panel_shader_shadow": true,
 		"panel_shader_shadow_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
 		"panel_shadow_enabled": false,
@@ -1565,6 +1555,7 @@ func _stage_heart_refill_ad_counter(button: Control) -> void:
 		"ad_rect": badge_rect,
 		"free_rect": badge_rect,
 		"count": GameState.get_heart_refill_ad_views_remaining(),
+		"free_font": UI_FONTS.button_font(),
 		"panel_shader_shadow": true,
 		"panel_shader_shadow_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
 		"panel_shadow_enabled": false,
@@ -1652,6 +1643,8 @@ func _stage_extra_attempt_ad_counter(button: Control) -> void:
 		"ad_rect": badge_rect,
 		"free_rect": badge_rect,
 		"count": GameState.get_extra_attempt_ad_views_remaining(),
+		"free_font": UI_FONTS.keyboard_font(),
+		"regular_display_text": true,
 		"panel_shader_shadow": true,
 		"panel_shader_shadow_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
 		"panel_shadow_enabled": false,
@@ -1763,7 +1756,7 @@ func _show_coin_refill_popup() -> void:
 	# Use the exact same shader-extrusion shadow as the large stage coin reward.
 	# A transparent holder is required here as well because drawing the artwork on
 	# the parent CanvasItem would swallow negative-z extrusion layers.
-	var coin_icon := _stage_main_reward_coin_pack_transition(coin_rect, UI_MATERIALS.OUTLINE.POPUP_PIXELS)
+	var coin_icon := _stage_main_reward_coin_pack_transition(coin_rect, UI_MATERIALS.OUTLINE.POPUP_UNITS)
 	coin_icon.name = "CoinRefillIcon"
 	coin_icon.z_index = 20
 	# Match the intermediate large stage reward: keep the extrusion shadow hidden
@@ -1978,7 +1971,7 @@ func _set_campaign_reward_amount_remaining(remaining: float, currency: String) -
 	_set_stage_reward_animated_balance(maxf(0.0, float(balance) - remaining), currency)
 
 func _style_portrait_level_title(title: Label, gameplay: bool = false, color: Color = Color.WHITE) -> void:
-	title.add_theme_font_override("font", UI_FONTS.keyboard_font() if gameplay else UI_REGULAR_FONT)
+	title.add_theme_font_override("font", UI_FONTS.keyboard_font())
 	title.add_theme_font_size_override("font_size",
 		PORTRAIT_GAME_LEVEL_TITLE_FONT_SIZE if gameplay else PORTRAIT_SINGLE_REWARD_SUBTITLE_FONT_SIZE)
 	title.add_theme_color_override("font_color", color)
@@ -2039,6 +2032,18 @@ func _stage_portrait_game_background(pattern_texture: Texture2D = null) -> Contr
 	)
 	return background
 
+func _snapshot_popup_background(popup: CanvasLayer, screen: Control) -> void:
+	# The last drawn frame must belong to this page, without an older overlay.
+	if !is_instance_valid(screen) or screen.get_parent() != ui or is_instance_valid(_home_transition):
+		return
+	if Engine.get_frames_drawn() <= _popup_background_frame or _portrait_game_entrance_active:
+		return
+	if get_tree().get_node_count_in_group(PORTRAIT_MODAL_POPUP_GROUP) != 1:
+		return
+	if get_tree().has_group(&"popup_dimmer_fade") or (is_instance_valid(_portrait_ad_toast) and _portrait_ad_toast.is_visible_in_tree()):
+		return
+	POPUP_SNAPSHOT.attach(screen, popup.popup_root)
+
 func _portrait_popup_begin(
 	name: String,
 	group_name: String,
@@ -2066,6 +2071,9 @@ func _portrait_popup_begin(
 		close_callable if close_on_dimmer else Callable(), popup_top, popup_bottom,
 		ui.theme, UI_REGULAR_FONT, alpha, MODAL_DIMMER_FADE_IN_DURATION,
 		resume_without_intro, overlay_builder, prepare_only)
+	if !prepare_only and group_name in ["settings_popup", "exit_game_popup", "coin_refill_popup",
+			"heart_refill_popup", "hint_refill_popup", "single_player_last_chance_popup"]:
+		_snapshot_popup_background(popup, previous_content)
 	content = popup.stage
 	return previous_content
 
@@ -2250,7 +2258,7 @@ func _stage_portrait_torn_ticket_icon(rect: Rect2) -> Control:
 	ticket.texture = TORN_TICKET_ICON_TEXTURE
 	ticket.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	ticket.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	UI_MATERIALS.OUTLINE.apply(ticket, TORN_TICKET_ICON_TEXTURE, UI_MATERIALS.OUTLINE.POPUP_PIXELS)
+	UI_MATERIALS.OUTLINE.apply(ticket, TORN_TICKET_ICON_TEXTURE, UI_MATERIALS.OUTLINE.POPUP_UNITS)
 	holder.add_child(ticket)
 	ticket.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	return holder
@@ -2326,7 +2334,7 @@ func _stage_portrait_popup_coin_purchase_content(
 		resolved_font_size
 	)
 	var coin_size := Vector2(28.0, 28.0)
-	var caption_coin_gap: float = 10.0
+	var caption_coin_gap: float = 0.0 if caption_text.is_empty() else 10.0
 	var coin_price_gap: float = 4.0
 	var caption_width: float = ceilf(caption_size.x)
 	var price_width: float = ceilf(price_size.x)
@@ -2338,20 +2346,22 @@ func _stage_portrait_popup_coin_purchase_content(
 		+ price_width
 	)
 	var row_x: float = (button.size.x - row_width) * 0.5
-	var caption_label := Label.new()
-	caption_label.name = "PurchaseCaption"
-	caption_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	caption_label.position = Vector2(row_x, 0.0)
-	caption_label.size = Vector2(caption_width, button.size.y)
-	caption_label.text = caption_text
-	caption_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
-	caption_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	caption_label.add_theme_font_override("font", UI_BUTTON_FONT)
-	caption_label.add_theme_font_size_override("font_size", resolved_font_size)
-	caption_label.add_theme_color_override("font_color", Color.WHITE)
-	BUTTON_TEXT_STYLE_SCRIPT.apply_display(caption_label)
-	caption_label.z_index = 5
-	button.add_child(caption_label)
+	var caption_label: Label = null
+	if !caption_text.is_empty():
+		caption_label = Label.new()
+		caption_label.name = "PurchaseCaption"
+		caption_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		caption_label.position = Vector2(row_x, 0.0)
+		caption_label.size = Vector2(caption_width, button.size.y)
+		caption_label.text = caption_text
+		caption_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_LEFT
+		caption_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		caption_label.add_theme_font_override("font", UI_BUTTON_FONT)
+		caption_label.add_theme_font_size_override("font_size", resolved_font_size)
+		caption_label.add_theme_color_override("font_color", Color.WHITE)
+		BUTTON_TEXT_STYLE_SCRIPT.apply_display(caption_label)
+		caption_label.z_index = 5
+		button.add_child(caption_label)
 
 	var price_coin_position := Vector2(
 		row_x + caption_width + caption_coin_gap,
@@ -2409,10 +2419,9 @@ func _stage_portrait_popup_coin_purchase_content(
 		"price": price_label,
 	}
 
-func _apply_settings_compact_toggle_font_size(button: Control) -> void:
-	if button == null or !is_instance_valid(button):
-		return
-	button.set("caption_font", UI_FONTS.button_font_raster())
+func _style_settings_compact_toggle_caption(button: Control) -> void:
+	button.set("caption_font", UI_FONTS.keyboard_font())
+	button.set("caption_regular_display", true)
 	# Compact settings selectors (ON/OFF, language, etc.) share one caption
 	# scale. This is 15% larger than the previous 0.80 ON/OFF treatment.
 	var resolved_font_size: int = int(button.get("button_font_size"))
@@ -2436,7 +2445,7 @@ func _stage_settings_toggle_button(rect: Rect2, setting_index: int) -> void:
 		false,
 		LONG_BUTTON_COLOR_ORANGE
 	)
-	_apply_settings_compact_toggle_font_size(button)
+	_style_settings_compact_toggle_caption(button)
 	button.set("drop_shadow_enabled", true)
 	button.set("drop_shadow_selected_uses_pressed_state", true)
 	settings_toggle_buttons[setting_index] = button
@@ -2455,7 +2464,7 @@ func _stage_settings_word_language_button(rect: Rect2, language_code: String, la
 		false,
 		LONG_BUTTON_COLOR_ORANGE
 	)
-	_apply_settings_compact_toggle_font_size(button)
+	_style_settings_compact_toggle_caption(button)
 	button.set("drop_shadow_enabled", true)
 	button.set("drop_shadow_selected_uses_pressed_state", true)
 	settings_word_language_buttons[language_code] = button
@@ -2506,7 +2515,8 @@ func _show_settings_word_language_confirm_popup(language_code: String) -> void:
 		_settings_word_language_confirm_description(language_code),
 		22,
 		Color.WHITE,
-		HORIZONTAL_ALIGNMENT_CENTER
+		HORIZONTAL_ALIGNMENT_CENTER,
+		UI_FONTS.keyboard_font()
 	)
 	description.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	description.clip_text = false
@@ -3066,7 +3076,7 @@ func _home_profile_resume_saved_single_player_level() -> void:
 					# reward-chain checkpoint instead of replaying any of the final-stage
 					# presentation. Resolve the durable stage reward before rebuilding the UI
 					# so the first rendered frame already has the final balance/check state:
-					# no resource flight, counter roll, check bounce, or extra transition.
+					# no resource flight, counter roll, or extra transition.
 					var resumed_final_chain_checkpoint: bool = (
 						bool(last_result_data.get("single_player_level_completed", false))
 						and !bool(last_result_data.get("single_player_level_summary_view", false))
@@ -3130,62 +3140,32 @@ func _home_profile_resume_saved_single_player_level() -> void:
 	GameState.clear_active_single_player_session(true)
 	_open_next_single_player_level()
 
-func _create_portrait_legal_link(
-	text: String,
-	document_type: String,
-	font_size: int = 21
-) -> LinkButton:
-	var link := LinkButton.new()
-	link.name = "LegalLink_" + document_type
-	link.text = text
-	link.mouse_filter = Control.MOUSE_FILTER_STOP
-	link.focus_mode = Control.FOCUS_NONE
-	link.underline = LinkButton.UNDERLINE_MODE_ALWAYS
-	link.add_theme_font_override("font", UI_REGULAR_FONT)
-	link.add_theme_font_size_override("font_size", font_size)
-	link.add_theme_color_override("font_color", PORTRAIT_UI_PALETTE.SUCCESS_SOFT)
-	link.add_theme_color_override("font_hover_color", PORTRAIT_UI_PALETTE.SUCCESS)
-	link.add_theme_color_override("font_pressed_color", PORTRAIT_UI_PALETTE.SUCCESS_PRESSED)
-	link.add_theme_color_override("font_focus_color", PORTRAIT_UI_PALETTE.SUCCESS_SOFT)
-	link.add_theme_color_override("font_outline_color", PORTRAIT_UI_PALETTE.UI_BLUE_DARK)
-	link.add_theme_constant_override("outline_size", 2)
-	_connect_stage_button_action(link, Callable(self, "_open_legal_document").bind(document_type))
-	return link
-
 func _stage_portrait_legal_links_row(rect: Rect2, font_size: int = 17) -> void:
 	var holder := _stage_holder(rect, Control.MOUSE_FILTER_PASS)
-	var center := CenterContainer.new()
-	center.mouse_filter = Control.MOUSE_FILTER_PASS
-	center.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	holder.add_child(center)
-
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_PASS
-	row.add_theme_constant_override("separation", 12)
-	center.add_child(row)
-
-	row.add_child(_create_portrait_legal_link(
+	var links := RichTextLabel.new()
+	links.name = "SettingsLegalLinks"
+	links.mouse_filter = Control.MOUSE_FILTER_PASS
+	links.bbcode_enabled = true
+	links.scroll_active = false
+	links.autowrap_mode = TextServer.AUTOWRAP_OFF
+	links.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	links.add_theme_font_override("normal_font", UI_FONTS.keyboard_font())
+	links.add_theme_font_size_override("normal_font_size", font_size)
+	links.add_theme_color_override("default_color", Color.WHITE)
+	var link_color: String = PORTRAIT_UI_PALETTE.SUCCESS_SOFT.to_html(false)
+	links.text = "[center][url=privacy][u][color=#%s]%s[/color][/u][/url]   ·   [url=terms][u][color=#%s]%s[/color][/u][/url][/center]" % [
+		link_color,
 		tr("LEGAL_PRIVACY_LINK"),
-		"privacy",
-		font_size
-	))
-
-	var separator := Label.new()
-	separator.text = "·"
-	separator.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	separator.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	separator.add_theme_font_override("font", UI_REGULAR_FONT)
-	separator.add_theme_font_size_override("font_size", font_size)
-	separator.add_theme_color_override("font_color", PORTRAIT_UI_PALETTE.TEXT_PALE_BLUE)
-	separator.add_theme_color_override("font_outline_color", PORTRAIT_UI_PALETTE.UI_BLUE_DARK)
-	separator.add_theme_constant_override("outline_size", 2)
-	row.add_child(separator)
-
-	row.add_child(_create_portrait_legal_link(
+		link_color,
 		tr("LEGAL_TERMS_LINK"),
-		"terms",
-		font_size
-	))
+	]
+	preload("res://scripts/ui/rich_text_style.gd").apply_regular_display(holder, links)
+	links.meta_clicked.connect(func(document_type: Variant) -> void:
+		_play_ui_click_sound()
+		_open_legal_document(str(document_type))
+	)
+	holder.add_child(links)
+	links.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _show_legal_consent_popup() -> void:
 	if GameState.has_accepted_legal_documents():
@@ -3239,15 +3219,17 @@ func _show_user_consent_popup(
 	var description_text := tr("USER_CONSENT_DESCRIPTION")
 	var description_panel_width := popup_size.x - description_panel_side_margin * 2.0
 	var description_width := description_panel_width - description_panel_padding * 2.0
-	var description_text_size := UI_QUESTION_COMMENT_FONT.get_multiline_string_size(
+	var description_font: Font = UI_FONTS.keyboard_font()
+	var description_font_size: int = 22
+	var description_text_size := description_font.get_multiline_string_size(
 		description_text,
 		HORIZONTAL_ALIGNMENT_CENTER,
 		description_width,
-		22
+		description_font_size
 	)
 	# The display shader/outline slightly exceeds the raw font metrics, so keep a
 	# small safety strip while still deriving the popup height from the actual copy.
-	var description_text_safety_height := maxf(12.0, UI_QUESTION_COMMENT_FONT.get_height(22) * 0.5)
+	var description_text_safety_height := maxf(12.0, description_font.get_height(description_font_size) * 0.5)
 	var description_height := description_text_size.y + description_text_safety_height
 	var description_panel_height := description_height + description_panel_padding * 2.0
 	var popup_height := (
@@ -3295,11 +3277,11 @@ func _show_user_consent_popup(
 	var description := _stage_label(
 		description_rect,
 		description_text,
-		22,
+		description_font_size,
 		Color.WHITE,
-		HORIZONTAL_ALIGNMENT_CENTER
+		HORIZONTAL_ALIGNMENT_CENTER,
+		description_font
 	)
-	description.add_theme_font_override("font", UI_QUESTION_COMMENT_FONT)
 	description.vertical_alignment = VERTICAL_ALIGNMENT_TOP
 	description.clip_text = false
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -3398,6 +3380,7 @@ func _show_settings_popup() -> void:
 		_refresh_settings_toggle_button(3)
 		_refresh_settings_toggle_button(4)
 		_game_settings_popup.present_prepared(_consume_popup_open_intro())
+		_snapshot_popup_background(_game_settings_popup, content)
 		return
 	_remove_settings_popup()
 	_build_settings_popup()
@@ -3449,28 +3432,26 @@ func _stage_settings_rows(full_layout: bool, row_offset_y: float = 0.0) -> void:
 	var toggle_x: float = right - (102.0 + toggle_width) * 0.5 if full_layout else 330.0
 	var toggle_left: float = toggle_x + (102.0 - toggle_width) * 0.5
 	var label_width: float = toggle_left - left - 20.0 if full_layout else 250.0
+	var description_font: Font = UI_FONTS.keyboard_font()
 	var sound_label := _stage_label(
 		Rect2(left, 218.0 + row_offset_y, label_width, 42.0),
-		_settings_sound_label(), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT
+		_settings_sound_label(), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, description_font
 	)
 	sound_label.name = "SettingsSoundLabel"
-	sound_label.add_theme_font_override("font", UI_REGULAR_FONT)
 	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(sound_label)
 	_stage_settings_toggle_button(Rect2(toggle_x, 214.0 + row_offset_y, 102.0, 49.0), 3)
 	var vibration_label := _stage_label(
 		Rect2(left, 286.0 + row_offset_y, label_width, 42.0),
-		_settings_vibration_label(), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT
+		_settings_vibration_label(), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, description_font
 	)
-	vibration_label.add_theme_font_override("font", UI_REGULAR_FONT)
 	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(vibration_label)
 	_stage_settings_toggle_button(Rect2(toggle_x, 282.0 + row_offset_y, 102.0, 49.0), 4)
 	if full_layout:
 		_stage_panel(Rect2(left, 350.0, right - left, 2.0), PORTRAIT_RULE)
 		var word_base_label := _stage_label(
 			Rect2(left, 374.0, toggle_left - 112.0 - left - 16.0, 42.0),
-			_settings_word_base_label(), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT
+			_settings_word_base_label(), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, description_font
 		)
-		word_base_label.add_theme_font_override("font", UI_REGULAR_FONT)
 		BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(word_base_label)
 		_stage_settings_word_language_button(Rect2(toggle_x - 112.0, 370.0, 102.0, 49.0), "ru", Database.tr_text(71, "Rus"))
 		_stage_settings_word_language_button(Rect2(toggle_x, 370.0, 102.0, 49.0), "en", Database.tr_text(72, "Eng"))
@@ -3478,9 +3459,8 @@ func _stage_settings_rows(full_layout: bool, row_offset_y: float = 0.0) -> void:
 
 		var ads_label := _stage_label(
 			Rect2(left, 468.0, label_width, 66.0),
-			tr("SETTINGS_PERSONALIZED_ADS"), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT
+			tr("SETTINGS_PERSONALIZED_ADS"), 22, Color.WHITE, HORIZONTAL_ALIGNMENT_LEFT, description_font
 		)
-		ads_label.add_theme_font_override("font", UI_REGULAR_FONT)
 		BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(ads_label)
 		var enabled: bool = GameState.allows_ad_personalization()
 		_settings_ad_consent_button = _stage_portrait_popup_main_button(
@@ -3489,7 +3469,7 @@ func _stage_settings_rows(full_layout: bool, row_offset_y: float = 0.0) -> void:
 			_settings_on_label() if enabled else _settings_off_label(),
 			18, false, 0.0, false, enabled, false, LONG_BUTTON_COLOR_ORANGE
 		)
-		_apply_settings_compact_toggle_font_size(_settings_ad_consent_button)
+		_style_settings_compact_toggle_caption(_settings_ad_consent_button)
 		_settings_ad_consent_button.set("drop_shadow_enabled", true)
 		_settings_ad_consent_button.set("drop_shadow_selected_uses_pressed_state", true)
 		_stage_panel(Rect2(left, 552.0, right - left, 2.0), PORTRAIT_RULE)
@@ -4319,9 +4299,8 @@ func _create_quiz_wrong_feedback() -> Dictionary:
 	loss_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	loss_label.position = Vector2.ZERO
 	loss_label.size = Vector2(68.0, feedback_visual.size.y)
-	loss_label.text = "-1"
-	_style_quiz_feedback_label(loss_label, 42, Color.WHITE)
-	loss_label.add_theme_font_override("font", UI_PRIMARY_FONT)
+	loss_label.text = "−1"
+	_style_quiz_feedback_label(loss_label, 42, Color.WHITE, true)
 	feedback_visual.add_visual(loss_label)
 
 	var heart_holder := Control.new()
@@ -5999,15 +5978,11 @@ func _home_profile_show_quiz_game_screen() -> void:
 		_refresh_quiz_level_progress()
 
 	var question_text: String = str(_quiz_current_question.get("question", "")).strip_edges()
-	var question_label := _stage_label(
+	var question_label := _stage_popup_body_label(
 		PORTRAIT_QUIZ_QUESTION_RECT,
 		question_text,
-		_quiz_question_font_size(question_text),
-		Color.WHITE,
-		HORIZONTAL_ALIGNMENT_CENTER
+		_quiz_question_font_size(question_text)
 	)
-	question_label.add_theme_font_override("font", UI_QUESTION_COMMENT_FONT)
-	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(question_label)
 	question_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	question_label.clip_text = false
 	question_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
@@ -6166,7 +6141,7 @@ func _show_single_player_last_chance_popup(advance_offer_cost: bool = true) -> v
 	attempt_icon_spin_visual.name = "ExtraAttemptsSpinVisual"
 	attempt_icon_spin_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	attempt_icon_spin_visual.texture = EXTRA_ATTEMPTS_ICON_TEXTURE
-	UI_MATERIALS.OUTLINE.apply(attempt_icon_spin_visual, EXTRA_ATTEMPTS_ICON_TEXTURE, UI_MATERIALS.OUTLINE.POPUP_PIXELS)
+	UI_MATERIALS.OUTLINE.apply(attempt_icon_spin_visual, EXTRA_ATTEMPTS_ICON_TEXTURE, UI_MATERIALS.OUTLINE.POPUP_UNITS)
 	attempt_icon_spin_visual.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	attempt_icon_spin_visual.stretch_mode = TextureRect.STRETCH_SCALE
 	attempt_icon_spin_visual.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -6194,16 +6169,11 @@ func _show_single_player_last_chance_popup(advance_offer_cost: bool = true) -> v
 	attempt_label.add_theme_constant_override("shadow_offset_x", 2)
 	attempt_label.add_theme_constant_override("shadow_offset_y", 3)
 	attempt_label.z_index = 12
-	var description_label := _stage_label(
+	var description_label := _stage_popup_body_label(
 		Rect2(204.0, 246.0, 208.0, 126.0),
-		_single_player_extra_attempt_description(displayed_attempt_count),
-		22,
-		Color.WHITE,
-		HORIZONTAL_ALIGNMENT_CENTER
+		_single_player_extra_attempt_description(displayed_attempt_count)
 	)
-	description_label.add_theme_font_override("font", UI_REGULAR_FONT)
 	description_label.clip_text = false
-	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(description_label)
 	description_label.z_index = 11
 
 	if show_rewarded_ad:
@@ -6533,15 +6503,20 @@ func _show_heart_refill_popup(
 	)
 	var heart_icon := _stage_holder(heart_rect, Control.MOUSE_FILTER_IGNORE)
 	heart_icon.name = "HeartRefillIcon"
-	_attach_main_reward_icon_shadow(heart_icon, LIFE_TICKET_ICON_TEXTURE, "HeartRefillIconShadow", UI_MATERIALS.OUTLINE.POPUP_PIXELS)
+	var outline_units: float = UI_MATERIALS.OUTLINE.POPUP_UNITS
+	var reward_prize := _ensure_reward_prize_visuals()
+	var shadows: Array[TextureRect] = reward_prize._attach_main_reward_icon_shadow(
+		heart_icon, LIFE_TICKET_ICON_TEXTURE, "HeartRefillIconShadow"
+	)
 	var heart_art := TextureRect.new()
 	heart_art.name = "HeartRefillVisual"
 	heart_art.texture = LIFE_TICKET_ICON_TEXTURE
 	heart_art.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	heart_art.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	heart_art.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	UI_MATERIALS.OUTLINE.apply(heart_art, LIFE_TICKET_ICON_TEXTURE, UI_MATERIALS.OUTLINE.POPUP_PIXELS)
 	heart_icon.add_child(heart_art)
+	var outline_visuals: Array[TextureRect] = [heart_art]
+	reward_prize.bind_reward_outline(heart_icon, outline_units, outline_visuals, shadows)
 	heart_art.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	heart_icon.z_index = 11
 	var heart_value := _stage_label(
@@ -6549,9 +6524,10 @@ func _show_heart_refill_popup(
 		str(current_hearts),
 		40,
 		Color.WHITE,
-		HORIZONTAL_ALIGNMENT_CENTER
+		HORIZONTAL_ALIGNMENT_CENTER,
+		UI_SECONDARY_BOLD_FONT
 	)
-	heart_value.add_theme_font_override("font", UI_SECONDARY_BOLD_FONT)
+	heart_value.name = "HeartRefillCount"
 	BUTTON_TEXT_STYLE_SCRIPT.apply_display_tinted(
 		heart_value,
 		PORTRAIT_UI_PALETTE.with_alpha(PORTRAIT_UI_PALETTE.UI_BLUE_DARK, 0.96),
@@ -6567,16 +6543,11 @@ func _show_heart_refill_popup(
 		recovery_text_block_rect.size.x,
 		30.0
 	)
-	var recovery_label := _stage_label(
+	var recovery_label := _stage_popup_body_label(
 		recovery_text_rect,
-		tr("TICKET_NEXT"),
-		22,
-		Color.WHITE,
-		HORIZONTAL_ALIGNMENT_CENTER
+		tr("TICKET_NEXT")
 	)
-	recovery_label.add_theme_font_override("font", UI_REGULAR_FONT)
 	recovery_label.clip_text = false
-	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(recovery_label)
 	recovery_label.z_index = 12
 
 	var recovery_timer_label := _stage_label(
@@ -6589,11 +6560,12 @@ func _show_heart_refill_popup(
 		_heart_status_text(current_hearts, GameState.get_heart_recovery_seconds()),
 		36,
 		Color.WHITE,
-		HORIZONTAL_ALIGNMENT_CENTER
+		HORIZONTAL_ALIGNMENT_CENTER,
+		UI_BUTTON_FONT
 	)
-	recovery_timer_label.add_theme_font_override("font", UI_REGULAR_FONT)
+	recovery_timer_label.name = "HeartRefillRecoveryTimer"
 	recovery_timer_label.clip_text = false
-	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(recovery_timer_label)
+	BUTTON_TEXT_STYLE_SCRIPT.apply_display(recovery_timer_label)
 	recovery_timer_label.z_index = 12
 	# Keep the popup copy live without replacing the global top-bar label refs.
 	# That way closing the popup does not break the underlying HUD countdown.
@@ -6730,10 +6702,13 @@ func _show_hint_refill_popup(hint_key: String) -> void:
 	var store_return := Callable(self, "_sync_hint_refill_popup").bind(hint_key)
 	var show_ad: bool = _portrait_ads_enabled()
 	var status_rect := PORTRAIT_REFILL_STATUS_RECT
-	var half_gap: float = 11.0
-	var offer_size := Vector2(status_rect.size.x * 0.5 - half_gap, 118.0)
+	var half_gap: float = 9.0
+	var offer_height: float = PORTRAIT_STAGE_LAYOUT.POPUP_COIN_BUTTON_SIZE.y * PORTRAIT_POPUP_BUTTON_UNIFORM_SCALE
+	var offer_size := Vector2(status_rect.size.x * 0.5 - half_gap, offer_height)
 	var center_x: float = status_rect.get_center().x
-	var offer_y: float = status_rect.end.y + 26.0
+	var caption_y: float = status_rect.end.y + 22.0
+	var caption_height: float = 29.0
+	var offer_y: float = caption_y + caption_height + 7.0
 	var bottom: float = offer_y + offer_size.y + PORTRAIT_POPUP_BOTTOM_BUTTON_GAP
 	var previous_content := _portrait_popup_begin(
 		"HintRefillPopup", "hint_refill_popup", 150, close_action,
@@ -6755,21 +6730,20 @@ func _show_hint_refill_popup(hint_key: String) -> void:
 	icon_holder.name = "HintRefillIcon"
 	icon_holder.z_index = 11
 	_add_portrait_icon_with_extrusion_to_holder(icon_holder, icon, "HintRefillVisual", 0)
-	var label := _stage_label(
+	_stage_hint_refill_text(
+		"HintRefillDescription",
 		Rect2(188.0, status_rect.position.y + 12.0, 224.0, status_rect.size.y - 24.0),
-		description, 22, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER
+		description, 12
 	)
-	label.name = "HintRefillDescription"
-	label.add_theme_font_override("font", UI_REGULAR_FONT)
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(label)
-	label.z_index = 12
 
 	if show_ad:
+		var ad_x: float = center_x - half_gap - offer_size.x
+		_stage_hint_refill_text("HintRefillAdCaption", Rect2(ad_x, caption_y, offer_size.x, caption_height),
+			(tr("HINT_REFILL_GET") % GameState.HINT_REFILL_AD_COUNT).to_upper(), 16)
 		var ad_button := _stage_main_button(
-			Rect2(Vector2(center_x - half_gap - offer_size.x, offer_y), offer_size),
+			Rect2(Vector2(ad_x, offer_y), offer_size),
 			Callable(self, "_show_portrait_rewarded_action").bind(&"hint_refill"),
-			""
+			"", _portrait_popup_font_size(16)
 		)
 		ad_button.name = "HintRefillAdButton"
 		ad_button.z_index = 16
@@ -6779,7 +6753,11 @@ func _show_hint_refill_popup(hint_key: String) -> void:
 			"set_color_palette", PORTRAIT_AD_BADGE_PURPLE,
 			PORTRAIT_UI_PALETTE.AD_PURPLE_PRESSED, PORTRAIT_UI_PALETTE.AD_PURPLE_SELECTED
 		)
-		_add_two_row_offer_content(ad_button, GameState.HINT_REFILL_AD_COUNT, _coin_refill_ad_icon_texture())
+		ad_button.set("icon_stage_size", Vector2(30.0, 25.0))
+		ad_button.set("icon_gap_stage", 8.0)
+		ad_button.set("icon_before_text", true)
+		ad_button.set("icon_shadow_enabled", true)
+		ad_button.set_meta(&"watch_icon", _coin_refill_ad_icon_texture())
 		var badge_size := Vector2.ONE * PORTRAIT_GAME_HINT_COUNTER_SIZE
 		_create_portrait_button_badge(ad_button, {
 			"free_rect": Rect2(Vector2(ad_button.size.x - badge_size.x * 0.82, -badge_size.y * 0.18), badge_size),
@@ -6800,6 +6778,8 @@ func _show_hint_refill_popup(hint_key: String) -> void:
 
 	var cost: int = GameState.get_hint_refill_cost(hint_key)
 	var purchase_x: float = center_x + half_gap if show_ad else center_x - offer_size.x * 0.5
+	_stage_hint_refill_text("HintRefillPurchaseCaption", Rect2(purchase_x, caption_y, offer_size.x, caption_height),
+		(tr("HINT_REFILL_GET") % GameState.HINT_REFILL_PURCHASE_COUNT).to_upper(), 16)
 	var purchase := _stage_main_button(
 		Rect2(Vector2(purchase_x, offer_y), offer_size),
 		Callable(self, "_purchase_hint_refill").bind(hint_key),
@@ -6810,37 +6790,35 @@ func _show_hint_refill_popup(hint_key: String) -> void:
 	purchase.z_index = 16
 	purchase.add_to_group(&"hint_refill_purchase_button")
 	purchase.set("drop_shadow_enabled", true)
-	_add_two_row_offer_content(
-		purchase, GameState.HINT_REFILL_PURCHASE_COUNT, SOFT_CURRENCY_COIN_TEXTURE,
-		cost, _purchase_price_color(cost)
-	)
+	_stage_portrait_popup_coin_purchase_content(purchase, "", cost, _purchase_price_color(cost))
 	content = previous_content
 
-func _add_two_row_offer_content(
-	button: Control, count: int, icon: Texture2D, price: int = -1, price_color: Color = Color.WHITE
-) -> void:
-	button.set("corner_radius_ratio", 0.23)
-	var offer := TWO_ROW_BUTTON_CONTENT.new()
-	offer.name = "OfferContent"
-	offer.size = button.size
-	button.add_child(offer)
-	offer.configure(tr("HINT_REFILL_GET") % count, icon, price, price_color)
+func _stage_hint_refill_text(node_name: String, rect: Rect2, text: String, layer: int) -> void:
+	var label := _stage_popup_body_label(rect, text)
+	label.name = node_name
+	label.z_index = layer
+
+func _stage_popup_body_label(rect: Rect2, text: String, font_size: int = 22) -> Label:
+	var label := _stage_label(rect, text, font_size, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, UI_FONTS.keyboard_font())
+	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(label)
+	return label
 
 func _refresh_hint_refill_ad_button(button: Control) -> void:
 	var remaining: int = GameState.get_hint_refill_ad_views_remaining()
 	var cooldown: bool = remaining == 0
 	var component: Dictionary = button.get_meta(&"portrait_button_badge_component")
 	var timer := button.get_node("HintRefillCooldownTimer") as Timer
-	var offer := button.get_node("OfferContent") as TWO_ROW_BUTTON_CONTENT
 	button.set("button_disabled", cooldown or _portrait_rewarded_action == &"hint_refill")
 	if cooldown:
 		if timer.is_stopped():
 			timer.start()
-		offer.set_cooldown(_coin_refill_ad_cooldown_text(GameState.get_hint_refill_ad_cooldown_seconds()))
+		button.set("button_text", _coin_refill_ad_cooldown_text(GameState.get_hint_refill_ad_cooldown_seconds()))
+		button.set("icon_texture", null)
 		_set_portrait_button_badge_visible(component, false)
 	else:
 		timer.stop()
-		offer.set_cooldown("")
+		button.set("button_text", tr("COMMON_FREE"))
+		button.set("icon_texture", button.get_meta(&"watch_icon"))
 		_set_portrait_button_badge_state(component, PORTRAIT_BUTTON_BADGE_STATE_FREE, {"count": remaining})
 
 func _close_hint_refill_popup() -> void:
@@ -7088,17 +7066,11 @@ func _home_profile_show_single_player_level_popup(
 		tr("CHALLENGE_SHORT_LABEL") if challenge_level else "",
 		!theme_selection_locked
 	)
-	var instruction_y: float = 208.0
-	var instruction_label := _stage_label(
-		Rect2(44.0, instruction_y, 392.0, 38.0),
-		_single_player_choose_theme_label().to_upper(),
-		21,
-		Color.WHITE,
-		HORIZONTAL_ALIGNMENT_CENTER
+	var instruction_label := _stage_popup_body_label(
+		Rect2(44.0, 208.0, 392.0, 38.0),
+		_single_player_choose_theme_label().to_upper()
 	)
-	instruction_label.add_theme_font_override("font", UI_REGULAR_FONT)
 	instruction_label.clip_text = false
-	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(instruction_label)
 	var card_y: float = 256.0
 	# Place the reroll/ad control in the same bottom CTA row as the orange Play
 	# button. The row spans the popup's full content width. The round control uses
@@ -7186,13 +7158,7 @@ func _home_profile_show_single_player_level_popup(
 				_single_player_popup_refresh_visuals.append(refresh_visual)
 		_update_single_player_theme_reroll_badge()
 		_update_single_player_theme_reroll_button_state()
-	var word_count: int = _single_player_level_word_count(level_index)
-	_stage_single_player_popup_theme_cards(
-		level_index,
-		options,
-		card_y,
-		word_count
-	)
+	_stage_single_player_popup_theme_cards(level_index, options, card_y)
 
 	single_player_popup_play_button = _stage_main_button(
 		play_button_rect,
@@ -7267,8 +7233,7 @@ func _theme_badge_text_horizontal_bounds(
 func _stage_single_player_popup_theme_cards(
 	level_index: int,
 	options: Array,
-	card_y: float,
-	word_count: int
+	card_y: float
 ) -> void:
 	_clear_single_player_theme_slot_nodes()
 	_single_player_popup_theme_card_visuals.clear()
@@ -7318,8 +7283,6 @@ func _stage_single_player_popup_theme_cards(
 		single_player_popup_theme_panels[theme_index] = card
 		var theme_icon: Control = null
 		var theme_glow: Control = null
-		var word_badge: Control = null
-		var word_badge_label: Label = null
 		var new_badge: Control = null
 		var new_badge_label: Label = null
 		var theme_icon_texture: Texture2D = _theme_icon_texture(theme_index)
@@ -7348,63 +7311,8 @@ func _stage_single_player_popup_theme_cards(
 				PORTRAIT_SINGLE_PLAYER_THEME_CARD_INACTIVE_GLOW_ALPHA
 			)
 			theme_icon = _stage_texture(theme_icon_rect, theme_icon_texture)
-			UI_MATERIALS.OUTLINE.apply(theme_icon, theme_icon_texture, UI_MATERIALS.OUTLINE.THEME_PIXELS)
+			UI_MATERIALS.OUTLINE.apply(theme_icon, theme_icon_texture, UI_MATERIALS.OUTLINE.THEME_UNITS)
 			theme_icon.z_index = 12
-			# A single word is the default/minimal case, so do not clutter the theme
-			# card with a redundant x1 badge. Keep counters only for multi-word levels.
-			if word_count > 1:
-				var word_badge_text := "x%d" % word_count
-				var word_badge_text_size: Vector2 = UI_REGULAR_FONT.get_string_size(
-					word_badge_text,
-					HORIZONTAL_ALIGNMENT_LEFT,
-					-1.0,
-					16
-				)
-				var word_badge_diameter: float = maxf(27.0, ceilf(word_badge_text_size.x + 10.0))
-				var word_badge_size := Vector2.ONE * word_badge_diameter
-				var word_badge_rect := Rect2(
-					theme_icon_rect.end - word_badge_size * Vector2(0.86, 0.82),
-					word_badge_size
-				)
-				word_badge = _stage_panel(
-					word_badge_rect,
-					Color.WHITE,
-					word_badge_size.y * 0.5,
-					Color(0.0, 0.0, 0.0, 0.0),
-					0.0
-				)
-				word_badge.z_index = 13
-				var word_badge_shadow_layers := _create_portrait_rounded_panel_extrusion_layers(
-					word_badge,
-					"ThemeStageBadge",
-					-1
-				)
-				_layout_portrait_rounded_panel_extrusion_layers(
-					word_badge_shadow_layers,
-					word_badge.size,
-					word_badge_size.y * 0.5
-				)
-				word_badge_label = _stage_label(
-					word_badge_rect,
-					word_badge_text,
-					16,
-					PORTRAIT_BLUE,
-					HORIZONTAL_ALIGNMENT_CENTER
-				)
-				word_badge_label.z_index = 14
-				word_badge_label.add_theme_font_override("font", UI_REGULAR_FONT)
-				word_badge_label.add_theme_color_override(
-					"font_shadow_color",
-					Color(0.0, 0.0, 0.0, 0.0)
-				)
-				word_badge_label.add_theme_constant_override("shadow_offset_x", 0)
-				word_badge_label.add_theme_constant_override("shadow_offset_y", 0)
-				word_badge_label.add_theme_constant_override("shadow_outline_size", 0)
-				word_badge_label.add_theme_color_override(
-					"font_outline_color",
-					Color(0.0, 0.0, 0.0, 0.0)
-				)
-				word_badge_label.add_theme_constant_override("outline_size", 0)
 		var theme_name: String = Database.get_theme_name(theme_index).to_upper()
 		var theme_name_height: float = 56.0
 		var theme_name_rect := Rect2(
@@ -7414,19 +7322,15 @@ func _stage_single_player_popup_theme_cards(
 			),
 			Vector2(card_rect.size.x - 12.0, theme_name_height)
 		)
-		var theme_label := _stage_label(
+		var theme_label := _stage_popup_body_label(
 			theme_name_rect,
 			theme_name,
-			19 if theme_name.length() <= 15 else 18,
-			Color.WHITE,
-			HORIZONTAL_ALIGNMENT_CENTER
+			18
 		)
 		theme_label.get_parent().set("z_index", 2)
-		theme_label.add_theme_font_override("font", UI_REGULAR_FONT)
 		theme_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		theme_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 		theme_label.clip_text = false
-		BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(theme_label)
 		if theme_index == first_offer_theme:
 			var new_badge_text: String = tr("THEME_NEW_BADGE")
 			var new_badge_font_size: int = 12
@@ -7564,8 +7468,6 @@ func _stage_single_player_popup_theme_cards(
 			"theme_index": theme_index,
 			"theme_glow": theme_glow,
 			"theme_icon": theme_icon,
-			"word_badge": word_badge,
-			"word_badge_label": word_badge_label,
 			"new_badge": new_badge,
 			"new_badge_label": new_badge_label,
 			"theme_label": theme_label,
@@ -8012,6 +7914,7 @@ func _stage_single_player_theme_slot_reel(
 		else 35.0
 	)
 	var icon_below_final: CanvasItem = null
+	var icon_material: ShaderMaterial = UI_MATERIALS.OUTLINE.stage_material(reel_view, UI_MATERIALS.OUTLINE.THEME_UNITS)
 	for sequence_index in range(sequence.size()):
 		var theme_index: int = int(sequence[sequence_index])
 		var texture: Texture2D = _theme_icon_texture(theme_index)
@@ -8023,7 +7926,7 @@ func _stage_single_player_theme_slot_reel(
 		icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 		icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 		icon.texture = texture
-		UI_MATERIALS.OUTLINE.apply(icon, texture, UI_MATERIALS.OUTLINE.THEME_PIXELS)
+		icon.material = icon_material
 		# Keep the reel readable as motion rather than a stack of competing
 		# images. The selected static icon returns to full opacity for bounce.
 		icon.modulate = Color(1.0, 1.0, 1.0, PORTRAIT_SINGLE_PLAYER_SLOT_SPIN_ICON_ALPHA)
@@ -8048,7 +7951,7 @@ func _set_single_player_theme_static_visuals_visible(visible_value: bool) -> voi
 		if !(visual_variant is Dictionary):
 			continue
 		var visual: Dictionary = visual_variant
-		for key: String in ["theme_glow", "theme_icon", "word_badge", "word_badge_label", "new_badge", "new_badge_label", "theme_label"]:
+		for key: String in ["theme_glow", "theme_icon", "new_badge", "new_badge_label", "theme_label"]:
 			var node := visual.get(key) as CanvasItem
 			if node != null and is_instance_valid(node):
 				node.visible = visible_value
@@ -8137,8 +8040,6 @@ func _start_single_player_theme_slot_reveal(animation_generation: int) -> void:
 		var theme_glow := visual.get("theme_glow") as Control
 		var theme_icon := visual.get("theme_icon") as Control
 		var theme_label := visual.get("theme_label") as Control
-		var badge_panel := visual.get("word_badge") as Control
-		var badge_label := visual.get("word_badge_label") as Control
 		var new_badge := visual.get("new_badge") as Control
 		var new_badge_label := visual.get("new_badge_label") as Control
 
@@ -8161,19 +8062,12 @@ func _start_single_player_theme_slot_reveal(animation_generation: int) -> void:
 			theme_icon.scale = icon_rest_scale
 			reveal_visuals.append(visual)
 
-		# Names and counters stay hidden through the reel stop and the first
+		# Names stay hidden through the reel stop and the first
 		# half of the icon bounce. Their fade begins at the maximum icon scale.
 		if theme_label != null and is_instance_valid(theme_label):
 			theme_label.visible = false
 			theme_label.scale = Vector2.ONE
 			theme_label.modulate = Color(1.0, 1.0, 1.0, 0.0)
-		if badge_panel != null and is_instance_valid(badge_panel):
-			badge_panel.visible = false
-			badge_panel.modulate = Color(1.0, 1.0, 1.0, 0.0)
-		if badge_label != null and is_instance_valid(badge_label):
-			badge_label.visible = false
-			badge_label.scale = Vector2.ONE
-			badge_label.modulate = Color(1.0, 1.0, 1.0, 0.0)
 		if new_badge != null and is_instance_valid(new_badge):
 			new_badge.visible = false
 			new_badge.modulate = Color(1.0, 1.0, 1.0, 0.0)
@@ -8365,15 +8259,11 @@ func _start_single_player_theme_slot_labels_reveal(animation_generation: int) ->
 			continue
 		var visual: Dictionary = visual_variant
 		var theme_label := visual.get("theme_label") as Control
-		var badge_panel := visual.get("word_badge") as Control
-		var badge_label := visual.get("word_badge_label") as Control
 		# Ribbon opacity is driven separately by its own icon's bounce.
-		for control_variant: Variant in [theme_label, badge_panel, badge_label]:
-			var reveal_control := control_variant as Control
-			if reveal_control != null and is_instance_valid(reveal_control):
-				reveal_control.visible = true
-				reveal_control.modulate = Color(1.0, 1.0, 1.0, 0.0)
-				fade_controls.append(reveal_control)
+		if theme_label != null and is_instance_valid(theme_label):
+			theme_label.visible = true
+			theme_label.modulate = Color(1.0, 1.0, 1.0, 0.0)
+			fade_controls.append(theme_label)
 
 	if fade_controls.is_empty():
 		_finish_single_player_theme_slot_reveal(animation_generation)
@@ -8454,17 +8344,6 @@ func _finish_single_player_theme_slot_reveal(animation_generation: int) -> void:
 			theme_label.scale = Vector2.ONE
 			theme_label.modulate = Color.WHITE
 			theme_label.pivot_offset = Vector2.ZERO
-		var badge_panel := visual.get("word_badge") as Control
-		if badge_panel != null and is_instance_valid(badge_panel):
-			badge_panel.visible = true
-			# Preserve the FlashStagePanel viewport-fit scale.
-			badge_panel.modulate = Color.WHITE
-		var badge_label := visual.get("word_badge_label") as Control
-		if badge_label != null and is_instance_valid(badge_label):
-			badge_label.visible = true
-			badge_label.scale = Vector2.ONE
-			badge_label.modulate = Color.WHITE
-			badge_label.pivot_offset = Vector2.ZERO
 		var new_badge := visual.get("new_badge") as Control
 		if new_badge != null and is_instance_valid(new_badge):
 			new_badge.visible = true
@@ -8520,12 +8399,7 @@ func _update_single_player_theme_popup(level_index: int) -> void:
 		return
 	var selected_theme: int = int(options[0])
 	single_player_popup_selected_theme = selected_theme
-	_stage_single_player_popup_theme_cards(
-		level_index,
-		options,
-		256.0,
-		_single_player_level_word_count(level_index)
-	)
+	_stage_single_player_popup_theme_cards(level_index, options, 256.0)
 	_select_single_player_popup_theme(level_index, selected_theme)
 	_update_single_player_refresh_price(GameState.get_soft_currency())
 
@@ -8575,15 +8449,11 @@ func _single_player_popup_theme_card_press_controls(visual: Dictionary) -> Array
 		card = single_player_popup_theme_panels.get(int(visual.get("theme_index", -1))) as Control
 	var theme_glow := visual.get("theme_glow") as Control
 	var theme_icon := visual.get("theme_icon") as Control
-	var word_badge := visual.get("word_badge") as Control
-	var word_badge_label := visual.get("word_badge_label") as Control
 	var theme_label := visual.get("theme_label") as Control
 	for control_variant: Variant in [
 		card,
 		theme_glow.get_parent() if theme_glow != null else null,
 		theme_icon,
-		word_badge,
-		word_badge_label.get_parent() if word_badge_label != null else null,
 		theme_label.get_parent() if theme_label != null else null,
 	]:
 		var press_control := control_variant as Control
@@ -8990,6 +8860,7 @@ func _show_exit_game_popup() -> void:
 	if on_crossword:
 		_crossword_exit_counter.update_heart_counter(GameState.get_hearts(), GameState.get_heart_recovery_seconds())
 		_crossword_exit_popup.present_prepared(_consume_popup_open_intro(), !after_last_chance, !after_last_chance)
+		_snapshot_popup_background(_crossword_exit_popup, content)
 	else:
 		_build_exit_game_popup(after_last_chance, false)
 
@@ -9039,16 +8910,12 @@ func _build_exit_game_popup(after_last_chance: bool, prepare_only: bool) -> Canv
 	)
 	var exit_heart := _stage_portrait_torn_ticket_icon(exit_heart_rect)
 	exit_heart.z_index = 11
-	var warning_label := _stage_label(
+	var warning_label := _stage_popup_body_label(
 		Rect2(204.0, 248.0, 208.0, 112.0),
-		tr("EXIT_LEVEL_TICKET_WARNING"),
-		22,
-		Color.WHITE,
-		HORIZONTAL_ALIGNMENT_CENTER
+		tr("EXIT_LEVEL_TICKET_WARNING")
 	)
 	warning_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	warning_label.clip_text = false
-	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(warning_label)
 	warning_label.z_index = 11
 	var continue_button := _stage_portrait_popup_main_button(
 		Rect2(90.0, 425.0, 300.0, 56.0),
@@ -9737,7 +9604,7 @@ func _stage_portrait_hint_art(
 		PORTRAIT_ICON_EXTRUSION.ACTION_SHADOW_OFFSET_SCALE
 	)
 	if art != null and grayscale:
-		art.material = UI_MATERIALS.grayscale(texture)
+		art.material = UI_MATERIALS.grayscale(art, texture)
 
 func _portrait_hint_local_panel(
 	button: Control,
@@ -9887,7 +9754,10 @@ func _create_portrait_button_badge(button: Control, config: Dictionary = {}) -> 
 		[]
 	)
 	if !display_text_states.is_empty():
-		BUTTON_TEXT_STYLE_SCRIPT.apply_display(label)
+		if config.get("regular_display_text", false):
+			BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(label)
+		else:
+			BUTTON_TEXT_STYLE_SCRIPT.apply_display(label)
 		var display_effect := label.get_node_or_null(
 			NodePath("DisplayTextShaderEffect")
 		) as CanvasItem
@@ -10480,7 +10350,7 @@ func _return_to_game_from_coin_store() -> void:
 func _return_to_single_player_reward_from_coin_store() -> void:
 	# If the background was removed, rebuild the reward screen directly in its
 	# settled state so the fallback return does not replay the intro,
-	# reward flight, check bounce, or Continue-button entrance.
+	# reward flight or Continue-button entrance.
 	_portrait_single_reward_resume_without_intro = true
 	_show_single_player_reward_chain_screen()
 
@@ -10533,14 +10403,6 @@ func _resume_finished_crossword(generation: int) -> void:
 func _single_player_level_completed_label() -> String:
 	return tr("LEVEL_COMPLETED_TITLE")
 
-func _attach_main_reward_icon_shadow(
-	holder: Control,
-	texture: Texture2D,
-	prefix: String,
-	outline_pixels: float
-) -> Array[TextureRect]:
-	return _ensure_reward_prize_visuals()._attach_main_reward_icon_shadow(holder, texture, prefix, outline_pixels)
-
 
 func _set_main_reward_icon_shadow_alpha(holder: Control, alpha: float) -> void:
 	_ensure_reward_prize_visuals()._set_main_reward_icon_shadow_alpha(holder, alpha)
@@ -10548,8 +10410,8 @@ func _set_main_reward_icon_shadow_alpha(holder: Control, alpha: float) -> void:
 func _fade_main_reward_icon_shadow_in(holder: Control, duration: float = 0.22) -> void:
 	_ensure_reward_prize_visuals()._fade_main_reward_icon_shadow_in(holder, duration)
 
-func _stage_main_reward_coin_pack_transition(rect: Rect2, outline_pixels: float = -1.0) -> Control:
-	return _ensure_reward_prize_visuals()._stage_main_reward_coin_pack_transition(rect, outline_pixels)
+func _stage_main_reward_coin_pack_transition(rect: Rect2, outline_units: float = REWARD_PRIZE_COMPONENT.LARGE_REWARD_OUTLINE_UNITS) -> Control:
+	return _ensure_reward_prize_visuals()._stage_main_reward_coin_pack_transition(rect, outline_units)
 
 
 func _stage_reward_chest_transition(rect: Rect2) -> Control:
@@ -11092,14 +10954,13 @@ func _stage_level_theme_unlock_progress() -> Control:
 	var stage := _stage_holder(rect, Control.MOUSE_FILTER_IGNORE)
 	stage.name = "ThemeUnlockProgressStage"
 	stage.z_index = 24
-	var holder := _create_theme_unlock_progress(stage, Rect2(Vector2.ZERO, rect.size), progress)
-	holder.hide()
-	return holder
+	return _create_theme_unlock_progress(stage, Rect2(Vector2.ZERO, rect.size), progress, true)
 
-func _create_theme_unlock_progress(parent: Control, rect: Rect2, progress: Dictionary) -> Control:
+func _create_theme_unlock_progress(parent: Control, rect: Rect2, progress: Dictionary, hidden: bool = false) -> Control:
 	if progress.is_empty():
 		return null
-	return _ensure_theme_unlock_presentation().callv(&"_create_theme_unlock_progress", [parent, rect, progress, _theme_icon_texture(Database.THEME_IDS.find(int(progress.get("theme_id", -1))))])
+	var texture := _theme_icon_texture(Database.THEME_IDS.find(int(progress.get("theme_id", -1))))
+	return _ensure_theme_unlock_presentation()._create_theme_unlock_progress(parent, rect, progress, texture, hidden)
 
 func _set_theme_unlock_bar_value(value: float, holder: Control) -> void:
 	_ensure_theme_unlock_presentation().callv(&"_set_theme_unlock_bar_value", [value, holder])
@@ -11129,90 +10990,6 @@ func _single_player_reward_chain_center_y() -> float:
 		+ continue_top_y
 		- safe_top
 	) * 0.5
-
-func _stage_single_player_reward_status_icon(
-	parent: Control,
-	node_rect: Rect2,
-	start_hidden: bool = false,
-	is_success: bool = true
-) -> Control:
-	var icon_size: Vector2 = node_rect.size * PORTRAIT_SINGLE_REWARD_STATUS_ICON_SCALE
-	var icon_rect := Rect2(
-		node_rect.get_center() - icon_size * 0.5,
-		icon_size
-	)
-	var icon_holder := Control.new()
-	icon_holder.name = "RewardStatusCheck" if is_success else "RewardStatusCross"
-	icon_holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	icon_holder.position = icon_rect.position
-	icon_holder.size = icon_rect.size
-	icon_holder.pivot_offset = icon_rect.size * 0.5
-	parent.add_child(icon_holder)
-	icon_holder.z_index = 10
-	var composite: Control = COMPOSITED_FADE.new()
-	composite.name = "StatusComposite"
-	icon_holder.add_child(composite)
-	composite.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var visuals := Control.new()
-	visuals.name = "StatusVisuals"
-	visuals.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	composite.add_visual(visuals)
-	visuals.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	var status_texture: Texture2D = REWARD_STATUS_CHECK_TEXTURE if is_success else REWARD_STATUS_CROSS_TEXTURE
-	var shadow_layers: Array[TextureRect] = _attach_main_reward_icon_shadow(
-		visuals, status_texture, "StatusShadow", UI_MATERIALS.OUTLINE.CHAIN_STATUS_PIXELS
-	)
-	icon_holder.set_meta(&"main_reward_icon_shadow_layers", shadow_layers)
-	for layer: TextureRect in shadow_layers:
-		# Draw behind the face by child order, also inside composited fades.
-		layer.z_index = 0
-	var status_icon := TextureRect.new()
-	status_icon.name = "StatusTexture"
-	status_icon.texture = status_texture
-	UI_MATERIALS.OUTLINE.apply(status_icon, status_icon.texture, UI_MATERIALS.OUTLINE.CHAIN_STATUS_PIXELS)
-	status_icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	status_icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	status_icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	visuals.add_child(status_icon)
-	status_icon.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	if start_hidden:
-		# Own the reveal before an ancestor collects the initially hidden marker.
-		COMPOSITED_FADE.set_opacity(icon_holder, 0.0)
-		icon_holder.scale = Vector2.ONE * PORTRAIT_SINGLE_REWARD_CHECK_BOUNCE_START_SCALE
-	return icon_holder
-
-func _animate_single_player_failed_reward_marker(
-	cross_visual: Control,
-	finished_callback: Callable = Callable()
-) -> void:
-	if cross_visual == null or !is_instance_valid(cross_visual):
-		if finished_callback.is_valid():
-			finished_callback.call()
-		return
-	cross_visual.pivot_offset = cross_visual.size * 0.5
-	COMPOSITED_FADE.set_opacity(cross_visual, 0.0)
-	cross_visual.scale = Vector2.ONE * PORTRAIT_SINGLE_REWARD_CHECK_BOUNCE_START_SCALE
-	var cross_tween := cross_visual.create_tween()
-	cross_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	cross_tween.tween_property(COMPOSITED_FADE.branch(cross_visual), "opacity", 1.0, 0.08)
-	var cross_grow := cross_tween.parallel().tween_property(
-		cross_visual,
-		"scale",
-		Vector2.ONE * PORTRAIT_SINGLE_REWARD_CHECK_BOUNCE_PEAK_SCALE,
-		PORTRAIT_SINGLE_REWARD_CHECK_BOUNCE_GROW_DURATION
-	)
-	cross_grow.set_trans(Tween.TRANS_BACK)
-	cross_grow.set_ease(Tween.EASE_OUT)
-	var cross_settle := cross_tween.tween_property(
-		cross_visual,
-		"scale",
-		Vector2.ONE,
-		PORTRAIT_SINGLE_REWARD_CHECK_BOUNCE_SETTLE_DURATION
-	)
-	cross_settle.set_trans(Tween.TRANS_BOUNCE)
-	cross_settle.set_ease(Tween.EASE_OUT)
-	if finished_callback.is_valid():
-		cross_tween.finished.connect(finished_callback, CONNECT_ONE_SHOT)
 
 func _control_center_in_control_space(source: Control, target_space: Control) -> Vector2:
 	if (
@@ -11637,7 +11414,8 @@ func _start_single_player_reward_intro_deferred(
 	completion_callback: Callable = Callable(),
 	skip_title_intro: bool = false,
 	gameplay_cover: SCREEN_COVER_TRANSITION = null,
-	outgoing_quiz: Control = null
+	outgoing_quiz: Control = null,
+	prepare_payouts: Callable = Callable()
 ) -> void:
 	await get_tree().process_frame
 	if !is_inside_tree():
@@ -11648,6 +11426,9 @@ func _start_single_player_reward_intro_deferred(
 		return
 	if reward_body == null or !is_instance_valid(reward_body) or !reward_body.is_inside_tree():
 		return
+	# Build the chest contents only after the reward survives its first frame.
+	if prepare_payouts.is_valid():
+		prepare_payouts.call()
 	if hud_content != null and is_instance_valid(hud_content):
 		COMPOSITED_FADE.set_opacity(hud_content, 1.0 if skip_title_intro else 0.0)
 	if continue_button != null and is_instance_valid(continue_button):
@@ -13203,16 +12984,7 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 	reward_screen_content.add_child(reward_body)
 	content = reward_body
 	if retained_header.is_empty():
-		_stage_coin_and_star_counters(
-			(
-				Callable()
-				if is_final_reward
-				else Callable(self, "_return_to_single_player_reward_from_coin_store")
-			),
-			PORTRAIT_GAME_CURRENCY_COUNTER_RECT,
-			false,
-			false
-		)
+		_resource_counters().stage_reward_counters(PORTRAIT_GAME_CURRENCY_COUNTER_RECT)
 	_show_campaign_reward_balances_before_collection()
 
 	# The large prize takes off from the former tile's centered icon slot.
@@ -13226,6 +12998,7 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 
 	var continue_button: Control = null
 	var final_reward_completion := Callable()
+	var prepare_payouts := Callable()
 	if show_stage_prize:
 		var additional_stars: int = 0
 		if direct_single_stage_prize and prize_currency == GameState.STAGE_REWARD_COINS:
@@ -13273,8 +13046,8 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 		var completion_amount_label: Label = null
 		var chest_payouts: Array[Control] = []
 		if use_completion_chest:
-			chest_payouts = _ensure_reward_prize_visuals().stage_chest_payout(
-				prize_rect.get_center(), completion_reward_amount, level_star_reward_amount)
+			prepare_payouts = _ensure_reward_prize_visuals().prepare_payouts.bind(
+				reward_body, chest_payouts, prize_rect.get_center(), completion_reward_amount, level_star_reward_amount)
 		else:
 			var glow_size: Vector2 = PORTRAIT_FINAL_REWARD_GLOW_SIZE * 1.30
 			glow = _stage_final_reward_glow(Rect2(prize_rect.get_center() - glow_size * 0.5, glow_size))
@@ -13396,7 +13169,8 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 		final_reward_completion,
 		skip_title_intro,
 		gameplay_cover,
-		outgoing_quiz
+		outgoing_quiz,
+		prepare_payouts
 		]
 	)
 

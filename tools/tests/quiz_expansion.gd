@@ -61,7 +61,7 @@ func run() -> void:
 			var questions: Array = Database.get_quiz_questions_by_theme_index(theme_index)
 			check(!questions.is_empty(), "Expected questions in theme: %s/%d" % [language, theme_index])
 			for question: Dictionary in questions:
-				check_copy_fits(question.question, main.UI_QUESTION_COMMENT_FONT,
+				check_copy_fits(question.question, main.UI_FONTS.keyboard_font(),
 					main._quiz_question_font_size(question.question), main.PORTRAIT_QUIZ_QUESTION_RECT.size,
 					"%s/%d question" % [language, question.id])
 				for answer: String in question.answers:

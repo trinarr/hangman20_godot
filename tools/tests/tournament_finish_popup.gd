@@ -132,10 +132,13 @@ func run() -> void:
 					check(face.get_theme_stylebox("panel").bg_color == PROMPT.ROW.CARD.face_style(expected_color).bg_color, "Only the player's card uses the shared leaderboard highlight")
 					var expected: Dictionary = snapshot.rows[place - 1]
 					check(card.find_child("PlayerScore", true, false).value == main._grouped_counter_text(int(expected.stars)), "Each card shows its final score")
+					var score: Label = face.get_node("PlayerScore/ScoreValue")
+					check(score.get_theme_font("font") == main.UI_FONTS.keyboard_font(), "Each final score uses the popup description font")
 				var amount: Label = popup.find_child("TournamentFinishAmount", true, false)
 				check((amount == null) == (rank == 1), "Only coin rewards show an amount below the art")
 				if amount != null:
 					check(amount.text == "x%d" % int(GameState.get_tournament_snapshot().reward), "Coin amount matches the earned prize")
+					check(amount.get_theme_font("font") == main.UI_FONTS.keyboard_font(), "Coin amount uses the popup description font")
 					var coin: Control = popup.find_child("TournamentFinishReward", true, false)
 					var amount_rect: Rect2 = amount.get_parent().stage_rect
 					var panel: Control = popup.find_child("TournamentFinishDescriptionPanel", true, false)
@@ -144,8 +147,11 @@ func run() -> void:
 				else:
 					check(popup.find_child("TournamentFinishReward", true, false).stage_rect.size.is_equal_approx(Vector2.ONE * 115.2 * 0.95), "Gift retains its additional five-percent reduction")
 				var description: Label = popup.find_child("TournamentFinishDescription", true, false)
-				check(popup.find_child("TournamentFinishReward", true, false).material.get_shader_parameter("outline_pixels") == 5.0, "Popup prize uses five-pixel outline")
+				var prize_art := popup.find_child("TournamentFinishReward", true, false) as Control
+				var outline_pixels: float = 3.0 * main.UI_MATERIALS.OUTLINE.STAGE_LAYOUT.pixel_scale(prize_art.get_viewport())
+				check(is_equal_approx(prize_art.material.get_shader_parameter("outline_pixels"), outline_pixels), "Popup prize uses a three-stage-unit outline")
 				check(description.text == tr("TOURNAMENT_FINISH_PROMPT"), "Description is localized")
+				check(description.get_theme_font("font") == main.UI_FONTS.keyboard_font(), "Final instructions use the popup description font")
 				check(result.get_global_rect().position.y > description.get_global_rect().end.y, "Result row follows description")
 				check(watcher.claim_button.get_global_rect().position.y > result.get_global_rect().end.y, "Only claim action follows the result row")
 				var last_card: Control = result if rank == 3 else popup.find_child("TournamentFinishPlace3", true, false)

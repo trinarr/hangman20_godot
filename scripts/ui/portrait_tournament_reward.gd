@@ -54,7 +54,7 @@ func _build_header(rank: int) -> void:
 	var color: Color = PORTRAIT_UI_PALETTE.TOURNAMENT_PLACE_COLORS[clampi(rank, 1, 3) - 1]
 	var subtitle: Label = _stage_label(Rect2(0, block_rect.position.y + _host.PORTRAIT_SINGLE_REWARD_SUBTITLE_TOP,
 		480, _host.PORTRAIT_SINGLE_REWARD_SUBTITLE_HEIGHT), tr("TOURNAMENT_TITLE").to_upper(),
-		_host.PORTRAIT_SINGLE_REWARD_SUBTITLE_FONT_SIZE, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, UI_REGULAR_FONT)
+		_host.PORTRAIT_SINGLE_REWARD_SUBTITLE_FONT_SIZE, Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, UI_FONTS.keyboard_font())
 	subtitle.name = "TournamentRewardSubtitle"
 	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(subtitle)
 	FADE.wrap(subtitle)
@@ -108,10 +108,10 @@ func _reveal_final_reward_actions(
 	if !_stopped and is_inside_tree() and is_instance_valid(button):
 		super._reveal_final_reward_actions(button, collect_button, on_collect_reveal)
 
-func _stage_main_reward_resource_transition(rect: Rect2, texture: Texture2D, outline_pixels: float = -1.0) -> Control:
+func _stage_main_reward_resource_transition(rect: Rect2, texture: Texture2D, outline_units: float = LARGE_REWARD_OUTLINE_UNITS) -> Control:
 	if _gift:
 		return stage_reward_chest(rect, _host._reward_chest_closed_texture(), _host._reward_chest_open_texture())
-	return super._stage_main_reward_resource_transition(rect, texture, outline_pixels)
+	return super._stage_main_reward_resource_transition(rect, texture, outline_units)
 
 func _reveal_stage_reward(pack: Control, glow: Control, amount_label: Label, button: Control, collect_holder: Control) -> void:
 	if _stopped or !is_inside_tree():

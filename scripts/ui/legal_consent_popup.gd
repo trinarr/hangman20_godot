@@ -35,8 +35,9 @@ static func show(parent: Node, accept: Callable, layer_index: int = 1002,
 	text.focus_mode = Control.FOCUS_NONE
 	text.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	text.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	text.add_theme_font_override("normal_font", FONTS.regular_font())
-	text.add_theme_font_override("bold_font", FONTS.regular_font())
+	var description_font: Font = FONTS.keyboard_font()
+	text.add_theme_font_override("normal_font", description_font)
+	text.add_theme_font_override("bold_font", description_font)
 	text.add_theme_font_size_override("normal_font_size", 22)
 	text.add_theme_font_size_override("bold_font_size", 22)
 	text.add_theme_color_override("default_color", Color.WHITE)

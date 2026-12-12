@@ -152,6 +152,23 @@ func test_crossword() -> void:
 			var home_icon_rotation: float = home_first.rotation
 			var home_tween: Tween = home_motion.get_meta("pattern_move_tween", null)
 			check(home_tween != null and home_tween.is_running(), "Home still animates its pattern")
+			if RenderingServer.get_rendering_device() != null:
+				await RenderingServer.frame_post_draw
+				main._show_coin_refill_popup()
+				var store := get_tree().get_first_node_in_group(&"coin_refill_popup")
+				var frame := store.find_child("PopupBackdropSnapshot", true, false)
+				check(frame != null and !home_tween.is_running(), "Store pauses Home's pattern under one GPU frame")
+				var balance := GameState.get_soft_currency()
+				GameState.soft_currency_changed.emit(balance + 25)
+				var updated := false
+				for label in get_tree().get_nodes_in_group(&"soft_currency_balance_label"):
+					if store.is_ancestor_of(label):
+						updated = label.text == main._soft_currency_balance_text(balance + 25)
+				check(updated, "Store counter reflects a new balance while open")
+				GameState.soft_currency_changed.emit(balance)
+				check(home_tween.is_running() and is_instance_valid(store) and (frame == null or frame.texture == null), "Balance refresh restores Home behind the open store")
+				main._close_coin_store()
+				await get_tree().create_timer(0.3).timeout
 			main._clear()
 			GameState._single_player_bucket(language)["unlocked_level"] = level_index
 			GameState.select_single_level_theme(language, level_index, theme, design.level_stage_count(level_index + 1))
@@ -267,7 +284,9 @@ func test_crossword() -> void:
 			var cipher_font: Font = main.UI_FONTS.gameplay_letter_font()
 			check(root.find_child("GameThemeCaption", true, false) == null and root.find_child("GameThemeName", true, false) == null, "The crossword does not have theme labels")
 			check(comment.visible and comment.text == GameSession.get_crossword_comments()[root._selected_word], "Initial selection shows the matching catalog comment")
-			check(comment.get_theme_font("font") == main.UI_QUESTION_COMMENT_FONT and comment.mouse_filter == Control.MOUSE_FILTER_IGNORE, "The comment uses the question font and passes input through")
+			var comment_font := comment.get_theme_font("font") as FontVariation
+			check(comment_font == keyboard_font and comment_font.base_font.multichannel_signed_distance_field
+				and comment.mouse_filter == Control.MOUSE_FILTER_IGNORE, "The comment uses the 600-weight MSDF font and passes input through")
 			var hint: Control = main._portrait_game_hint_button_for_key(GameState.HINT_OPEN_LETTER)
 			var hint_rect: Rect2 = hint.get_global_rect()
 			var stage_left: float = main.PORTRAIT_STAGE_LAYOUT.horizontal_offset(get_viewport().get_visible_rect().size)
@@ -575,16 +594,44 @@ func check_prepared_crossword_popups() -> void:
 		return
 	for popup: CanvasLayer in [settings, exit_popup]:
 		check(!popup.popup_root.visible and !popup.is_in_group(main.PORTRAIT_MODAL_POPUP_GROUP), "Prepared popup is hidden and does not claim modal input")
+	await RenderingServer.frame_post_draw
+	var device := RenderingServer.get_rendering_device()
+	var memory := device.get_memory_usage(RenderingDevice.MEMORY_TEXTURES) if device else 0
 	main._show_settings_popup()
+	if device != null:
+		var frozen := settings.find_child("PopupBackdropSnapshot", true, false)
+		check(frozen != null and frozen.texture is Texture2DRD, "Prepared settings use a GPU snapshot")
+		if frozen != null:
+			var frame_ref: WeakRef = weakref(frozen.texture)
+			var peak := device.get_memory_usage(RenderingDevice.MEMORY_TEXTURES)
+			print("POPUP_SNAPSHOT ", frozen.texture.get_size(), " texture_delta=", peak - memory)
+			main._remove_settings_popup()
+			check(frame_ref.get_ref() == null, "Closing releases the GPU frame immediately")
+			await get_tree().create_timer(0.3).timeout
+			main._show_settings_popup()
 	check(get_tree().get_first_node_in_group(&"settings_popup") == settings, "Settings uses the prepared instance in the same frame")
 	var guard: Control = main.POPUP_COMPONENT.opening_input_guard(settings.popup_root)
 	check(guard.visible and guard.mouse_filter == Control.MOUSE_FILTER_STOP, "Reopening reinstates the input guard")
 	main._remove_settings_popup()
 	main._show_settings_popup()
-	await get_tree().create_timer(0.55).timeout
+	# Stage and close-button tweens finish on separate frames at low FPS.
+	var opening_deadline := get_tree().create_timer(1.0)
+	while guard.visible and opening_deadline.time_left > 0.0:
+		await get_tree().process_frame
 	check(get_tree().get_first_node_in_group(&"settings_popup") == settings and !guard.visible, "Closing during the entrance and reopening releases input")
 	main._remove_settings_popup()
+	await get_tree().create_timer(0.3).timeout
 	main._request_crossword_exit()
+	if RenderingServer.get_rendering_device() != null:
+		var exit_frame := exit_popup.find_child("PopupBackdropSnapshot", true, false)
+		check(exit_frame != null, "Exit covers the same crossword")
+		await get_tree().create_timer(0.55).timeout
+		var frozen_calls := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME)
+		get_viewport().size_changed.emit()
+		check(!is_instance_valid(exit_frame) or exit_frame.texture == null, "Resize drops the old backdrop")
+		await get_tree().process_frame
+		await RenderingServer.frame_post_draw
+		print("POPUP_SNAPSHOT exit frozen/live calls=", frozen_calls, "/", RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TOTAL_DRAW_CALLS_IN_FRAME))
 	check(get_tree().get_first_node_in_group(&"exit_game_popup") == exit_popup, "Exit uses the prepared instance in the same frame")
 	check(main._crossword_exit_counter.heart_count_label.text == "%d / %d" % [GameState.get_hearts(), GameState.MAX_HEARTS], "Prepared exit refreshes the live ticket ratio")
 	main._on_timer_heart_recovered()

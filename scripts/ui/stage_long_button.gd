@@ -123,6 +123,11 @@ var caption_font: Font:
 		_button_text_font = value if value != null else UI_FONTS.button_font()
 		_sync_label()
 
+var caption_regular_display: bool = false:
+	set(value):
+		caption_regular_display = value
+		_sync_label()
+
 var button_disabled: bool = false:
 	set(value):
 		button_disabled = value
@@ -516,7 +521,10 @@ func _sync_label() -> void:
 	if button_disabled:
 		label_color = Color(label_color.r, label_color.g, label_color.b, label_color.a * DISABLED_OPACITY)
 	_label.add_theme_color_override("font_color", label_color)
-	BUTTON_TEXT_STYLE_SCRIPT.apply_display(_label)
+	if caption_regular_display:
+		BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(_label)
+	else:
+		BUTTON_TEXT_STYLE_SCRIPT.apply_display(_label)
 	_sync_content_layout()
 
 func _sync_icon() -> void:

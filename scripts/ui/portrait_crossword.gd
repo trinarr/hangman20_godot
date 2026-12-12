@@ -150,7 +150,7 @@ func build(
 	_comment_label.clip_text = true
 	_comment_label.max_lines_visible = COMMENT_MAX_LINES
 	_comment_label.add_theme_constant_override("line_spacing", COMMENT_LINE_SPACING)
-	_comment_label.add_theme_font_override("font", FONTS.question_comment_font())
+	_comment_label.add_theme_font_override("font", FONTS.keyboard_font())
 	_comment_label.add_theme_color_override("font_color", PALETTE.TEXT_DARK)
 	_comment_label.hide()
 	add_child(_comment_label)
@@ -222,7 +222,7 @@ func build(
 		if WORD_CROSSWORD.is_separator(letter):
 			tile.add_theme_stylebox_override("panel", separator_style)
 			if letter != " ":
-				_label(tile, "Separator", letter, Rect2(0, 0, TILE_SIZE, TILE_SIZE), 28, FONTS.gameplay_word_font())
+				_add_separator(tile, letter, letter_font)
 			continue
 		if !numbers.has(letter):
 			numbers[letter] = numbers.size() + 1
@@ -552,7 +552,7 @@ func _set_comment_text(comment: String) -> void:
 func _fit_comment(fit: float) -> void:
 	if _comment_label.text.is_empty():
 		return
-	# Rasterize at the viewport's resolution, like the unscaled native labels.
+	# The comment label is sized in viewport units along with its font.
 	var font_size: int = maxi(1, roundi(COMMENT_FONT_SIZE * fit))
 	_comment_label.add_theme_font_size_override("font_size", font_size)
 	while font_size > 1:
@@ -765,6 +765,28 @@ func _tile_style(fill: Color, border: Color, border_width: int = 1) -> StyleBoxF
 	style.set_border_width_all(border_width)
 	style.set_corner_radius_all(STAGE.CROSSWORD_CELL_CORNER_RADIUS)
 	return style
+
+func _add_separator(tile: Panel, symbol: String, font: Font) -> void:
+	var label := _label(tile, "Separator", symbol, Rect2(Vector2.ZERO, tile.size), CELL_LETTER_FONT_SIZE, font)
+	label.clip_text = true
+	label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
+	var server := TextServerManager.get_primary_interface()
+	var font_rid: RID = font.get_rids()[0]
+	var glyph_index := server.font_get_glyph_index(font_rid, CELL_LETTER_FONT_SIZE, symbol.unicode_at(0), 0)
+	var contours := server.font_get_glyph_contours(font_rid, CELL_LETTER_FONT_SIZE, glyph_index)
+	var points: PackedVector3Array = contours.get("points", PackedVector3Array())
+	if points.is_empty():
+		label.vertical_alignment = VERTICAL_ALIGNMENT_TOP if symbol == "'" else VERTICAL_ALIGNMENT_CENTER
+		return
+	var ink_top: float = points[0].y
+	var ink_bottom: float = ink_top
+	for point: Vector3 in points:
+		ink_top = minf(ink_top, point.y)
+		ink_bottom = maxf(ink_bottom, point.y)
+	# Position the visible mark instead of centering the font's line box.
+	var center_y: float = tile.size.y * (0.25 if symbol == "'" else 0.5)
+	var ink_center_y: float = font.get_ascent(CELL_LETTER_FONT_SIZE) + (ink_top + ink_bottom) * 0.5
+	label.position.y = center_y - ink_center_y
 
 func _label(tile: Panel, node_name: String, value: String, rect: Rect2, font_size: int, font: Font) -> Label:
 	var label := Label.new()

@@ -197,6 +197,7 @@ static func spawn_fade_out(parent: Node, popup_layer: CanvasLayer, source_dimmer
 	# also lets a replacement popup cross-fade its own dimmer without blocking input.
 	var fade_layer := CanvasLayer.new()
 	fade_layer.name = "ModalDimmerFadeOutCanvas"
+	fade_layer.add_to_group(&"popup_dimmer_fade")
 	fade_layer.layer = popup_layer.layer
 	parent.add_child(fade_layer)
 

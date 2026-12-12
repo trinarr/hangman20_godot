@@ -9,6 +9,11 @@ var content: Control
 var render: Callable
 var actions: Dictionary
 
+# One non-interactive reward HUD. Detached labels do not receive gameplay
+# balance updates, and never compete with the current screen's flight targets.
+var _reward_pair: Array[Control] = []
+var _reward_rects: Array[Rect2] = []
+
 const BUTTON_TEXT_STYLE_SCRIPT: GDScript = preload("res://scripts/ui/button_text_style.gd")
 const UI_FONTS: GDScript = preload("res://scripts/ui/ui_fonts.gd")
 var counter_font: Font = UI_FONTS.button_font()
@@ -272,16 +277,10 @@ func _stage_centered_coin_only_counter(
 		Vector2(maxf(1.0, balance_right - balance_left), panel_rect.size.y)
 	)
 	var balance_text: String = _soft_currency_balance_text(GameState.get_soft_currency())
-	var balance_font_size: int = maxi(1, int(round(
-		24.0 * counter_scale * PORTRAIT_RESOURCE_COUNTER_FONT_SCALE
-	)))
-	var balance_min_font_size: int = maxi(1, int(round(
-		14.0 * counter_scale * PORTRAIT_RESOURCE_COUNTER_FONT_SCALE
-	)))
 	var balance_label := _stage_label(
 		balance_rect,
 		balance_text,
-		balance_font_size,
+		_balance_font_size(counter_scale),
 		Color.WHITE,
 		HORIZONTAL_ALIGNMENT_CENTER
 	)
@@ -289,7 +288,8 @@ func _stage_centered_coin_only_counter(
 	BUTTON_TEXT_STYLE_SCRIPT.apply_display(balance_label)
 	balance_label.add_to_group(&"soft_currency_balance_label")
 	balance_label.z_index = 21
-	_fit_single_line_label_to_width(balance_label, balance_text, balance_rect.size.x, balance_font_size, balance_min_font_size)
+	counter_visual.set_meta(&"balance_label", balance_label)
+	_fit_balance(balance_label, balance_rect.size.x, counter_scale)
 	content = counter_parent_content
 	if counter_is_interactive:
 		_stage_resource_counter_button(
@@ -350,16 +350,10 @@ func _stage_star_counter(
 	state._portrait_star_icon_visual = star_icon
 	var balance_rect: Rect2 = RESOURCE_COUNTER_STYLE.value_rect(counter_rect)
 	var balance_text: String = _soft_currency_balance_text(GameState.get_stars())
-	var balance_font_size: int = maxi(1, int(round(
-		24.0 * counter_scale * PORTRAIT_RESOURCE_COUNTER_FONT_SCALE
-	)))
-	var balance_min_font_size: int = maxi(1, int(round(
-		14.0 * counter_scale * PORTRAIT_RESOURCE_COUNTER_FONT_SCALE
-	)))
 	var balance_label := _stage_label(
 		balance_rect,
 		balance_text,
-		balance_font_size,
+		_balance_font_size(counter_scale),
 		Color.WHITE,
 		HORIZONTAL_ALIGNMENT_CENTER
 	)
@@ -367,15 +361,55 @@ func _stage_star_counter(
 	BUTTON_TEXT_STYLE_SCRIPT.apply_display(balance_label)
 	balance_label.add_to_group(&"stars_balance_label")
 	balance_label.z_index = 21
-	_fit_single_line_label_to_width(
-		balance_label,
-		balance_text,
-		balance_rect.size.x,
-		balance_font_size,
-		balance_min_font_size
-	)
+	counter_visual.set_meta(&"balance_label", balance_label)
+	_fit_balance(balance_label, balance_rect.size.x, counter_scale)
 	content = counter_parent_content
 	content = screen_content
+
+func _balance_font_size(counter_scale: float) -> int:
+	return maxi(1, roundi(24.0 * counter_scale * PORTRAIT_RESOURCE_COUNTER_FONT_SCALE))
+
+func _fit_balance(label: Label, width: float, counter_scale: float) -> void:
+	var minimum := maxi(1, roundi(14.0 * counter_scale * PORTRAIT_RESOURCE_COUNTER_FONT_SCALE))
+	_fit_single_line_label_to_width(label, label.text, width, _balance_font_size(counter_scale), minimum)
+
+func recycle_reward_counters(top_bar: Control) -> void:
+	if !_reward_pair.is_empty() or !top_bar.has_meta(&"reward_level_index"):
+		return
+	var coin := state._portrait_currency_counter_visual
+	var star := state._portrait_star_counter_visual
+	if coin == null or star == null or coin.get_parent() != top_bar or star.get_parent() != top_bar:
+		return
+	_reward_rects = [state._portrait_active_currency_counter_rect, state._portrait_active_star_counter_rect]
+	_reward_pair = [coin, star]
+	for visual in _reward_pair:
+		top_bar.remove_child(visual)
+		# The plate, icon and label holders reconnect viewport resize on ready.
+		for child in visual.get_children():
+			child.request_ready()
+
+func stage_reward_counters(rect: Rect2) -> void:
+	if _reward_pair.is_empty():
+		_stage_coin_and_star_counters(Callable(), rect, false, false)
+		return
+	state._portrait_currency_counter_visual = _reward_pair[0]
+	state._portrait_star_counter_visual = _reward_pair[1]
+	state._portrait_active_currency_counter_rect = _reward_rects[0]
+	state._portrait_active_star_counter_rect = _reward_rects[1]
+	state._portrait_currency_coin_icon_visual = _reward_pair[0].get_node("TopBarCoinIconHolder")
+	state._portrait_star_icon_visual = _reward_pair[1].get_node("TopBarStarIconHolder")
+	for index in _reward_pair.size():
+		var visual := _reward_pair[index]
+		_portrait_top_bar_content.add_child(visual)
+		visual.pivot_offset = _portrait_stage_point_to_viewport(_reward_rects[index].get_center(), visual)
+		var icon := state._portrait_currency_coin_icon_visual if index == 0 else state._portrait_star_icon_visual
+		icon.set_meta(&"reward_icon_rest_scale", icon.scale)
+		icon.set_meta(&"reward_icon_rest_position", icon.position)
+		var label := visual.get_meta(&"balance_label") as Label
+		label.text = _soft_currency_balance_text(GameState.get_soft_currency() if index == 0 else GameState.get_stars())
+		_fit_balance(label, label.get_parent().size.x, rect.size.y / 48.0)
+	_reward_pair.clear()
+	_reward_rects.clear()
 
 func _stage_coin_and_star_counters(
 	return_action: Callable,
@@ -907,6 +941,9 @@ func stop() -> void:
 
 func _exit_tree() -> void:
 	stop()
+	for visual in _reward_pair:
+		visual.free()
+	_reward_pair.clear()
 
 
 class CounterState extends RefCounted:
