@@ -119,6 +119,7 @@ var single_player_level_definitions_cache: Dictionary = {}
 var single_player_level_cache_language: String = ""
 var single_player_level_cache_theme_count: int = -1
 var single_player_level_cache_unlocked_theme_count: int = -1
+var _ordinary_guess := false
 var _starting_campaign_crossword: bool = false
 var single_player_popup_level_index: int = -1
 var single_player_popup_selected_theme: int = -1
@@ -263,6 +264,8 @@ func _initialize_yandex_ads_from_saved_consent() -> bool:
 	return started
 
 func _persist_active_single_player_word_session() -> void:
+	var checkpoint := _ordinary_guess and !GameSession.has_deferred_loss()
+	_ordinary_guess = false
 	if (
 		GameState.current_mode != GameState.GameMode.SINGLE_PLAYER
 		or GameSession.mode != GameState.GameMode.SINGLE_PLAYER
@@ -273,14 +276,16 @@ func _persist_active_single_player_word_session() -> void:
 		or GameSession.word_data == null
 	):
 		return
-	GameState.set_active_single_player_session({
+	var staged := GameState.set_active_single_player_session({
 		"kind": "word",
 		"language": Database.current_language,
 		"level_index": single_player_active_level_index,
 		"word_slot": single_player_active_word_slot,
 		"theme_id": Database.get_theme_id(GameSession.theme_id),
 		"data": _word_session_with_attempt_offer(),
-	})
+	}, !checkpoint)
+	if staged and checkpoint:
+		GameState.save_letter_checkpoint()
 
 func _word_session_with_attempt_offer() -> Dictionary:
 	var data: Dictionary = GameSession.to_save_data()
@@ -1646,6 +1651,7 @@ func _confirm_single_player_theme_selection(level_index: int, theme_index: int) 
 	var existing_theme: int = GameState.get_single_level_selected_theme(language, level_index)
 	var retry_entries: Array = []
 	if existing_theme != theme_index:
+		GameState.begin_save_batch()
 		if existing_theme >= 0:
 			# A saved choice identifies the current chain, not a permanent UI lock.
 			# Keep the offered cards stable while replacing that chain with the
@@ -1674,6 +1680,8 @@ func _confirm_single_player_theme_selection(level_index: int, theme_index: int) 
 	single_player_active_level_index = level_index
 	single_player_active_word_slot = -1
 	_start_next_single_player_word(level_index, retry_entries)
+	if existing_theme != theme_index and !GameState.end_save_batch():
+		_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
 
 func _start_single_player_popup_level(level_index: int) -> void:
 	if level_index != single_player_popup_level_index or single_player_popup_selected_theme < 0:
@@ -2217,7 +2225,9 @@ func _press_letter_at(letter: String, cell_index: int = -1, on_resolved: Callabl
 	)
 	if !is_correct_letter:
 		_queue_wrong_letter_feedback(PackedStringArray([letter]))
+	_ordinary_guess = true
 	var guess_was_correct: bool = GameSession.guess_cell(cell_index, letter, should_defer_loss) if cell_index >= 0 else GameSession.guess(letter, should_defer_loss)
+	_ordinary_guess = false
 	if guess_was_correct:
 		_play_letter_feedback_sound(true)
 	if on_resolved.is_valid():

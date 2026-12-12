@@ -97,6 +97,8 @@ func _poll_native_splash() -> void:
 func _start_database() -> void:
 	_database_loading = true
 	_database.load_languages(GameState.interface_language, GameState.word_language)
+	if GameState.active_single_player_session.get("kind") == "quiz" and _database.has_method("prewarm_quiz"):
+		_database.prewarm_quiz()
 	set_process(true)
 
 func _retry() -> void:
@@ -250,8 +252,8 @@ func _on_prepared() -> void:
 
 func _start_fade() -> void:
 	_final_draw_after = -1
-	var frame: Image = get_viewport().get_texture().get_image()
-	if frame == null or frame.is_empty():
+	var frame: Texture2D = load("res://scripts/ui/screen_cover_transition.gd").capture(get_viewport())
+	if frame == null:
 		_finish_loading()
 		return
 	# Reuse the page transition: fade the complete rendered frame as one image.
@@ -260,7 +262,7 @@ func _start_fade() -> void:
 	_transition.name = "LoadingScreenFade"
 	add_child(_transition)
 	_transition.finished.connect(_finish_loading, CONNECT_ONE_SHOT)
-	_transition.start(screen, _hide_loading_layers, false, ImageTexture.create_from_image(frame))
+	_transition.start(screen, _hide_loading_layers, false, frame)
 	_transition.layer = 1004
 	fade_started.emit()
 

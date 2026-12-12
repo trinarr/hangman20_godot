@@ -364,13 +364,13 @@ func can_use_open_letter_hint(word_index: int = 0) -> bool:
 		and !loss_deferred
 		and (mode != GameState.GameMode.SINGLE_PLAYER
 			or GameState.is_single_player_hint_unlocked(Database.current_language, GameState.HINT_OPEN_LETTER))
-		and (!open_hint_used or open_hint_ad_reuse_available)
 		and !_open_letter_hint_candidates(word_index).is_empty()
 		and _hints_allowed()
 	)
 
 func can_use_open_letter_hint_ad(word_index: int = 0) -> bool:
-	return open_hint_used and can_use_open_letter_hint(word_index)
+	# Only legacy rewarded requests are limited to one reuse per round.
+	return open_hint_used and open_hint_ad_reuse_available and can_use_open_letter_hint(word_index)
 
 func has_word_hint() -> bool:
 	return word_hint_text.strip_edges() != ""

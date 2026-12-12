@@ -67,7 +67,8 @@ func run() -> void:
 	for letter: String in ["А", "Б", "В", "Г", "Д", "Е", "Ж", "З", "И", "Й", "К", "Л", "М", "Н", "О", "П", "Р", "С", "Т", "У", "Ф", "Х", "Ц", "Ч", "Ш", "Щ", "Ъ", "Ы", "Ь", "Э", "Ю", "Я"]:
 		if !text.contains(letter):
 			wrongs.append(letter)
-	session.guess(wrongs[0])
+	main._press_letter_at(wrongs[0])
+	check(state._checkpoint_writer != null, "Ordinary guess submits a background checkpoint")
 	var saved: Dictionary = session.to_save_data()
 	var coins: int = state.get_soft_currency()
 	var hearts: int = state.get_hearts()

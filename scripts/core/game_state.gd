@@ -253,6 +253,9 @@ var hint_counts: Dictionary = {
 	HINT_QUIZ_REPLACE_QUESTION: DEFAULT_HINT_COUNT,
 }
 var current_mode: int = GameMode.SINGLE_PLAYER
+# Only ordinary letter checkpoints are asynchronous. A later write or read
+# joins the sole writer first, so no older snapshot can replace a newer save.
+var _checkpoint_writer: Thread
 var _save_write_in_progress: bool = false
 var _save_blocked_by_future_version: bool = false
 
@@ -398,12 +401,15 @@ func _normalize_game_design_values() -> void:
 	)
 
 func _on_heart_tick() -> void:
+	if _checkpoint_writer != null and !_checkpoint_writer.is_alive():
+		_finish_checkpoint()
 	if _save_retry_pending and _save_batch_depth == 0:
 		save_game()
 	_apply_elapsed_heart_recovery(true)
 	_emit_heart_status_if_changed()
 
 func load_game() -> void:
+	_finish_checkpoint()
 	save_loaded.emit()
 	_set_interface_language_from_locale()
 	word_language = interface_language
@@ -532,7 +538,7 @@ func load_game() -> void:
 	if loaded_from_recovery or save_needs_rewrite or guided_state_was_missing:
 		save_game()
 
-func _save_payload_version(payload: Dictionary) -> int:
+static func _save_payload_version(payload: Dictionary) -> int:
 	if payload.is_empty():
 		return -1
 	var raw_version: Variant = payload.get("save_version", -1)
@@ -668,6 +674,10 @@ func _remove_word_starter_variant(session: Variant) -> void:
 		session["data"].erase("crossword_starter_variant")
 
 func _read_save_dictionary(path: String) -> Dictionary:
+	_finish_checkpoint()
+	return _read_save_file(path)
+
+static func _read_save_file(path: String) -> Dictionary:
 	if !FileAccess.file_exists(path):
 		return {}
 	var file := FileAccess.open(path, FileAccess.READ)
@@ -795,22 +805,57 @@ func cancel_rewarded_action_request(request_id: String) -> void:
 func save_game() -> bool:
 	if _save_batch_depth > 0:
 		return true
+	_finish_checkpoint()
 	var profile_result: bool = _home_profile_save_game()
 	_save_retry_pending = !profile_result
 	if profile_result:
 		save_committed.emit()
 	return profile_result
 
+func _exit_tree() -> void:
+	_finish_checkpoint()
+
+func _finish_checkpoint() -> void:
+	if _checkpoint_writer == null:
+		return
+	var success: bool = _checkpoint_writer.wait_to_finish()
+	_checkpoint_writer = null
+	# No economy receipt belongs to a plain letter. Only a synchronous
+	# commit may acknowledge purchases/rewards made after this snapshot.
+	if !success:
+		_save_retry_pending = true
+
+func save_letter_checkpoint() -> void:
+	if _save_batch_depth > 0:
+		return
+	_finish_checkpoint()
+	if _save_blocked_by_future_version or _save_write_in_progress or _save_retry_pending:
+		save_game()
+		return
+	# Transfer exclusive ownership of the deep copy. Never let a worker
+	# traverse live dictionaries or touch gameplay nodes and signals.
+	var snapshot := _save_payload().duplicate(true)
+	var writer := Thread.new()
+	if writer.start(_write_save_file.bind(snapshot)) == OK:
+		_checkpoint_writer = writer
+	else:
+		save_game()
+
 func _home_profile_save_game() -> bool:
 	if _save_blocked_by_future_version or _save_write_in_progress:
 		return false
 	_save_write_in_progress = true
+	var success := _write_save_file(_save_payload())
+	_save_write_in_progress = false
+	return success
+
+func _save_payload() -> Dictionary:
 	_ensure_profile_statistics()
 	_compact_single_player_history()
 	_store_current_single_player_resume_state()
 	if !tournament_state.is_empty():
 		TOURNAMENT_MODEL.advance(tournament_state, _tournament_now())
-	var payload: Dictionary = {
+	return {
 		"save_version": SAVE_FORMAT_VERSION,
 		"word_content_version": WORD_CONTENT.CONTENT_VERSION,
 		"word_language": word_language,
@@ -859,29 +904,30 @@ func _home_profile_save_game() -> bool:
 			"checked_at": ad_region_checked_at,
 		},
 	}
+
+static func _write_save_file(payload: Dictionary) -> bool:
 	var file := FileAccess.open(SAVE_TMP_PATH, FileAccess.WRITE)
 	if file == null:
-		_save_write_in_progress = false
 		push_error("Can not write temporary save: " + SAVE_TMP_PATH)
 		return false
 	file.store_string(JSON.stringify(payload))
 	file.flush()
 	var write_error: Error = file.get_error()
 	file.close()
-	if write_error != OK or _read_save_dictionary(SAVE_TMP_PATH).is_empty():
-		_save_write_in_progress = false
+	if write_error != OK or _read_save_file(SAVE_TMP_PATH).is_empty():
 		push_error("Temporary save validation failed")
 		return false
 
 	var save_absolute: String = ProjectSettings.globalize_path(SAVE_PATH)
 	var temp_absolute: String = ProjectSettings.globalize_path(SAVE_TMP_PATH)
 	var backup_absolute: String = ProjectSettings.globalize_path(SAVE_BACKUP_PATH)
-	var existing_primary: Dictionary = _read_save_dictionary(SAVE_PATH)
+	var existing_primary: Dictionary = _read_save_file(SAVE_PATH)
 	var existing_version: int = _save_payload_version(existing_primary)
-	if existing_version >= SAVE_MIGRATION_BASE_VERSION and existing_version <= SAVE_FORMAT_VERSION:
+	if existing_version > SAVE_FORMAT_VERSION:
+		return false
+	if existing_version >= SAVE_MIGRATION_BASE_VERSION:
 		var backup_error: Error = DirAccess.copy_absolute(save_absolute, backup_absolute)
 		if backup_error != OK:
-			_save_write_in_progress = false
 			push_error("Can not create save backup")
 			return false
 
@@ -895,11 +941,9 @@ func _home_profile_save_game() -> bool:
 	if replace_error != OK:
 		if !FileAccess.file_exists(SAVE_PATH) and FileAccess.file_exists(SAVE_BACKUP_PATH):
 			DirAccess.copy_absolute(backup_absolute, save_absolute)
-		_save_write_in_progress = false
 		push_error("Can not replace primary save")
 		return false
 
-	_save_write_in_progress = false
 	return true
 
 func ensure_initial_player_profile() -> bool:

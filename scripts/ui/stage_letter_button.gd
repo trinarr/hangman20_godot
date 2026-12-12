@@ -192,7 +192,7 @@ func _sync_key_mark(show_feedback: bool = false) -> void:
 	_count_badge.visible = _count_label.visible
 	_count_label.text = str(visible_count) if has_count else ""
 	if has_count and !_count_label.has_node("DisplayTextShaderEffect"):
-		BUTTON_TEXT_STYLE.apply_regular_display(_count_label)
+		BUTTON_TEXT_STYLE.apply_display(_count_label)
 	if has_count and _counted_face_material == null:
 		_counted_face_material = ShaderMaterial.new()
 		_counted_face_material.shader = COUNTED_FACE_SHADER

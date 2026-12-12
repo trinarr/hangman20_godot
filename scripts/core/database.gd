@@ -100,6 +100,7 @@ const QUIZ_FILES := {
 
 var _quiz_questions_by_theme_cache: Dictionary = {}
 var _quiz_questions_by_id: Dictionary = {}
+var _quiz_workers: Dictionary = {}
 var _loaded_quiz_language: String = ""
 const QUIZ_EXPLANATION_FILES := {
 	"ru": "res://data/quiz_explanations_ru.json",
@@ -155,11 +156,15 @@ func _print_debug_database_summary() -> void:
 			])
 
 func _process(_delta: float) -> void:
-	if _word_load_thread == null or _word_load_thread.is_alive():
-		return
-	_finish_background_word_load(false)
+	for language: String in _quiz_workers.keys():
+		if !_quiz_workers[language].is_alive():
+			_finish_quiz_worker(language)
+	if _word_load_thread != null and !_word_load_thread.is_alive():
+		_finish_background_word_load(false)
 
 func _exit_tree() -> void:
+	for language: String in _quiz_workers.keys():
+		_finish_quiz_worker(language)
 	while _word_load_thread != null:
 		_finish_background_word_load(true)
 
@@ -237,7 +242,7 @@ func _read_word_bundle_background(language: String) -> Dictionary:
 		"hints": _read_json_uncached(str(HINT_FILES.get(language, ""))),
 	}
 
-func _read_json_uncached(path: String) -> Variant:
+static func _read_json_uncached(path: String) -> Variant:
 	if path.is_empty() or !FileAccess.file_exists(path):
 		return null
 	var file := FileAccess.open(path, FileAccess.READ)
@@ -275,7 +280,7 @@ func _finish_background_word_load(wait_for_completion: bool) -> void:
 	if !queued_language.is_empty() and !_word_bundle_cache.has(queued_language):
 		_request_word_language_load(queued_language)
 	elif _word_load_thread == null:
-		set_process(false)
+		set_process(!_quiz_workers.is_empty())
 
 func _apply_word_bundle(language: String, bundle: Dictionary) -> void:
 	var words_result: Variant = bundle.get("words")
@@ -458,30 +463,61 @@ func get_theme_name(theme_index: int) -> String:
 		return get_theme_key(theme_id).replace("_", " ").capitalize()
 	return translated
 
-func _ensure_quiz_data_loaded() -> void:
-	var quiz_language: String = _normalize_language(current_language)
-	if _loaded_quiz_language == quiz_language:
+func prewarm_quiz() -> void:
+	var language := _normalize_language(current_language)
+	if _loaded_quiz_language == language or _quiz_workers.has(language):
 		return
-	_quiz_questions_by_theme_cache.clear()
-	_quiz_questions_by_id.clear()
+	var worker := Thread.new()
+	if worker.start(_build_quiz_bundle.bind(language)) == OK:
+		_quiz_workers[language] = worker
+		set_process(true)
 
+func _finish_quiz_worker(language: String) -> void:
+	var worker: Thread = _quiz_workers[language]
+	var bundle: Dictionary = worker.wait_to_finish()
+	_quiz_workers.erase(language)
+	set_process(_word_load_thread != null or !_quiz_workers.is_empty())
+	_publish_quiz_bundle(language, bundle)
+
+func _publish_quiz_bundle(language: String, bundle: Dictionary) -> void:
+	if language != current_language or bundle.is_empty():
+		return
+	_quiz_questions_by_theme_cache = bundle.by_theme
+	_quiz_questions_by_id = bundle.ids
+	_loaded_quiz_language = language
+
+func _ensure_quiz_data_loaded() -> void:
+	var language := _normalize_language(current_language)
+	if _loaded_quiz_language == language:
+		return
+	# A direct resume can reach the question before the preceding screen.
+	_quiz_questions_by_theme_cache = {}
+	_quiz_questions_by_id = {}
+	_loaded_quiz_language = ""
+	if _quiz_workers.has(language):
+		_finish_quiz_worker(language)
+	else:
+		_publish_quiz_bundle(language, _build_quiz_bundle(language))
+
+static func _build_quiz_bundle(quiz_language: String) -> Dictionary:
 	var quiz_path: String = str(QUIZ_FILES.get(quiz_language, ""))
 	if quiz_path.is_empty():
 		push_error("Missing quiz file for language: " + quiz_language)
-		return
-	var parsed: Variant = _load_json(quiz_path)
+		return {}
+	var parsed: Variant = _read_json_uncached(quiz_path)
 	if !(parsed is Dictionary):
 		push_error("Quiz data must be a dictionary: " + quiz_path)
-		return
+		return {}
 	var declared_language: String = str(parsed.get("language", "")).to_lower()
 	if declared_language != quiz_language:
 		push_error("Quiz language does not match its file: " + quiz_path)
-		return
+		return {}
 	var questions_variant: Variant = parsed.get("questions", [])
 	if !(questions_variant is Array):
 		push_error("Quiz data must contain a 'questions' array: " + quiz_path)
-		return
-	_loaded_quiz_language = quiz_language
+		return {}
+	var by_theme := {}
+	var ids := {}
 
 	for question_variant in questions_variant:
 		if !(question_variant is Dictionary):
@@ -500,21 +536,22 @@ func _ensure_quiz_data_loaded() -> void:
 		var correct_index: int = int(question.get("correct_index", -1))
 		if correct_index < 0 or correct_index >= answers.size():
 			continue
-		if !_quiz_questions_by_theme_cache.has(theme_id):
-			_quiz_questions_by_theme_cache[theme_id] = []
-		var theme_questions: Array = _quiz_questions_by_theme_cache[theme_id]
+		if !by_theme.has(theme_id):
+			by_theme[theme_id] = []
+		var theme_questions: Array = by_theme[theme_id]
 		# Cache immutable source entries once. Runtime callers duplicate only the
 		# selected question before shuffling/changing its answers.
-		var cached_question: Dictionary = question.duplicate(true)
+		var cached_question: Dictionary = question
 		(cached_question["answers"] as Array).make_read_only()
 		cached_question.make_read_only()
 		theme_questions.append(cached_question)
-		if !_quiz_questions_by_id.has(theme_id):
-			_quiz_questions_by_id[theme_id] = {}
-		var by_id: Dictionary = _quiz_questions_by_id[theme_id]
+		if !ids.has(theme_id):
+			ids[theme_id] = {}
+		var by_id: Dictionary = ids[theme_id]
 		var question_id: int = int(question.get("id", -1))
 		if question_id >= 0 and !by_id.has(question_id):
 			by_id[question_id] = cached_question
+	return {"by_theme": by_theme, "ids": ids}
 
 func get_quiz_answer_explanation(question_id: int) -> String:
 	if question_id < 0:

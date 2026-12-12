@@ -44,8 +44,6 @@ var PORTRAIT_CURRENCY_COUNTER_RELEASE_DURATION: float = PORTRAIT_GAME_DESIGN.get
 	"timings.animations.counter_release_seconds"
 )
 const PORTRAIT_CURRENCY_ADD_BADGE_SIZE: float = 20.0
-const PORTRAIT_CURRENCY_ADD_BADGE_GREEN := PORTRAIT_UI_PALETTE.SUCCESS
-const PORTRAIT_CURRENCY_ADD_BADGE_BORDER := PORTRAIT_UI_PALETTE.SUCCESS_BORDER
 var PORTRAIT_CURRENCY_ICON_REWARD_BOUNCE_PEAK_SCALE: float = PORTRAIT_GAME_DESIGN.get_float(
 	"timings.animations.currency_reward.icon_peak_scale"
 )
@@ -559,15 +557,15 @@ func _stage_resource_add_badge(icon_rect: Rect2, counter_scale: float) -> Contro
 	)
 	var add_badge := _stage_panel(
 		add_badge_rect,
-		PORTRAIT_CURRENCY_ADD_BADGE_GREEN,
-		add_badge_size * 0.5,
-		PORTRAIT_CURRENCY_ADD_BADGE_BORDER,
-		maxf(1.0, 1.5 * counter_scale)
+		RESOURCE_COUNTER_STYLE.ADD_BADGE_FILL,
+		add_badge_size * 0.5
 	)
+	add_badge.name = "ResourceAddBadgeBackground"
 	add_badge.z_index = 23
-	for arm: Rect2 in RESOURCE_COUNTER_STYLE.add_badge_plus_rects(add_badge_rect):
-		var plus_arm := _stage_panel(arm, Color.WHITE, minf(arm.size.x, arm.size.y) * 0.5)
-		plus_arm.z_index = 24
+	var plus: Control = RESOURCE_COUNTER_STYLE.add_badge_plus(add_badge.size)
+	plus.name = "ResourceAddPlus"
+	plus.z_index = 1
+	add_badge.add_child(plus)
 	content = badge_parent
 	return badge_visual
 

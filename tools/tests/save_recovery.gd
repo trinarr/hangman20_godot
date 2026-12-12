@@ -276,6 +276,21 @@ func run() -> void:
 		state._migrate_save_payload({"save_version": state.SAVE_MIGRATION_BASE_VERSION - 1}).is_empty(),
 		"Pre-release save formats below the migration baseline stay rejected"
 	)
+	state.progress = {"checkpoint": [1]}
+	state.save_letter_checkpoint()
+	state.progress.checkpoint[0] = 2
+	check(state._read_save_dictionary(state.SAVE_PATH).progress.checkpoint[0] == 1, "Writer owns an isolated nested snapshot")
+	state.save_letter_checkpoint()
+	state.progress.checkpoint[0] = 3
+	state.save_letter_checkpoint()
+	state.load_game()
+	check(state.progress.checkpoint[0] == 3, "Reload waits for the latest rapid checkpoint")
+	state.save_letter_checkpoint()
+	state.soft_currency = 888
+	state._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
+	check(state._checkpoint_writer == null and state._read_save_dictionary(state.SAVE_PATH).soft_currency == 888, "Pause commits newer critical state after the worker")
+	state._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
+	state.progress = {}
 	check(state.save_game(), "Initial save")
 	state.soft_currency = 125
 	state.player_name_free_change_used = true
@@ -299,6 +314,8 @@ func run() -> void:
 	check(state.get_soft_currency() == 175, "Valid primary wins over leftover temp")
 	write_json(state.SAVE_PATH, {"save_version":state.SAVE_FORMAT_VERSION + 1, "soft_currency":999})
 	state.load_game()
+	state.save_letter_checkpoint()
+	check(state._checkpoint_writer == null, "Future version blocks checkpoints")
 	check(!state.save_game(), "Future save remains write-protected")
 	check(int(state._read_save_dictionary(state.SAVE_PATH).get("soft_currency", 0)) == 999, "Future save intact")
 	state._save_blocked_by_future_version = false

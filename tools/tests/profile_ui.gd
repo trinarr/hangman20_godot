@@ -102,6 +102,8 @@ func check_leaderboard_profile_return() -> void:
 		if !service._busy and !transport._busy and transport.active_calls == 0:
 			break
 	check(!service._busy and !view._snapshot.is_empty(), "Profile-return fixture loads standings through the connected service")
+	if view.is_processing():
+		await view.window_ready
 	service.use_game_profile = true
 	var previous_tournament := GameState.tournament_state.duplicate(true)
 	GameState.tournament_state = preload("res://scripts/core/tournament_model.gd").create(
@@ -120,6 +122,7 @@ func check_leaderboard_profile_return() -> void:
 		var global_scroll: int = view.scroll.scroll_vertical
 		var tournament_scroll: int = view._tournament.scroll.scroll_vertical
 		var global_row: Control = view.own_row
+		check(global_row == null or global_row in view._pool, "Scrolled list only retains nearby player cards")
 		var tournament_row: Control = view._tournament.own_row
 		var requests: int = transport.calls.size()
 		# Opening can interrupt the short release tween after an actual card tap.
@@ -151,11 +154,20 @@ func check_leaderboard_profile_return() -> void:
 		check(view.own_row == global_row and view._tournament.own_row == tournament_row, "Profile changes preserve global and tournament row instances")
 		check(transport.calls.size() == requests + 2, "Profile back makes no additional leaderboard request")
 		check(!view._list_entrance.is_playing() and !view._tournament._list_entrance.is_playing(), "Profile back does not replay either leaderboard entrance")
-		for row: Control in [global_row, view.pinned, tournament_row]:
+		var restored_rows: Array = [view.pinned, tournament_row]
+		if global_row == null:
+			view.scroll.scroll_vertical = int(view._own_index * view.ROW_HEIGHT)
+			await settle()
+			restored_rows.append(view.own_row)
+		else:
+			restored_rows.append(global_row)
+		for row: Control in restored_rows:
 			check(row.get_node("PlayerPress").visual_scale.is_equal_approx(Vector2.ONE), "Profile back restores an interrupted card release")
 			var face: Control = row.get_node("CardFace")
 			check(face.get_node("PlayerName").text == GameState.player_name, "Profile back updates own nickname in every card")
 			check(face.get_node("PlayerAvatar").get_meta("character_id") == 2 and face.get_node("PlayerAvatar").get_meta("frame_id") == 3, "Profile back updates own character and frame in every card")
+		view.scroll.scroll_vertical = global_scroll
+		await settle()
 		var capture_dir := OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 		if !capture_dir.is_empty() and DisplayServer.get_name() != "headless":
 			await RenderingServer.frame_post_draw

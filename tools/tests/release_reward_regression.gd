@@ -296,6 +296,7 @@ func run_tests() -> void:
 	check(GameState.get_soft_currency() == before_coins + coin_refill_reward, "earned reward honoured after quota runs out")
 	check(GameState.coin_refill_ad_views_remaining == 0 and GameState.coin_refill_ad_cooldown_until == cooldown, "late grant neither makes quota negative nor extends cooldown")
 	_check_hint_refill_receipts(ui, ads, native)
+	await _check_quiz_hint_refill_clock(ui, ads)
 	await get_tree().create_timer(2.1).timeout
 	ads.free()
 	ui.free()
@@ -319,6 +320,7 @@ func _check_hint_refill_receipts(ui: TestUI, ads: TestAds, native: NativeAds) ->
 	GameState.hint_counts[GameState.HINT_OPEN_LETTER] = 0
 	GameState.hint_refill_ad_views_remaining = 5
 	GameState.hint_refill_ad_cooldown_until = 0
+	GameState.interstitial_active_elapsed_seconds = GameState.INTERSTITIAL_INTERVAL_SECONDS
 	ads._rewarded_loaded = true
 	var shows_before: int = native.rewarded_shows
 	check(ui._show_portrait_rewarded_action(&"hint_refill") and native.rewarded_shows == shows_before + 1,
@@ -332,6 +334,13 @@ func _check_hint_refill_receipts(ui: TestUI, ads: TestAds, native: NativeAds) ->
 	ads._on_rewarded_closed_for_request(open_request)
 	check(get_tree().get_first_node_in_group(&"hint_refill_popup") == null,
 		"rewarded refill popup closes when the native ad is dismissed")
+	check(!GameState.is_interstitial_ready() and GameState.interstitial_active_elapsed_seconds == 0.0,
+		"earned hint refill resets the interstitial interval")
+	GameState.load_game()
+	check(GameState.interstitial_active_elapsed_seconds == 0.0, "interstitial reset survives save reload")
+	GameState.interstitial_active_elapsed_seconds = 10.0
+	ads._on_rewarded_for_request(open_request, "", 1)
+	check(GameState.interstitial_active_elapsed_seconds == 10.0, "duplicate hint reward does not reset the interval again")
 
 	var hint_key: String = GameState.HINT_QUIZ_REPLACE_QUESTION
 	GameState.hint_counts[hint_key] = 0
@@ -367,3 +376,46 @@ func _check_hint_refill_receipts(ui: TestUI, ads: TestAds, native: NativeAds) ->
 		and GameState.get_hint_refill_ad_cooldown_seconds() > 0, "hint types share the saved ad limit and cooldown")
 	GameState.hint_refill_ad_cooldown_until = int(Time.get_unix_time_from_system()) - 1
 	check(GameState.get_hint_refill_ad_views_remaining() == 5, "hint ad quota resets after cooldown")
+
+func _check_quiz_hint_refill_clock(ui: TestUI, ads: TestAds) -> void:
+	var hint_key: String = GameState.HINT_QUIZ_FIFTY_FIFTY
+	GameState.hint_counts[hint_key] = 0
+	GameState.interstitial_active_elapsed_seconds = GameState.INTERSTITIAL_INTERVAL_SECONDS
+	var popup := Control.new()
+	popup.set_meta(&"hint_key", hint_key)
+	ui.add_child(popup)
+	popup.add_to_group(&"hint_refill_popup")
+	ui._quiz_screen_active = true
+	ui._quiz_question_ready_at_msec = Time.get_ticks_msec()
+	var question_ready: int = ui._quiz_question_ready_at_msec
+	ads._rewarded_loaded = true
+	check(ui._show_portrait_rewarded_action(&"hint_refill"), "quiz hint refill requests a ready ad")
+	var failed_request: String = ui._portrait_rewarded_request_id
+	ads._on_rewarded_failed_for_request(failed_request, "rejected show")
+	check(ui._quiz_question_ready_at_msec == question_ready and ui._quiz_hint_refill_ad_started_at_msec == -1
+		and GameState.is_interstitial_ready(), "failed show leaves both clocks unchanged")
+
+	check(ui._show_portrait_rewarded_action(&"hint_refill"), "quiz hint refill waits for an unloaded ad")
+	var watched_request: String = ui._portrait_rewarded_request_id
+	check(ads.is_rewarded_request_pending(watched_request) and ui._quiz_hint_refill_ad_started_at_msec == -1,
+		"loading a rewarded ad does not pause the quiz clock")
+	ads._on_rewarded_video_ad_loaded()
+	await get_tree().process_frame
+	check(ads._rewarded_show_open and ui._quiz_hint_refill_ad_started_at_msec >= question_ready,
+		"quiz clock pauses at native show handoff")
+	ui._on_action_request_closed(failed_request)
+	check(ui._quiz_hint_refill_ad_started_at_msec >= question_ready, "stale close leaves the active quiz pause intact")
+	await get_tree().create_timer((ui.PORTRAIT_QUIZ_FAST_ANSWER_WINDOW_MSEC + 350) / 1000.0).timeout
+	var show_started: int = ui._quiz_hint_refill_ad_started_at_msec
+	var before_close: int = Time.get_ticks_msec()
+	ads._on_rewarded_closed_for_request(watched_request)
+	var resumed_time: int = ui._quiz_question_ready_at_msec
+	var paused_msec: int = resumed_time - question_ready
+	check(paused_msec >= before_close - show_started and paused_msec <= Time.get_ticks_msec() - show_started
+		and ui._quiz_hint_refill_ad_started_at_msec == -1,
+		"close excludes exactly the show duration even before the reward arrives")
+	ads._on_rewarded_for_request(watched_request, "", 1)
+	check(GameState.get_hint_count(hint_key) == 1 and ui._quiz_question_ready_at_msec == resumed_time,
+		"late reward grants the hint without changing the resumed quiz clock")
+	check(ui._take_quiz_speed_tier() == ui.PORTRAIT_QUIZ_SPEED_LIGHTNING,
+		"an immediate quiz answer retains its speed bonus after the ad")

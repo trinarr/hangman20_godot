@@ -24,9 +24,52 @@ var _live_layer: Control
 var _live_layer_z := 0
 var _page_anchor: Control
 
+# The Texture2DRD wrapper does not own the underlying device allocation.
+# Keep it alive for exactly as long as the departing frame is referenced.
+class FrameTexture extends Texture2DRD:
+	func _notification(what: int) -> void:
+		if what == NOTIFICATION_PREDELETE:
+			var texture := texture_rd_rid
+			texture_rd_rid = RID()
+			var device := RenderingServer.get_rendering_device()
+			if device != null and texture.is_valid():
+				device.free_rid(texture)
+
+static func _copy_frame(source: Texture2D) -> Texture2D:
+	# Direct access to the global device requires the render thread.
+	if ProjectSettings.get_setting("rendering/driver/threads/thread_model", 1) == 2:
+		return null
+	var device := RenderingServer.get_rendering_device()
+	if device == null:
+		return null
+	var src := RenderingServer.texture_get_rd_texture(source.get_rid())
+	if !src.is_valid():
+		return null
+	var format := device.texture_get_format(src)
+	if format == null or !(format.usage_bits & RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT):
+		return null
+	var target := RDTextureFormat.new()
+	target.format = format.format
+	target.width = format.width
+	target.height = format.height
+	target.usage_bits = RenderingDevice.TEXTURE_USAGE_SAMPLING_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_TO_BIT | RenderingDevice.TEXTURE_USAGE_CAN_COPY_FROM_BIT
+	var dst := device.texture_create(target, RDTextureView.new())
+	if !dst.is_valid():
+		return null
+	var extent := Vector3(target.width, target.height, 1)
+	if device.texture_copy(src, dst, Vector3.ZERO, Vector3.ZERO, extent, 0, 0, 0, 0) != OK:
+		device.free_rid(dst)
+		return null
+	var frame := FrameTexture.new()
+	frame.texture_rd_rid = dst
+	return frame
+
 static func capture(viewport: Viewport) -> Texture2D:
 	if DisplayServer.get_name() == "headless":
 		return null
+	var copy := _copy_frame(viewport.get_texture())
+	if copy != null:
+		return copy
 	var frame: Image = viewport.get_texture().get_image()
 	if frame == null or frame.is_empty():
 		return null

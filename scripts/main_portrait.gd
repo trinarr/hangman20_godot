@@ -8,6 +8,7 @@ var _tabbed_closing := false
 const PROFILE_SCREEN = preload("res://scripts/ui/portrait_profile.gd")
 const AVATAR_BUTTON = preload("res://scripts/ui/profile_avatar_button.gd")
 const RESOURCE_COUNTER_STYLE = preload("res://scripts/ui/resource_counter_style.gd")
+const TWO_ROW_BUTTON_CONTENT = preload("res://scripts/ui/portrait_two_row_button_content.gd")
 var _portrait_profile: Control
 var _profile_return_action: Callable
 var _profile_leaderboard: Control
@@ -137,9 +138,7 @@ var PORTRAIT_CURRENCY_COUNTER_RELEASE_DURATION: float = PORTRAIT_GAME_DESIGN.get
 	"timings.animations.counter_release_seconds"
 )
 const PORTRAIT_CURRENCY_ADD_BADGE_SIZE = RESOURCE_COUNTER_PRESENTATION.PORTRAIT_CURRENCY_ADD_BADGE_SIZE
-const PORTRAIT_CURRENCY_ADD_BADGE_GREEN = RESOURCE_COUNTER_PRESENTATION.PORTRAIT_CURRENCY_ADD_BADGE_GREEN
-const PORTRAIT_FREE_HINT_BADGE_GREEN := PORTRAIT_UI_PALETTE.SUCCESS_SOFT
-const PORTRAIT_CURRENCY_ADD_BADGE_BORDER = RESOURCE_COUNTER_PRESENTATION.PORTRAIT_CURRENCY_ADD_BADGE_BORDER
+const PORTRAIT_FREE_HINT_BADGE_GREEN := RESOURCE_COUNTER_STYLE.ADD_BADGE_FILL
 const PORTRAIT_THEME_NEW_BADGE_FILL := PORTRAIT_UI_PALETTE.SUCCESS
 const PORTRAIT_THEME_NEW_BADGE_FOLD := PORTRAIT_UI_PALETTE.SUCCESS_BORDER
 const PORTRAIT_MODAL_POPUP_GROUP: StringName = &"portrait_modal_popup"
@@ -776,6 +775,8 @@ var _quiz_statistics_feedback_pending: bool = false
 var _quiz_statistics_waiting_snapshot: Dictionary = {}
 var _quiz_question_ready_at_msec: int = 0
 var _quiz_consent_pause_at_msec: int = 0
+var _quiz_hint_refill_ad_started_at_msec: int = -1
+var _quiz_hint_refill_ad_generation: int = -1
 
 func _portrait_ads_service() -> Node:
 	return get_node_or_null("/root/YandexAdsService")
@@ -1093,6 +1094,7 @@ func _clear(preserved_content: Control = null) -> void:
 	_quiz_advance_slide_out = null
 	_quiz_question_ready_at_msec = 0
 	_quiz_consent_pause_at_msec = 0
+	_quiz_hint_refill_ad_started_at_msec = -1
 	_quiz_answer_buttons.clear()
 	_quiz_exit_button = null
 	_portrait_previous_screen_had_back = _portrait_back_button_visible
@@ -1483,7 +1485,7 @@ func _stage_coin_refill_ad_counter(button: Control) -> void:
 		"panel_shader_shadow": true,
 		"panel_shader_shadow_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
 		"panel_shadow_enabled": false,
-		"regular_display_text_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
+		"display_text_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
 		"state": PORTRAIT_BUTTON_BADGE_STATE_FREE,
 	})
 	button.set_meta(&"coin_refill_ad_badge_component", component)
@@ -1566,7 +1568,7 @@ func _stage_heart_refill_ad_counter(button: Control) -> void:
 		"panel_shader_shadow": true,
 		"panel_shader_shadow_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
 		"panel_shadow_enabled": false,
-		"regular_display_text_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
+		"display_text_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
 		"state": PORTRAIT_BUTTON_BADGE_STATE_FREE,
 	})
 	button.set_meta(&"heart_refill_ad_badge_component", component)
@@ -1653,7 +1655,7 @@ func _stage_extra_attempt_ad_counter(button: Control) -> void:
 		"panel_shader_shadow": true,
 		"panel_shader_shadow_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
 		"panel_shadow_enabled": false,
-		"regular_display_text_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
+		"display_text_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
 		"state": PORTRAIT_BUTTON_BADGE_STATE_FREE,
 	})
 	button.set_meta(&"extra_attempt_ad_badge_component", component)
@@ -2586,6 +2588,9 @@ func _show_menu_after_campaign_reward(completed_level_index: int = -1) -> void:
 	_quiz_answer_buttons.clear()
 	_quiz_single_player_embedded = false
 	_quiz_single_player_target_difficulty = 0.5
+	var upcoming := GameState.get_resumable_single_player_level_index() if GameState.has_resumable_single_player_level() else _single_player_next_level_index()
+	if PORTRAIT_GAME_DESIGN.is_quiz_level(upcoming + 1):
+		Database.prewarm_quiz()
 	_show_menu_screen(completed_level_index)
 	if !bool(settled_stage.get("ok", true)):
 		_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
@@ -4645,7 +4650,12 @@ func _reveal_quiz_correct_answer(
 	)
 
 func _on_quiz_answer_selected(answer_index: int) -> void:
-	if _quiz_answer_locked or _quiz_question_replacing or !_quiz_screen_active or _quiz_consent_pause_at_msec > 0 or (_quiz_single_player_embedded and game_finished):
+	if (
+		_quiz_answer_locked or _quiz_question_replacing or !_quiz_screen_active
+		or _quiz_consent_pause_at_msec > 0
+		or (_quiz_hint_refill_ad_started_at_msec >= 0 and _quiz_hint_refill_ad_generation == _quiz_entrance_generation)
+		or (_quiz_single_player_embedded and game_finished)
+	):
 		return
 	var correct_index: int = _quiz_correct_answer_index()
 	if (
@@ -6719,7 +6729,12 @@ func _show_hint_refill_popup(hint_key: String) -> void:
 	var close_action := Callable(self, "_close_hint_refill_popup")
 	var store_return := Callable(self, "_sync_hint_refill_popup").bind(hint_key)
 	var show_ad: bool = _portrait_ads_enabled()
-	var bottom: float = (582.0 if show_ad else 503.0) + _portrait_popup_extra_bottom_space()
+	var status_rect := PORTRAIT_REFILL_STATUS_RECT
+	var half_gap: float = 11.0
+	var offer_size := Vector2(status_rect.size.x * 0.5 - half_gap, 118.0)
+	var center_x: float = status_rect.get_center().x
+	var offer_y: float = status_rect.end.y + 26.0
+	var bottom: float = offer_y + offer_size.y + PORTRAIT_POPUP_BOTTOM_BUTTON_GAP
 	var previous_content := _portrait_popup_begin(
 		"HintRefillPopup", "hint_refill_popup", 150, close_action,
 		145.0, bottom, true, store_return
@@ -6732,7 +6747,6 @@ func _show_hint_refill_popup(hint_key: String) -> void:
 		28, PORTRAIT_BLUE, PORTRAIT_DARK_BLUE, PORTRAIT_ORANGE, "", true
 	)
 
-	var status_rect := PORTRAIT_REFILL_STATUS_RECT
 	var panel := _stage_panel(status_rect, PORTRAIT_UI_PALETTE.THEME_CARD, PORTRAIT_REFILL_STATUS_CORNER_RADIUS)
 	panel.z_index = 8
 	var icon_rect := Rect2(79.0, status_rect.get_center().y - 50.0, 100.0, 100.0)
@@ -6752,33 +6766,29 @@ func _show_hint_refill_popup(hint_key: String) -> void:
 	label.z_index = 12
 
 	if show_ad:
-		var ad_button := _stage_portrait_popup_main_button(
-			Rect2(90.0, 425.0, 300.0, 56.0),
+		var ad_button := _stage_main_button(
+			Rect2(Vector2(center_x - half_gap - offer_size.x, offer_y), offer_size),
 			Callable(self, "_show_portrait_rewarded_action").bind(&"hint_refill"),
-			"", 18, false, 0.32, false, false, false, LONG_BUTTON_COLOR_BLUE
+			""
 		)
 		ad_button.name = "HintRefillAdButton"
 		ad_button.z_index = 16
 		ad_button.add_to_group(&"hint_refill_ad_button")
 		ad_button.set("drop_shadow_enabled", true)
-		ad_button.set("icon_stage_size", Vector2(34.0, 28.0))
-		ad_button.set("icon_gap_stage", 8.0)
-		ad_button.set("icon_before_text", true)
-		ad_button.set("icon_shadow_enabled", true)
 		ad_button.call(
 			"set_color_palette", PORTRAIT_AD_BADGE_PURPLE,
 			PORTRAIT_UI_PALETTE.AD_PURPLE_PRESSED, PORTRAIT_UI_PALETTE.AD_PURPLE_SELECTED
 		)
+		_add_two_row_offer_content(ad_button, GameState.HINT_REFILL_AD_COUNT, _coin_refill_ad_icon_texture())
 		var badge_size := Vector2.ONE * PORTRAIT_GAME_HINT_COUNTER_SIZE
 		_create_portrait_button_badge(ad_button, {
 			"free_rect": Rect2(Vector2(ad_button.size.x - badge_size.x * 0.82, -badge_size.y * 0.18), badge_size),
 			"free_font": UI_FONTS.button_font(),
 			"panel_shader_shadow": true,
 			"panel_shadow_enabled": false,
-			"regular_display_text_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
+			"display_text_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
 			"state": PORTRAIT_BUTTON_BADGE_STATE_FREE,
 		})
-		ad_button.set_meta(&"watch_icon", _coin_refill_ad_icon_texture())
 		var timer := Timer.new()
 		timer.name = "HintRefillCooldownTimer"
 		timer.wait_time = PORTRAIT_COIN_REFILL_POLL_SECONDS
@@ -6789,8 +6799,9 @@ func _show_hint_refill_popup(hint_key: String) -> void:
 		_prepare_portrait_rewarded_placement(&"hint_refill")
 
 	var cost: int = GameState.get_hint_refill_cost(hint_key)
-	var purchase := _stage_portrait_popup_main_button(
-		Rect2(90.0, _portrait_popup_bottom_button_y(bottom, 56.0), 300.0, 56.0),
+	var purchase_x: float = center_x + half_gap if show_ad else center_x - offer_size.x * 0.5
+	var purchase := _stage_main_button(
+		Rect2(Vector2(purchase_x, offer_y), offer_size),
 		Callable(self, "_purchase_hint_refill").bind(hint_key),
 		"", 18, _portrait_rewarded_action == &"hint_refill",
 		0.32, false, false, false, LONG_BUTTON_COLOR_ORANGE
@@ -6799,28 +6810,37 @@ func _show_hint_refill_popup(hint_key: String) -> void:
 	purchase.z_index = 16
 	purchase.add_to_group(&"hint_refill_purchase_button")
 	purchase.set("drop_shadow_enabled", true)
-	_stage_portrait_popup_coin_purchase_content(
-		purchase, tr("HINT_REFILL_BUY") % GameState.HINT_REFILL_PURCHASE_COUNT, cost,
-		Color.WHITE if GameState.get_soft_currency() >= cost else PORTRAIT_INSUFFICIENT_PRICE_COLOR
+	_add_two_row_offer_content(
+		purchase, GameState.HINT_REFILL_PURCHASE_COUNT, SOFT_CURRENCY_COIN_TEXTURE,
+		cost, _purchase_price_color(cost)
 	)
 	content = previous_content
+
+func _add_two_row_offer_content(
+	button: Control, count: int, icon: Texture2D, price: int = -1, price_color: Color = Color.WHITE
+) -> void:
+	button.set("corner_radius_ratio", 0.23)
+	var offer := TWO_ROW_BUTTON_CONTENT.new()
+	offer.name = "OfferContent"
+	offer.size = button.size
+	button.add_child(offer)
+	offer.configure(tr("HINT_REFILL_GET") % count, icon, price, price_color)
 
 func _refresh_hint_refill_ad_button(button: Control) -> void:
 	var remaining: int = GameState.get_hint_refill_ad_views_remaining()
 	var cooldown: bool = remaining == 0
 	var component: Dictionary = button.get_meta(&"portrait_button_badge_component")
 	var timer := button.get_node("HintRefillCooldownTimer") as Timer
+	var offer := button.get_node("OfferContent") as TWO_ROW_BUTTON_CONTENT
 	button.set("button_disabled", cooldown or _portrait_rewarded_action == &"hint_refill")
 	if cooldown:
 		if timer.is_stopped():
 			timer.start()
-		button.set("button_text", _coin_refill_ad_cooldown_text(GameState.get_hint_refill_ad_cooldown_seconds()))
-		button.set("icon_texture", null)
+		offer.set_cooldown(_coin_refill_ad_cooldown_text(GameState.get_hint_refill_ad_cooldown_seconds()))
 		_set_portrait_button_badge_visible(component, false)
 	else:
 		timer.stop()
-		button.set("button_text", tr("HINT_REFILL_GET") % GameState.HINT_REFILL_AD_COUNT)
-		button.set("icon_texture", button.get_meta(&"watch_icon"))
+		offer.set_cooldown("")
 		_set_portrait_button_badge_state(component, PORTRAIT_BUTTON_BADGE_STATE_FREE, {"count": remaining})
 
 func _close_hint_refill_popup() -> void:
@@ -9840,7 +9860,7 @@ func _create_portrait_button_badge(button: Control, config: Dictionary = {}) -> 
 		"panel_shader_shadow": bool(config.get("panel_shader_shadow", false)),
 		"panel_shader_shadow_states": config.get("panel_shader_shadow_states", []),
 		"panel_shadow_enabled": bool(config.get("panel_shadow_enabled", true)),
-		"regular_display_text_states": config.get("regular_display_text_states", []),
+		"display_text_states": config.get("display_text_states", []),
 		"state": String(config.get("state", PORTRAIT_BUTTON_BADGE_STATE_COINS)),
 		"shader_effects_suppressed": false,
 	}
@@ -9854,7 +9874,7 @@ func _create_portrait_button_badge(button: Control, config: Dictionary = {}) -> 
 	component["panel_shader_shadow_layers"] = panel_shader_shadow_layers
 
 	# Configure the badge first so the label already has its final size, font,
-	# font size and text before the Regular display effect measures it. Attaching
+	# font size and text before the display effect measures it. Attaching
 	# the effect earlier made the initial quiz FREE counter render from the
 	# placeholder label geometry until its text changed for the first time.
 	var initial_state: String = String(
@@ -9862,17 +9882,17 @@ func _create_portrait_button_badge(button: Control, config: Dictionary = {}) -> 
 	)
 	_set_portrait_button_badge_state(component, initial_state)
 
-	var regular_display_text_states: Array = component.get(
-		"regular_display_text_states",
+	var display_text_states: Array = component.get(
+		"display_text_states",
 		[]
 	)
-	if !regular_display_text_states.is_empty():
-		BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(label)
-		var regular_effect := label.get_node_or_null(
+	if !display_text_states.is_empty():
+		BUTTON_TEXT_STYLE_SCRIPT.apply_display(label)
+		var display_effect := label.get_node_or_null(
 			NodePath("DisplayTextShaderEffect")
 		) as CanvasItem
-		if regular_effect != null and is_instance_valid(regular_effect):
-			regular_effect.visible = initial_state in regular_display_text_states
+		if display_effect != null and is_instance_valid(display_effect):
+			display_effect.visible = initial_state in display_text_states
 
 	button.set_meta(&"portrait_button_badge_component", component)
 	return component
@@ -9902,6 +9922,7 @@ func _set_portrait_button_badge_state(
 			rect = component.get("ad_rect", rect)
 		PORTRAIT_BUTTON_BADGE_STATE_FREE, PORTRAIT_BUTTON_BADGE_STATE_PLUS:
 			rect = component.get("free_rect", rect)
+			_apply_portrait_panel_style(badge, PORTRAIT_FREE_HINT_BADGE_GREEN, rect.size.x * 0.5)
 	shadow.position = rect.position + Vector2(2.0, 2.0)
 	shadow.size = rect.size
 	badge.position = rect.position
@@ -9984,24 +10005,11 @@ func _set_portrait_button_badge_state(
 			ad_icon_holder.position = ad_icon_position
 			ad_icon_holder.size = ad_icon_size
 		PORTRAIT_BUTTON_BADGE_STATE_PLUS:
-			_apply_portrait_panel_style(
-				badge, PORTRAIT_UI_PALETTE.SUCCESS, corner_radius,
-				PORTRAIT_UI_PALETTE.SUCCESS_BORDER, 1.5
-			)
 			if plus == null:
-				plus = Control.new()
+				plus = RESOURCE_COUNTER_STYLE.add_badge_plus(rect.size)
 				plus.name = "AddHintPlus"
-				plus.mouse_filter = Control.MOUSE_FILTER_IGNORE
 				holder.add_child(plus)
-				for arm_rect: Rect2 in RESOURCE_COUNTER_STYLE.add_badge_plus_rects(Rect2(Vector2.ZERO, rect.size)):
-					var arm := Panel.new()
-					arm.mouse_filter = Control.MOUSE_FILTER_IGNORE
-					arm.position = arm_rect.position
-					arm.size = arm_rect.size
-					_apply_portrait_panel_style(arm, Color.WHITE, minf(arm.size.x, arm.size.y) * 0.5)
-					plus.add_child(arm)
 		PORTRAIT_BUTTON_BADGE_STATE_FREE:
-			_apply_portrait_panel_style(badge, PORTRAIT_FREE_HINT_BADGE_GREEN, rect.size.x * 0.5)
 			label.visible = true
 			label.add_theme_font_override("font", component.get("free_font", UI_REGULAR_FONT) as Font)
 			label.position = Vector2.ZERO
@@ -10034,17 +10042,17 @@ func _set_portrait_button_badge_state(
 		panel_shader_shadow_layers,
 		panel_shader_shadow_visible
 	)
-	var regular_display_text_states: Array = component.get(
-		"regular_display_text_states",
+	var display_text_states: Array = component.get(
+		"display_text_states",
 		[]
 	)
-	var regular_effect := label.get_node_or_null(
+	var display_effect := label.get_node_or_null(
 		NodePath("DisplayTextShaderEffect")
 	) as CanvasItem
-	if regular_effect != null and is_instance_valid(regular_effect):
-		regular_effect.visible = (
+	if display_effect != null and is_instance_valid(display_effect):
+		display_effect.visible = (
 			!bool(component.get("shader_effects_suppressed", false))
-			and state in regular_display_text_states
+			and state in display_text_states
 		)
 	badge.visible = true
 
@@ -10096,16 +10104,16 @@ func _set_portrait_hint_button_badge_shader_effects_enabled(
 
 	var label := component.get("label") as Label
 	if label != null and is_instance_valid(label):
-		var regular_effect := label.get_node_or_null(
+		var display_effect := label.get_node_or_null(
 			NodePath("DisplayTextShaderEffect")
 		) as CanvasItem
-		if regular_effect != null and is_instance_valid(regular_effect):
-			var regular_display_text_states: Array = component.get(
-				"regular_display_text_states",
+		if display_effect != null and is_instance_valid(display_effect):
+			var display_text_states: Array = component.get(
+				"display_text_states",
 				[]
 			)
-			regular_effect.visible = (
-				enabled and state in regular_display_text_states
+			display_effect.visible = (
+				enabled and state in display_text_states
 			)
 
 	# The ad pictogram uses a combined extrusion shadow. Keep the plain
@@ -10235,7 +10243,7 @@ func _create_portrait_hint_counter_badge_label(parent: Control, text: String) ->
 	label.add_theme_color_override("font_color", Color.WHITE)
 	label.z_index = 1
 	parent.add_child(label)
-	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(label)
+	BUTTON_TEXT_STYLE_SCRIPT.apply_display(label)
 	return label
 
 func _stage_portrait_hint_counter(button: Control, hint_key: String) -> void:
@@ -10260,7 +10268,7 @@ func _create_portrait_hint_stock_badge(button: Control, hint_key: String) -> Dic
 		"free_font": UI_FONTS.button_font(),
 		"panel_shader_shadow": true,
 		"panel_shadow_enabled": false,
-		"regular_display_text_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
+		"display_text_states": [PORTRAIT_BUTTON_BADGE_STATE_FREE],
 		"state": PORTRAIT_BUTTON_BADGE_STATE_FREE if count > 0 else PORTRAIT_BUTTON_BADGE_STATE_PLUS,
 	})
 
@@ -11996,6 +12004,7 @@ func _show_portrait_rewarded_action(action: StringName, level_index: int = -1) -
 func _connect_portrait_rewarded_action_signals(ads_service: Node) -> void:
 	var callbacks: Dictionary = {
 		&"rewarded_for_request": Callable(self, "_on_action_request_rewarded"),
+		&"rewarded_video_starting_for_request": Callable(self, "_on_action_request_starting"),
 		&"rewarded_video_closed_for_request": Callable(self, "_on_action_request_closed"),
 		&"rewarded_video_failed_to_show_for_request": Callable(self, "_on_action_request_failed"),
 	}
@@ -12082,10 +12091,18 @@ func _watch_action_request(request_id: String) -> void:
 				_on_action_request_failed(request_id, "Cancelled pending load")
 			return
 
+func _on_action_request_starting(request_id: String) -> void:
+	if request_id == _portrait_rewarded_request_id and _portrait_rewarded_action == &"hint_refill" and _quiz_screen_active:
+		_quiz_hint_refill_ad_started_at_msec = Time.get_ticks_msec()
+		_quiz_hint_refill_ad_generation = _quiz_entrance_generation
+
 func _on_action_request_rewarded(request_id: String, _currency: String, _amount: int) -> void:
 	var request: Dictionary = GameState.rewarded_action_requests.get(request_id, {})
 	if request.is_empty():
 		return
+	# Reset on the first earned callback so retries do not restart the interval.
+	if str(request.get("action", "")) == "hint_refill" and !bool(request.get("earned", false)):
+		GameState.reset_interstitial_timer(false)
 	request["earned"] = true
 	# Journal confirmation before granting. A consumed id cannot grant twice.
 	if GameState.save_game():
@@ -12192,9 +12209,16 @@ func _deliver_hint_refill_request(request_id: String, request: Dictionary, hint_
 	_sync_hint_refill_popup(hint_key)
 
 func _on_action_request_closed(request_id: String) -> void:
-	# Closing changes the UI only. Keep the receipt for an out-of-order reward.
+	# Keep the receipt because the earned callback may arrive after the close.
 	if request_id != _portrait_rewarded_request_id:
 		return
+	if (
+		_quiz_hint_refill_ad_started_at_msec >= 0 and _quiz_question_ready_at_msec > 0
+		and _quiz_entrance_is_current(_quiz_hint_refill_ad_generation)
+	):
+		var paused_from: int = maxi(_quiz_hint_refill_ad_started_at_msec, _quiz_question_ready_at_msec)
+		_quiz_question_ready_at_msec += Time.get_ticks_msec() - paused_from
+	_quiz_hint_refill_ad_started_at_msec = -1
 	_on_portrait_rewarded_action_closed()
 	_portrait_rewarded_request_id = ""
 	_portrait_rewarded_origin = null
@@ -12203,6 +12227,7 @@ func _on_action_request_failed(request_id: String, message: String) -> void:
 	GameState.cancel_rewarded_action_request(request_id)
 	if request_id != _portrait_rewarded_request_id:
 		return
+	_quiz_hint_refill_ad_started_at_msec = -1
 	_on_portrait_rewarded_action_failed_to_show(message)
 	_portrait_rewarded_request_id = ""
 	_portrait_rewarded_origin = null
@@ -12894,6 +12919,8 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 	if level_index < 0:
 		show_menu()
 		return
+	if bool(last_result_data.get("single_player_level_completed", false)) and PORTRAIT_GAME_DESIGN.is_quiz_level(level_index + 2):
+		Database.prewarm_quiz()
 	if bool(last_result_data.get("single_player_level_stars_view", false)):
 		_finish_legacy_single_player_level_stars_state()
 		return

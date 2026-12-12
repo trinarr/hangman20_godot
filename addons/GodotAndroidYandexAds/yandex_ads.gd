@@ -12,6 +12,7 @@ signal interstitial_failed_to_show(message: String)
 signal interstitial_closed
 signal rewarded(currency: String, amount: int)
 signal rewarded_for_request(request_id: String, currency: String, amount: int)
+signal rewarded_video_starting_for_request(request_id: String)
 signal rewarded_video_closed_for_request(request_id: String)
 signal rewarded_video_failed_to_show_for_request(request_id: String, message: String)
 signal rewarded_video_loaded
@@ -566,6 +567,8 @@ func _start_rewarded_show(request_id: String) -> void:
 		!request_id.is_empty()
 		and !_native_has_method(&"showRewardedVideoForRequest")
 	)
+	if !request_id.is_empty():
+		rewarded_video_starting_for_request.emit(request_id)
 	if _fullscreen_recovery_bridge:
 		_start_fullscreen_show(_rewarded_show_id, "rewarded")
 	elif _native_has_method(&"showRewardedVideoForRequest"):

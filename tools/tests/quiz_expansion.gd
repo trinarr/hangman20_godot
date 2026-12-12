@@ -20,6 +20,20 @@ func _ready() -> void:
 
 func run() -> void:
 	preload("res://tools/tests/mechanics_fixture.gd").apply(GameState)
+	Database.load_languages("ru", "ru")
+	Database.prewarm_quiz()
+	Database.load_languages("en", "en")
+	Database.prewarm_quiz()
+	var direct := Database.get_quiz_questions_by_theme_index(0)
+	check(!direct.is_empty() and Database._loaded_quiz_language == "en", "Direct resume joins the requested language")
+	while !Database._quiz_workers.is_empty():
+		await get_tree().process_frame
+	check(Database._loaded_quiz_language == "en", "Late RU worker cannot replace EN")
+	Database.load_languages("ru", "ru")
+	Database.prewarm_quiz()
+	while !Database._quiz_workers.is_empty():
+		await get_tree().process_frame
+	check(Database._loaded_quiz_language == "ru", "Prewarm publishes without a question lookup")
 	# Use an isolated XDG_DATA_HOME: campaign fixtures deliberately write saves.
 	var main: Node = load("res://scenes/Main.tscn").instantiate()
 	add_child(main)

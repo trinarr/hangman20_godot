@@ -101,6 +101,11 @@ var attention_bounce_enabled: bool = false:
 		else:
 			_stop_attention_bounce(true)
 
+var corner_radius_ratio: float = 0.5:
+	set(value):
+		corner_radius_ratio = clampf(value, 0.0, 0.5)
+		queue_redraw()
+
 var button_text: String = "":
 	set(value):
 		button_text = value.to_upper()
@@ -377,7 +382,7 @@ func _sync_procedural_background() -> void:
 		if !_is_down and visual_scale.y > 1.0:
 			var lift := clampf((visual_scale.y - 1.0) / maxf(_attention_bounce_scale_value - 1.0, 0.0001), 0.0, 1.0)
 			shadow.a *= 1.0 - lift
-	_background.configure(size, visual_scale, false, tint, pressed_relief, shadow, offset)
+	_background.configure(size, visual_scale, false, tint, pressed_relief, shadow, offset, corner_radius_ratio)
 
 func set_color_preset(preset: int) -> void:
 	match preset:

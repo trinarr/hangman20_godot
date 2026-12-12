@@ -69,6 +69,8 @@ func run() -> void:
 			var view: Control = ui._portrait_leaderboard
 			view.set_snapshot(snapshot())
 			view.set_snapshot(snapshot())
+			if view.is_processing():
+				await view.window_ready
 			var first: Control = view.rows.get_child(1).get_node("CardFace")
 			var second: Control = view.rows.get_child(2).get_node("CardFace")
 			check(first.position.x > 480 and second.position.x > 480, "Leaderboard prepares visible rows beyond the right edge")
@@ -98,6 +100,8 @@ func run() -> void:
 			check(view._weekly.scale.is_equal_approx(Vector2.ONE) and is_equal_approx(view._players.scale.x, 0.94), "Rapid tab changes leave only the newest selection pressed")
 			view.set_snapshot(snapshot())
 			view.set_snapshot(snapshot())
+			while view.is_processing():
+				await get_tree().process_frame
 			check(is_equal_approx(view.rows.get_child(1).get_node("CardFace").position.x, 8) and view._list_entrance._items.is_empty(), "Returning to Global and refreshing its data never replay the entrance")
 			await get_tree().create_timer(1.2).timeout
 			await capture("leaderboard_rest_%dx%d_%s" % [dimensions.x, dimensions.y, language])

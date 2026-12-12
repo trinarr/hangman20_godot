@@ -145,7 +145,7 @@ func check_reveal_letter_hint(language: String, size: Vector2i) -> void:
 	var selected_word: PackedInt32Array = GameSession.crossword.word_cell_indices(1)
 	var primary_word: PackedInt32Array = GameSession.crossword.word_cell_indices(0)
 	GameSession.revealed.fill(true)
-	for index: int in [primary_word[0], selected_word[1], selected_word[2]]:
+	for index: int in [primary_word[0], selected_word[1], selected_word[2], selected_word[3]]:
 		GameSession.revealed[index] = false
 	main.show_game_screen()
 	main._portrait_crossword.select_cell(selected_word[1])
@@ -163,21 +163,25 @@ func check_reveal_letter_hint(language: String, size: Vector2i) -> void:
 	check(badge_text.get_theme_font("font") == counter_font and is_instance_valid(effect)
 		and badge_text.get_theme_font_size("font_size") == 17
 		and effect.get("_shadow_color") == main.PORTRAIT_UI_PALETTE.NAV_TEXT_SHADOW
-		and is_equal_approx(effect.get("_shadow_offset_scale"), main.BUTTON_TEXT_STYLE_SCRIPT.REGULAR_DISPLAY_SHADOW_OFFSET_SCALE),
-		"The letter hint uses the 680-weight MSDF font with the badge shadow")
+		and is_equal_approx(effect.get("_shadow_offset_scale"), 1.0) and is_equal_approx(effect.get("_outline_scale"), 1.0),
+		"The letter hint uses the 680-weight MSDF font with the currency counter outline and shadow")
 	button.pressed.emit()
 	var holder := button.get_meta(&"portrait_hint_counter_holder") as Control
 	var rolling_text := holder.get_children().back() as Label
 	var rolling_effect := rolling_text.get_node_or_null("DisplayTextShaderEffect") if rolling_text != null else null
 	check(rolling_text != null and rolling_text != badge_text and rolling_text.get_theme_font("font") == counter_font
 		and rolling_text.get_theme_font_size("font_size") == 17
-		and is_instance_valid(rolling_effect) and rolling_effect.get("_shadow_color") == main.PORTRAIT_UI_PALETTE.NAV_TEXT_SHADOW,
-		"The rolling count keeps the 680-weight font and badge shadow")
+		and is_instance_valid(rolling_effect) and rolling_effect.get("_shadow_color") == main.PORTRAIT_UI_PALETTE.NAV_TEXT_SHADOW
+		and is_equal_approx(rolling_effect.get("_shadow_offset_scale"), 1.0) and is_equal_approx(rolling_effect.get("_outline_scale"), 1.0),
+		"The rolling count keeps the 680-weight font and currency counter styling")
 	check(GameSession.open_hint_used and GameSession.revealed.count(true) == revealed_before + 1
 		and GameState.get_hint_count(GameState.HINT_OPEN_LETTER) == 1, "The button uses one hint and reveals exactly one cell")
-	check(!GameSession.revealed[primary_word[0]] and GameSession.revealed[selected_word[1]] != GameSession.revealed[selected_word[2]],
-		"Only one of the repeated letters is revealed in the selected word")
+	check(!GameSession.revealed[primary_word[0]], "The hint leaves the hidden cell outside the selected word unchanged")
 	await get_tree().create_timer(main.PORTRAIT_HINT_COUNTER_ROLL_DURATION + 0.05).timeout
+	button = main._portrait_game_hint_button_for_key(GameState.HINT_OPEN_LETTER) as StageRoundButton
+	button.pressed.emit()
+	check(GameSession.revealed.count(true) == revealed_before + 2
+		and GameState.get_hint_count(GameState.HINT_OPEN_LETTER) == 0, "The second hint empties the starting stock")
 	await check_hint_refill(GameState.HINT_OPEN_LETTER, main._use_open_hint, language, size)
 	GameState.hint_counts[GameState.HINT_OPEN_LETTER] = previous_hints
 	bucket["unlocked_level"] = previous_level
@@ -196,7 +200,12 @@ func check_hint_refill(hint_key: String, open_hint: Callable, language: String, 
 	else:
 		main._refresh_quiz_hint_stock()
 		hint_button = main._quiz_hint_buttons[0 if hint_key == GameState.HINT_QUIZ_FIFTY_FIFTY else 1]
-	var stock: Dictionary = hint_button.get_meta(&"portrait_button_badge_component")
+	var stock: Dictionary = hint_button.get_meta(&"portrait_button_badge_component", {})
+	check(!stock.is_empty(), "An applicable hint with empty stock retains its badge")
+	if stock.is_empty():
+		GameState.hint_counts[hint_key] = previous_stock
+		GameState.soft_currency = previous_balance
+		return
 	var stock_badge: Control = stock["badge"]
 	var plus := (stock["holder"] as Control).get_node_or_null("AddHintPlus") as Control
 	check(plus != null and plus.is_visible_in_tree() and !stock["label"].visible
@@ -217,10 +226,44 @@ func check_hint_refill(hint_key: String, open_hint: Callable, language: String, 
 			"Refill shows its description, icon and both offers")
 		if ad_button != null and purchase != null:
 			var badge: Dictionary = ad_button.get_meta(&"portrait_button_badge_component")
-			check(badge["label"].text == "5" and ad_button.get_global_rect().end.y < purchase.get_global_rect().position.y,
-				"Five remaining views appear on the top offer")
-			check(ad_button.get("icon_texture") != null and ad_button.get("trailing_icon_texture") == null,
-				"The ad offer shows only the video icon")
+			var ad_rect: Rect2 = ad_button.get_global_rect()
+			var purchase_rect: Rect2 = purchase.get_global_rect()
+			check(badge["label"].text == "5" and ad_rect.end.x < purchase_rect.position.x
+				and is_equal_approx(ad_rect.position.y, purchase_rect.position.y) and ad_rect.size.is_equal_approx(purchase_rect.size),
+				"Five remaining views appear on the left of two matching offers")
+			var count_effect := (badge["label"] as Label).get_node_or_null("DisplayTextShaderEffect")
+			check(is_instance_valid(count_effect) and is_equal_approx(count_effect.get("_outline_scale"), 1.0)
+				and is_equal_approx(count_effect.get("_shadow_offset_scale"), 1.0),
+				"Remaining ad views use the currency counter outline and shadow")
+			var ad_content := ad_button.get_node("OfferContent")
+			var purchase_content := purchase.get_node("OfferContent")
+			var ad_caption := ad_content.get_node("Caption") as Label
+			var purchase_caption := purchase_content.get_node("Caption") as Label
+			var ad_icon := ad_content.get_node("DetailIcon/Icon") as TextureRect
+			var price := purchase_content.get_node("Price") as Label
+			check(ad_caption.text == (main.tr("HINT_REFILL_GET") % GameState.HINT_REFILL_AD_COUNT).to_upper()
+				and purchase_caption.text == (main.tr("HINT_REFILL_GET") % GameState.HINT_REFILL_PURCHASE_COUNT).to_upper(),
+				"Both offers put the localized quantity on the top row")
+			check(ad_caption.get_minimum_size().x + 16.0 <= ad_button.size.x
+				and purchase_caption.get_minimum_size().x + 16.0 <= purchase.size.x,
+				"The localized captions have horizontal padding")
+			check(ad_icon.texture != null and ad_icon.get_global_rect().position.y > ad_caption.get_global_rect().end.y
+				and price.text == str(cost) and price.get_global_rect().position.y > purchase_caption.get_global_rect().end.y
+				and purchase_content.get_node("DetailIcon/Icon").texture == main.SOFT_CURRENCY_COIN_TEXTURE,
+				"The bottom rows contain the video icon and the coin price")
+			var previous_views: int = GameState.hint_refill_ad_views_remaining
+			var previous_cooldown: int = GameState.hint_refill_ad_cooldown_until
+			GameState.hint_refill_ad_views_remaining = 0
+			GameState.hint_refill_ad_cooldown_until = int(Time.get_unix_time_from_system()) + 60
+			main._refresh_hint_refill_ad_button(ad_button)
+			check(ad_button.get("button_disabled") and !ad_icon.is_visible_in_tree()
+				and ad_content.get_node("Cooldown").visible and !badge["label"].visible,
+				"Cooldown replaces the ad icon on the bottom row")
+			GameState.hint_refill_ad_views_remaining = previous_views
+			GameState.hint_refill_ad_cooldown_until = previous_cooldown
+			main._refresh_hint_refill_ad_button(ad_button)
+			check(!ad_button.get("button_disabled") and ad_icon.is_visible_in_tree() and !ad_content.get_node("Cooldown").visible,
+				"Restoring the quota restores the ad icon")
 		check(main._quiz_current_question == question and GameSession.revealed.count(true) == revealed_before
 			and GameState.get_soft_currency() == cost, "Opening the refill popup has no gameplay effect")
 		var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
@@ -230,13 +273,29 @@ func check_hint_refill(hint_key: String, open_hint: Callable, language: String, 
 			get_viewport().get_texture().get_image().save_png(directory.path_join("hint_%s_%s_%d.png" % [hint_key, language, size.x]))
 		check(main._portrait_handle_modal_back_request() and get_tree().get_first_node_in_group(&"hint_refill_popup") == null,
 			"Back closes the refill popup")
+		var ads_were_unlocked: bool = GameState.ads_unlocked
+		if hint_key == GameState.HINT_OPEN_LETTER:
+			GameState.ads_unlocked = false
 		open_hint.call()
-		main._purchase_hint_refill(hint_key)
+		var reopened := get_tree().get_first_node_in_group(&"hint_refill_popup")
+		var reopened_purchase := reopened.find_child("HintRefillPurchaseButton", true, false) as FlashStageTextureButton
+		if hint_key == GameState.HINT_OPEN_LETTER:
+			check(reopened.find_child("HintRefillAdButton", true, false) == null
+				and is_equal_approx(reopened_purchase.get_global_rect().get_center().x, main.get_viewport_rect().size.x * 0.5),
+				"Without ads the purchase offer stays centered")
+		reopened_purchase.pressed.emit()
+		GameState.ads_unlocked = ads_were_unlocked
 		check(GameState.get_hint_count(hint_key) == 5 and GameState.get_soft_currency() == 0
 			and get_tree().get_first_node_in_group(&"hint_refill_popup") == null,
 			"Buying a pack grants five uses and closes the popup")
 		check(main._quiz_current_question == question and GameSession.revealed.count(true) == revealed_before,
 			"Buying a pack leaves the current puzzle unchanged")
+		if hint_key == GameState.HINT_OPEN_LETTER:
+			var refilled_button := main._portrait_game_hint_button_for_key(hint_key) as StageRoundButton
+			check(!refilled_button.disabled, "A refilled hint stays enabled in the same crossword")
+			refilled_button.pressed.emit()
+			check(GameSession.revealed.count(true) == revealed_before + 1 and GameState.get_hint_count(hint_key) == 4,
+				"The third hint in the crossword reveals one cell and spends one from the pack")
 	GameState.hint_counts[hint_key] = previous_stock
 	GameState.soft_currency = previous_balance
 
