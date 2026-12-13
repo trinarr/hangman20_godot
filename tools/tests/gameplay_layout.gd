@@ -238,8 +238,8 @@ func check_hint_refill(hint_key: String, open_hint: Callable, language: String, 
 			var ad_caption := popup.find_child("HintRefillAdCaption", true, false) as Label
 			var purchase_caption := popup.find_child("HintRefillPurchaseCaption", true, false) as Label
 			check(ad_caption != null and purchase_caption != null
-				and ad_caption.text == (main.tr("HINT_REFILL_GET") % GameState.HINT_REFILL_AD_COUNT)
-				and purchase_caption.text == (main.tr("HINT_REFILL_GET") % GameState.HINT_REFILL_PURCHASE_COUNT)
+				and ad_caption.text == (main.tr("REFILL_BUY_AMOUNT") % GameState.HINT_REFILL_AD_COUNT)
+				and purchase_caption.text == (main.tr("REFILL_BUY_AMOUNT") % GameState.HINT_REFILL_PURCHASE_COUNT)
 				and ad_caption.get_global_rect().end.y < ad_rect.position.y
 				and purchase_caption.get_global_rect().end.y < purchase_rect.position.y,
 				"Both localized quantities sit above their buttons")
@@ -254,7 +254,7 @@ func check_hint_refill(hint_key: String, open_hint: Callable, language: String, 
 			var ad_text := ad_button.get_node("Text") as Label
 			var price := purchase.get_node("Price") as Label
 			var coin := purchase.get_node("PriceCoin") as TextureRect
-			check(ad_icon.texture != null and ad_button.get("button_text") == main.tr("COMMON_FREE").to_upper()
+			check(ad_icon.texture != null and ad_button.get("button_text") == main.tr("COMMON_AD").to_upper()
 				and price.text == str(cost) and coin.texture == main.SOFT_CURRENCY_COIN_TEXTURE
 				and !purchase.has_node("PurchaseCaption"),
 				"The buttons show Free with the ad icon and the price with the coin")
@@ -272,7 +272,7 @@ func check_hint_refill(hint_key: String, open_hint: Callable, language: String, 
 			GameState.hint_refill_ad_cooldown_until = previous_cooldown
 			main._refresh_hint_refill_ad_button(ad_button)
 			check(!ad_button.get("button_disabled") and ad_icon.is_visible_in_tree()
-				and ad_button.get("button_text") == main.tr("COMMON_FREE").to_upper(),
+				and ad_button.get("button_text") == main.tr("COMMON_AD").to_upper(),
 				"Restoring the quota restores the Free label and ad icon")
 		check(main._quiz_current_question == question and GameSession.revealed.count(true) == revealed_before
 			and GameState.get_soft_currency() == cost, "Opening the refill popup has no gameplay effect")

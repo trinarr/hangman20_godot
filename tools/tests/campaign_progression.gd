@@ -490,8 +490,7 @@ func play_quizzes(main: TestUI, language: String, width: int) -> void:
 		if slot == 0:
 			main._quiz_exit_button.pressed.emit()
 			var exit_popup: Node = get_tree().get_first_node_in_group(&"exit_game_popup")
-			check(is_instance_valid(exit_popup), "Quiz exit opens the confirmation")
-			if is_instance_valid(exit_popup):
+			if check_exit_popup_actions(exit_popup, "Quiz exit"):
 				await check_exit_popup_ignores_dimmer(exit_popup, "Quiz exit")
 				if is_instance_valid(exit_popup) and get_tree().get_first_node_in_group(&"exit_game_popup") == exit_popup:
 					var continue_button: Control = exit_popup.find_child("ExitLevelContinueButton", true, false)
@@ -733,15 +732,13 @@ func check_failed_crossword_retry(main: TestUI, language: String, level_index: i
 	var tickets: int = GameState.get_hearts()
 	main._portrait_game_back_button.pressed.emit()
 	var exit_popup: Node = get_tree().get_first_node_in_group("exit_game_popup")
-	if !check_exit_popup_actions(exit_popup, "Normal gameplay exit", true):
+	if !check_exit_popup_actions(exit_popup, "Normal gameplay exit"):
 		return
-	var close_button: Control = exit_popup.stage.get_children().filter(func(node: Node) -> bool: return node is StageRoundButton)[0]
 	await check_exit_popup_ignores_dimmer(exit_popup, "Crossword exit")
 	if get_tree().get_first_node_in_group(&"exit_game_popup") == exit_popup:
-		if !await ready_when(func(): return close_button.visible and close_button.mouse_filter == Control.MOUSE_FILTER_STOP, "The circular close button becomes interactive"):
-			return
-		tap_at(close_button.get_global_rect().get_center())
-		check(get_tree().get_first_node_in_group(&"exit_game_popup") == null, "The circular close button dismisses the normal exit confirmation")
+		var continue_button: Control = exit_popup.find_child("ExitLevelContinueButton", true, false)
+		tap_at(continue_button.get_global_rect().get_center())
+		check(get_tree().get_first_node_in_group(&"exit_game_popup") == null, "Continue dismisses the crossword exit confirmation")
 	check(GameSession.is_active and GameState.get_hearts() == tickets, "Continuing from a normal exit keeps the round and ticket")
 	if level_index == 9:
 		var last_letter: String = ""
@@ -760,7 +757,7 @@ func check_failed_crossword_retry(main: TestUI, language: String, level_index: i
 		exit_popup = get_tree().get_first_node_in_group("exit_game_popup")
 		check(is_instance_valid(exit_popup) and exit_popup.find_child("ExitLifeStatus", true, false) != null, "Declining opens the exit confirmation with its ticket warning")
 		check(GameSession.revealed == initial_cells and GameSession.has_deferred_loss() and GameState.get_hearts() == tickets, "Declining leaves the answer hidden and keeps the ticket until confirmation")
-		if !check_exit_popup_actions(exit_popup, "Exit after declining attempts", false):
+		if !check_exit_popup_actions(exit_popup, "Exit after declining attempts"):
 			return
 		if !await ready_when(func(): return exit_popup.dimmer.get_meta(&"modal_close_ready", false), "The exit dialog finishes opening before the outside tap"):
 			return
@@ -923,19 +920,16 @@ func check_exit_popup_ignores_dimmer(popup: Node, context: String) -> void:
 	check(get_tree().get_first_node_in_group(&"exit_game_popup") == popup,
 		context + " stays open after tapping the dimmer")
 
-func check_exit_popup_actions(popup: Node, context: String, show_close_button: bool) -> bool:
+func check_exit_popup_actions(popup: Node, context: String) -> bool:
 	var stage: Node = popup.find_child("CenteredPopupStage", true, false) if is_instance_valid(popup) else null
 	if !is_instance_valid(stage):
 		check(false, context + " opens the exit confirmation")
 		return false
 	var close_buttons: Array[Node] = stage.get_children().filter(func(node: Node) -> bool: return node is StageRoundButton)
-	var close_state_matches: bool = close_buttons.size() == 1 if show_close_button else close_buttons.all(
-		func(button: Control) -> bool: return !button.visible and button.mouse_filter == Control.MOUSE_FILTER_IGNORE
-	)
-	check(close_state_matches, context + " shows the expected circular close affordance")
+	check(close_buttons.is_empty(), context + " has no circular close button")
 	var has_actions: bool = is_instance_valid(stage.find_child("ExitLevelContinueButton", true, false)) and is_instance_valid(stage.find_child("ExitLevelConfirmButton", true, false))
 	check(has_actions, context + " offers Continue and Exit")
-	return has_actions and close_state_matches
+	return has_actions and close_buttons.is_empty()
 
 func play_crossword(main: TestUI, width: int) -> void:
 	if !await ready_when(func(): return GameSession.is_active and !main._portrait_game_entrance_active, "Crossword becomes interactive"):

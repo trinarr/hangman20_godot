@@ -1,6 +1,7 @@
 keys,ru,en
 COMMON_CONTINUE,Продолжить,Continue
 COMMON_FREE,Бесплатно,Free
+COMMON_AD,Реклама,Ad
 SETTINGS_TITLE,Настройки,Settings
 COMMON_EXIT,Выйти,Exit
 WORD_DATABASE_LABEL,База слов:,Database:
@@ -52,7 +53,8 @@ HINT_REFILL_TITLE,Нет подсказок?,Out of hints?
 HINT_REFILL_REVEAL,Открывает случайную правильную букву,Reveals a random correct letter
 HINT_REFILL_REPLACE,Заменяет текущий вопрос,Replaces the current question
 HINT_REFILL_FIFTY_FIFTY,Убирает 2 неверных ответа,Removes two wrong answers
-HINT_REFILL_GET,Получить %d,Get %d
+REFILL_BUY_AMOUNT,Купить x%d,Buy x%d
+TICKET_REFILL_ALL,Пополнить все,Refill all
 HINT_REFILL_BUY,Купить %d,Buy %d
 HINT_REFILL_INSUFFICIENT,Не хватает монет,Not enough coins
 REWARD_STAGE_COMPLETED,ЭТАП ПРОЙДЕН,STAGE COMPLETE

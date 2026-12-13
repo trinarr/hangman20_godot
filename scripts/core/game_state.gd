@@ -49,7 +49,6 @@ var MAX_SINGLE_REWARD: int = GAME_DESIGN.get_int_range(
 	MAX_CURRENCY_BALANCE
 )
 var MAX_HEARTS: int = GAME_DESIGN.get_int_range("economy.hearts.maximum", 1, 1000)
-var HEART_REFILL_PURCHASE_COUNT: int = GAME_DESIGN.get_int_range("economy.hearts.refill_purchase_count", 1, 1000)
 var HEART_RECOVERY_SECONDS: int = GAME_DESIGN.get_int_range(
 	"economy.hearts.recovery_seconds",
 	1,
@@ -2330,7 +2329,7 @@ func purchase_heart_refill(cost: int) -> bool:
 	var previous_hearts: int = hearts
 	var previous_recovery_at: int = heart_recovery_at
 	soft_currency -= cost
-	hearts += HEART_REFILL_PURCHASE_COUNT
+	hearts = MAX_HEARTS
 	heart_recovery_at = 0
 	if !save_game():
 		soft_currency = previous_balance

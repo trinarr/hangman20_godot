@@ -82,7 +82,6 @@
     "hearts": {
       "maximum": 5,
       "recovery_seconds": 900,
-      "refill_purchase_count": 5,
       "refill_cost": 200
     },
     "hints": {

@@ -426,8 +426,8 @@ const PORTRAIT_REFILL_STATUS_GLOW_DIAMETER: float = 144.0
 const LIFE_TICKET_ICON_TEXTURE: Texture2D = RESOURCE_COUNTER_PRESENTATION.LIFE_TICKET_ICON_TEXTURE
 const TORN_TICKET_ICON_TEXTURE: Texture2D = preload("res://flash_assets/torn_ticket_icon.png")
 const EXTRA_ATTEMPTS_ICON_TEXTURE: Texture2D = preload("res://flash_assets/extra_attempts_icon.png")
-const PORTRAIT_REFILL_TICKET_ICON_SIZE := Vector2(118.0, 118.0)
-const PORTRAIT_EXIT_TORN_TICKET_ICON_SIZE := Vector2(95.013, 86.0625)
+const PORTRAIT_POPUP_TICKET_ICON_SIZE := Vector2(118.0, 118.0)
+const PORTRAIT_POPUP_TICKET_CENTER_X: float = 126.5
 const PORTRAIT_SINGLE_PLAYER_REFRESH_BUTTON_SCALE: float = 1.10
 const PORTRAIT_SINGLE_PLAYER_THEME_CARD_ICON_SIZE: float = 75.14
 const PORTRAIT_SINGLE_PLAYER_THEME_CARD_GLOW_SCALE: float = 1.8
@@ -1528,7 +1528,7 @@ func _refresh_coin_refill_ad_button(button: Control, interaction_enabled: bool =
 		return
 
 	_stop_coin_refill_ad_button_timer(button)
-	button.set("button_text", tr("COMMON_FREE"))
+	button.set("button_text", tr("COMMON_AD"))
 	button.set("icon_texture", _optional_node_meta(button, &"coin_refill_ad_icon_texture"))
 	button.set("icon_shadow_enabled", true)
 	button.set("button_disabled", !interaction_enabled)
@@ -1612,7 +1612,7 @@ func _refresh_heart_refill_ad_button(button: Control, interaction_enabled: bool 
 		return
 
 	_stop_heart_refill_ad_button_timer(button)
-	button.set("button_text", tr("COMMON_FREE"))
+	button.set("button_text", tr("COMMON_AD"))
 	button.set("icon_texture", button.get_meta(&"watch_icon"))
 	button.set("icon_shadow_enabled", true)
 	button.set(
@@ -1794,7 +1794,7 @@ func _show_coin_refill_popup() -> void:
 			56.0
 		),
 		Callable(self, "_on_coin_refill_ad_pressed"),
-		tr("COMMON_FREE"),
+		tr("COMMON_AD"),
 		18,
 		false,
 		0.32,
@@ -6457,6 +6457,7 @@ func _show_heart_refill_popup(
 			reward_acquired
 		)
 	)
+	_stage_popup_heart_balance_above_dimmer(content.get_parent() as Control, true)
 	var rect := Rect2(28.0, 145.0, 424.0, popup_bottom - 145.0)
 	_portrait_popup_shell(
 		rect,
@@ -6476,10 +6477,10 @@ func _show_heart_refill_popup(
 	)
 	heart_status_panel.z_index = 8
 	# Center the ticket and recovery timer vertically within the blue panel.
-	var heart_size: Vector2 = PORTRAIT_REFILL_TICKET_ICON_SIZE
+	var heart_size: Vector2 = PORTRAIT_POPUP_TICKET_ICON_SIZE
 	var heart_rect := Rect2(
 		Vector2(
-			126.5 - heart_size.x * 0.5,
+			PORTRAIT_POPUP_TICKET_CENTER_X - heart_size.x * 0.5,
 			heart_status_rect.get_center().y - heart_size.y * 0.5
 		),
 		heart_size
@@ -6569,15 +6570,17 @@ func _show_heart_refill_popup(
 	popup_heart_tick.start()
 
 	if show_rewarded_ad:
-		var ad_button := _stage_refill_ad_offer("HeartRefill", "+1", _on_heart_refill_ad_pressed, LIFE_TICKET_ICON_TEXTURE)
+		var ad_button := _stage_refill_ad_offer(
+			"HeartRefill", tr("REFILL_BUY_AMOUNT") % 1, _on_heart_refill_ad_pressed
+		)
 		ad_button.set("icon_gap_stage", 4.0)
 		ad_button.add_to_group(&"heart_refill_ad_button")
 		_stage_heart_refill_ad_counter(ad_button)
 		_refresh_heart_refill_ad_button(ad_button, _portrait_rewarded_action != &"heart_refill")
 		_prepare_portrait_rewarded_placement(&"heart_refill")
 	_stage_refill_purchase_offer(
-		"HeartRefill", "+%d" % GameState.HEART_REFILL_PURCHASE_COUNT, HEART_REFILL_COST, show_rewarded_ad,
-		_purchase_heart_refill, current_hearts >= GameState.MAX_HEARTS, LIFE_TICKET_ICON_TEXTURE
+		"HeartRefill", tr("TICKET_REFILL_ALL"), HEART_REFILL_COST, show_rewarded_ad,
+		_purchase_heart_refill, current_hearts >= GameState.MAX_HEARTS
 	)
 	content = previous_content
 
@@ -6642,7 +6645,7 @@ func _show_hint_refill_popup(hint_key: String) -> void:
 
 	if show_ad:
 		var ad_button := _stage_refill_ad_offer(
-			"HintRefill", tr("HINT_REFILL_GET") % GameState.HINT_REFILL_AD_COUNT,
+			"HintRefill", tr("REFILL_BUY_AMOUNT") % GameState.HINT_REFILL_AD_COUNT,
 			Callable(self, "_show_portrait_rewarded_action").bind(&"hint_refill")
 		)
 		ad_button.add_to_group(&"hint_refill_ad_button")
@@ -6665,14 +6668,14 @@ func _show_hint_refill_popup(hint_key: String) -> void:
 		_prepare_portrait_rewarded_placement(&"hint_refill")
 
 	var purchase := _stage_refill_purchase_offer(
-		"HintRefill", tr("HINT_REFILL_GET") % GameState.HINT_REFILL_PURCHASE_COUNT,
+		"HintRefill", tr("REFILL_BUY_AMOUNT") % GameState.HINT_REFILL_PURCHASE_COUNT,
 		GameState.get_hint_refill_cost(hint_key), show_ad,
 		Callable(self, "_purchase_hint_refill").bind(hint_key), _portrait_rewarded_action == &"hint_refill"
 	)
 	purchase.add_to_group(&"hint_refill_purchase_button")
 	content = previous_content
 
-func _stage_refill_caption(node_name: String, x: float, text: String, icon: Texture2D) -> void:
+func _stage_refill_caption(node_name: String, x: float, text: String) -> void:
 	var rect := Rect2(x, REFILL_CAPTION_Y, REFILL_OFFER_SIZE.x, REFILL_CAPTION_HEIGHT)
 	var label := _stage_label(
 		rect, text, 22, PORTRAIT_UI_PALETTE.TEXT_PALE_BLUE, HORIZONTAL_ALIGNMENT_CENTER, UI_FONTS.keyboard_font()
@@ -6682,27 +6685,10 @@ func _stage_refill_caption(node_name: String, x: float, text: String, icon: Text
 	label.add_theme_constant_override("outline_size", 0)
 	label.name = node_name
 	label.z_index = 16
-	if icon == null:
-		return
-	var row := HBoxContainer.new()
-	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	row.alignment = BoxContainer.ALIGNMENT_CENTER
-	row.add_theme_constant_override("separation", 2)
-	label.get_parent().add_child(row)
-	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	label.clip_text = false
-	label.reparent(row, false)
-	var holder := Control.new()
-	holder.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	holder.custom_minimum_size = Vector2(28.0, 28.0)
-	holder.size_flags_vertical = Control.SIZE_SHRINK_CENTER
-	holder.z_index = label.z_index
-	row.add_child(holder)
-	_add_portrait_icon_with_extrusion_to_holder(holder, icon, node_name + "Icon", 0)
 
-func _stage_refill_ad_offer(prefix: String, caption: String, action: Callable, icon: Texture2D = null) -> Control:
+func _stage_refill_ad_offer(prefix: String, caption: String, action: Callable) -> Control:
 	var x := PORTRAIT_REFILL_STATUS_RECT.position.x
-	_stage_refill_caption(prefix + "AdCaption", x, caption, icon)
+	_stage_refill_caption(prefix + "AdCaption", x, caption)
 	var button := _stage_main_button(Rect2(Vector2(x, REFILL_OFFER_Y), REFILL_OFFER_SIZE),
 		action, "", _portrait_popup_font_size(16))
 	button.name = prefix + "AdButton"
@@ -6718,12 +6704,12 @@ func _stage_refill_ad_offer(prefix: String, caption: String, action: Callable, i
 	return button
 
 func _stage_refill_purchase_offer(
-	prefix: String, caption: String, cost: int, show_ad: bool, action: Callable, disabled: bool, icon: Texture2D = null
+	prefix: String, caption: String, cost: int, show_ad: bool, action: Callable, disabled: bool
 ) -> Control:
 	var x := PORTRAIT_REFILL_STATUS_RECT.end.x - REFILL_OFFER_SIZE.x
 	if !show_ad:
 		x = PORTRAIT_REFILL_STATUS_RECT.get_center().x - REFILL_OFFER_SIZE.x * 0.5
-	_stage_refill_caption(prefix + "PurchaseCaption", x, caption, icon)
+	_stage_refill_caption(prefix + "PurchaseCaption", x, caption)
 	var purchase := _stage_main_button(
 		Rect2(Vector2(x, REFILL_OFFER_Y), REFILL_OFFER_SIZE), action,
 		"", 18, disabled, 0.32, false, false, false, LONG_BUTTON_COLOR_ORANGE
@@ -6758,7 +6744,7 @@ func _refresh_hint_refill_ad_button(button: Control) -> void:
 		_set_portrait_button_badge_visible(component, false)
 	else:
 		timer.stop()
-		button.set("button_text", tr("COMMON_FREE"))
+		button.set("button_text", tr("COMMON_AD"))
 		button.set("icon_texture", button.get_meta(&"watch_icon"))
 		_set_portrait_button_badge_state(component, PORTRAIT_BUTTON_BADGE_STATE_FREE, {"count": remaining})
 
@@ -8799,12 +8785,12 @@ func _show_exit_game_popup() -> void:
 		_prepare_portrait_interstitial_placement(&"forfeit")
 	if on_crossword:
 		_crossword_exit_counter.update_heart_counter(GameState.get_hearts(), GameState.get_heart_recovery_seconds())
-		_crossword_exit_popup.present_prepared(_consume_popup_open_intro(), false, !after_last_chance)
+		_crossword_exit_popup.present_prepared(_consume_popup_open_intro(), false)
 		_snapshot_popup_background(_crossword_exit_popup, content)
 	else:
-		_build_exit_game_popup(after_last_chance, false)
+		_build_exit_game_popup(false)
 
-func _build_exit_game_popup(after_last_chance: bool, prepare_only: bool) -> CanvasLayer:
+func _build_exit_game_popup(prepare_only: bool) -> CanvasLayer:
 	var close_action := Callable(self, "_cancel_exit_game_popup")
 	var previous_content := _portrait_popup_begin(
 		"ExitGamePopup",
@@ -8822,7 +8808,7 @@ func _build_exit_game_popup(after_last_chance: bool, prepare_only: bool) -> Canv
 	var rect := _portrait_popup_with_bottom_space(Rect2(28.0, 145.0, 424.0, 437.0))
 	_portrait_popup_shell(
 		rect, tr("EXIT_LEVEL_CONFIRM").to_upper(), close_action, 27,
-		PORTRAIT_BLUE, PORTRAIT_DARK_BLUE, PORTRAIT_ORANGE, "", prepare_only
+		PORTRAIT_BLUE, PORTRAIT_DARK_BLUE, PORTRAIT_ORANGE, "", false
 	)
 	# Match the refill popups: keep the warning art and copy together on one
 	# light-blue status card, with the torn ticket on the left and text on the right.
@@ -8834,10 +8820,10 @@ func _build_exit_game_popup(after_last_chance: bool, prepare_only: bool) -> Canv
 	)
 	exit_status_panel.name = "ExitLifeStatus"
 	exit_status_panel.z_index = 8
-	var exit_heart_size: Vector2 = PORTRAIT_EXIT_TORN_TICKET_ICON_SIZE
+	var exit_heart_size: Vector2 = PORTRAIT_POPUP_TICKET_ICON_SIZE
 	var exit_heart_rect := Rect2(
 		Vector2(
-			79.0,
+			PORTRAIT_POPUP_TICKET_CENTER_X - exit_heart_size.x * 0.5,
 			exit_status_rect.get_center().y - exit_heart_size.y * 0.5
 		),
 		exit_heart_size
@@ -8908,7 +8894,7 @@ func _prepare_crossword_popups(grid_id: int) -> void:
 	await get_tree().process_frame
 	if !_crossword_popup_owner_is_current(grid_id):
 		return
-	_crossword_exit_popup = _build_exit_game_popup(false, true)
+	_crossword_exit_popup = _build_exit_game_popup(true)
 	if _game_popup_request == &"exit_game_popup":
 		_game_popup_request = &""
 		_show_exit_game_popup()

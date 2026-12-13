@@ -302,26 +302,28 @@ func check_refill_popups() -> void:
 			for offer: Control in [ad, purchase]:
 				var caption := full_popup.find_child("HeartRefillAdCaption" if offer == ad else "HeartRefillPurchaseCaption", true, false) as Label
 				var icon := full_popup.find_child(str(caption.name) + "Icon", true, false) as TextureRect
-				var count := 1 if offer == ad else GameState.HEART_REFILL_PURCHASE_COUNT
-				check(caption.text == "+%d" % count and caption.get_line_count() == 1
-					and caption.get_global_rect().end.x < icon.global_position.x
-					and icon.texture == ticket_texture and icon.get_global_rect().end.y < offer.global_position.y
-					and icon.get_global_rect().end.x <= offer.get_global_rect().end.x, "Ticket quantity and icon fit above each offer")
+				var expected_text: String = (main.tr("REFILL_BUY_AMOUNT") % 1) if offer == ad else main.tr("TICKET_REFILL_ALL")
+				check(caption.text == expected_text and caption.get_line_count() == 1
+					and caption.get_global_rect().end.y < offer.global_position.y, "Ticket caption fits above its offer")
+				check(icon == null, "Ticket offer caption has no ticket icon")
 				check(caption.get_theme_font_size("font_size") == 22
 					and caption.get_theme_color("font_color") == preload("res://scripts/ui/application_version.gd").FONT_COLOR
 					and caption.get_theme_color("font_shadow_color").a == 0.0
 					and caption.get_theme_constant("outline_size") == 0
 					and !caption.has_node("DisplayTextShaderEffect"), "Ticket offers use the plain version text color")
-			check(ad.get("button_text") == main.tr("COMMON_FREE").to_upper()
-				and purchase.get_node("Price").text == str(main.HEART_REFILL_COST), "Free and coin offers")
+			check(ad.get("button_text") == main.tr("COMMON_AD").to_upper()
+				and purchase.get_node("Price").text == str(main.HEART_REFILL_COST), "Ad and coin offers")
 			if !directory.is_empty():
 				get_viewport().get_texture().get_image().save_png(directory.path_join("heart_two_buttons_%dx%d_%s.png" % [dimensions.x, dimensions.y, language]))
 			GameState.soft_currency = 2 * main.HEART_REFILL_COST
 			purchase.pressed.emit()
-			check(GameState.get_hearts() == 2 + GameState.HEART_REFILL_PURCHASE_COUNT
+			check(GameState.get_hearts() == GameState.MAX_HEARTS
 				and GameState.get_soft_currency() == main.HEART_REFILL_COST
-				and !GameState.purchase_heart_refill(main.HEART_REFILL_COST),
-				"Buy the entire pack once with two tickets remaining")
+				and GameState.get_heart_recovery_seconds() == 0,
+				"Purchase fills two remaining tickets to the limit and stops recovery")
+			check(!GameState.purchase_heart_refill(main.HEART_REFILL_COST)
+				and GameState.get_soft_currency() == main.HEART_REFILL_COST,
+				"Repeating the purchase at the limit does not charge again")
 			await get_tree().create_timer(0.3).timeout
 			main.test_ads_enabled = false
 			GameState.current_mode = GameState.GameMode.SINGLE_PLAYER
