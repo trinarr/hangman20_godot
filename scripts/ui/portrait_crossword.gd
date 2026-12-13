@@ -562,6 +562,16 @@ func _fit_comment(fit: float) -> void:
 		font_size -= 1
 		_comment_label.add_theme_font_size_override("font_size", font_size)
 
+var _tutorial_waiting_for_cell := false
+
+func tutorial_tile(index: int) -> Control:
+	return _tiles[index]
+
+func set_tutorial_focus(active: bool, waiting_for_cell: bool) -> void:
+	_grid_clip.z_index = 51 if active else 0
+	_tutorial_waiting_for_cell = waiting_for_cell
+	_sync_tile_styles()
+
 func _sync_tile_styles() -> void:
 	var active_word: PackedInt32Array = _word_cells[_selected_word] if selected_cell >= 0 else PackedInt32Array()
 	for index: int in range(_tiles.size()):
@@ -571,7 +581,7 @@ func _sync_tile_styles() -> void:
 		var style_index: int = 0
 		if _victory_shown:
 			style_index = 4
-		elif index == selected_cell:
+		elif index == selected_cell and !_tutorial_waiting_for_cell:
 			style_index = 1
 		elif _show_solution and !_revealed[index]:
 			style_index = 2

@@ -36,16 +36,18 @@
     },
     "opening_crosswords": {
       "ru": {
+        "1": {"9": ["ПОТОЛОК", "СТОЛ"]},
         "2": {"9": ["КНОПКА"]},
         "3": {"1": ["СКАКАЛКА", "РАКЕТКА"], "2": ["КАНАДА", "КАМЧАТКА"], "9": ["ШАПКА", "КЕПКА"]}
       },
       "en": {
+        "1": {"9": ["TOOLBOX", "BELT"]},
         "2": {"9": ["PAPER"]},
         "3": {"1": ["FOOTBALL", "BASEBALL"], "2": ["CANADA", "DALLAS"], "9": ["BACKPACK", "BOOK"]}
       }
     },
     "level_stage_counts": [
-      {"from_level": 1, "to_level": 1, "crossword_words": 1},
+      {"from_level": 1, "to_level": 1, "crossword_words": 2},
       {"from_level": 2, "to_level": 2, "crossword_words": 1},
       {"from_level": 3, "to_level": 3, "crossword_words": 2},
       {"from_level": 4, "to_level": 10, "crossword_words": 3},

@@ -35,7 +35,7 @@ func _start(saved: Dictionary, resume_saved: bool, next_level: int) -> bool:
 		if theme_index < 0 or !options.has(theme_index):
 			queue_free()
 			return false
-		# Only the starting theme is fixed; keep normal stage selection and saves.
+		# The campaign selects the authored tutorial and persists it as a regular crossword.
 		_host._confirm_single_player_theme_selection(0, theme_index)
 	else:
 		if !resume_saved or str(saved.get("kind", "")) == "theme":

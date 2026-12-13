@@ -221,13 +221,41 @@ func check_opening_sequence(language: String, width: int) -> void:
 			"Opening crosswords follow in order without Home")
 		check(!GameState.is_single_player_guided_onboarding_completed() and !is_instance_valid(main._portrait_game_back_button),
 			"Opening gameplay stays inside the guided sequence")
-		if level_index < 2:
+		if level_index == 0:
+			await check_tutorial(main, width)
+		elif level_index == 1:
 			await check_guided_unlimited_attempts(main)
 		else:
 			await check_guided_third_level_refill(main)
 		main.collections.clear()
 		var balance := Vector2i(GameState.get_soft_currency(), GameState.get_stars())
 		await play_crossword(main, width)
+		if level_index == 0:
+			var button: Control = main._portrait_single_reward_continue_button
+			if !await ready_when(func(): return is_instance_valid(button) and !button.get("disabled"), "Tutorial reaches Continue"):
+				break
+			check(main.content.find_child("TutorialVictoryCat", true, false) != null and main.collections.is_empty()
+				and GameState.get_active_single_player_stage_reward().is_empty()
+				and balance == Vector2i(GameState.get_soft_currency(), GameState.get_stars()), "Tutorial only shows the cat without credit")
+			var cat := main.content.find_child("TutorialVictoryCat", true, false) as Control
+			if cat != null:
+				check(cat.get("_elapsed") >= 0.0 and cat.mouse_filter == Control.MOUSE_FILTER_IGNORE,
+					"Reward reveal starts the high five without blocking Continue")
+				cat.set_process(false)
+				cat.set("_elapsed", 0.0)
+				var blend := cat.material as ShaderMaterial
+				cat.call("_process", 0.2)
+				check(blend.get_shader_parameter("fade") == 0.0, "The cat waits in its seated pose")
+				await capture_tutorial(width, "victory_seated")
+				cat.call("_process", 0.14)
+				check(is_equal_approx(blend.get_shader_parameter("fade"), 0.5), "Two complete portraits crossfade")
+				await capture_tutorial(width, "victory_fade")
+				cat.call("_process", 0.14)
+				cat.call("celebrate")
+				check(blend.get_shader_parameter("fade") == 1.0 and not cat.is_processing(), "The high five stays still")
+			await capture_tutorial(width, "victory")
+			button.pressed.emit()
+			continue
 		var component: Node = main._portrait_stage_reward
 		if !is_instance_valid(component):
 			check(false, "Each opening crossword reaches its coin result")
@@ -275,6 +303,97 @@ func check_opening_sequence(language: String, width: int) -> void:
 				and !GameState.has_resumable_single_player_level(), "A restart keeps the award once and starts at Home")
 	main.queue_free()
 	await get_tree().process_frame
+
+func capture_tutorial(width: int, step: String) -> void:
+	var dir := OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
+	if !dir.is_empty():
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(dir.path_join("tutorial_%s_%d_%s.png" % [Database.current_language, width, step]))
+
+func check_tutorial(main: TestUI, width: int) -> void:
+	if !await ready_when(func(): return is_instance_valid(main._tutorial) and main._tutorial.visible, "Tutorial is visible"):
+		return
+	var tutorial := main._tutorial
+	check(GameSession.revealed.count(false) == 4, "Four moves in the first crossword")
+	for step: int in range(5):
+		if step == 3:
+			await get_tree().create_timer(0.6).timeout
+		check(tutorial._cat.joyful == (step >= 3), "The cat smiles after the first correct letter")
+		if step == 0 or step == 3:
+			await check_cat_layers(tutorial._cat, width, step)
+			await check_cat_eyes(tutorial._cat, width, str(step))
+		await capture_tutorial(width, str(step))
+		check(tutorial.step == step, "Tutorial step %d" % step)
+		if step == 2:
+			var before := GameSession.to_save_data()
+			for entry: Dictionary in main._portrait_game_keyboard_buttons:
+				check(entry.button.remaining_count == 0, "No counts before the first guess")
+				if entry.letter != tutorial.letter:
+					tap_at(entry.button.get_global_rect().get_center())
+			check(GameSession.to_save_data() == before and tutorial.step == step, "Other keys do nothing")
+		if step >= 3:
+			var marked := main._portrait_game_keyboard_buttons.filter(func(entry: Dictionary): return entry.button.remaining_count > 0)
+			check(marked.size() == (1 if step == 3 else 3), "Counts reveal in sequence")
+		tap_at(tutorial._action.get_global_rect().get_center())
+		await get_tree().process_frame
+	check(!tutorial.visible and GameSession.revealed.count(false) == 3, "Finish bubble releases three moves")
+
+func check_cat_layers(cat: Control, width: int, step: int) -> void:
+	var body := cat.get("_body") as TextureRect
+	var eyes := body.material as ShaderMaterial
+	var paws := cat.get("_paws") as Control
+	cat.set_process(false)
+	cat.set("_transition", 0.0)
+	if step == 0:
+		cat.set("_entrance", 0.0)
+		cat.call("_update_layers")
+		await capture_tutorial(width, "ring")
+		cat.call("_advance_animation", 0.09)
+		check(eyes.get_shader_parameter("drop") > 0.0 and body.scale == Vector2.ONE, "Cat rises without scaling")
+		await capture_tutorial(width, "rise")
+		cat.call("_advance_animation", 0.21)
+		check(eyes.get_shader_parameter("drop") < 0.0 and paws.modulate.a == 0.0, "Cat bounces above rest without paws")
+		await capture_tutorial(width, "bounce")
+		cat.call("_advance_animation", 0.2)
+		check(is_zero_approx(eyes.get_shader_parameter("drop")), "Cat settles inside its ring")
+	else:
+		cat.call("_advance_animation", 0.14)
+		check(is_equal_approx(eyes.get_shader_parameter("pose"), 0.5) and paws.modulate.a == 0.0, "Pose blends first")
+		await capture_tutorial(width, "pose")
+		cat.call("_advance_animation", 0.14)
+		check(eyes.get_shader_parameter("pose") == 1.0 and paws.modulate.a == 0.0, "Sly cat appears before paws")
+		await capture_tutorial(width, "sly")
+		cat.call("_advance_animation", 0.1)
+		check(is_equal_approx(paws.modulate.a, 0.5), "Paws fade in separately")
+		await capture_tutorial(width, "paws")
+		cat.call("_advance_animation", 0.15)
+		check(paws.modulate.a == 1.0, "Both paws finish appearing")
+	cat.set_process(true)
+
+func check_cat_eyes(cat: Control, width: int, step: String) -> void:
+	var eyes := (cat.get("_body") as TextureRect).material as ShaderMaterial
+	var center := cat.get_global_rect().get_center()
+	cat.set_process(false)
+	var touch := InputEventScreenTouch.new()
+	touch.position = center - Vector2(30, 30)
+	touch.pressed = true
+	get_viewport().push_input(touch, true)
+	touch.pressed = false
+	get_viewport().push_input(touch, true)
+	cat.call("_process", 0.25)
+	var gaze: Vector2 = eyes.get_shader_parameter("gaze")
+	check(gaze.x < 0 and gaze.y < 0, "Cat looks at the touch above and left")
+	await capture_tutorial(width, step + "_look")
+	tap_at(center + Vector2(25, 35))
+	cat.set("_blink_in", 0.0)
+	cat.call("_process", 0.1)
+	check(eyes.get_shader_parameter("blink") == 1.0, "Both eyes close")
+	await capture_tutorial(width, step + "_blink")
+	cat.call("_process", 0.15)
+	gaze = eyes.get_shader_parameter("gaze")
+	check(gaze.x > 0 and gaze.y > 0 and eyes.get_shader_parameter("blink") == 0.0,
+		"Cat reopens both eyes looking toward the click")
+	cat.set_process(true)
 
 func check_guided_unlimited_attempts(main: TestUI) -> void:
 	if !await ready_when(func(): return !main._portrait_game_entrance_active, "Unlimited crossword accepts input"):
@@ -1026,6 +1145,8 @@ func check_live_reward_cover(main: TestUI, old_screen: Control, source_visual: C
 	var title: Label = main.content.find_child("RewardTitle", true, false) as Label
 	check(cover != null and cover.uses_live_source() and cover._snapshot == null, "The reward cover uses the live gameplay screen")
 	var expected_title := "ЗАВЕРШЕН" if Database.interface_language == "ru" else "COMPLETED"
+	if main.last_result_data.get("tutorial_completed", false):
+		expected_title = tr("TUTORIAL_COMPLETE")
 	check(title != null and title.text == expected_title, "The live gameplay screen gets the localized level completion title")
 	if cover == null or !cover.uses_live_source() or title == null:
 		return
@@ -1084,6 +1205,9 @@ func check_live_reward_cover(main: TestUI, old_screen: Control, source_visual: C
 		and is_equal_approx(backdrop.global_position.y, title_block.global_position.y),
 		"The dark top bar extends to the banner below the resource counters")
 	for counter: Control in [main._portrait_currency_counter_visual, main._portrait_star_counter_visual]:
+		if main.last_result_data.get("tutorial_completed", false):
+			check(!is_instance_valid(counter), "Tutorial has no resource counters")
+			continue
 		check(is_instance_valid(counter) and backdrop != null and counter.get_global_rect().end.y <= backdrop.global_position.y,
 			"The resource counter stays entirely above the theme pattern")
 	if !await ready_when(func(): return cover.complete and !is_instance_id_valid(old_screen_id), "The fully opaque background releases the old gameplay screen"):

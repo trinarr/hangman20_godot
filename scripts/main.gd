@@ -1397,6 +1397,9 @@ func _single_player_mark_current_word_finished(
 	var has_stage_reward: bool = !retry_crossword and !uses_level_prize and (is_win or (
 		level_completed and !GameState.GAME_DESIGN.single_stage_reward(level_word_count).is_empty()
 	))
+	if is_win and level_completed and _is_tutorial_crossword():
+		has_stage_reward = false
+		result["tutorial_completed"] = true
 	if has_stage_reward:
 		stage_reward_currency = _single_player_stage_reward_currency(
 			single_player_active_level_index,
@@ -2234,9 +2237,16 @@ func _on_round_won() -> void:
 func _on_round_lost() -> void:
 	_finish_round(false)
 
+func _is_tutorial_crossword() -> bool:
+	if GameState.current_mode != GameState.GameMode.SINGLE_PLAYER or single_player_active_level_index != 0 \
+		or GameSession.crossword == null or GameSession.theme_id < 0:
+		return false
+	var words: Array = GAME_DESIGN.opening_crossword_words(1, Database.current_language, Database.get_theme_id(GameSession.theme_id))
+	return words.size() == 2 and GameSession.crossword.entries.map(func(entry: Dictionary): return entry.text) == words
+
 func _grant_remaining_attempt_star_reward(result: Dictionary, is_win: bool) -> Dictionary:
 	var rewarded_result: Dictionary = result.duplicate(true)
-	if !is_win or GameState.current_mode != GameState.GameMode.SINGLE_PLAYER:
+	if !is_win or GameState.current_mode != GameState.GameMode.SINGLE_PLAYER or _is_tutorial_crossword():
 		return rewarded_result
 	var remaining_attempts: int = GameSession.get_remaining_attempts()
 	if remaining_attempts <= 0:

@@ -143,6 +143,8 @@ func run() -> void:
 			var reopened_title := main._portrait_top_bar_content.find_child("GameLevelTitle", true, false) as Label
 			check(is_instance_valid(reopened_title) and reopened_title.text == expected_title, "First crossword restores the same level title on restart")
 			check(get_tree().get_nodes_in_group(main.PORTRAIT_LEGAL_POPUP_GROUP).is_empty(), "Restart keeps accepted consent")
+			if size.x == 960:
+				await check_tutorial_resume(language)
 			main.show_menu()
 			await get_tree().create_timer(2.0).timeout
 			check(main.home_builds == 1 and !main.get_node("StartupPreparation").preparing, "Later navigation builds Home without repeating the startup hold")
@@ -169,6 +171,35 @@ func run() -> void:
 	await close_main()
 	print("FIRST_WORD_STARTUP " + JSON.stringify({"checks": checks, "failures": failures}))
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func check_tutorial_resume(language: String) -> void:
+	var balance := Vector2i(GameState.get_soft_currency(), GameState.get_stars())
+	for i: int in range(3):
+		main._tutorial._action.pressed.emit()
+	await close_main()
+	GameState.load_game()
+	GameState.interface_language = language
+	start_main()
+	await settle()
+	check(main._tutorial.visible and main._tutorial.step == main.CROSSWORD_TUTORIAL.Step.COUNT
+		and GameSession.revealed.count(false) == 3, "Restart explains the counter without asking for the first guess again")
+	main._tutorial._action.pressed.emit()
+	main._tutorial._action.pressed.emit()
+	var deadline := Time.get_ticks_msec() + 8000
+	while GameSession.is_active and Time.get_ticks_msec() < deadline:
+		var cell: int = main._portrait_crossword.selected_cell
+		if cell >= 0 and !GameSession.revealed[cell]:
+			main._press_letter(GameSession.letters[cell])
+		await get_tree().process_frame
+	check(main.last_result_data.get("tutorial_completed", false), "Tutorial completion is committed before animation")
+	await close_main()
+	GameState.load_game()
+	GameState.interface_language = language
+	start_main()
+	await settle()
+	check(main.content.find_child("TutorialVictoryCat", true, false) != null
+		and GameState.get_active_single_player_stage_reward().is_empty()
+		and balance == Vector2i(GameState.get_soft_currency(), GameState.get_stars()), "Restart restores the cat without paying a prize")
 
 func check_first_word_other_theme_resume(language: String) -> void:
 	reset_profile(language)

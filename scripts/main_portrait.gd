@@ -629,6 +629,9 @@ var _portrait_crossword: PORTRAIT_CROSSWORD
 var _portrait_attempt_indicators: PORTRAIT_ATTEMPT_INDICATORS
 var _portrait_game_input_group: Control = null
 var _portrait_coin_store_underlay: Control = null
+const CROSSWORD_TUTORIAL = preload("res://scripts/ui/crossword_tutorial.gd")
+const VICTORY_CAT = preload("res://scripts/ui/tutorial_victory_cat.gd")
+var _tutorial: CROSSWORD_TUTORIAL
 var _portrait_game_keyboard_buttons: Array = []
 var _portrait_game_hint_buttons: Array[Control] = []
 var _portrait_game_hint_signature: String = ""
@@ -1094,6 +1097,7 @@ func _clear(preserved_content: Control = null) -> void:
 	_remove_settings_popup()
 	_portrait_top_bar_content = null
 	_portrait_coin_store_active = false
+	_tutorial = null
 	_portrait_game_input_group = null
 	_stop_portrait_game_entrance_tween()
 	_portrait_game_entrance_active = false
@@ -8995,6 +8999,8 @@ func _press_letter(letter: String) -> void:
 		return
 	if !get_tree().get_nodes_in_group(PORTRAIT_MODAL_POPUP_GROUP).is_empty():
 		return
+	if _tutorial != null and !_tutorial.accept_letter(letter):
+		return
 	var cell_index: int = _portrait_crossword.selected_cell
 	if cell_index >= 0:
 		_portrait_crossword.show_selected_cell()
@@ -9064,6 +9070,7 @@ func _refresh_game_screen() -> void:
 	var keyboard_font_size: int = keyboard_metrics["font_size"]
 	var key_rects: Dictionary = keyboard_metrics["key_rects"]
 
+	_tutorial = CROSSWORD_TUTORIAL.new() if _is_tutorial_crossword() and GameSession.is_active else null
 	_portrait_crossword = PORTRAIT_CROSSWORD.new()
 	_portrait_crossword.name = "PortraitCrossword"
 	_portrait_crossword.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -9072,6 +9079,8 @@ func _refresh_game_screen() -> void:
 	content = _portrait_crossword
 	var field_rect: Rect2 = PORTRAIT_QUIZ_QUESTION_PANEL_RECT
 	field_rect.position.y = PORTRAIT_PAGE_BACK_BUTTON_RECT.end.y + PORTRAIT_CROSSWORD_HEADER_GAP
+	if _tutorial != null:
+		field_rect.position.y = 123.0
 	var crossword_field := _stage_panel(field_rect, Color.TRANSPARENT) as FlashStagePanel
 	crossword_field.name = "CrosswordField"
 	content = screen_content
@@ -9106,6 +9115,10 @@ func _refresh_game_screen() -> void:
 			"stage_x": key_rect.position.x,
 			"rest_disabled": opening_from_home,
 		})
+	if _tutorial != null:
+		_tutorial.prepare(_portrait_crossword, _portrait_game_keyboard_buttons)
+		_tutorial.changed.connect(_refresh_portrait_game_keyboard)
+		_tutorial.letter_requested.connect(_press_letter)
 	if !opening_from_home:
 		_refresh_portrait_game_keyboard()
 		_stage_portrait_hint_buttons()
@@ -9124,6 +9137,10 @@ func _refresh_game_screen() -> void:
 		)
 		_portrait_game_back_button = back_button
 		_animate_portrait_back_button_entrance(back_button, PORTRAIT_PAGE_BACK_BUTTON_RECT, !opening_from_home)
+	if _tutorial != null:
+		screen_content.add_child(_tutorial)
+		if !opening_from_home and !play_game_entrance:
+			_tutorial.begin()
 	_portrait_game_runtime_ready = true
 	_prepare_crossword_popups(_portrait_crossword.get_instance_id())
 	pending_letter_markers.clear()
@@ -9208,7 +9225,15 @@ func _refresh_portrait_game_keyboard() -> void:
 			state = StageLetterButton.LetterState.CORRECT
 		elif GameSession.wrong_letters.has(letter) or GameSession.removed_wrong_letters.has(letter):
 			state = StageLetterButton.LetterState.WRONG
+		if _tutorial != null:
+			if hidden_count == 0:
+				state = StageLetterButton.LetterState.CORRECT
+			elif _tutorial.step < CROSSWORD_TUTORIAL.Step.FINISH and !(_tutorial.step == CROSSWORD_TUTORIAL.Step.COUNT and letter == _tutorial.letter):
+				state = StageLetterButton.LetterState.NORMAL
+				remaining_count = 0
 		var disabled_value: bool = !GameSession.is_active or state in [StageLetterButton.LetterState.WRONG, StageLetterButton.LetterState.CORRECT]
+		if _tutorial != null and _tutorial.step != CROSSWORD_TUTORIAL.Step.FREE:
+			disabled_value = true
 		var animate_feedback: bool = pending_letter_markers.has(letter)
 		var misplaced_feedback: bool = !pending_letter_marker_is_correct and state == StageLetterButton.LetterState.PARTIAL
 		if animate_feedback or state != button.letter_state or remaining_count != button.remaining_count or disabled_value != bool(entry.get("rest_disabled", false)):
@@ -10238,6 +10263,8 @@ func _finish_portrait_game_entrance(grid_id: int) -> void:
 		hint_button.remove_meta(&"portrait_entrance_rest_mouse_filter")
 	_portrait_game_entrance_active = false
 	_refresh_portrait_game_runtime_state()
+	if _tutorial != null:
+		_tutorial.begin()
 	if game_finished:
 		_resume_finished_crossword(result_transition_generation)
 	else:
@@ -10771,6 +10798,11 @@ func _stage_reward_chain_continue_button() -> Control:
 	continue_button.set("disabled", true)
 	_portrait_single_reward_continue_button = continue_button
 	return continue_button
+
+func _start_tutorial_high_five(cat: VICTORY_CAT, continue_button: Control) -> void:
+	if is_instance_valid(cat) and cat.is_inside_tree():
+		cat.celebrate()
+	_reveal_single_player_reward_continue_button(continue_button)
 
 func _reveal_single_player_reward_continue_button(continue_button: Control) -> void:
 	if (
@@ -12194,7 +12226,8 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 		prize_currency == GameState.STAGE_REWARD_COINS
 		and !bool(active_stage_reward.get("double_resolved", true))
 	)
-	if final_stage_completed and !is_level_summary and (
+	var tutorial_result := level_index == 0 and final_stage_completed and bool(last_result_data.get("tutorial_completed", false))
+	if !tutorial_result and final_stage_completed and !is_level_summary and (
 		active_stage_reward.is_empty() or (bool(active_stage_reward.get("claimed", false)) and !stage_double_pending)
 	):
 		_finish_completed_single_player_stage_result()
@@ -12206,7 +12239,7 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 	)
 	var reward_on_home: bool = _single_player_returns_home_after_reward(level_index)
 	var offer_stage_double: bool = show_stage_prize and stage_double_pending and reward_on_home and _portrait_ads_enabled()
-	var direct_single_stage_prize: bool = show_stage_prize and final_stage_completed and word_count == 1
+	var direct_single_stage_prize: bool = tutorial_result or (show_stage_prize and final_stage_completed and word_count == 1)
 	# Quiz slots do not keep an active GameSession round, so GameSession.theme_id
 	# is -1 by the time their reward screen is shown. Resolve the reward theme
 	# from saved metadata without selecting content; retain the active round as fallback.
@@ -12289,7 +12322,10 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 		# The last stage completes the level regardless of that stage's own outcome.
 		# Establish the whole-level heading immediately on the chain screen so the
 		# following main-reward state can keep the same header completely static.
-		if final_stage_completed:
+		if tutorial_result:
+			level_title_text = tr("TUTORIAL_TITLE")
+			result_heading_text = tr("TUTORIAL_COMPLETE")
+		elif final_stage_completed:
 			result_heading_text = _single_player_level_completed_label()
 		elif is_failure_reward:
 			result_heading_text = tr("REWARD_STAGE_FAILED")
@@ -12341,7 +12377,7 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 	# bounce, making the success/failure title the first screen element shown.
 	var final_reward_background_overlay: Control = null
 	var gameplay_cover: SCREEN_COVER_TRANSITION = null
-	if is_level_summary or show_stage_prize:
+	if is_level_summary or show_stage_prize or tutorial_result:
 		# Reuse the same backdrop treatment as Home and quiz gameplay. The main
 		# reward differs only by repeating the mono icon of the rewarded topic.
 		if live_reward_background != null:
@@ -12397,7 +12433,7 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 	reward_body.modulate.a = 0.0
 	reward_screen_content.add_child(reward_body)
 	content = reward_body
-	if retained_header.is_empty():
+	if retained_header.is_empty() and !tutorial_result:
 		_resource_counters().stage_reward_counters(PORTRAIT_GAME_CURRENCY_COUNTER_RECT)
 	_show_campaign_reward_balances_before_collection()
 
@@ -12413,7 +12449,17 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 	var continue_button: Control = null
 	var final_reward_completion := Callable()
 	var prepare_payouts := Callable()
-	if show_stage_prize:
+	if tutorial_result:
+		var cat_holder := _stage_holder(REWARD_PRIZE_COMPONENT.centered_prize_rect(get_viewport_rect().size, Vector2.ONE * 320), Control.MOUSE_FILTER_IGNORE)
+		var cat := VICTORY_CAT.new()
+		cat.name = "TutorialVictoryCat"
+		cat_holder.add_child(cat)
+		cat.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+		var previous_content := _portrait_begin_bottom_attached_group()
+		continue_button = _stage_reward_chain_continue_button()
+		content = previous_content
+		final_reward_completion = _start_tutorial_high_five.bind(cat, continue_button)
+	elif show_stage_prize:
 		var additional_stars: int = 0
 		if direct_single_stage_prize and prize_currency == GameState.STAGE_REWARD_COINS:
 			additional_stars = maxi(int(last_result_data.get("remaining_attempt_star_reward_amount", 0)), 0)

@@ -170,12 +170,12 @@ def validate_opening_crosswords(config: dict[str, Any]) -> None:
     for language, levels in puzzles.items():
         catalog = json.loads((ROOT / "data" / f"word_catalog_{language}.json").read_text(encoding="utf-8"))
         answers = {(entry["theme_id"], entry["answer"]) for entry in catalog["entries"]}
-        for level, themes in (("2", {first_theme}), ("3", initial_themes)):
+        for level, themes in (("1", {first_theme}), ("2", {first_theme}), ("3", initial_themes)):
             boards = require_dict(levels.get(level), f"{language} opening level {level}")
             require(set(boards) == {str(theme) for theme in themes}, f"{language} level {level} theme coverage")
             for theme, words in boards.items():
                 context = f"{language} level {level} theme {theme}"
-                require(isinstance(words, list) and len(words) == int(level) - 1, f"{context}: wrong word count")
+                require(isinstance(words, list) and len(words) == (1 if level == "2" else 2), f"{context}: wrong word count")
                 require(all(isinstance(word, str) and word.isalpha() and (int(theme), word) in answers
                             for word in words), f"{context}: expected single words from that theme")
                 require(len(set(words)) == len(words), f"{context}: duplicate word")

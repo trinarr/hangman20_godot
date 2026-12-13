@@ -1,4 +1,15 @@
 keys,ru,en
+TUTORIAL_TITLE,ОБУЧЕНИЕ,TUTORIAL
+TUTORIAL_COMPLETE,ЗАВЕРШЕНО,COMPLETED
+TUTORIAL_RULE,Здесь 2 — это «О»,Here 2 stands for O
+TUTORIAL_SAME,У одинаковых букв одна цифра.,The same number means the same letter.
+TUTORIAL_CELL,Выбери клетку с цифрой 2,Select the cell marked 2
+TUTORIAL_TARGET,Нажми на выделенную клетку.,Tap the highlighted cell.
+TUTORIAL_KEY,Нажми «О» на клавиатуре,Tap O on the keyboard
+TUTORIAL_MORE,Осталась ещё одна «О»,One more O to go
+TUTORIAL_COUNT,В кружке — сколько «О» осталось.,The circle shows how many Os are left.
+TUTORIAL_FINISH,Теперь закончи оба слова самостоятельно!,Now finish both words on your own!
+TUTORIAL_NEXT,"Нажмите, чтобы продолжить",Tap to continue
 COMMON_CONTINUE,Продолжить,Continue
 COMMON_FREE,Бесплатно,Free
 COMMON_AD,Реклама,Ad
