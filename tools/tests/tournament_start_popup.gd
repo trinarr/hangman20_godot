@@ -172,8 +172,8 @@ func run() -> void:
 			check(is_instance_valid(main.single_player_popup_stage_content), "Play dismisses the tournament introduction and opens theme selection")
 			for item: Node in main.single_player_popup_stage_content.find_children("*", "Control", true, false):
 				if item is FlashStageTexture and item.texture != null and item.texture.resource_path.begins_with("res://flash_assets/theme_icons/"):
-					var outline_pixels: float = 3.0 * main.UI_MATERIALS.OUTLINE.STAGE_LAYOUT.pixel_scale(item.get_viewport())
-					check(is_equal_approx(item.material.get_shader_parameter("outline_pixels"), outline_pixels), "Theme selection uses a three-stage-unit outline")
+					var outline_pixels: float = 2.0 * main.UI_MATERIALS.OUTLINE.STAGE_LAYOUT.pixel_scale(item.get_viewport())
+					check(is_equal_approx(item.material.get_shader_parameter("outline_pixels"), outline_pixels), "Theme selection uses a two-stage-unit outline")
 			if !directory.is_empty() and DisplayServer.get_name() != "headless":
 				await get_tree().create_timer(0.8).timeout
 				await RenderingServer.frame_post_draw

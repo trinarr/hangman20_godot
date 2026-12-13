@@ -62,7 +62,7 @@ const LEGAL_TERMS_PROJECT_SETTING: String = "legal/terms_of_service_url"
 const LEGAL_TERMS_EN_PROJECT_SETTING: String = "legal/terms_of_service_url_en"
 const LEGAL_PRIVACY_PROJECT_SETTING: String = "legal/privacy_policy_url"
 const LEGAL_PRIVACY_EN_PROJECT_SETTING: String = "legal/privacy_policy_url_en"
-const FLASH_STAGE_CONTROL_SCRIPT: GDScript = preload("res://scripts/ui/flash_stage_control.gd")
+const PORTRAIT_PRESENTATION: GDScript = preload("res://scripts/ui/portrait_presentation.gd")
 const FLASH_STAGE_BUTTON_SCRIPT: GDScript = preload("res://scripts/ui/flash_stage_button.gd")
 const BUTTON_TEXT_STYLE_SCRIPT: GDScript = preload("res://scripts/ui/button_text_style.gd")
 const STAGE_LONG_BUTTON_SCRIPT: GDScript = preload("res://scripts/ui/stage_long_button.gd")
@@ -83,7 +83,6 @@ const UI_SECONDARY_BOLD_FONT: Font = preload("res://fonts/BalsamiqSans-Bold.ttf"
 var UI_DISPLAY_FONT: Font = UI_FONTS.display_font()
 var UI_BUTTON_FONT: Font = UI_FONTS.button_font()
 var UI_REGULAR_FONT: Font = UI_FONTS.regular_font()
-var UI_PRIMARY_FONT: Font = UI_FONTS.regular_font()
 const UI_HEADING_FONT_SCALE: float = 1.12
 
 const SOFT_CURRENCY_COIN_TEXTURE: Texture2D = preload("res://flash_assets/soft_currency_coin.png")
@@ -441,9 +440,9 @@ func _build_root() -> void:
 	ui.set_anchors_preset(Control.PRESET_FULL_RECT)
 	ui.mouse_filter = Control.MOUSE_FILTER_PASS
 	ui.z_index = 100
-	ThemeDB.fallback_font = UI_PRIMARY_FONT
+	ThemeDB.fallback_font = UI_REGULAR_FONT
 	var runtime_theme := Theme.new()
-	runtime_theme.default_font = UI_PRIMARY_FONT
+	runtime_theme.default_font = UI_REGULAR_FONT
 	ui.theme = runtime_theme
 	add_child(ui)
 
@@ -491,31 +490,10 @@ func _clear(preserved_content: Control = null) -> void:
 	ui.add_child(content)
 
 func _stage_holder(rect: Rect2, mouse_filter: int = Control.MOUSE_FILTER_PASS) -> Control:
-	var holder: Control = FLASH_STAGE_CONTROL_SCRIPT.new() as Control
-	holder.mouse_filter = mouse_filter
-	holder.set("stage_rect", rect)
-	content.add_child(holder)
-	return holder
+	return PORTRAIT_PRESENTATION.add_holder(content, rect, mouse_filter)
 
 func _stage_label(rect: Rect2, text: String, font_size: int = 20, color: Color = Color.WHITE, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER, font: Font = null) -> Label:
-	var holder: Control = _stage_holder(rect, Control.MOUSE_FILTER_IGNORE)
-	var label := Label.new()
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.set_anchors_preset(Control.PRESET_FULL_RECT)
-	label.clip_text = true
-	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	label.horizontal_alignment = align
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.begin_bulk_theme_override()
-	if font != null:
-		label.add_theme_font_override("font", font)
-	label.add_theme_font_size_override("font_size", font_size)
-	label.add_theme_color_override("font_color", color)
-	label.end_bulk_theme_override()
-	# Inherit the final theme and bounds before shaping non-empty text.
-	holder.add_child(label)
-	label.text = text
-	return label
+	return PORTRAIT_PRESENTATION.add_label(content, rect, text, font_size, color, align, font)
 
 func _stage_heading_label(
 	rect: Rect2,
@@ -563,18 +541,6 @@ func _on_modal_dimmer_input(
 ) -> void:
 	POPUP_COMPONENT.on_dimmer_input(event, dimmer, close_callable)
 
-func _stage_hero_symbol(hero_type: int, stage_position: Vector2, animation_time: float = -1.0, nested_animation_time: float = -1.0) -> FlashStageSymbol:
-	var symbol: FlashStageSymbol = FLASH_STAGE_SYMBOL_SCRIPT.new() as FlashStageSymbol
-	symbol.z_index = 5
-	symbol.hero_type = hero_type
-	symbol.stage_position = stage_position
-	symbol.animation_time = animation_time
-	symbol.nested_animation_time = nested_animation_time
-	# Configure the desired hero state before _ready() starts its asynchronous
-	# current/next-pose pipeline. This avoids briefly requesting frame zero.
-	content.add_child(symbol)
-	return symbol
-
 func _stage_panel(rect: Rect2, fill_color: Color, corner_radius: float = 0.0, border_color: Color = Color(0.0, 0.0, 0.0, 0.0), border_width: float = 0.0) -> Control:
 	var panel: Control = FLASH_STAGE_PANEL_SCRIPT.new() as Control
 	panel.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -604,10 +570,8 @@ func _stage_horizontal_fill(stage_y: float, stage_height: float, color: Color) -
 	return node
 
 func _stage_main_button(rect: Rect2, callable: Callable, text: String, font_size: int = 20, disabled: bool = false, disabled_overlay_alpha: float = 0.32, use_normal_texture_when_disabled: bool = false, selected: bool = false, attention_bounce: bool = false, color_preset: int = LONG_BUTTON_COLOR_BLUE) -> Control:
-	var button: FlashStageTextureButton = STAGE_LONG_BUTTON_SCRIPT.new() as FlashStageTextureButton
-	button.call("configure", text, UI_FONTS.display_button_font_size(font_size), disabled, disabled_overlay_alpha, use_normal_texture_when_disabled, selected)
-	button.call("set_color_preset", color_preset)
-	button.set("attention_bounce_enabled", attention_bounce)
+	var button: FlashStageTextureButton = PORTRAIT_PRESENTATION.create_main_button(text, font_size, disabled, disabled_overlay_alpha,
+		use_normal_texture_when_disabled, selected, attention_bounce, color_preset)
 	_connect_stage_button_action(button, callable)
 	button.stage_rect = rect
 	content.add_child(button)
@@ -2129,11 +2093,6 @@ func _hero_animation_time_for_mistakes(mistake_count: int) -> float:
 	# Sampling halfway through the outer frame selects every discrete pose safely.
 	return float(_hero_frame_index_for_mistakes(mistake_count)) / 24.0 + HERO_OUTER_FRAME_SAMPLE_OFFSET
 
-func _hero_type() -> int:
-	if GameState.settings.size() > 5 and int(GameState.settings[5]) == 2:
-		return FlashStageSymbol.HeroType.EL_TIGRE
-	return FlashStageSymbol.HeroType.LUCKY
-
 func _hero_animation_time() -> float:
 	# Flash currentFrame is one-based: its original `7 - currentFrame` counter
 	# maps zero mistakes to outer frame index 0 and the sixth mistake to index 6.
@@ -2155,10 +2114,6 @@ func _sync_hero_pose_state() -> void:
 	hero_pose_frame_index = frame_index
 	hero_nested_pose_time = HERO_MOV_IDLE_FRAME_TIME
 	hero_terminal_loop_time = HERO_MOV_START_FRAME_TIME
-
-func _hero_nested_display_time() -> float:
-	_sync_hero_pose_state()
-	return hero_nested_pose_time
 
 func _hero_uses_terminal_loop(mistake_count: int = -1) -> bool:
 	if hero_force_default_pose:

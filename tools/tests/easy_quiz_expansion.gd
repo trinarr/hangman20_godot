@@ -27,7 +27,7 @@ func remember(history: Dictionary, id: int) -> void:
 
 func copy_fits(text: String, context: String) -> void:
 	var label := Label.new()
-	label.add_theme_font_override("font", FONTS.question_comment_font())
+	label.add_theme_font_override("font", FONTS.keyboard_font())
 	label.add_theme_font_size_override("font_size", 25)
 	label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	label.size = Vector2(400.0, 244.0)

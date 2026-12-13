@@ -243,7 +243,8 @@ func test_level_rewards() -> void:
 	check(main.find_child("SinglePlayerRewardHeroViewport", true, false) == null, "Summary created a hidden hero viewport")
 	check(main.find_child("SinglePlayerRewardChain", true, false) == null, "Summary created an unused chain")
 	var prize: Node = main.find_child("LevelCompletionRewardPrize", true, false)
-	check(prize != null and prize.has_node("CoinPackVisual"), "Normal level uses the coin prize")
+	check(prize != null and prize.has_node("ChestClosedVisual") and main.find_child("ChestCoinPayout", true, false) != null
+		and main.find_child("ChestStarPayout", true, false) != null, "Legacy two-stage completion shows both chest payouts")
 	check(is_instance_valid(main._portrait_final_reward_continue_button) and main._portrait_final_reward_continue_button.is_visible_in_tree() and !main._portrait_final_reward_continue_button.get("disabled"), "Summary actions missing or disabled")
 	audit_text(main)
 	# The request id, not SDK amount, determines the bonus. Retries share one target.

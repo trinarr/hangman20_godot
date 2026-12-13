@@ -175,7 +175,7 @@ func _build_theme_icon(holder: Control, bar_frame: Control, theme_icon_texture: 
 	icon_material.set_shader_parameter("highlight_tint", PORTRAIT_UI_PALETTE.BUTTON_BLUE.lightened(0.10))
 	artwork.material = icon_material
 	icon.add_child(artwork)
-	UI_MATERIALS.OUTLINE.bind_stage_width(artwork, UI_MATERIALS.OUTLINE.THEME_UNITS, [icon_material])
+	UI_MATERIALS.OUTLINE.bind_stage_width(artwork, UI_MATERIALS.OUTLINE.THEME_UNLOCK_PROGRESS_UNITS, [icon_material])
 	artwork.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _set_theme_unlock_bar_value(value: float, holder: Control) -> void:

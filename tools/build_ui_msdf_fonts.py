@@ -146,7 +146,7 @@ def profiles():
     result = []
     for kind in ['DISPLAY', 'BUTTON']:
         prefix = 'ROBOTO_FLEX_' + kind + '_'
-        widths = display_widths() if kind == 'DISPLAY' else range(int(values[prefix+'MIN_WIDTH']), int(values[prefix+'WIDTH'])+1)
+        widths = display_widths() if kind == 'DISPLAY' else [values[prefix+'WIDTH']]
         for width in widths:
             result.append((values[prefix+'WEIGHT'], width, values[prefix+'GRADE'],
                            values[prefix+'THIN_STROKE'], thick))

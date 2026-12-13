@@ -135,6 +135,12 @@ func check_last_chance_layout() -> void:
 					main._show_single_player_last_chance_popup(false)
 					await get_tree().create_timer(0.7).timeout
 					var popup: Node = get_tree().get_nodes_in_group(&"single_player_last_chance_popup")[0]
+					var count := popup.find_child("ExtraAttemptCount", true, false) as Label
+					var font := count.get_theme_font("font") as FontFile
+					check(font == main.UI_SECONDARY_BOLD_FONT and font.multichannel_signed_distance_field
+						and count.get_theme_font_size("font_size") == 54, "Extra attempts use Balsamiq MSDF at size 54")
+					check(count.has_node("DisplayTextShaderEffect") and count.get_theme_constant("outline_size") == 0
+						and count.get_theme_color("font_shadow_color").a == 0.0, "Only the shared effect draws the count outline and shadow")
 					var stage: PopupStageCenter = popup.find_child("CenteredPopupStage", true, false)
 					var expected_bottom: float = (582.0 if ads and !free else 503.0) + main._portrait_popup_extra_bottom_space()
 					check(is_equal_approx(stage.popup_bottom, expected_bottom), "last-chance height matches visible choices")

@@ -487,6 +487,19 @@ func play_quizzes(main: TestUI, language: String, width: int) -> void:
 			check(reward_icon != null and !reward_icon.has_node("RewardCoinSparkleLayer"), "Chest glints wait until the first question settles")
 		if !await ready_when(func(): return main._quiz_question_ready_at_msec > 0, "Question becomes interactive"):
 			return
+		if slot == 0:
+			main._quiz_exit_button.pressed.emit()
+			var exit_popup: Node = get_tree().get_first_node_in_group(&"exit_game_popup")
+			check(is_instance_valid(exit_popup), "Quiz exit opens the confirmation")
+			if is_instance_valid(exit_popup):
+				await check_exit_popup_ignores_dimmer(exit_popup, "Quiz exit")
+				if is_instance_valid(exit_popup) and get_tree().get_first_node_in_group(&"exit_game_popup") == exit_popup:
+					var continue_button: Control = exit_popup.find_child("ExitLevelContinueButton", true, false)
+					check(is_instance_valid(continue_button), "Quiz exit offers Continue")
+					if is_instance_valid(continue_button):
+						tap_at(continue_button.get_global_rect().get_center())
+						check(get_tree().get_first_node_in_group(&"exit_game_popup") == null and main._quiz_screen_active,
+							"Continue dismisses the quiz exit confirmation and returns to the question")
 		var chest_glint := reward_icon.get_node_or_null("RewardCoinSparkleLayer/Sparkle0") as Node2D if reward_icon != null else null
 		check(chest_glint != null, "The small chest glints when the question is ready")
 		var question_fade: Control = main.COMPOSITED_FADE.wrap(main._quiz_question_label)
@@ -723,10 +736,12 @@ func check_failed_crossword_retry(main: TestUI, language: String, level_index: i
 	if !check_exit_popup_actions(exit_popup, "Normal gameplay exit", true):
 		return
 	var close_button: Control = exit_popup.stage.get_children().filter(func(node: Node) -> bool: return node is StageRoundButton)[0]
-	if !await ready_when(func(): return close_button.visible and close_button.mouse_filter == Control.MOUSE_FILTER_STOP, "The circular close button becomes interactive"):
-		return
-	tap_at(close_button.get_global_rect().get_center())
-	check(get_tree().get_first_node_in_group("exit_game_popup") == null, "The circular close button dismisses the normal exit confirmation")
+	await check_exit_popup_ignores_dimmer(exit_popup, "Crossword exit")
+	if get_tree().get_first_node_in_group(&"exit_game_popup") == exit_popup:
+		if !await ready_when(func(): return close_button.visible and close_button.mouse_filter == Control.MOUSE_FILTER_STOP, "The circular close button becomes interactive"):
+			return
+		tap_at(close_button.get_global_rect().get_center())
+		check(get_tree().get_first_node_in_group(&"exit_game_popup") == null, "The circular close button dismisses the normal exit confirmation")
 	check(GameSession.is_active and GameState.get_hearts() == tickets, "Continuing from a normal exit keeps the round and ticket")
 	if level_index == 9:
 		var last_letter: String = ""
@@ -896,6 +911,17 @@ func tap_at(position: Vector2) -> void:
 		event.position = position
 		event.pressed = pressed
 		get_viewport().push_input(event, true)
+
+func check_exit_popup_ignores_dimmer(popup: Node, context: String) -> void:
+	if !await ready_when(func() -> bool:
+		var guard: Control = popup.popup_root.get_node_or_null("PopupOpeningInputGuard")
+		return guard == null or !guard.visible,
+		context + " finishes opening before the outside tap"):
+		return
+	tap_at(Vector2(5.0, 5.0))
+	await get_tree().process_frame
+	check(get_tree().get_first_node_in_group(&"exit_game_popup") == popup,
+		context + " stays open after tapping the dimmer")
 
 func check_exit_popup_actions(popup: Node, context: String, show_close_button: bool) -> bool:
 	var stage: Node = popup.find_child("CenteredPopupStage", true, false) if is_instance_valid(popup) else null

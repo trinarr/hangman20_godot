@@ -1,7 +1,7 @@
 {
   "scale": 2,
   "algorithm": "Lanczos, premultiplied alpha, lossless PNG; native 2x button slices preserved",
-  "file_count": 153,
+  "file_count": 151,
   "files": [
     {
       "path": "flash_assets/about_mail_icon_86.png",
@@ -218,20 +218,6 @@
       "replacement_manifest": "data/round_button_icon_manifest.json"
     },
     {
-      "path": "flash_assets/result_search_icon_343.png",
-      "source_size": [
-        18,
-        23
-      ],
-      "target_size": [
-        36,
-        46
-      ],
-      "source_mode": "RGBA",
-      "source_sha256": "5e2f70ad34acc65624a24bf802c12a426e626a4ab9a363aacf4ba4451d1044a5",
-      "target_sha256": "e6dc56a14aa019f98a80c757505fed9919d8ecafc587b756f3d1bdd2fe6f7d21"
-    },
-    {
       "path": "flash_assets/reward_chest_closed.png",
       "source_size": [
         1254,
@@ -274,21 +260,6 @@
       "source_mode": "RGBA",
       "source_sha256": "460124dd6cbb8350909923824bcb7f4b055e0c08f5fa55cc0e1aaf489b886700",
       "target_sha256": "95b33cc549d48343645f1290412c765bfad6f80a28818ba9d8667428e810fa07",
-      "native_2x": true
-    },
-    {
-      "path": "flash_assets/reward_status_cross_wide.png",
-      "source_size": [
-        512,
-        512
-      ],
-      "target_size": [
-        512,
-        512
-      ],
-      "source_mode": "RGBA",
-      "source_sha256": "93e54975baa2104d1925d7bc3406b3f2da9226224ff5063e7d2fec9b517f5bea",
-      "target_sha256": "62870a578bfdac9560a1b1da2440e1972b052a07dca275f6777bee1b7c2d4ff2",
       "native_2x": true
     },
     {
@@ -2204,7 +2175,7 @@
     {
       "name": "style-preserving UI icon refinement",
       "manifest": "data/ui_icon_refinement_manifest.json",
-      "file_count": 5
+      "file_count": 4
     }
   ]
 }

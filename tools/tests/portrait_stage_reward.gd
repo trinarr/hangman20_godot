@@ -168,10 +168,11 @@ func check_first_level_reward() -> void:
 			if DisplayServer.get_name() != "headless":
 				await RenderingServer.frame_post_draw
 				var image := get_viewport().get_texture().get_image()
-				var pixels := 3.0 * minf(image.get_width() / 480.0, image.get_height() / 800.0)
+				var stage_scale := minf(image.get_width() / 480.0, image.get_height() / 800.0)
+				var pixels := 3.0 * stage_scale
 				var theme_artwork := restored_progress.get_node("UnlockThemeIcon/Artwork") as TextureRect
-				check(is_equal_approx(theme_artwork.material.get_shader_parameter("outline_pixels"), pixels),
-					"Theme unlock artwork uses three stage units at %s" % dimensions)
+				check(is_equal_approx(theme_artwork.material.get_shader_parameter("outline_pixels"), stage_scale),
+					"Theme unlock artwork uses one stage unit at %s" % dimensions)
 				for prize_name: String in ["StageCoinLargeReward", "StageStarLargeReward"]:
 					var holder := main.content.find_child(prize_name, true, false) as Control
 					var visual := holder.find_child("CoinPackVisual", true, false) as TextureRect
@@ -450,6 +451,8 @@ func run() -> void:
 		await campaign_wait(func() -> bool: return legacy_progress.is_visible_in_tree(), "Legacy coin completion reward reveals its saved progress")
 	await check_prize_glints([main.content.find_child("LevelCompletionRewardPrize", true, false) as Control])
 	main._clear()
+	await check_legacy_completion_chest()
+	main._clear()
 	# Level rewards use the shared prize visuals too: keep their claim sequence intact.
 	GameState.active_single_player_session = {}
 	GameState.pending_single_player_reward = GameState._normalize_pending_single_player_reward({
@@ -593,6 +596,29 @@ func run() -> void:
 	print("PORTRAIT_STAGE_REWARD " + JSON.stringify({"checks": checks, "failures": failures}))
 	await get_tree().process_frame
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func check_legacy_completion_chest() -> void:
+	# A saved multi-stage crossword may resume between the two currency claims.
+	main.ads_enabled = false
+	main.quiz_stage = false
+	main.last_result_is_win = true
+	GameState.active_single_player_session = {}
+	GameState.pending_single_player_reward = GameState._normalize_pending_single_player_reward({
+		"language": Database.current_language, "level_index": 5, "word_count": 3,
+		"word_slot": 2, "amount": 35, "stars_amount": 25, "claimed": true})
+	var coins_before := GameState.get_soft_currency()
+	var stars_before := GameState.get_stars()
+	main.last_result_data = {"single_player_level_index": 5, "single_player_word_slot": 2,
+		"single_player_total_count": 3, "single_player_level_completed": true, "single_player_level_summary_view": true}
+	main._portrait_single_reward_resume_without_intro = true
+	main._show_single_player_reward_chain_screen()
+	if !await campaign_wait(func(): return GameState.pending_single_player_reward.get("stars_claimed", false),
+		"Legacy completion credits the remaining stars"):
+		return
+	check(main.content.find_child("ChestStarPayout", true, false) != null, "Legacy rewards use the shared chest")
+	check(GameState.get_soft_currency() == coins_before and GameState.get_stars() == stars_before + 25,
+		"Resuming a partial claim does not pay the coins twice")
+	check(GameState.claim_pending_single_player_level_stars() == 0, "Legacy stars are paid once")
 
 func check_offer_update_work() -> void:
 	var parent := Control.new()

@@ -479,17 +479,14 @@ def main() -> None:
         < final_pack_bounce.index("var settle := bounce_tween.tween_property"),
         "Final reward peak callback does not run before the prize settles",
     )
-    merged_sequence = function_body(portrait, "_start_level_summary_coin_and_star_sequence")
+    chest_claim = function_body(portrait, "_play_chest_level_reward_claim")
     require(
-        "_play_early_final_reward_coin_claim(" in merged_sequence
-        and "_on_level_summary_coin_collection_finished" in merged_sequence
-        and "_try_start_level_summary_star_sequence" in function_body(
-            portrait, "_on_level_summary_coin_collection_finished"
-        )
-        and "_launch_level_summary_star_collection" in function_body(
-            portrait, "_try_start_level_summary_star_sequence"
-        ),
-        "Merged summary must collect coins before launching its level stars",
+        "_play_chest_level_reward_claim.bind(chest_payouts)" in reward_screen
+        and "_play_early_final_reward_coin_claim(payouts[0])" in chest_claim
+        and "GameState.claim_pending_single_player_level_stars(true)" in chest_claim
+        and "_queue_campaign_reward_on_home(" in chest_claim
+        and "_play_level_reward_collection(payouts[1], GameState.STAGE_REWARD_STARS" in chest_claim,
+        "The completion chest must claim both currencies and route credited stars to the result or Home",
     )
     final_action_reveal = function_body(
         reward_prize, "_finish_final_reward_action_reveal"

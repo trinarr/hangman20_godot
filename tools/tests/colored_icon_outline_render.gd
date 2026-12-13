@@ -231,14 +231,18 @@ func check_refill_popups() -> void:
 			var heart: Control = popup.find_child("HeartRefillIcon", true, false)
 			var compact_bottom: float = popup.stage.get("popup_bottom")
 			var compact_purchase_y: float = popup.find_child("HeartRefillPurchaseButton", true, false).get("stage_rect").position.y
-			check(is_equal_approx(compact_bottom, 503.0 + main._portrait_popup_extra_bottom_space()), "Heart popup without ads uses the single-button height")
-			check(!get_tree().get_first_node_in_group("heart_refill_ad_button").visible, "Compact popup hides the unavailable ad row")
+			var compact_button := popup.find_child("HeartRefillPurchaseButton", true, false) as Control
+			check(is_equal_approx(compact_button.get_global_rect().get_center().x, main.get_viewport_rect().size.x * 0.5),
+				"Without ads the purchase is centered")
+			check(get_tree().get_first_node_in_group("heart_refill_ad_button") == null, "No unavailable ad offer")
 			var shadows: Array = heart.get_meta("main_reward_icon_shadow_layers")
 			var refill_ticket := heart.get_node("HeartRefillVisual") as TextureRect
 			var refill_count := popup.find_child("HeartRefillCount", true, false) as Label
 			var count_font := refill_count.get_theme_font("font") as FontFile
-			check(count_font == main.UI_SECONDARY_BOLD_FONT and !count_font.multichannel_signed_distance_field,
-				"Ticket refill count uses the original raster font")
+			check(count_font == main.UI_SECONDARY_BOLD_FONT and count_font.multichannel_signed_distance_field
+				and count_font.msdf_size == 64 and count_font.msdf_pixel_range == 24
+				and refill_count.get_theme_font_size("font_size") == 54,
+				"Ticket refill count uses the shared Balsamiq MSDF at size 54")
 			var count_effect := refill_count.get_node("DisplayTextShaderEffect") as DisplayTextEffect
 			check(is_equal_approx(count_effect._outline_scale, 1.0)
 				and is_equal_approx(count_effect._shadow_offset_scale, 1.0), "Ticket refill count uses the original outline and shadow")
@@ -289,12 +293,30 @@ func check_refill_popups() -> void:
 			var full_popup: Node = get_tree().get_first_node_in_group("heart_refill_popup")
 			var full_bottom: float = full_popup.stage.get("popup_bottom")
 			var full_purchase_y: float = full_popup.find_child("HeartRefillPurchaseButton", true, false).get("stage_rect").position.y
-			check(is_equal_approx(full_bottom - compact_bottom, 79.0) and is_equal_approx(full_purchase_y - compact_purchase_y, 79.0), "Only the hidden ad row is removed from shell, centering and purchase layout")
-			check(get_tree().get_first_node_in_group("heart_refill_ad_button").visible, "Ads-enabled popup retains both buttons")
-			check(get_tree().get_first_node_in_group("heart_refill_ad_button").get("trailing_icon_texture") == ticket_texture, "The ad reward grants a ticket")
+			var ad := get_tree().get_first_node_in_group("heart_refill_ad_button") as Control
+			var purchase := full_popup.find_child("HeartRefillPurchaseButton", true, false) as FlashStageTextureButton
+			check(is_equal_approx(full_bottom, compact_bottom) and is_equal_approx(full_purchase_y, compact_purchase_y),
+				"Ad availability preserves popup height and purchase position vertically")
+			check(ad.size == purchase.size and is_equal_approx(ad.global_position.y, purchase.global_position.y)
+				and ad.get_global_rect().end.x < purchase.global_position.x, "Ticket offers share a row")
+			for offer: Control in [ad, purchase]:
+				var caption := full_popup.find_child("HeartRefillAdCaption" if offer == ad else "HeartRefillPurchaseCaption", true, false) as Label
+				var icon := full_popup.find_child(str(caption.name) + "Icon", true, false) as TextureRect
+				var count := 1 if offer == ad else GameState.HEART_REFILL_PURCHASE_COUNT
+				check(caption.text == (main.tr("HINT_REFILL_GET") % count).to_upper() and caption.get_line_count() == 1
+					and caption.get_global_rect().end.x < icon.global_position.x
+					and icon.texture == ticket_texture and icon.get_global_rect().end.y < offer.global_position.y
+					and icon.get_global_rect().end.x <= offer.get_global_rect().end.x, "Ticket quantity and icon fit above each offer")
+			check(ad.get("button_text") == main.tr("COMMON_FREE").to_upper()
+				and purchase.get_node("Price").text == str(main.HEART_REFILL_COST), "Free and coin offers")
 			if !directory.is_empty():
 				get_viewport().get_texture().get_image().save_png(directory.path_join("heart_two_buttons_%dx%d_%s.png" % [dimensions.x, dimensions.y, language]))
-			main._close_heart_refill_popup()
+			GameState.soft_currency = 2 * main.HEART_REFILL_COST
+			purchase.pressed.emit()
+			check(GameState.get_hearts() == 2 + GameState.HEART_REFILL_PURCHASE_COUNT
+				and GameState.get_soft_currency() == main.HEART_REFILL_COST
+				and !GameState.purchase_heart_refill(main.HEART_REFILL_COST),
+				"Buy the entire pack once with two tickets remaining")
 			await get_tree().create_timer(0.3).timeout
 			main.test_ads_enabled = false
 			GameState.current_mode = GameState.GameMode.SINGLE_PLAYER

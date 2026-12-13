@@ -577,7 +577,7 @@ func _play_level_reward_confetti(chest_icon: Control) -> void:
 	# Sibling ownership keeps flying paper independent of the chest's settle scale,
 	# and screen cleanup removes it. Node2D cannot intercept UI input.
 	chest_icon.get_parent().add_child(confetti)
-	# Glow = 10, paper = 15, chest = 20, star award = 24.
+	# Glow = 10, paper = 15, chest = 20.
 	confetti.z_index = 15
 	var emission_origin: Vector2 = chest_icon.get_global_transform() * (chest_icon.size * Vector2(0.5, 0.48))
 	var stage_scale: float = PORTRAIT_STAGE_LAYOUT.fit_scale(get_viewport_rect().size)
