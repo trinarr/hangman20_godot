@@ -238,11 +238,18 @@ func check_hint_refill(hint_key: String, open_hint: Callable, language: String, 
 			var ad_caption := popup.find_child("HintRefillAdCaption", true, false) as Label
 			var purchase_caption := popup.find_child("HintRefillPurchaseCaption", true, false) as Label
 			check(ad_caption != null and purchase_caption != null
-				and ad_caption.text == (main.tr("HINT_REFILL_GET") % GameState.HINT_REFILL_AD_COUNT).to_upper()
-				and purchase_caption.text == (main.tr("HINT_REFILL_GET") % GameState.HINT_REFILL_PURCHASE_COUNT).to_upper()
+				and ad_caption.text == (main.tr("HINT_REFILL_GET") % GameState.HINT_REFILL_AD_COUNT)
+				and purchase_caption.text == (main.tr("HINT_REFILL_GET") % GameState.HINT_REFILL_PURCHASE_COUNT)
 				and ad_caption.get_global_rect().end.y < ad_rect.position.y
 				and purchase_caption.get_global_rect().end.y < purchase_rect.position.y,
 				"Both localized quantities sit above their buttons")
+			for caption: Label in [ad_caption, purchase_caption]:
+				check(caption != null
+					and caption.get_theme_font_size("font_size") == 22
+					and caption.get_theme_color("font_color") == preload("res://scripts/ui/application_version.gd").FONT_COLOR
+					and caption.get_theme_color("font_shadow_color").a == 0.0
+					and caption.get_theme_constant("outline_size") == 0
+					and !caption.has_node("DisplayTextShaderEffect"), "Hint offers use the plain version text color")
 			var ad_icon := ad_button.get_node("Icon") as TextureRect
 			var ad_text := ad_button.get_node("Text") as Label
 			var price := purchase.get_node("Price") as Label

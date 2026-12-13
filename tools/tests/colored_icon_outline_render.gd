@@ -303,10 +303,15 @@ func check_refill_popups() -> void:
 				var caption := full_popup.find_child("HeartRefillAdCaption" if offer == ad else "HeartRefillPurchaseCaption", true, false) as Label
 				var icon := full_popup.find_child(str(caption.name) + "Icon", true, false) as TextureRect
 				var count := 1 if offer == ad else GameState.HEART_REFILL_PURCHASE_COUNT
-				check(caption.text == (main.tr("HINT_REFILL_GET") % count).to_upper() and caption.get_line_count() == 1
+				check(caption.text == "+%d" % count and caption.get_line_count() == 1
 					and caption.get_global_rect().end.x < icon.global_position.x
 					and icon.texture == ticket_texture and icon.get_global_rect().end.y < offer.global_position.y
 					and icon.get_global_rect().end.x <= offer.get_global_rect().end.x, "Ticket quantity and icon fit above each offer")
+				check(caption.get_theme_font_size("font_size") == 22
+					and caption.get_theme_color("font_color") == preload("res://scripts/ui/application_version.gd").FONT_COLOR
+					and caption.get_theme_color("font_shadow_color").a == 0.0
+					and caption.get_theme_constant("outline_size") == 0
+					and !caption.has_node("DisplayTextShaderEffect"), "Ticket offers use the plain version text color")
 			check(ad.get("button_text") == main.tr("COMMON_FREE").to_upper()
 				and purchase.get_node("Price").text == str(main.HEART_REFILL_COST), "Free and coin offers")
 			if !directory.is_empty():

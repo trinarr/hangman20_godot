@@ -176,6 +176,18 @@ func _ready() -> void:
 	check(background.bg_color == SCREEN.PALETTE.UI_BLUE_DARK, "Leaderboard score plate has an opaque dark blue background")
 	check(view.pinned.z_index > 2, "Pinned strip covers the outlined score labels of scrolling rows")
 	var score_value: Label = score_plate.get_node("ScoreValue")
+	var displayed_score_font := score_value.get_theme_font("font")
+	var measure_height := score_plate.size.y
+	var base_score_size: int = roundi(24.0 * (measure_height / 48.0) * SCREEN.SCORE_PLATE.STYLE.FONT_SCALE)
+	var wide_score := "9\u202f999\u202f999"
+	var wide_advance := displayed_score_font.get_string_size(wide_score, HORIZONTAL_ALIGNMENT_LEFT, -1, base_score_size).x
+	var narrow_advance := displayed_score_font.get_string_size("9", HORIZONTAL_ALIGNMENT_LEFT, -1, base_score_size).x
+	var expected_growth := wide_advance - narrow_advance
+	var measured_growth: float = (
+		SCREEN.SCORE_PLATE.width_for_value(wide_score, measure_height)
+		- SCREEN.SCORE_PLATE.width_for_value("9", measure_height)
+	)
+	check(absf(measured_growth - expected_growth) < 1.0, "Counter width follows the displayed font metrics")
 	check(score_ink_rect(score_value).position.x > icon.get_rect().end.x and score_value.clip_contents, "Score text and its outline stay clear of the star icon")
 	var list_star_material: ShaderMaterial = score_plate.get_node("ScoreStarShadowExtrusion01").material
 	var list_star_texture: Texture2D = icon.texture

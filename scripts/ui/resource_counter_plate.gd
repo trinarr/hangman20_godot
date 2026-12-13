@@ -59,12 +59,17 @@ static func text_ink_bounds(text: String, font: Font, font_size: int) -> Rect2:
 			pen_x += float(glyph["advance"])
 	return bounds
 
+static func _value_font() -> Font:
+	return FONTS.keyboard_font()
+
+static func _value_font_size(height: float) -> int:
+	return roundi(24.0 * (height / 48.0) * STYLE.FONT_SCALE)
+
 static func width_for_value(text: String, height: float) -> float:
 	var factor := height / 48.0
 	var icon_right := 2.0 * factor + STYLE.ICON_SIZE * 0.28 + STYLE.ICON_SIZE
 	var text_left := maxf(43.0 * factor, icon_right + 3.0)
-	var font_size := roundi(24.0 * factor * STYLE.FONT_SCALE)
-	var text_width := FONTS.regular_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var text_width := _value_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _value_font_size(height)).x
 	return ceilf(text_left + text_width + 4.0 + (STYLE.TRAILING_INSET + 2.0) * factor)
 
 func _ready() -> void:
@@ -112,7 +117,7 @@ func _ready() -> void:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.clip_text = true
 	label.clip_contents = true
-	label.add_theme_font_override("font", FONTS.keyboard_font())
+	label.add_theme_font_override("font", _value_font())
 	label.add_theme_color_override("font_color", Color.WHITE)
 	TEXT.apply_regular_display(label)
 	add_child(label)
@@ -127,7 +132,7 @@ func set_value(text: String) -> void:
 	var label := _value_label
 	label.position.x = _value_origin_x
 	var font := label.get_theme_font("font")
-	var font_size := roundi(24.0 * size.y / 48.0 * STYLE.FONT_SCALE)
+	var font_size := _value_font_size(size.y)
 	var effect := label.get_node("DisplayTextShaderEffect")
 	# Center the visible glyph ink, including its outline and extrusion,
 	# in the same text zone as the Home HUD.

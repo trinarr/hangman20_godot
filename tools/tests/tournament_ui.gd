@@ -66,7 +66,10 @@ func inspect_rows(main: Node, view: Control, page: Control) -> void:
 				check(face.get_node("TournamentRewardShadowExtrusion01").material.get_shader_parameter("shadow_color") == counter.get_node("ScoreStarShadowExtrusion01").material.get_shader_parameter("shadow_color") and prize.z_index == 1, "Reward and star share the exact shadow colour and artwork depth")
 				if rank != 1:
 					var amount: Label = face.get_node("TournamentRowRewardAmount")
-					check(amount.get_theme_font("font") == page.FONTS.keyboard_font(), "Tournament coin amount uses the popup description font")
+					check(amount.get_theme_font("font") == page.FONTS.heavy_display_font(), "Tournament coin amount uses the heavy MSDF font")
+					var effect := amount.get_node_or_null("DisplayTextShaderEffect") as DisplayTextEffect
+					check(effect != null and effect._outline_scale == 1.0 and effect._shadow_offset_scale == 1.0,
+						"Tournament coin amount uses the large reward outline and shadow")
 					check(is_equal_approx(amount.position.y, prize.get_rect().end.y - 18) and amount.get_theme_font_size("font_size") == roundi(16 * 1.15), "Larger coin amount overlaps its reward icon")
 					check(face.get_node("TournamentRowRewardAmount").text == "x%d" % int(page._snapshot.rewards[rank - 1]), "Coin row displays its configured reward")
 				var expected: Dictionary = page._snapshot.rows[rank - 1]

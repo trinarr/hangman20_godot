@@ -6569,14 +6569,14 @@ func _show_heart_refill_popup(
 	popup_heart_tick.start()
 
 	if show_rewarded_ad:
-		var ad_button := _stage_refill_ad_offer("HeartRefill", 1, _on_heart_refill_ad_pressed, LIFE_TICKET_ICON_TEXTURE)
+		var ad_button := _stage_refill_ad_offer("HeartRefill", "+1", _on_heart_refill_ad_pressed, LIFE_TICKET_ICON_TEXTURE)
 		ad_button.set("icon_gap_stage", 4.0)
 		ad_button.add_to_group(&"heart_refill_ad_button")
 		_stage_heart_refill_ad_counter(ad_button)
 		_refresh_heart_refill_ad_button(ad_button, _portrait_rewarded_action != &"heart_refill")
 		_prepare_portrait_rewarded_placement(&"heart_refill")
 	_stage_refill_purchase_offer(
-		"HeartRefill", GameState.HEART_REFILL_PURCHASE_COUNT, HEART_REFILL_COST, show_rewarded_ad,
+		"HeartRefill", "+%d" % GameState.HEART_REFILL_PURCHASE_COUNT, HEART_REFILL_COST, show_rewarded_ad,
 		_purchase_heart_refill, current_hearts >= GameState.MAX_HEARTS, LIFE_TICKET_ICON_TEXTURE
 	)
 	content = previous_content
@@ -6642,7 +6642,7 @@ func _show_hint_refill_popup(hint_key: String) -> void:
 
 	if show_ad:
 		var ad_button := _stage_refill_ad_offer(
-			"HintRefill", GameState.HINT_REFILL_AD_COUNT,
+			"HintRefill", tr("HINT_REFILL_GET") % GameState.HINT_REFILL_AD_COUNT,
 			Callable(self, "_show_portrait_rewarded_action").bind(&"hint_refill")
 		)
 		ad_button.add_to_group(&"hint_refill_ad_button")
@@ -6665,15 +6665,21 @@ func _show_hint_refill_popup(hint_key: String) -> void:
 		_prepare_portrait_rewarded_placement(&"hint_refill")
 
 	var purchase := _stage_refill_purchase_offer(
-		"HintRefill", GameState.HINT_REFILL_PURCHASE_COUNT, GameState.get_hint_refill_cost(hint_key), show_ad,
+		"HintRefill", tr("HINT_REFILL_GET") % GameState.HINT_REFILL_PURCHASE_COUNT,
+		GameState.get_hint_refill_cost(hint_key), show_ad,
 		Callable(self, "_purchase_hint_refill").bind(hint_key), _portrait_rewarded_action == &"hint_refill"
 	)
 	purchase.add_to_group(&"hint_refill_purchase_button")
 	content = previous_content
 
-func _stage_refill_caption(node_name: String, x: float, count: int, icon: Texture2D) -> void:
+func _stage_refill_caption(node_name: String, x: float, text: String, icon: Texture2D) -> void:
 	var rect := Rect2(x, REFILL_CAPTION_Y, REFILL_OFFER_SIZE.x, REFILL_CAPTION_HEIGHT)
-	var label := _stage_popup_body_label(rect, (tr("HINT_REFILL_GET") % count).to_upper())
+	var label := _stage_label(
+		rect, text, 22, PORTRAIT_UI_PALETTE.TEXT_PALE_BLUE, HORIZONTAL_ALIGNMENT_CENTER, UI_FONTS.keyboard_font()
+	)
+	label.autowrap_mode = TextServer.AUTOWRAP_OFF
+	label.add_theme_color_override("font_shadow_color", Color.TRANSPARENT)
+	label.add_theme_constant_override("outline_size", 0)
 	label.name = node_name
 	label.z_index = 16
 	if icon == null:
@@ -6684,7 +6690,6 @@ func _stage_refill_caption(node_name: String, x: float, count: int, icon: Textur
 	row.add_theme_constant_override("separation", 2)
 	label.get_parent().add_child(row)
 	row.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	label.autowrap_mode = TextServer.AUTOWRAP_OFF
 	label.clip_text = false
 	label.reparent(row, false)
 	var holder := Control.new()
@@ -6695,9 +6700,9 @@ func _stage_refill_caption(node_name: String, x: float, count: int, icon: Textur
 	row.add_child(holder)
 	_add_portrait_icon_with_extrusion_to_holder(holder, icon, node_name + "Icon", 0)
 
-func _stage_refill_ad_offer(prefix: String, count: int, action: Callable, icon: Texture2D = null) -> Control:
+func _stage_refill_ad_offer(prefix: String, caption: String, action: Callable, icon: Texture2D = null) -> Control:
 	var x := PORTRAIT_REFILL_STATUS_RECT.position.x
-	_stage_refill_caption(prefix + "AdCaption", x, count, icon)
+	_stage_refill_caption(prefix + "AdCaption", x, caption, icon)
 	var button := _stage_main_button(Rect2(Vector2(x, REFILL_OFFER_Y), REFILL_OFFER_SIZE),
 		action, "", _portrait_popup_font_size(16))
 	button.name = prefix + "AdButton"
@@ -6713,12 +6718,12 @@ func _stage_refill_ad_offer(prefix: String, count: int, action: Callable, icon: 
 	return button
 
 func _stage_refill_purchase_offer(
-	prefix: String, count: int, cost: int, show_ad: bool, action: Callable, disabled: bool, icon: Texture2D = null
+	prefix: String, caption: String, cost: int, show_ad: bool, action: Callable, disabled: bool, icon: Texture2D = null
 ) -> Control:
 	var x := PORTRAIT_REFILL_STATUS_RECT.end.x - REFILL_OFFER_SIZE.x
 	if !show_ad:
 		x = PORTRAIT_REFILL_STATUS_RECT.get_center().x - REFILL_OFFER_SIZE.x * 0.5
-	_stage_refill_caption(prefix + "PurchaseCaption", x, count, icon)
+	_stage_refill_caption(prefix + "PurchaseCaption", x, caption, icon)
 	var purchase := _stage_main_button(
 		Rect2(Vector2(x, REFILL_OFFER_Y), REFILL_OFFER_SIZE), action,
 		"", 18, disabled, 0.32, false, false, false, LONG_BUTTON_COLOR_ORANGE

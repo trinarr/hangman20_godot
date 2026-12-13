@@ -138,7 +138,10 @@ func run() -> void:
 				check((amount == null) == (rank == 1), "Only coin rewards show an amount below the art")
 				if amount != null:
 					check(amount.text == "x%d" % int(GameState.get_tournament_snapshot().reward), "Coin amount matches the earned prize")
-					check(amount.get_theme_font("font") == main.UI_FONTS.keyboard_font(), "Coin amount uses the popup description font")
+					check(amount.get_theme_font("font") == main.UI_FONTS.heavy_display_font(), "Coin amount uses the heavy MSDF font")
+					var effect := amount.get_node_or_null("DisplayTextShaderEffect") as DisplayTextEffect
+					check(effect != null and effect._outline_scale == 1.0 and effect._shadow_offset_scale == 1.0,
+						"Coin amount uses the large reward outline and shadow")
 					var coin: Control = popup.find_child("TournamentFinishReward", true, false)
 					var amount_rect: Rect2 = amount.get_parent().stage_rect
 					var panel: Control = popup.find_child("TournamentFinishDescriptionPanel", true, false)

@@ -83,7 +83,7 @@ func _build(snapshot: Dictionary) -> void:
 	var reward_rect: Rect2 = host._fit_stage_rect_keep_aspect(reward_bounds, reward_texture.get_size())
 	# Raise the reward-chain counter slightly into the coin art, then center the
 	# complete art/counter composition rather than the coin texture alone.
-	var amount_height := 34.0
+	var amount_height := 40.0
 	var amount_overlap: float = 26.0 * reward_rect.size.y / host.PORTRAIT_FINAL_REWARD_COIN_SIZE.y + 12.0
 	if !gift:
 		var block_height := reward_rect.size.y - amount_overlap + amount_height
@@ -94,10 +94,14 @@ func _build(snapshot: Dictionary) -> void:
 	reward.name = "TournamentFinishReward"
 	reward.z_index = 11
 	if !gift:
-		var amount: Label = host._stage_popup_body_label(
-			Rect2(67, reward_rect.end.y - amount_overlap, 144, amount_height), "x%d" % int(snapshot.reward), 26
+		var amount: Label = host._stage_label(
+			Rect2(67, reward_rect.end.y - amount_overlap, 144, amount_height), "x%d" % int(snapshot.reward), 32,
+			Color.WHITE, HORIZONTAL_ALIGNMENT_CENTER, host.UI_FONTS.heavy_display_font()
 		)
 		amount.name = "TournamentFinishAmount"
+		amount.autowrap_mode = TextServer.AUTOWRAP_OFF
+		amount.clip_text = false
+		host.BUTTON_TEXT_STYLE_SCRIPT.apply_display(amount)
 		amount.z_index = 11
 	var description: Label = host._stage_popup_body_label(Rect2(211, 247, 207, 126), tr("TOURNAMENT_FINISH_PROMPT"))
 	description.name = "TournamentFinishDescription"
