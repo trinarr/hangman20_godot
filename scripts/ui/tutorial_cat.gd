@@ -1,5 +1,7 @@
 extends "res://scripts/ui/mascot_control.gd"
 
+signal pose_settled
+
 const ART := preload("res://assets/tutorial_cat.png")
 const PAW := preload("res://assets/tutorial_cat_paw.png")
 const EYES := preload("res://scripts/ui/tutorial_cat.gdshader")
@@ -71,6 +73,10 @@ func _draw() -> void:
 	draw_circle(center, side * 0.419, PALETTE.BUTTON_BLUE_OUTLINE, true, -1.0, true)
 	draw_circle(center, side * 0.408, PALETTE.CROSSWORD_ACTIVE_WORD_FILL, true, -1.0, true)
 
+func replay_entrance() -> void:
+	_entrance = 0.0
+	_update_layers()
+
 func _advance_animation(delta: float) -> void:
 	var end := RISE + SETTLE
 	var target := 2.0 * POSE_FADE if joyful else 0.0
@@ -80,6 +86,8 @@ func _advance_animation(delta: float) -> void:
 	_entrance += rise_time
 	_transition = move_toward(_transition, target, delta - rise_time)
 	_update_layers()
+	if _entrance >= end and _transition == target:
+		pose_settled.emit()
 
 func _update_layers() -> void:
 	# Only the vertical offset changes. The fixed ring clips the moving chest.

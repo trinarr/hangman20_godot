@@ -1,6 +1,7 @@
 extends CanvasLayer
 ## Own the launch splash until the initial screen can draw.
 signal prepared
+signal screen_revealed
 
 var preparing: bool = true
 var entrance_pending: bool = true
@@ -66,10 +67,16 @@ func _complete_preparation() -> void:
 	set_process(false)
 	if is_instance_valid(_logo):
 		_logo.call("_start_entrance")
-	else:
-		entrance_pending = false
 	prepared.emit()
 	_cover.queue_free()
+	if !splash_managed_by_loader:
+		reveal_screen()
+
+func reveal_screen() -> void:
+	if !entrance_pending or is_instance_valid(_logo) or !is_instance_valid(_screen):
+		return
+	entrance_pending = false
+	screen_revealed.emit()
 
 func _cancel() -> void:
 	preparing = false

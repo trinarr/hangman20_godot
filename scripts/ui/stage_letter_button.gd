@@ -201,6 +201,11 @@ func _sync_key_mark(show_feedback: bool = false) -> void:
 		_counted_face_material.set_shader_parameter("reveal", 0.0 if _count_badge_pending else 1.0)
 	_face.material = _counted_face_material if has_count else null
 
+func add_overlay_below_count(overlay: Control) -> void:
+	_key_visual.add_visual(overlay)
+	overlay.get_parent().move_child(overlay, _count_badge.get_index())
+	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+
 func _rest_opacity() -> float:
 	return 1.0 if letter_state in [LetterState.NORMAL, LetterState.PARTIAL] else USED_OPACITY
 

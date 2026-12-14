@@ -17,7 +17,7 @@
   "progression": {
     "theme_options_per_level": 3,
     "in_app_review": {"after_completed_levels": 5},
-    "hints": {"all_unlocked_from_level": 4, "quiz_fifty_fifty_unlocked_from_level": 3},
+    "hints": {"open_letter_unlocked_from_level": 1, "all_unlocked_from_level": 4, "quiz_fifty_fifty_unlocked_from_level": 3},
     "theme_unlocks": {
       "initial_theme_ids": [1, 9, 2],
       "milestones": [

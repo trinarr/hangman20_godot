@@ -91,6 +91,10 @@ static func is_bonus_level(level_number: int) -> bool:
 	var every_levels: int = get_int("progression.bonus_level.every_levels")
 	return level_number > 0 and level_number % every_levels == 0
 
+static func display_level_number(level_index: int) -> int:
+	# Index zero belongs to the tutorial. Legacy non-tutorial rounds there keep level 1.
+	return maxi(1, level_index)
+
 static func opening_crossword_words(level_number: int, language: String, theme_id: int) -> Array:
 	var by_language: Dictionary = get_value("progression.opening_crosswords")
 	var by_level: Dictionary = by_language.get(language, {})

@@ -329,6 +329,9 @@ func _hide_loading_layers() -> void:
 func _finish_loading() -> void:
 	if !is_inside_tree() or is_queued_for_deletion():
 		return
+	# Both the normal fade and the no-draw fallback release the game here.
+	var preparation := runtime.get_node("StartupPreparation")
+	_overlay.tree_exited.connect(preparation.reveal_screen, CONNECT_DEFERRED | CONNECT_ONE_SHOT)
 	_overlay.queue_free()
 	if is_instance_valid(_ui_audio):
 		_ui_audio.queue_free()

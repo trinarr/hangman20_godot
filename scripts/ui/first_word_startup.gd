@@ -64,15 +64,14 @@ func _start(saved: Dictionary, resume_saved: bool, next_level: int) -> bool:
 	screen.tree_exiting.connect(queue_free, CONNECT_ONE_SHOT)
 	if _startup != null and bool(_startup.get("preparing")):
 		_startup.prepare_screen(screen)
-		_startup.prepared.connect(_on_prepared, CONNECT_ONE_SHOT)
+		_startup.screen_revealed.connect(_on_screen_revealed, CONNECT_ONE_SHOT)
 	else:
 		queue_free()
 	return true
 
 func holds_entrance() -> bool:
-	return is_instance_valid(_startup) and bool(_startup.get("preparing"))
+	return is_instance_valid(_startup) and bool(_startup.get("entrance_pending"))
 
-func _on_prepared() -> void:
-	# Start the word entrance after the first render, including on saved rounds.
+func _on_screen_revealed() -> void:
 	_host._play_portrait_game_entrance()
 	queue_free()

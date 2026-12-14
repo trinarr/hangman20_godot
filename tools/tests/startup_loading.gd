@@ -300,6 +300,11 @@ func check_loading_fade(loader: Node, language: String, width: int, existing: bo
 		var suffix: String = "home" if existing else "word"
 		early.save_png(directory.path_join("loading_fade_early_%s_%d_%s.png" % [language, width, suffix]))
 		late.save_png(directory.path_join("loading_fade_late_%s_%d_%s.png" % [language, width, suffix]))
+	if !existing:
+		var main: Node = loader.runtime
+		check(main._portrait_game_entrance_active and main._portrait_crossword._entrance_wave == null
+			and !main._tutorial.visible and !main._tutorial.skip_button.visible,
+			"Loading fade holds the crossword wave, header and tutorial")
 	tween.custom_step(duration * 0.30 + 0.001)
 	await draw_frame()
 	check(get_viewport().get_texture().get_image().get_data() == clear.get_data(), "No loading pixels remain after the fade completes")
@@ -885,6 +890,7 @@ func run() -> void:
 				check(main._about_version_text() == VERSION.text(), "Runtime Settings uses the same version source")
 				check(main.game_screen_visible != existing, "Fresh profile enters a crossword; existing profile enters Home")
 				if !existing:
+					check(main._portrait_crossword._entrance_wave != null, "Crossword wave starts after loading disappears")
 					check(GameSession.is_active and GameState.get_active_single_player_session().get("kind") == "word", "Normal startup persists the first crossword")
 					check(get_tree().get_nodes_in_group(main.PORTRAIT_LEGAL_POPUP_GROUP).is_empty(), "Prepared first word never asks for the accepted documents again")
 				else:

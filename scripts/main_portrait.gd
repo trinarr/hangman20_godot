@@ -1206,21 +1206,24 @@ func _portrait_screen(
 		_stage_horizontal_fill(footer_y, PORTRAIT_STAGE_SIZE.y - footer_y, PORTRAIT_BLUE)
 
 func _stage_menu_settings_button() -> Control:
+	return _stage_header_action(_portrait_top_bar_content, show_settings, PORTRAIT_MENU_SETTINGS_ICON)
+
+func _stage_header_action(parent: Control, action: Callable, icon: Texture2D) -> Control:
 	var screen_content: Control = content
-	if _portrait_top_bar_content != null and is_instance_valid(_portrait_top_bar_content):
-		content = _portrait_top_bar_content
-	var settings_button := _stage_round_icon_button(
+	if is_instance_valid(parent):
+		content = parent
+	var button := _stage_round_icon_button(
 		PORTRAIT_MENU_SETTINGS_BUTTON_RECT,
-		Callable(self, "show_settings"),
-		PORTRAIT_MENU_SETTINGS_ICON,
+		action,
+		icon,
 		PORTRAIT_MENU_SETTINGS_ICON_SIZE
 	)
-	settings_button.set("icon_shadow_enabled", true)
-	settings_button.set("drop_shadow_enabled", true)
-	settings_button.set("drop_shadow_offset_y", 2.0)
-	settings_button.set("drop_shadow_pressed_offset_y", 1.0)
+	button.set("icon_shadow_enabled", true)
+	button.set("drop_shadow_enabled", true)
+	button.set("drop_shadow_offset_y", 2.0)
+	button.set("drop_shadow_pressed_offset_y", 1.0)
 	content = screen_content
-	return settings_button
+	return button
 
 func _animate_portrait_back_button_entrance(button: Control, final_rect: Rect2, slide: bool = true) -> void:
 	if button == null or !is_instance_valid(button) or !button.is_inside_tree():
@@ -1236,8 +1239,14 @@ func _animate_portrait_back_button_entrance(button: Control, final_rect: Rect2, 
 	_portrait_back_button_visible = true
 	if !slide or !should_animate:
 		return
-	var start_rect: Rect2 = final_rect
-	start_rect.position.x = -final_rect.size.x - PORTRAIT_BACK_ENTRANCE_GAP
+	_slide_header_button(button, final_rect, false)
+
+func _slide_header_button(button: Control, final_rect: Rect2, from_right: bool) -> void:
+	var start_rect := final_rect
+	if from_right:
+		start_rect.position.x = PORTRAIT_STAGE_SIZE.x + PORTRAIT_BACK_ENTRANCE_GAP
+	else:
+		start_rect.position.x = -final_rect.size.x - PORTRAIT_BACK_ENTRANCE_GAP
 	button.set("stage_rect", start_rect)
 	var tween: Tween = button.create_tween()
 	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
@@ -1996,9 +2005,12 @@ func _stage_portrait_game_header(level_index: int, theme_index: int, with_attemp
 			var line_height: float = ceilf(UI_FONTS.keyboard_font().get_height(PORTRAIT_GAME_LEVEL_TITLE_FONT_SIZE))
 			title_rect.size.y = maxf(title_rect.size.y - attempts_height, line_height)
 			title_rect.position.y = nav_rect.get_center().y - (title_rect.size.y + attempts_height) * 0.5
-		var level_text: String = (tr("LEVEL_NUMBER") % (level_index + 1)).to_upper()
-		if Database.get_theme_id(theme_index) > 0:
-			level_text = (tr("CROSSWORD_LEVEL_TITLE") % [level_index + 1, Database.get_theme_name(theme_index)]).to_upper()
+		var number: int = PORTRAIT_GAME_DESIGN.display_level_number(level_index)
+		var level_text: String = (tr("LEVEL_NUMBER") % number).to_upper()
+		if with_attempts and _is_tutorial_crossword():
+			level_text = tr("TUTORIAL_TITLE")
+		elif Database.get_theme_id(theme_index) > 0:
+			level_text = (tr("CROSSWORD_LEVEL_TITLE") % [number, Database.get_theme_name(theme_index)]).to_upper()
 		var title := _stage_label(title_rect, level_text)
 		title.name = "GameLevelTitle"
 		_style_portrait_level_title(title, true, PORTRAIT_UI_PALETTE.TEXT_DARK if with_attempts else Color.WHITE)
@@ -2490,7 +2502,7 @@ func _settings_word_language_confirm_description(language_code: String) -> Strin
 	if level_index < 0:
 		level_index = GameState.get_single_player_unlocked_level(language_code)
 	var language_name: String = _settings_word_language_display_name(language_code)
-	return tr("WORD_LANGUAGE_CHANGE_CURRENT_LEVEL") % [language_name, level_index + 1]
+	return tr("WORD_LANGUAGE_CHANGE_CURRENT_LEVEL") % [language_name, PORTRAIT_GAME_DESIGN.display_level_number(level_index)]
 
 func _show_settings_word_language_confirm_popup(language_code: String) -> void:
 	_remove_settings_word_language_confirm_popup()
@@ -2971,12 +2983,13 @@ func _home_profile_resume_saved_single_player_level() -> void:
 			return
 		"word":
 			var word_data_variant: Variant = session.get("data", {})
+			var restart_tutorial := level_index == 0 and word_slot == 0 and has_node("FirstWordStartup")
 			if word_data_variant is Dictionary:
 				_restore_attempt_offer(Dictionary(word_data_variant))
 			if (
 				word_data_variant is Dictionary
 				and GameSession.restore_from_save_data(Dictionary(word_data_variant),
-					!_single_player_hearts_enabled_for_level(level_index))
+					!_single_player_hearts_enabled_for_level(level_index), restart_tutorial)
 			):
 				if level_index == 0 and !GameState.has_single_level_question_slots_assignment(Database.current_language, level_index):
 					GameState.set_single_level_question_slots(Database.current_language, level_index, [])
@@ -6988,7 +7001,7 @@ func _home_profile_show_single_player_level_popup(
 	var challenge_level: bool = _single_player_is_bonus_level(level_index)
 	_portrait_popup_shell(
 		rect,
-		("%s %d" % [_single_player_level_label(), level_index + 1]).to_upper(),
+		("%s %d" % [_single_player_level_label(), PORTRAIT_GAME_DESIGN.display_level_number(level_index)]).to_upper(),
 		close_action,
 		29,
 		PORTRAIT_BLUE,
@@ -8682,7 +8695,7 @@ func _confirm_exit_application() -> void:
 func _quit_application() -> void:
 	get_tree().quit()
 
-func _show_simple_exit_popup(title: String, confirm_action: Callable) -> void:
+func _show_simple_exit_popup(title: String, confirm_action: Callable, title_size: int = 27) -> void:
 	var close_action := Callable(self, "_remove_exit_game_popup")
 	var exit_rect := _portrait_popup_with_bottom_space(Rect2(28.0, 235.0, 424.0, 190.0))
 	var previous_content := _portrait_popup_begin(
@@ -8697,7 +8710,7 @@ func _show_simple_exit_popup(title: String, confirm_action: Callable) -> void:
 		exit_rect,
 		title.to_upper(),
 		close_action,
-		27
+		title_size
 	)
 	var button_y: float = _portrait_popup_bottom_button_y(
 		exit_rect.end.y,
@@ -8709,6 +8722,7 @@ func _show_simple_exit_popup(title: String, confirm_action: Callable) -> void:
 		tr("YES"),
 		20
 	)
+	yes_button.name = "ConfirmButton"
 	yes_button.set("drop_shadow_enabled", true)
 	var no_button := _stage_portrait_popup_main_button(
 		Rect2(253.0, button_y, 145.0, 52.0),
@@ -8722,6 +8736,7 @@ func _show_simple_exit_popup(title: String, confirm_action: Callable) -> void:
 		false,
 		LONG_BUTTON_COLOR_ORANGE
 	)
+	no_button.name = "CancelButton"
 	no_button.set("drop_shadow_enabled", true)
 	content = previous_content
 
@@ -9117,8 +9132,12 @@ func _refresh_game_screen() -> void:
 			"rest_disabled": opening_from_home,
 		})
 	if _tutorial != null:
-		_tutorial.prepare(_portrait_crossword, _portrait_game_keyboard_buttons)
-		_tutorial.changed.connect(_on_crossword_tutorial_changed)
+		_tutorial.prepare(_portrait_crossword, _portrait_game_keyboard_buttons, _portrait_game_input_group)
+		_tutorial.changed.connect(_on_crossword_tutorial_changed.bind(settings_button))
+		settings_button.visible = _tutorial.step == CROSSWORD_TUTORIAL.Step.FREE
+		_portrait_game_input_group.visible = _tutorial.step >= CROSSWORD_TUTORIAL.Step.KEY
+		if !_portrait_game_input_group.visible:
+			_portrait_crossword.set_tutorial_focus(true, true, -1)
 		_tutorial.letter_requested.connect(_press_letter)
 	if !opening_from_home:
 		_refresh_portrait_game_keyboard()
@@ -9140,8 +9159,13 @@ func _refresh_game_screen() -> void:
 		_animate_portrait_back_button_entrance(back_button, PORTRAIT_PAGE_BACK_BUTTON_RECT, !opening_from_home)
 	if _tutorial != null:
 		screen_content.add_child(_tutorial)
+		var skip := _stage_header_action(screen_content, _request_skip_tutorial, preload("res://flash_assets/tutorial_skip_icon.png"))
+		skip.name = "TutorialSkipButton"
+		skip.z_index = _tutorial.z_index + 2
+		skip.hide()
+		_tutorial.skip_button = skip
 		if !opening_from_home and !play_game_entrance:
-			_tutorial.begin()
+			_tutorial.begin(MODAL_DIMMER_FADE_IN_DURATION, MODAL_DIMMER_FADE_OUT_DURATION)
 	_portrait_game_runtime_ready = true
 	_prepare_crossword_popups(_portrait_crossword.get_instance_id())
 	pending_letter_markers.clear()
@@ -9151,18 +9175,21 @@ func _refresh_game_screen() -> void:
 		_portrait_crossword.set_gameplay_visible(false)
 		_home_transition.call("stop_lower_at", _portrait_crossword.paper_bottom_y)
 		_home_transition.connect("finished",
-			_show_crossword_after_home_opening.bind(_portrait_crossword.get_instance_id()), CONNECT_ONE_SHOT)
+			_play_crossword_opening_wave.bind(_portrait_crossword.get_instance_id()), CONNECT_ONE_SHOT)
 	elif play_game_entrance:
 		_prepare_portrait_game_entrance()
 	if restore_finished_round and !opening_from_home:
 		call_deferred("_resume_finished_crossword", result_transition_generation)
 
-func _show_crossword_after_home_opening(grid_id: int) -> void:
+func _play_crossword_opening_wave(grid_id: int) -> void:
 	if !is_instance_valid(_portrait_crossword) or _portrait_crossword.get_instance_id() != grid_id:
 		return
 	if game_finished:
 		_finish_portrait_game_entrance(grid_id)
 		return
+	if _tutorial != null and _tutorial.step != CROSSWORD_TUTORIAL.Step.FREE:
+		_tutorial.skip_button.show()
+		_slide_header_button(_tutorial.skip_button, PORTRAIT_MENU_SETTINGS_BUTTON_RECT, true)
 	_portrait_crossword.set_gameplay_visible(true, false)
 	_portrait_crossword.refresh(GameSession.revealed)
 	_portrait_crossword.play_entrance_wave(
@@ -9179,6 +9206,11 @@ func _play_crossword_opening_details(grid_id: int) -> void:
 	_portrait_game_waiting_for_home_opening = false
 	_refresh_portrait_game_keyboard()
 	_refresh_portrait_game_hints_if_needed(true)
+	if _tutorial != null and _tutorial.step == CROSSWORD_TUTORIAL.Step.COUNT:
+		_portrait_game_input_group.show()
+	elif !_portrait_game_input_group.visible:
+		_finish_portrait_game_entrance(grid_id)
+		return
 	_prepare_portrait_game_hint_entrance()
 	var tween: Tween = _create_portrait_game_entrance_tween(grid_id)
 	_portrait_crossword.append_comment_entrance(tween)
@@ -9249,10 +9281,34 @@ func _refresh_portrait_game_keyboard() -> void:
 			)
 		entry["rest_disabled"] = disabled_value
 
-func _on_crossword_tutorial_changed() -> void:
+func _request_skip_tutorial() -> void:
+	if !_tutorial.visible:
+		return
+	_show_simple_exit_popup(tr("TUTORIAL_SKIP_CONFIRM"), _confirm_skip_tutorial, 23)
+
+func _confirm_skip_tutorial() -> void:
+	_remove_exit_game_popup()
+	if game_finished or !is_instance_valid(_tutorial) or !_tutorial.visible or !_is_tutorial_crossword():
+		return
+	# Commit the tutorial result before the fade, without guessing the remaining letters.
+	game_finished = true
+	GameSession.is_active = false
+	last_result_is_win = true
+	last_result_data = _single_player_mark_current_word_finished({}, true, false, true)
+	_tutorial.dismiss(_resume_finished_crossword.bind(result_transition_generation))
+
+func _on_crossword_tutorial_changed(settings_button: Control) -> void:
+	_tutorial.skip_button.visible = _tutorial.visible
+	settings_button.visible = !_tutorial.visible
+	_portrait_game_input_group.visible = _tutorial.step >= CROSSWORD_TUTORIAL.Step.KEY
 	_refresh_portrait_game_keyboard()
 	for hint_button: Control in _portrait_game_hint_buttons:
 		hint_button.visible = GameSession.is_active and !_tutorial.visible
+	if GameSession.is_active and !_tutorial.visible and !_portrait_game_hint_buttons.is_empty():
+		_prepare_portrait_game_hint_entrance()
+		var entrance := _portrait_game_hint_buttons[0].create_tween().set_parallel(true)
+		_append_portrait_game_hint_entrance(entrance)
+		entrance.finished.connect(_finish_portrait_game_hint_entrance, CONNECT_ONE_SHOT)
 
 func _portrait_game_hint_state_signature() -> String:
 	return "%d:%d:%d:%d" % [
@@ -9459,7 +9515,7 @@ func _stage_portrait_hint_buttons() -> void:
 		0.0,
 		LONG_BUTTON_COLOR_ORANGE
 	)
-	open_button.visible = GameSession.is_active and (_tutorial == null or !_tutorial.visible)
+	open_button.visible = GameSession.is_active and (_tutorial == null or _tutorial.step == CROSSWORD_TUTORIAL.Step.FREE)
 	open_button.set("stage_scale_multiplier", PORTRAIT_GAME_HINT_BUTTON_SCALE)
 	open_button.set("drop_shadow_enabled", true)
 	open_button.set("disabled_visual_opacity", 1.0)
@@ -10112,6 +10168,11 @@ func _play_hero_animation_range(nested_start_time: float, nested_end_time: float
 func _prepare_portrait_game_entrance() -> void:
 	_portrait_game_entrance_active = true
 	_portrait_crossword.set_input_enabled(false)
+	if _tutorial != null and _tutorial.step != CROSSWORD_TUTORIAL.Step.FREE:
+		_portrait_game_input_group.hide()
+		_portrait_crossword.set_gameplay_visible(false)
+		_play_portrait_game_entrance.call_deferred(_portrait_crossword.get_instance_id())
+		return
 	COMPOSITED_FADE.branch(_portrait_crossword, true).set("opacity", 0.0)
 	for entry_variant: Variant in _portrait_game_keyboard_buttons:
 		var entry: Dictionary = entry_variant
@@ -10164,6 +10225,15 @@ func _play_portrait_game_entrance(grid_id: int = 0) -> void:
 		var resume_entrance: Callable = _play_portrait_game_entrance.bind(_portrait_crossword.get_instance_id())
 		if !cover.finished.is_connected(resume_entrance):
 			cover.finished.connect(resume_entrance, CONNECT_ONE_SHOT)
+		return
+	if _tutorial != null and _tutorial.step != CROSSWORD_TUTORIAL.Step.FREE:
+		var consent := get_tree().get_first_node_in_group(PORTRAIT_LEGAL_POPUP_GROUP)
+		if consent != null:
+			var resume := _play_portrait_game_entrance.bind(_portrait_crossword.get_instance_id())
+			if !consent.tree_exited.is_connected(resume):
+				consent.tree_exited.connect(resume, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+			return
+		_play_crossword_opening_wave(_portrait_crossword.get_instance_id())
 		return
 	var entrance_start_delay: float = PORTRAIT_GAME_ENTRANCE_START_DELAY / PORTRAIT_GAME_ENTRANCE_SPEED_MULTIPLIER
 	var grid_duration: float = PORTRAIT_GAME_PAPER_ENTRANCE_DURATION / PORTRAIT_GAME_ENTRANCE_SPEED_MULTIPLIER
@@ -10243,7 +10313,7 @@ func _finish_portrait_game_entrance(grid_id: int) -> void:
 		return
 	_portrait_game_entrance_tween = null
 	_portrait_game_waiting_for_home_opening = false
-	_portrait_crossword.set_gameplay_visible(true)
+	_portrait_crossword.set_gameplay_visible(true, _portrait_game_input_group.visible)
 	if _portrait_crossword.has_meta(&"composited_branch"):
 		COMPOSITED_FADE.set_opacity(_portrait_crossword, 1.0)
 	for entry_variant: Variant in _portrait_game_keyboard_buttons:
@@ -10258,6 +10328,17 @@ func _finish_portrait_game_entrance(grid_id: int) -> void:
 			button.mouse_filter = int(button.get_meta(&"portrait_entrance_rest_mouse_filter"))
 			button.remove_meta(&"portrait_entrance_rest_visual_scale")
 			button.remove_meta(&"portrait_entrance_rest_mouse_filter")
+	_finish_portrait_game_hint_entrance()
+	_portrait_game_entrance_active = false
+	_refresh_portrait_game_runtime_state()
+	if _tutorial != null:
+		_tutorial.begin(MODAL_DIMMER_FADE_IN_DURATION, MODAL_DIMMER_FADE_OUT_DURATION)
+	if game_finished:
+		_resume_finished_crossword(result_transition_generation)
+	else:
+		_queue_crossword_popups()
+
+func _finish_portrait_game_hint_entrance() -> void:
 	for hint_button: Control in _portrait_game_hint_buttons:
 		if !is_instance_valid(hint_button) or !hint_button.has_meta(&"portrait_entrance_rest_mouse_filter"):
 			continue
@@ -10267,14 +10348,6 @@ func _finish_portrait_game_entrance(grid_id: int) -> void:
 		hint_button.mouse_filter = int(hint_button.get_meta(&"portrait_entrance_rest_mouse_filter"))
 		hint_button.remove_meta(&"portrait_entrance_rest_visual_scale")
 		hint_button.remove_meta(&"portrait_entrance_rest_mouse_filter")
-	_portrait_game_entrance_active = false
-	_refresh_portrait_game_runtime_state()
-	if _tutorial != null:
-		_tutorial.begin()
-	if game_finished:
-		_resume_finished_crossword(result_transition_generation)
-	else:
-		_queue_crossword_popups()
 
 func _on_timer_heart_recovered() -> void:
 	var heart_icon: Control = _portrait_heart_icon_visual
@@ -12323,7 +12396,7 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 		)
 		title_panel.name = "RewardTitlePanel"
 		title_panel.z_index = 0
-		var level_title_text: String = (tr("LEVEL_NUMBER") % (level_index + 1)).to_upper()
+		var level_title_text: String = (tr("LEVEL_NUMBER") % PORTRAIT_GAME_DESIGN.display_level_number(level_index)).to_upper()
 		var result_heading_text: String = tr("REWARD_STAGE_COMPLETED")
 		# The last stage completes the level regardless of that stage's own outcome.
 		# Establish the whole-level heading immediately on the chain screen so the

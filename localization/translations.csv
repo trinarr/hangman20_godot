@@ -1,14 +1,13 @@
 keys,ru,en
 TUTORIAL_TITLE,ОБУЧЕНИЕ,TUTORIAL
 TUTORIAL_COMPLETE,ЗАВЕРШЕНО,COMPLETED
-TUTORIAL_RULE,Здесь 2 — это «О»,Here 2 stands for O
-TUTORIAL_SAME,У одинаковых букв одна цифра.,The same number means the same letter.
-TUTORIAL_CELL,Выбери клетку с цифрой 2,Select the cell marked 2
-TUTORIAL_TARGET,Нажми на выделенную клетку.,Tap the highlighted cell.
-TUTORIAL_KEY,Нажми «О» на клавиатуре,Tap O on the keyboard
-TUTORIAL_MORE,Осталась ещё одна «О»,One more O to go
-TUTORIAL_COUNT,В кружке — сколько «О» осталось.,The circle shows how many Os are left.
-TUTORIAL_FINISH,Теперь закончи оба слова самостоятельно!,Now finish both words on your own!
+TUTORIAL_WELCOME,Добро пожаловать в Word Trials! Сейчас я тебе всё расскажу!,Welcome to Word Trials! Let me show you how to play!
+TUTORIAL_SKIP_CONFIRM,Пропустить обучение?,Skip the tutorial?
+TUTORIAL_RULE,"Число обозначает букву. Например, %s — это %s.","Each number stands for a letter. For example, %s means %s."
+TUTORIAL_CELL,Заполни ячейку правильной буквой по её цифре,Use the number to fill in the correct letter
+TUTORIAL_KEY,Выбери правильную букву,Choose the correct letter
+TUTORIAL_MORE,Отлично! Буква стала [color=%s]оранжевой[/color]. Значит она используется где-то еще,Great! The letter turned [color=%s]orange[/color]. That means it appears somewhere else too.
+TUTORIAL_FINISH,"Используй подсказку, если будет сложно. Удачи!",Use a hint if you get stuck. Good luck!
 COMMON_CONTINUE,Продолжить,Continue
 COMMON_FREE,Бесплатно,Free
 COMMON_AD,Реклама,Ad

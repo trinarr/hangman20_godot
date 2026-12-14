@@ -1495,9 +1495,9 @@ func _stage_single_player_menu_button(rect: Rect2, callable: Callable) -> Contro
 		rect.size.y * (0.60 if use_subtitle else 0.92)
 	)
 	title_label.text = (
-		(tr("LEVEL_NUMBER") % (level_index + 1)).to_upper()
+		(tr("LEVEL_NUMBER") % GAME_DESIGN.display_level_number(level_index)).to_upper()
 		if resume_available
-		else ("%s %d" % [_single_player_level_label(), level_index + 1]).to_upper()
+		else ("%s %d" % [_single_player_level_label(), GAME_DESIGN.display_level_number(level_index)]).to_upper()
 	)
 	title_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	title_label.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM if use_subtitle else VERTICAL_ALIGNMENT_CENTER
@@ -2238,11 +2238,8 @@ func _on_round_lost() -> void:
 	_finish_round(false)
 
 func _is_tutorial_crossword() -> bool:
-	if GameState.current_mode != GameState.GameMode.SINGLE_PLAYER or single_player_active_level_index != 0 \
-		or GameSession.crossword == null or GameSession.theme_id < 0:
-		return false
-	var words: Array = GAME_DESIGN.opening_crossword_words(1, Database.current_language, Database.get_theme_id(GameSession.theme_id))
-	return words.size() == 2 and GameSession.crossword.entries.map(func(entry: Dictionary): return entry.text) == words
+	return GameState.current_mode == GameState.GameMode.SINGLE_PLAYER and single_player_active_level_index == 0 \
+		and GameSession.is_tutorial_crossword()
 
 func _grant_remaining_attempt_star_reward(result: Dictionary, is_win: bool) -> Dictionary:
 	var rewarded_result: Dictionary = result.duplicate(true)

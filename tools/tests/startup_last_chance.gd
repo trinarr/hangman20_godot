@@ -61,7 +61,11 @@ func restart_main(language: String) -> void:
 			, CONNECT_ONE_SHOT)
 	)
 	var completed: Array[Node] = []
-	loader.finished.connect(completed.append, CONNECT_ONE_SHOT)
+	loader.finished.connect(func(runtime: Node):
+		check(runtime._portrait_game_entrance_tween == null and runtime._portrait_game_entrance_active,
+			"Restored crossword waits until the loading overlay is removed")
+		completed.append(runtime)
+	, CONNECT_ONE_SHOT)
 	add_child(loader)
 	var deadline: int = Time.get_ticks_msec() + 15000
 	while completed.is_empty() and Time.get_ticks_msec() < deadline:
@@ -148,10 +152,12 @@ func run() -> void:
 			await settle()
 			var attempt_hearts: Array[Node] = main._portrait_attempt_indicators.get_child(0).get_children()
 			check(attempt_hearts.size() == attempt_limit, "The header has one heart per allowed attempt")
+			var outline = main.UI_MATERIALS.OUTLINE
+			var available_material: Material = outline.shared_stage_material(get_viewport(), outline.DEFAULT_UNITS, outline.material())
 			for index: int in range(attempt_hearts.size()):
 				var icon := attempt_hearts[index].get_node("AttemptHeart") as TextureRect
 				var has_attempt: bool = index < GameSession.get_remaining_attempts()
-				var expected_material: Material = main.UI_MATERIALS.OUTLINE.material() if has_attempt else main._portrait_attempt_indicators._spent_material
+				var expected_material: Material = available_material if has_attempt else main._portrait_attempt_indicators._spent_material
 				check(icon.texture == main.PORTRAIT_ATTEMPT_INDICATORS.HEART_TEXTURE and icon.material == expected_material, "Only remaining attempts have red hearts")
 				check(attempt_hearts[index].get_node("AttemptHeartExtrusion01").visible == has_attempt, "Only remaining attempts cast a shadow")
 			check(get_tree().get_nodes_in_group("single_player_last_chance_popup").is_empty(), "Continuation closes the decision popup")

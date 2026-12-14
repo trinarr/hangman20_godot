@@ -86,6 +86,17 @@ func start_round(
 	if crossword == null:
 		crossword = WORD_CROSSWORD.build(word.text, word.difficulty, puzzle_candidates, word_count)
 	letters = crossword.letters
+	word_hint_text = str(reference.get("hint", ""))
+	is_active = word.text.length() > 0
+	var starter_cells: Array = []
+	if use_opening:
+		starter_cells = Array(CROSSWORD_STARTERS.transfer_cells(crossword))
+	else:
+		starter_cells = Array(CROSSWORD_STARTERS.choose(crossword, candidates, Database.current_language))
+	_reset_crossword_progress(starter_cells)
+	emit_signal("changed")
+
+func _reset_crossword_progress(starter_cells: Array) -> void:
 	revealed.clear()
 	correct_letters.clear()
 	wrong_letters.clear()
@@ -98,19 +109,17 @@ func start_round(
 	open_hint_ad_reuse_available = false
 	remove_wrong_hint_ad_reuse_available = false
 	comment_hint_unlocked = false
-	word_hint_text = str(reference.get("hint", ""))
-	is_active = word.text.length() > 0
 	for i in range(letters.size()):
 		revealed.append(_is_separator(letters[i]))
-	var starter_cells: Array = []
-	if use_opening:
-		starter_cells = Array(CROSSWORD_STARTERS.transfer_cells(crossword))
-	else:
-		starter_cells = Array(CROSSWORD_STARTERS.choose(crossword, candidates, Database.current_language))
 	_set_crossword_starters(starter_cells)
 	for index: int in crossword_starter_cells:
 		revealed[index] = true
-	emit_signal("changed")
+
+func is_tutorial_crossword() -> bool:
+	if crossword == null or theme_id < 0:
+		return false
+	var words: Array = GAME_DESIGN.opening_crossword_words(1, Database.current_language, Database.get_theme_id(theme_id))
+	return words.size() == 2 and crossword.entries.map(func(entry: Dictionary): return entry.text) == words
 
 func to_save_data() -> Dictionary:
 	if word_data == null or mode != GameState.GameMode.SINGLE_PLAYER:
@@ -150,9 +159,13 @@ func _packed_string_array_from_save(source: Variant) -> PackedStringArray:
 				result.append(letter)
 	return result
 
-func restore_from_save_data(source: Dictionary, allow_unlimited_attempts: bool = false) -> bool:
-	var profile_result: bool = _home_profile_restore_from_save_data(source, allow_unlimited_attempts)
-	return profile_result
+func restore_from_save_data(source: Dictionary, allow_unlimited_attempts: bool = false, restart_tutorial: bool = false) -> bool:
+	if !_home_profile_restore_from_save_data(source, allow_unlimited_attempts):
+		return false
+	if restart_tutorial and is_tutorial_crossword():
+		_reset_crossword_progress(Array(CROSSWORD_STARTERS.transfer_cells(crossword)))
+	emit_signal("changed")
+	return true
 
 func get_saved_attempt_limit(source: Dictionary) -> int:
 	return clampi(int(source.get("attempt_limit", MAX_MISTAKES)), 1, 64)
@@ -226,7 +239,6 @@ func _home_profile_restore_from_save_data(source: Dictionary, allow_unlimited_at
 	word_hint_text = str(source.get("word_hint_text", reference.get("hint", "")))
 	round_id = str(source.get("round_id", "%d:%d" % [Time.get_ticks_usec(), randi()]))
 	is_active = true
-	emit_signal("changed")
 	return true
 
 func _is_separator(letter: String) -> bool:

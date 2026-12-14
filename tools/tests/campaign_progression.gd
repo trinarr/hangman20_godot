@@ -217,19 +217,23 @@ func check_opening_sequence(language: String, width: int) -> void:
 	add_child(main)
 	main._confirm_single_player_theme_selection(0, Database.get_theme_index_by_id(9))
 	for level_index: int in range(3):
+		var header := main._portrait_top_bar_content.find_child("GameLevelTitle", true, false) as Label
+		var title := tr("TUTORIAL_TITLE") if level_index == 0 else (tr("CROSSWORD_LEVEL_TITLE") % [level_index, Database.get_theme_name(GameSession.theme_id)]).to_upper()
+		check(header != null and header.text == title, "Numbering starts after the tutorial")
 		check(main.single_player_active_level_index == level_index and !is_instance_valid(main._home_logo_reveal),
 			"Opening crosswords follow in order without Home")
 		check(!GameState.is_single_player_guided_onboarding_completed() and !is_instance_valid(main._portrait_game_back_button),
 			"Opening gameplay stays inside the guided sequence")
+		main.collections.clear()
+		var balance := Vector2i(GameState.get_soft_currency(), GameState.get_stars())
 		if level_index == 0:
 			await check_tutorial(main, width)
 		elif level_index == 1:
 			await check_guided_unlimited_attempts(main)
 		else:
 			await check_guided_third_level_refill(main)
-		main.collections.clear()
-		var balance := Vector2i(GameState.get_soft_currency(), GameState.get_stars())
-		await play_crossword(main, width)
+		if !main.game_finished:
+			await play_crossword(main, width)
 		if level_index == 0:
 			var button: Control = main._portrait_single_reward_continue_button
 			if !await ready_when(func(): return is_instance_valid(button) and !button.get("disabled"), "Tutorial reaches Continue"):
@@ -314,28 +318,74 @@ func check_tutorial(main: TestUI, width: int) -> void:
 	if !await ready_when(func(): return is_instance_valid(main._tutorial) and main._tutorial.visible, "Tutorial is visible"):
 		return
 	var tutorial := main._tutorial
+	check(!main._portrait_game_entrance_active, "Tutorial waits for crossword entrance")
+	check(tutorial._bubble_fade.opacity == 0.0 and tutorial._action.disabled, "Cat enters before the bubble")
+	if !await ready_when(func(): return !tutorial._action.disabled, "First bubble fades in"):
+		return
+	check(tutorial._shade.color.is_equal_approx(Color(Color.BLACK, 0.64)),
+		"Tutorial uses a 64% black dimmer")
 	check(GameSession.revealed.count(false) == 4, "Four moves in the first crossword")
 	var grid := main._portrait_crossword
-	var tutorial_row := tutorial._cat.get_global_rect().merge(tutorial._bubble.get_global_rect())
 	var keyboard_top: float = INF
 	for entry: Dictionary in main._portrait_game_keyboard_buttons:
 		keyboard_top = minf(keyboard_top, entry.button.get_global_rect().position.y)
 	var clearance: float = 18.0 * main.PORTRAIT_STAGE_LAYOUT.fit_scale(main.get_viewport_rect().size)
-	check(tutorial_row.position.y - grid.comment_area_top() >= clearance
-		and keyboard_top - tutorial_row.end.y >= clearance,
-		"Tutorial row leaves space above the first key row and below the crossword")
 	check(!grid._comment_fade.visible and !grid._comment_backdrop.visible
 		and !main._portrait_game_hint_buttons[0].visible, "Tutorial row replaces the comment and the hint")
-	for step: int in range(5):
+	var skip := tutorial.skip_button
+	var settings := main._portrait_top_bar_content.get_node("CrosswordSettingsButton") as Control
+	check(skip.is_visible_in_tree() and !settings.visible, "Skip replaces settings")
+	for step: int in range(6):
+		var tutorial_row := tutorial._cat.get_global_rect().merge(tutorial._bubble.get_global_rect())
+		var bottom := main.get_viewport_rect().size.y if step < 3 else keyboard_top
+		check(tutorial_row.position.y - grid.comment_area_top() >= clearance
+			and bottom - tutorial_row.end.y >= clearance
+			and absf(tutorial_row.get_center().y - (grid.comment_area_top() + bottom) * 0.5) < 1.0,
+			"Tutorial row centers in the available area below the grid")
+		check(main._portrait_game_input_group.visible == (step >= 3), "Keyboard appears at letter selection")
+		check((grid.paper_bottom_y() >= main.get_viewport_rect().size.y) == (step < 3), "Paper hides keyboard background until letter selection")
+		var padding: float = 10.0 * main.PORTRAIT_STAGE_LAYOUT.fit_scale(main.get_viewport_rect().size)
+		check(is_equal_approx(tutorial._heading.position.x, padding)
+			and is_equal_approx(tutorial._heading.size.x, tutorial._bubble.size.x - 2.0 * padding), "Dialogue has symmetric padding")
+		check(tutorial._heading.get_content_height() <= tutorial._heading.size.y, "Tutorial text fits")
+		if step == 1:
+			await ready_when(func(): return !grid._tutorial_highlight.is_running(), "Example fill settles")
+			check(tutorial._focus.visible and tutorial._focus.get_global_rect().is_equal_approx(grid.tutorial_tile(1).get_global_rect()),
+				"Green ripple targets the filled example")
+		if step in [1, 2]:
+			check(grid.tutorial_tile(1).get_theme_stylebox("panel") == grid._styles[4], "Rule highlights example in green")
+		if step >= 3:
+			check(is_equal_approx(tutorial._shade.get_global_rect().end.y, grid.paper_bottom_y()),
+				"Dimmer stops above the entire keyboard background")
+			var needed := "ОЛТ" if Database.current_language == "ru" else "OLB"
+			for entry: Dictionary in main._portrait_game_keyboard_buttons:
+				var key := entry.button as StageLetterButton
+				var active := needed.contains(entry.letter)
+				check(key.get_global_rect().position.y >= tutorial._shade.get_global_rect().end.y
+					and is_equal_approx(key._key_visual.opacity, 1.0 if active else 0.48),
+					"Only letters with empty cells stay bright: " + entry.letter)
 		if step == 3:
+			await ready_when(func(): return tutorial._paw.visible, "Paw appears after the keyboard")
+		if step == 4:
 			await get_tree().create_timer(0.6).timeout
-		check(tutorial._cat.joyful == (step >= 3), "The cat smiles after the first correct letter")
-		if step == 0 or step == 3:
+		check(tutorial._cat.joyful == (step >= 4), "The cat smiles after the first correct letter")
+		if step == 0 or step == 4:
 			await check_cat_layers(tutorial._cat, width, step)
 			await check_cat_eyes(tutorial._cat, width, str(step))
 		await capture_tutorial(width, str(step))
+		if step in [2, 3]:
+			check(tutorial._focus.visible and tutorial._ring.border_color == PALETTE.SUCCESS,
+				"Target cell and key have a green ring")
+		if step == 4:
+			check(!tutorial._focus.visible and tutorial._heading.text.contains("[color=#" + PALETTE.BUTTON_ORANGE_PRESSED.to_html(false) + "]"),
+				"Counter explanation replaces the green ring with orange emphasis")
+			var badge: Control = tutorial._key._count_badge
+			check(badge.visible and tutorial._count_wave.get_parent() == badge.get_parent()
+				and tutorial._count_wave.get_index() < badge.get_index(), "Ripple draws below the count")
+		check(tutorial._count_wave.visible == (step == 4), "Only the counter explanation shows the key ripple")
+		check(tutorial._key.z_index == (1 if step == 4 else 0), "Only the rippling key draws above adjacent keys")
 		check(tutorial.step == step, "Tutorial step %d" % step)
-		if step <= 2:
+		if step <= 4:
 			var saved_time: float = tutorial._time
 			var paw_material := tutorial._paw.material as ShaderMaterial
 			tutorial.set_process(false)
@@ -344,13 +394,13 @@ func check_tutorial(main: TestUI, width: int) -> void:
 			var high: Vector2 = tutorial._paw.position
 			var high_scale: Vector2 = tutorial._paw.scale
 			check(is_zero_approx(paw_material.get_shader_parameter("shadow_opacity")), "Raised paw has no shadow")
-			if step == 2:
+			if step == 3:
 				await capture_tutorial(width, "paw_raised")
 			tutorial._time = 0.5
 			tutorial._animate_paw()
 			var low: Vector2 = tutorial._paw.position
 			check(is_equal_approx(paw_material.get_shader_parameter("shadow_opacity"), 1.0), "Lowered paw has a visible shadow")
-			if step == 2:
+			if step == 3:
 				await capture_tutorial(width, "paw_lowered")
 			var approach: Vector2 = low - high
 			var expected_direction := Vector2.DOWN.rotated(tutorial._paw.rotation)
@@ -360,28 +410,133 @@ func check_tutorial(main: TestUI, width: int) -> void:
 			tutorial._time = 0.75
 			tutorial._animate_paw()
 			check(is_equal_approx(paw_material.get_shader_parameter("shadow_opacity"), 0.5), "Paw shadow fades during the lift")
+			if step in [1, 2, 3, 4]:
+				var ripple := tutorial._count_wave if step == 4 else tutorial._focus
+				ripple.queue_redraw()
+				await RenderingServer.frame_post_draw
+				var wave_alpha := tutorial._wave.border_color.a
+				check(tutorial._wave.border_color.is_equal_approx(Color(PALETTE.SUCCESS, wave_alpha)), "Ripple is green")
+				var wave_radius := tutorial._wave.corner_radius_top_left
+				await capture_tutorial(width, "wave_" + str(step))
+				tutorial._time = 1.25
+				ripple.queue_redraw()
+				await RenderingServer.frame_post_draw
+				check(tutorial._wave.border_color.a < wave_alpha and tutorial._wave.corner_radius_top_left > wave_radius,
+					"Green ripple expands and fades")
+
 			tutorial._time = saved_time
 			tutorial._animate_paw()
 			tutorial.set_process(true)
-		if step == 2:
+		if step == 3:
 			var before := GameSession.to_save_data()
 			for entry: Dictionary in main._portrait_game_keyboard_buttons:
 				check(entry.button.remaining_count == 0, "No counts before the first guess")
 				if entry.letter != tutorial.letter:
 					tap_at(entry.button.get_global_rect().get_center())
 			check(GameSession.to_save_data() == before and tutorial.step == step, "Other keys do nothing")
-		if step >= 3:
+		if step >= 4:
 			var marked := main._portrait_game_keyboard_buttons.filter(func(entry: Dictionary): return entry.button.remaining_count > 0)
-			check(marked.size() == (1 if step == 3 else 3), "Counts reveal in sequence")
+			check(marked.size() == (1 if step == 4 else 3), "Counts reveal in sequence")
+		if step == 0 or (step == 5 and width == 690):
+			tap_at(skip.get_global_rect().get_center())
+			await get_tree().create_timer(0.6).timeout
+			var popup := get_tree().get_first_node_in_group("exit_game_popup")
+			if !is_instance_valid(popup):
+				check(false, "Skip opens confirmation")
+				return
+			if !await ready_when(func() -> bool:
+				var guard: Control = popup.popup_root.get_node_or_null("PopupOpeningInputGuard")
+				return guard == null or !guard.visible, "Skip confirmation opens"):
+				return
+			await capture_tutorial(width, "skip")
+			var choice := popup.find_child("CancelButton" if step == 0 else "ConfirmButton", true, false) as Control
+			tap_at(choice.get_global_rect().get_center())
+			await get_tree().create_timer(0.6).timeout
+			if !await ready_when(func(): return !get_tree().has_group("exit_game_popup") and !get_tree().has_group("popup_dimmer_fade"),
+					"Choice dismisses skip confirmation"):
+				return
+			if step == 5:
+				await ready_when(func(): return main.content.find_child("TutorialVictoryCat", true, false) != null,
+					"Confirmed skip opens the completed tutorial")
+				check(GameState.get_active_single_player_session().kind == "next"
+					and main.last_result_data.get("tutorial_completed", false) and !GameSession.is_active,
+					"Skip saves completion without entering free play")
+				return
+			check(tutorial.step == step, "Cancel keeps the current step")
 		var tap_position := tutorial._action.get_global_rect().get_center()
-		if step in [0, 3, 4]:
+		if step in [0, 1, 4, 5]:
 			var bubble := tutorial._bubble.get_global_rect()
 			tap_position = bubble.position + bubble.size * Vector2(0.93, 0.23)
+		var old_text := tutorial._heading.text
 		tap_at(tap_position)
+		if step == 5:
+			var outro := tutorial._outro
+			outro.pause()
+			outro.custom_step(main.MODAL_DIMMER_FADE_OUT_DURATION * 0.5)
+			check(is_equal_approx(tutorial._shade.color.a, tutorial.DIM_ALPHA * 0.25),
+				"Tutorial dimmer fades out like a popup")
+			outro.custom_step((tutorial.ROW_FADE - main.MODAL_DIMMER_FADE_OUT_DURATION) * 0.5)
+			check(tutorial.visible and tutorial._action.disabled and !settings.visible
+				and is_equal_approx(tutorial._avatar_fade.opacity, 0.5)
+				and is_equal_approx(tutorial._bubble_fade.opacity, 0.5)
+				and tutorial._paw.visible and is_equal_approx(tutorial._paw.modulate.a, 0.5)
+				and is_equal_approx(skip.modulate.a, 0.5), "Tutorial fades together before unlocking play")
+			await capture_tutorial(width, "outro")
+			outro.play()
+		if step in [0, 1, 3, 4]:
+			var dialogue := tutorial._dialogue
+			dialogue.pause()
+			dialogue.custom_step(tutorial.TEXT_FADE * 0.5)
+			check(tutorial._heading.text == old_text and is_equal_approx(tutorial._text_fade.opacity, 0.5),
+				"Previous text fades before replacement")
+			dialogue.custom_step(tutorial.TEXT_FADE * 0.5)
+			check(tutorial._paw.visible == (step in [0, 4]) and tutorial._action.disabled,
+				"Only an unchanged bubble target keeps the paw during text replacement")
+			if step in [0, 4]:
+				await capture_tutorial(width, "paw_text_change_" + str(step))
+			dialogue.custom_step(tutorial.TEXT_FADE * 0.5)
+			check(tutorial._heading.text != old_text and is_equal_approx(tutorial._text_fade.opacity, 0.5),
+				"New text fades in after replacement")
+			dialogue.play()
+			await ready_when(func(): return !tutorial._action.disabled, "Text change finishes")
+		if step == 2 and tutorial._slide != null:
+			var slide := tutorial._slide
+			slide.pause()
+			slide.custom_step(0.19)
+			check(is_equal_approx(tutorial._shade.get_global_rect().end.y, grid.paper_bottom_y()),
+				"Dimmer follows the paper edge during keyboard entrance")
+			check(tutorial._avatar_fade.opacity == 0.0 and tutorial._bubble_fade.opacity == 0.0 and !tutorial._paw.visible
+				and main._portrait_game_input_group.position.y > 0.0 and !tutorial.accept_letter(tutorial.letter),
+				"Keyboard slides while the dialogue and pointer are hidden and input is locked")
+			await capture_tutorial(width, "keyboard_slide")
+			var cat := tutorial._cat
+			cat.set_process(false)
+			slide.custom_step(tutorial.SLIDE_DURATION - 0.19 + tutorial.ROW_FADE * 0.5)
+			check(is_zero_approx(cat._entrance) and is_equal_approx(tutorial._avatar_fade.opacity, 0.5)
+				and tutorial._bubble_fade.opacity == 0.0, "Cat restarts inside the raised ring")
+			cat._advance_animation(tutorial.ROW_FADE * 0.5)
+			await capture_tutorial(width, "cat_return")
+			slide.play()
+			await ready_when(func(): return tutorial._slide == null, "Keyboard finishes sliding")
+			cat._advance_animation(cat.RISE - cat._entrance)
+			check(cat._eyes.get_shader_parameter("drop") < 0.0 and tutorial._bubble_fade.opacity == 0.0
+				and tutorial._action.disabled and !tutorial._paw.visible, "Bubble and input wait for the second bounce")
+			await capture_tutorial(width, "cat_return_bounce")
+			cat.set_process(true)
+			await ready_when(func(): return !tutorial._action.disabled, "Raised bubble appears after the cat settles")
+			check(tutorial._bubble_fade.opacity == 1.0 and is_zero_approx(main._portrait_game_input_group.position.y),
+				"Dialogue returns above the keyboard")
 		await get_tree().process_frame
+	await ready_when(func(): return !tutorial.visible, "Tutorial fade completes")
+	var hint: Control = main._portrait_game_hint_buttons[0]
+	if width == 960:
+		check(hint.visible and hint.mouse_filter == Control.MOUSE_FILTER_IGNORE
+			and hint.has_meta(&"portrait_entrance_rest_visual_scale"), "Hint starts its standard entrance after tutorial")
+	await ready_when(func(): return hint.mouse_filter != Control.MOUSE_FILTER_IGNORE, "Hint accepts taps after bounce")
+	check(settings.visible and !skip.is_visible_in_tree(), "Settings return after tutorial")
 	check(!tutorial.visible and GameSession.revealed.count(false) == 3, "Finish bubble releases three moves")
 	check(grid._comment_fade.visible and grid._comment_backdrop.visible
-		and main._portrait_game_hint_buttons[0].visible, "Free play restores the comment and the hint")
+		and main._portrait_game_hint_buttons[0].visible and !main._portrait_game_hint_buttons[0].disabled, "Free play restores the comment and the hint")
 
 func check_cat_layers(cat: Control, width: int, step: int) -> void:
 	var body := cat.get("_body") as TextureRect
@@ -685,7 +840,7 @@ func play_quizzes(main: TestUI, language: String, width: int) -> void:
 			"The campaign quiz prebuilds its settings without opening a modal")
 		check(main.single_player_active_word_slot == slot, "Questions follow each other in order")
 		var title := main._portrait_top_bar_content.find_child("GameLevelTitle", true, false) as Label
-		var expected_title: String = ("УР 5 · %s" if language == "ru" else "LV 5 · %s") % Database.get_theme_name(main._quiz_selected_theme_index).to_upper()
+		var expected_title: String = ("УР 4 · %s" if language == "ru" else "LV 4 · %s") % Database.get_theme_name(main._quiz_selected_theme_index).to_upper()
 		check(title != null and title.text == expected_title and title.get_theme_color("font_color") == Color.WHITE, "Quiz uses the localized crossword title in white")
 		check(title != null and title.get_theme_font("font") == main.UI_FONTS.keyboard_font() and is_equal_approx(title.get_global_rect().get_center().x, main.get_viewport_rect().size.x * 0.5), "Quiz uses the centered crossword title font")
 		check(!is_instance_valid(main._portrait_attempt_indicators) and main._portrait_top_bar_content.find_child("CrosswordAttempts", true, false) == null, "Quiz title has no attempts row")
@@ -1025,7 +1180,7 @@ func check_failed_crossword_retry(main: TestUI, language: String, level_index: i
 func check_home_failed_level_title(main: TestUI, language: String, level_index: int) -> void:
 	var button: Control = main.content.find_child("HomeSinglePlayerButton", true, false)
 	var labels: Array = button.find_children("*", "Label", false, false).filter(func(label: Label) -> bool: return !label.text.is_empty()) if is_instance_valid(button) else []
-	var title: String = ("УРОВЕНЬ %d" if language == "ru" else "LEVEL %d") % (level_index + 1)
+	var title: String = ("УРОВЕНЬ %d" if language == "ru" else "LEVEL %d") % level_index
 	check(labels.size() == 1 and labels[0].name == &"LevelTitle" and labels[0].text == title, "Home shows only the failed level number")
 
 func check_attempt_offer_waits_for_keyboard(main: TestUI, last_letter: String) -> bool:

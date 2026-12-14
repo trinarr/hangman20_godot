@@ -28,5 +28,10 @@
     "name": "close",
     "target": "builds/status-icons/captures/home_chain_ru_690_1.png",
     "prompt": "Production Hangman 2.0 mobile game UI icon. Recreate the small reference at high resolution, preserving its recognizable geometry and optical weight. One isolated flat WHITE glyph with smooth antialiasing, on genuine transparent RGBA background. No button or disc, no baked navy/black outline, no external shadow, no glow, no grey bevel, no extra decoration or lettering. Keep all counters/holes truly transparent. Centre the glyph on a square canvas, preserve the original glyph proportions, with generous clear transparent padding. Output will be normalized to a 256x256 PNG and rendered with the game's existing shadow. The screenshot is a style/location reference only: recreate ONLY the WHITE X CLOSE glyph inside the upper-left circular blue button. Produce the standalone white X glyph with two equal thick diagonal strokes crossing at 90 degrees, symmetric arms and subtly softened corners, matching the screenshot's compact bold close symbol. Do NOT include the blue button, outline, shading, grid, character, game art, green checkmark, red cross, or any screenshot pixels. Single white X centered on a transparent square canvas."
+  },
+  {
+    "name": "tutorial_skip",
+    "target": "flash_assets/tutorial_skip_icon.png",
+    "prompt": "Two identical thick right-facing white chevrons with rounded ends and a clear transparent gap. Match settings_gear_icon, portrait_back_arrow_icon and round_close_icon. Transparent square, no button, shadow or outline."
   }
 ]

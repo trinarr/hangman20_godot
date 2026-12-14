@@ -26,7 +26,8 @@ func _process(_delta: float) -> void:
 func _ready() -> void:
 	run.call_deferred()
 func run() -> void:
-	var unlock_level: int = GameState.GAME_DESIGN.get_int("tournament.unlock_completed_levels")
+	var unlock_count: int = GameState.GAME_DESIGN.get_int("tournament.unlock_completed_levels")
+	var unlock_level := unlock_count - 1
 	GameState.tournament_time_source = func(): return now
 	GameState.single_player = {}
 	GameState.tournament_state = {}
@@ -72,7 +73,7 @@ func run() -> void:
 		TranslationServer.set_locale(language)
 		button.refresh()
 		check(button.caption.text == ("УРОВЕНЬ %d" if language == "ru" else "LEVEL %d") % unlock_level, "Unlock level localized")
-	GameState._single_player_bucket("ru")["theme_unlock_completed_levels"] = unlock_level
+	GameState._single_player_bucket("ru")["theme_unlock_completed_levels"] = unlock_count
 	check(GameState.start_tournament(), "Unlocked user can explicitly join")
 	check(!button._lock.visible and !button._lock_shadows[0].visible, "Unlock hides lock and its shadow together")
 	var duration: int = GameState.TOURNAMENT_MODEL.duration_seconds(GameState.GAME_DESIGN.get_value("tournament"), OS.is_debug_build())

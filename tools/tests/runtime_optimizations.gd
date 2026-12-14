@@ -265,7 +265,7 @@ func test_crossword() -> void:
 			var level_title := main._portrait_top_bar_content.find_child("GameLevelTitle", true, false) as Label
 			var theme_titles := ["ОБЩИЕ ЗНАНИЯ", "ГЕОГРАФИЯ"] if language == "ru" else ["GENERAL", "GEOGRAPHY"]
 			var theme_title: String = theme_titles[0 if size.x == 960 else 1]
-			var expected_title: String = ("УР %d · %s" if language == "ru" else "LV %d · %s") % [level_index + 1, theme_title]
+			var expected_title: String = ("УР %d · %s" if language == "ru" else "LV %d · %s") % [level_index, theme_title]
 			check(is_instance_valid(level_title) and level_title.text == expected_title, "Crossword header shows the current localized level and theme")
 			if !is_instance_valid(level_title):
 				return

@@ -29,25 +29,16 @@ func run() -> void:
 		session.start_round(WordData.new("КОШКА", 0.1, 0, 0))
 		session.word_hint_text = "Домашнее животное"
 		var unlocked: bool = level >= 4
-		check(session.can_use_open_letter_hint() == unlocked, "Reveal unlock level %d" % level)
+		check(session.can_use_open_letter_hint(), "Reveal unlock level %d" % level)
 		check(session.can_unlock_comment_hint(), "Comment available level %d" % level)
 		main.show_game_screen()
 		main._finish_portrait_game_entrance(main._portrait_crossword.get_instance_id())
 		check(main._portrait_game_hint_buttons.size() == 1, "Only the reveal-letter button exists")
 		var button: Control = main._portrait_game_hint_buttons[0]
-		check(button.disabled == !unlocked, "Word button enabled state")
+		check(!button.disabled, "Word button enabled state")
 		var icon: TextureRect = button.get_node("HintArtHolder/HintArt")
-		check((icon.texture == lock) == !unlocked, "Word locked icon")
-		check(button.has_meta("portrait_button_badge_component") == unlocked, "Locked word has no price or stock badge")
-		if !unlocked:
-			var coins: int = state.get_soft_currency()
-			var hints: Dictionary = state.hint_counts.duplicate(true)
-			check(!session.use_open_letter_hint(), "Direct core hint activation blocked")
-			main._use_open_hint()
-			check(coins == state.get_soft_currency() and hints == state.hint_counts, "Locked hints do not spend resources")
-			session.open_hint_used = true
-			session.open_hint_ad_reuse_available = true
-			check(!session.can_use_open_letter_hint_ad(), "Ad reuse cannot bypass unlock")
+		check(icon.texture != lock, "Reveal icon is unlocked")
+		check(button.has_meta("portrait_button_badge_component"), "Reveal shows price or stock badge")
 		main._clear()
 		main._portrait_screen()
 		main._quiz_single_player_embedded = true
@@ -96,7 +87,7 @@ func run() -> void:
 	state.single_player = {}
 	for slot: int in range(3):
 		state.mark_single_level_word_played("ru", 2, slot, 3, true, true, -1, false, false, 0)
-	check(state.is_single_player_hint_unlocked("ru", state.HINT_OPEN_LETTER), "Level 3 completion unlocks level 4 hints")
+	check(state.is_single_player_hint_unlocked("ru", state.HINT_OPEN_LETTER), "Reveal stays available after level 3")
 	check(state.save_game(), "Save succeeds")
 	state.single_player = {}
 	state.load_game()

@@ -69,7 +69,7 @@ func start_main(hold_splash: bool = false) -> NativeSplash:
 func settle() -> void:
 	var deadline: int = Time.get_ticks_msec() + 10000
 	var startup: Node = main.get_node("StartupPreparation")
-	while (startup.preparing or startup.entrance_pending or main._portrait_game_entrance_active) and Time.get_ticks_msec() < deadline:
+	while (startup.preparing or startup.entrance_pending or (main._portrait_game_entrance_active and !get_tree().has_group(main.PORTRAIT_LEGAL_POPUP_GROUP))) and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
 	check(!startup.preparing and !startup.entrance_pending, "Startup reaches a drawn and interactive screen")
 	await get_tree().process_frame
@@ -104,7 +104,7 @@ func run() -> void:
 			var background := main.content.get_node("PortraitGameBackground") as Control
 			check(background.get_global_rect().is_equal_approx(get_viewport().get_visible_rect()) and !is_instance_valid(main._portrait_header_fill), "Crossword background extends behind the bare top bar")
 			var title := main._portrait_top_bar_content.find_child("GameLevelTitle", true, false) as Label
-			var expected_title: String = "УР 1 · ОБЩИЕ ЗНАНИЯ" if language == "ru" else "LV 1 · GENERAL"
+			var expected_title: String = "ОБУЧЕНИЕ" if language == "ru" else "TUTORIAL"
 			check(is_instance_valid(title) and title.text == expected_title, "First crossword shows the localized level title")
 			if is_instance_valid(title):
 				check(is_equal_approx(title.get_global_rect().get_center().x, get_viewport().get_visible_rect().get_center().x), "First crossword title is centered in the top bar")
@@ -120,8 +120,12 @@ func run() -> void:
 			var saved: Dictionary = GameState.get_active_single_player_session()
 			check(saved.get("kind") == "word" and int(saved.get("level_index", -1)) == 0 and int(saved.get("word_slot", -1)) == 0, "Normal save pipeline persists the first crossword")
 			check(int(saved.get("theme_id", -1)) == 9 and Database.get_theme_id(GameSession.theme_id) == 9, "Fresh first crossword uses General in both the session and save")
+			check(!main._tutorial.visible and main._portrait_crossword._entrance_wave == null,
+				"Consent does not cover the tutorial entrance")
 			main._accept_legal_documents()
 			main._accept_legal_documents()
+			await settle()
+			check(main._portrait_crossword._entrance_wave != null and main._tutorial.visible, "First launch plays the grid wave before the tutorial")
 			await get_tree().create_timer(.5).timeout
 			check(GameState.has_accepted_legal_documents() and main.resumes == 0, "Repeated acceptance never starts or restores another round")
 			check(GameState.get_active_single_player_session() == saved, "Acceptance preserves the prepared crossword")
@@ -145,6 +149,20 @@ func run() -> void:
 			check(get_tree().get_nodes_in_group(main.PORTRAIT_LEGAL_POPUP_GROUP).is_empty(), "Restart keeps accepted consent")
 			if size.x == 960:
 				await check_tutorial_resume(language)
+			else:
+				var balance := Vector2i(GameState.get_soft_currency(), GameState.get_stars())
+				main._confirm_skip_tutorial()
+				check(main.last_result_data.get("tutorial_completed", false) and !GameSession.is_active,
+					"Skipping the welcome commits completion before the fade")
+				await close_main()
+				GameState.load_game()
+				GameState.interface_language = language
+				start_main()
+				await settle()
+				check(main.content.find_child("TutorialVictoryCat", true, false) != null
+					and GameState.get_active_single_player_stage_reward().is_empty()
+					and balance == Vector2i(GameState.get_soft_currency(), GameState.get_stars()),
+					"Restart after skip restores the tutorial result without a payout")
 			main.show_menu()
 			await get_tree().create_timer(2.0).timeout
 			check(main.home_builds == 1 and !main.get_node("StartupPreparation").preparing, "Later navigation builds Home without repeating the startup hold")
@@ -172,19 +190,30 @@ func run() -> void:
 	print("FIRST_WORD_STARTUP " + JSON.stringify({"checks": checks, "failures": failures}))
 	get_tree().quit(0 if failures.is_empty() else 1)
 
+func advance_tutorial() -> void:
+	var deadline := Time.get_ticks_msec() + 5000
+	while main._tutorial._action.disabled and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	main._tutorial._action.pressed.emit()
+
 func check_tutorial_resume(language: String) -> void:
 	var balance := Vector2i(GameState.get_soft_currency(), GameState.get_stars())
-	for i: int in range(3):
-		main._tutorial._action.pressed.emit()
+	var opening := GameSession.to_save_data()
+	for i: int in range(4):
+		await advance_tutorial()
+	check(GameState.get_active_single_player_session().data.revealed.count(false) == 3,
+		"First tutorial guess is saved before closing")
 	await close_main()
 	GameState.load_game()
 	GameState.interface_language = language
 	start_main()
 	await settle()
-	check(main._tutorial.visible and main._tutorial.step == main.CROSSWORD_TUTORIAL.Step.COUNT
-		and GameSession.revealed.count(false) == 3, "Restart explains the counter without asking for the first guess again")
-	main._tutorial._action.pressed.emit()
-	main._tutorial._action.pressed.emit()
+	check(main._tutorial.visible and main._tutorial.step == main.CROSSWORD_TUTORIAL.Step.WELCOME
+		and !main._portrait_game_input_group.visible, "Interrupted tutorial restarts at the welcome without the keyboard")
+	check(GameSession.to_save_data() == opening and GameState.get_active_single_player_session().data.revealed == opening.revealed,
+		"Restart restores the original tutorial cells and clears guesses before saving")
+	for i: int in range(6):
+		await advance_tutorial()
 	var deadline := Time.get_ticks_msec() + 8000
 	while GameSession.is_active and Time.get_ticks_msec() < deadline:
 		var cell: int = main._portrait_crossword.selected_cell
@@ -261,7 +290,7 @@ func check_guided_stage_resume(language: String, dimensions: Vector2i) -> void:
 		elif stage.kind == "quiz":
 			check(main._quiz_screen_active and main._quiz_current_question == data.question, "Guided quiz resumes its saved question directly")
 			var title := main._portrait_top_bar_content.find_child("GameLevelTitle", true, false) as Label
-			var expected_title: String = ("УР %d · ОБЩИЕ ЗНАНИЯ" if language == "ru" else "LV %d · GENERAL") % (int(stage.level) + 1)
+			var expected_title: String = ("УР %d · ОБЩИЕ ЗНАНИЯ" if language == "ru" else "LV %d · GENERAL") % int(stage.level)
 			check(is_instance_valid(title) and title.text == expected_title, "Later quiz displays its own level number and saved theme")
 			main._on_quiz_answer_selected((main._quiz_correct_answer_index() + 1) % 4)
 			check(!main.game_finished and GameState.get_active_single_player_session().kind == "quiz", "A legacy second-level quiz also retries mistakes instead of losing")

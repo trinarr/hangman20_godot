@@ -2437,7 +2437,9 @@ func is_single_player_hint_unlocked(lang: String, hint_key: String) -> bool:
 		return false
 	if hint_key == HINT_QUIZ_FIFTY_FIFTY:
 		return get_single_player_unlocked_level(lang) + 1 >= GAME_DESIGN.get_int_range("progression.hints.quiz_fifty_fifty_unlocked_from_level", 1, 1000000)
-	if hint_key not in [HINT_OPEN_LETTER, HINT_QUIZ_REPLACE_QUESTION]:
+	if hint_key == HINT_OPEN_LETTER:
+		return get_single_player_unlocked_level(lang) + 1 >= GAME_DESIGN.get_int_range("progression.hints.open_letter_unlocked_from_level", 1, 1000000)
+	if hint_key != HINT_QUIZ_REPLACE_QUESTION:
 		return true
 	var unlock_level: int = GAME_DESIGN.get_int_range("progression.hints.all_unlocked_from_level", 1, 1000000)
 	return get_single_player_unlocked_level(lang) + 1 >= unlock_level
@@ -3309,7 +3311,7 @@ func get_tournament_snapshot() -> Dictionary:
 	var snapshot: Dictionary = TOURNAMENT_MODEL.snapshot(tournament_state, now)
 	snapshot["unlocked"] = (is_tournament_unlocked() or snapshot.phase == "active"
 		or (snapshot.phase == "finished" and int(snapshot.reward) > 0))
-	snapshot["unlock_level"] = GAME_DESIGN.get_int("tournament.unlock_completed_levels")
+	snapshot["unlock_level"] = GAME_DESIGN.display_level_number(GAME_DESIGN.get_int("tournament.unlock_completed_levels") - 1)
 	snapshot["duration"] = (int(tournament_state.ends_at) - int(tournament_state.started_at)
 		if !tournament_state.is_empty() else TOURNAMENT_MODEL.duration_seconds(GAME_DESIGN.get_value("tournament"), OS.is_debug_build()))
 	return snapshot

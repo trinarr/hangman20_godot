@@ -289,6 +289,8 @@ func _sync_comment_swipe() -> void:
 		_comment_swipe_pointer = SWIPE_NO_POINTER
 
 func _exit_tree() -> void:
+	if _tutorial_highlight != null:
+		_tutorial_highlight.kill()
 	if _entrance_wave != null:
 		_entrance_wave.kill()
 		_entrance_wave = null
@@ -565,18 +567,39 @@ func _fit_comment(fit: float) -> void:
 
 var _tutorial_focus_active := false
 var _tutorial_waiting_for_cell := false
+var _tutorial_example := -1
+var _tutorial_highlight: Tween
+var _paper_rest_height := 0.0
+
+func tutorial_number(index: int) -> String:
+	return _number_labels[index].text
 
 func tutorial_tile(index: int) -> Control:
 	return _tiles[index]
 
-func set_tutorial_focus(active: bool, waiting_for_cell: bool) -> void:
+func set_tutorial_focus(active: bool, waiting_for_cell: bool, example: int) -> void:
 	_grid_clip.z_index = 51 if active else 0
-	_tutorial_waiting_for_cell = waiting_for_cell
+	var entering := example >= 0 and example != _tutorial_example
+	var previous: StyleBoxFlat = _tiles[example].get_theme_stylebox("panel") if entering else null
+	if example != _tutorial_example and _tutorial_highlight != null:
+		_tutorial_highlight.kill()
+		_tutorial_highlight = null
+	_tutorial_example = example
+	if _tutorial_waiting_for_cell != waiting_for_cell:
+		_tutorial_waiting_for_cell = waiting_for_cell
+		_layout()
 	if _tutorial_focus_active != active:
 		_tutorial_focus_active = active
 		set_comment_visible(!active)
 		_sync_comment_swipe()
 	_sync_tile_styles()
+	if entering:
+		var style := previous.duplicate() as StyleBoxFlat
+		_tiles[example].add_theme_stylebox_override("panel", style)
+		_tutorial_highlight = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE)
+		_tutorial_highlight.tween_property(style, "bg_color", _styles[4].bg_color, 0.2)
+		_tutorial_highlight.tween_property(style, "border_color", _styles[4].border_color, 0.2)
+		_tutorial_highlight.finished.connect(_sync_tile_styles, CONNECT_ONE_SHOT)
 
 func _sync_tile_styles() -> void:
 	var active_word: PackedInt32Array = _word_cells[_selected_word] if selected_cell >= 0 else PackedInt32Array()
@@ -585,7 +608,7 @@ func _sync_tile_styles() -> void:
 		if glyph == null:
 			continue
 		var style_index: int = 0
-		if _victory_shown:
+		if _victory_shown or index == _tutorial_example:
 			style_index = 4
 		elif index == selected_cell and !_tutorial_waiting_for_cell:
 			style_index = 1
@@ -698,6 +721,18 @@ func set_comment_visible(show_gameplay: bool) -> void:
 	_comment_fade.visible = show_gameplay
 	_comment_backdrop.visible = show_gameplay and _comment_hint_size.x > 0.0
 
+func keyboard_slide_distance() -> float:
+	return get_viewport_rect().size.y - (_paper_rest_height - 64.0) * _paper.scale.y
+
+func set_keyboard_offset(offset: float) -> void:
+	# Move the torn edge with the keys without relaying out the grid or comment.
+	var fit := _paper.scale.y
+	_paper.size.y = _paper_rest_height + offset / fit
+	_edge_paper.size = _paper.size
+	_paper_material.set_shader_parameter("paper_pixel_size", _paper.size * fit)
+	if _pattern_material != null:
+		_pattern_material.set_shader_parameter("tear_fade_y", Vector2(_paper.size.y - 62.0, _paper.size.y - 14.0) * fit)
+
 func paper_bottom_y() -> float:
 	return _paper.get_global_rect().end.y
 
@@ -742,9 +777,9 @@ func _layout() -> void:
 	_comment_swipe_area.position = Vector2(_comment_label.position.x, swipe_top)
 	_comment_swipe_area.size = Vector2(_comment_label.size.x, _paper.size.y * fit - swipe_top)
 	_fit_comment(fit)
-	_paper_material.set_shader_parameter("paper_pixel_size", _paper.size * fit)
+	_paper_rest_height = _paper.size.y
+	set_keyboard_offset(keyboard_slide_distance() if _tutorial_waiting_for_cell else 0.0)
 	if _pattern_material != null:
-		_pattern_material.set_shader_parameter("tear_fade_y", Vector2(_paper.size.y - 62.0, _paper.size.y - 14.0) * fit)
 		_pattern_clip.size = viewport_size
 	if _board_size.x <= 0.0:
 		return
@@ -752,7 +787,6 @@ func _layout() -> void:
 	_grid_clip.size = Vector2(_paper.size.x - 2.0 * GRID_SIDE_MARGIN, field_rect.size.y)
 	_edge_overlay.global_transform = get_global_transform()
 	_edge_paper.scale = _paper.scale
-	_edge_paper.size = _paper.size
 	if _edge_pattern != null:
 		_edge_pattern.size = viewport_size
 	# The shader uses framebuffer pixels, including the window's canvas stretch.
