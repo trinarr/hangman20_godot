@@ -9087,7 +9087,8 @@ func _refresh_game_screen() -> void:
 	_portrait_crossword.build(GameSession.crossword, crossword_field, keyboard_metrics["paper_bottom"],
 		GameSession.get_crossword_comments(),
 		_theme_icon_mono_texture(GameSession.theme_id),
-		PORTRAIT_CROSSWORD_LETTER_HINT_SIZE)
+		PORTRAIT_CROSSWORD_LETTER_HINT_SIZE,
+		CROSSWORD_TUTORIAL.EXTRA_COMMENT_AREA_HEIGHT if _tutorial != null else 0.0)
 	_portrait_crossword.word_wave_finished.connect(_advance_portrait_word_feedback)
 	_portrait_crossword.word_wave_finished.connect(_refresh_portrait_game_hints_if_needed)
 	# Establish the selection from the round before locking input for the opening.
@@ -9117,7 +9118,7 @@ func _refresh_game_screen() -> void:
 		})
 	if _tutorial != null:
 		_tutorial.prepare(_portrait_crossword, _portrait_game_keyboard_buttons)
-		_tutorial.changed.connect(_refresh_portrait_game_keyboard)
+		_tutorial.changed.connect(_on_crossword_tutorial_changed)
 		_tutorial.letter_requested.connect(_press_letter)
 	if !opening_from_home:
 		_refresh_portrait_game_keyboard()
@@ -9247,6 +9248,11 @@ func _refresh_portrait_game_keyboard() -> void:
 				misplaced_feedback
 			)
 		entry["rest_disabled"] = disabled_value
+
+func _on_crossword_tutorial_changed() -> void:
+	_refresh_portrait_game_keyboard()
+	for hint_button: Control in _portrait_game_hint_buttons:
+		hint_button.visible = GameSession.is_active and !_tutorial.visible
 
 func _portrait_game_hint_state_signature() -> String:
 	return "%d:%d:%d:%d" % [
@@ -9453,7 +9459,7 @@ func _stage_portrait_hint_buttons() -> void:
 		0.0,
 		LONG_BUTTON_COLOR_ORANGE
 	)
-	open_button.visible = GameSession.is_active
+	open_button.visible = GameSession.is_active and (_tutorial == null or !_tutorial.visible)
 	open_button.set("stage_scale_multiplier", PORTRAIT_GAME_HINT_BUTTON_SCALE)
 	open_button.set("drop_shadow_enabled", true)
 	open_button.set("disabled_visual_opacity", 1.0)

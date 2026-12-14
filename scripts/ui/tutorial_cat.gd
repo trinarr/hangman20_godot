@@ -4,10 +4,12 @@ const ART := preload("res://assets/tutorial_cat.png")
 const PAW := preload("res://assets/tutorial_cat_paw.png")
 const EYES := preload("res://scripts/ui/tutorial_cat.gdshader")
 const PALETTE := preload("res://scripts/ui/ui_palette.gd")
+const ICON_EXTRUSION := preload("res://scripts/ui/portrait_icon_extrusion.gd")
 const RISE := 0.30
 const SETTLE := 0.18
-const CHANGE := 0.28
-const REACH := 0.20
+const POSE_FADE := 0.14
+const PAW_SHADOW_LAYER_ALPHA := 0.13
+const PAW_SHADOW_OFFSET_SCALE := 1.8
 
 var _eyes := ShaderMaterial.new()
 var _body := TextureRect.new()
@@ -22,6 +24,7 @@ func _ready() -> void:
 	_eyes.set_shader_parameter("ink", PALETTE.BUTTON_BLUE_OUTLINE)
 	_eyes.set_shader_parameter("gold", PALETTE.TOURNAMENT_PLACE_COLORS[0])
 	_eyes.set_shader_parameter("gaze", _gaze)
+	_eyes.set_shader_parameter("rest_gaze", REST_GAZE)
 	_body.material = _eyes
 	_body.texture = ART
 	_body.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
@@ -33,7 +36,7 @@ func _ready() -> void:
 	_add_paw(Vector2(0.59, 0.866), -0.22)
 	_add_paw(Vector2(0.833, 0.637), -0.86)
 	# A restored first guess may start in the sly pose.
-	_transition = CHANGE if joyful else 0.0
+	_transition = 2.0 * POSE_FADE if joyful else 0.0
 	_update_layers()
 
 func _add_paw(center: Vector2, angle: float) -> void:
@@ -47,9 +50,18 @@ func _add_paw(center: Vector2, angle: float) -> void:
 	paw.anchor_right = center.x + 0.154
 	paw.anchor_top = center.y - 0.154
 	paw.anchor_bottom = center.y + 0.154
-	paw.resized.connect(func(): paw.pivot_offset = paw.size * 0.5)
-	paw.pivot_offset = paw.size * 0.5
+	var shadows := ICON_EXTRUSION._create_portrait_icon_extrusion_layers(
+		paw, PAW, "PawShadow", 0, PAW_SHADOW_LAYER_ALPHA
+	)
+	for shadow: TextureRect in shadows:
+		shadow.show_behind_parent = true
+	paw.resized.connect(_layout_paw.bind(paw, shadows))
+	_layout_paw(paw, shadows)
 	paw.rotation = angle
+
+func _layout_paw(paw: TextureRect, shadows: Array[TextureRect]) -> void:
+	paw.pivot_offset = paw.size * 0.5
+	ICON_EXTRUSION._layout_portrait_icon_holder_extrusion(paw, shadows, PAW_SHADOW_OFFSET_SCALE)
 
 func _draw() -> void:
 	var center := size * 0.5
@@ -61,7 +73,7 @@ func _draw() -> void:
 
 func _advance_animation(delta: float) -> void:
 	var end := RISE + SETTLE
-	var target := CHANGE + REACH if joyful else 0.0
+	var target := 2.0 * POSE_FADE if joyful else 0.0
 	if _entrance >= end and _transition == target:
 		return
 	var rise_time := minf(end - _entrance, delta)
@@ -74,8 +86,11 @@ func _update_layers() -> void:
 	var offset := lerpf(0.9, -0.035, ease(minf(_entrance / RISE, 1.0), 0.45))
 	offset += 0.035 * smoothstep(RISE, RISE + SETTLE, _entrance)
 	_eyes.set_shader_parameter("drop", offset)
-	_eyes.set_shader_parameter("pose", smoothstep(0.0, CHANGE, _transition))
-	_paws.modulate.a = smoothstep(CHANGE, CHANGE + REACH, _transition)
+	var sly := _transition >= POSE_FADE
+	var opacity := smoothstep(0.0, POSE_FADE, absf(_transition - POSE_FADE))
+	_eyes.set_shader_parameter("pose", 1.0 if sly else 0.0)
+	_body.modulate.a = opacity
+	_paws.modulate.a = opacity if sly else 0.0
 
 func _refresh_eyes() -> void:
 	_eyes.set_shader_parameter("gaze", _gaze)

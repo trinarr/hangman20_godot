@@ -98,11 +98,12 @@ var _wave_max_travel: float = DESIGN.get_float("timings.animations.word_letters.
 
 func build(
 	board: RefCounted, field: FlashStagePanel, paper_bottom: float, comments: PackedStringArray,
-	pattern_texture: Texture2D = null, comment_hint_size: Vector2 = Vector2.ZERO
+	pattern_texture: Texture2D = null, comment_hint_size: Vector2 = Vector2.ZERO,
+	extra_comment_area_height: float = 0.0
 ) -> void:
 	model = board
 	_field = field
-	_grid_bottom = paper_bottom - COMMENT_BOTTOM_PADDING - COMMENT_HEIGHT - COMMENT_GRID_GAP
+	_grid_bottom = paper_bottom - COMMENT_BOTTOM_PADDING - COMMENT_HEIGHT - COMMENT_GRID_GAP - extra_comment_area_height
 	_comments = comments
 	_comment_hint_size = comment_hint_size
 	_paper_bottom = paper_bottom
@@ -282,7 +283,7 @@ func _switch_word(direction: int) -> void:
 				return
 
 func _sync_comment_swipe() -> void:
-	var enabled: bool = _input_enabled and selected_cell >= 0 and !_waiting_for_next_word() and _word_cells.size() - _completed_words.size() > 1
+	var enabled: bool = !_tutorial_focus_active and _input_enabled and selected_cell >= 0 and !_waiting_for_next_word() and _word_cells.size() - _completed_words.size() > 1
 	_comment_swipe_area.mouse_filter = Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
 	if !enabled:
 		_comment_swipe_pointer = SWIPE_NO_POINTER
@@ -562,6 +563,7 @@ func _fit_comment(fit: float) -> void:
 		font_size -= 1
 		_comment_label.add_theme_font_size_override("font_size", font_size)
 
+var _tutorial_focus_active := false
 var _tutorial_waiting_for_cell := false
 
 func tutorial_tile(index: int) -> Control:
@@ -570,6 +572,10 @@ func tutorial_tile(index: int) -> Control:
 func set_tutorial_focus(active: bool, waiting_for_cell: bool) -> void:
 	_grid_clip.z_index = 51 if active else 0
 	_tutorial_waiting_for_cell = waiting_for_cell
+	if _tutorial_focus_active != active:
+		_tutorial_focus_active = active
+		set_comment_visible(!active)
+		_sync_comment_swipe()
 	_sync_tile_styles()
 
 func _sync_tile_styles() -> void:
@@ -672,6 +678,9 @@ func show_selected_cell() -> void:
 		_set_grid_scroll(top)
 	elif bottom > _grid_scroll + height:
 		_set_grid_scroll(bottom - height)
+
+func comment_area_top() -> float:
+	return _comment_swipe_area.get_global_rect().position.y
 
 func comment_hint_position() -> Vector2:
 	return Vector2(

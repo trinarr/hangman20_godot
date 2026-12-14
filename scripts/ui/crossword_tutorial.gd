@@ -7,6 +7,12 @@ const STAGE = preload("res://scripts/ui/portrait_stage_layout.gd")
 const CAT = preload("res://scripts/ui/tutorial_cat.gd")
 const FONTS = preload("res://scripts/ui/ui_fonts.gd")
 const PALETTE = preload("res://scripts/ui/ui_palette.gd")
+const EXTRA_COMMENT_AREA_HEIGHT: float = 32.0
+const BUBBLE_COLOR := Color.WHITE
+const BUBBLE_TAIL_TIP := Vector2(-15.16, 43.7)
+const POINTER := preload("res://assets/tutorial_pointer.png")
+const POINTER_SHADER := preload("res://scripts/ui/tutorial_pointer.gdshader")
+const PAW_TIP := Vector2(0.397, 0.865)
 const TEXT := [
 	["TUTORIAL_RULE", "TUTORIAL_SAME"],
 	["TUTORIAL_CELL", "TUTORIAL_TARGET"],
@@ -26,8 +32,8 @@ var _cat := CAT.new()
 var _bubble := Panel.new()
 var _heading := Label.new()
 var _detail := Label.new()
-var _next := Label.new()
 var _focus := Control.new()
+var _paw := TextureRect.new()
 var _action := Button.new()
 var _time := 0.0
 var _ring := StyleBoxFlat.new()
@@ -55,24 +61,32 @@ func prepare(grid: Control, keys: Array) -> void:
 	_decorate(_cat)
 	_decorate(_bubble)
 	var style := StyleBoxFlat.new()
-	style.bg_color = Color.WHITE
+	style.bg_color = BUBBLE_COLOR
 	style.set_corner_radius_all(16)
 	style.shadow_size = 5
 	style.shadow_color = Color(0, 0, 0, 0.15)
 	_bubble.add_theme_stylebox_override("panel", style)
-	for label: Label in [_heading, _detail, _next]:
+	for label: Label in [_heading, _detail]:
 		label.mouse_filter = MOUSE_FILTER_IGNORE
 		label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 		label.add_theme_font_override("font", FONTS.keyboard_font())
 		label.add_theme_color_override("font_color", PALETTE.TEXT_DARK)
 		_bubble.add_child(label)
-	_next.text = tr("TUTORIAL_NEXT")
-	_next.add_theme_color_override("font_color", PALETTE.UI_BLUE)
-	_bubble.draw.connect(_draw_separator)
+	_bubble.draw.connect(_draw_bubble)
 	_decorate(_focus)
 	_focus.z_index = 2
 	_focus.draw.connect(_draw_focus)
+	_decorate(_paw)
+	_paw.z_index = 3
+	_paw.texture = POINTER
+	_paw.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	_paw.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
+	var paw_material := ShaderMaterial.new()
+	paw_material.shader = POINTER_SHADER
+	paw_material.set_shader_parameter("outline_color", PALETTE.BUTTON_BLUE_OUTLINE)
+	paw_material.set_shader_parameter("shadow_color", Color(PALETTE.NAV_TEXT_SHADOW, 0.30))
+	_paw.material = paw_material
 	_action.flat = true
 	_action.focus_mode = FOCUS_NONE
 	for state: String in ["normal", "hover", "pressed", "disabled"]:
@@ -132,7 +146,6 @@ func _sync(refresh: bool = true) -> void:
 		_heading.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART if step == Step.FINISH else TextServer.AUTOWRAP_OFF
 		_heading.text = tr(TEXT[step][0])
 		_detail.text = tr(TEXT[step][1]) if TEXT[step][1] != "" else ""
-		_next.visible = step != Step.CELL and step != Step.KEY
 		_focus.visible = step <= Step.COUNT
 		_layout()
 	if refresh:
@@ -144,31 +157,38 @@ func _notification(what: int) -> void:
 
 func _layout() -> void:
 	var fit := STAGE.fit_scale(size)
-	var y := STAGE.safe_top_stage(size) + 12.0
+	var first_key: Control = _keys[0].button
+	var center_y := lerpf(_grid.comment_area_top(), first_key.get_global_rect().position.y, 0.5)
+	var center := get_global_transform().affine_inverse() * Vector2(global_position.x + size.x * 0.5, center_y)
 	_cat.size = Vector2.ONE * 93.0 * fit
-	_cat.position = Vector2(4, y + 6.5) * fit
-	_bubble.position = Vector2(101, y) * fit
-	_bubble.size = Vector2(366, 106) * fit
-	for label: Label in [_heading, _detail, _next]:
+	_bubble.size = Vector2(362, 106) * fit
+	var gap := 8.0 * fit
+	var row_left := center.x - (_cat.size.x + gap + _bubble.size.x) * 0.5
+	_cat.position = Vector2(row_left, center.y - _cat.size.y * 0.5)
+	_bubble.position = Vector2(_cat.position.x + _cat.size.x + gap, center.y - _bubble.size.y * 0.5)
+	for label: Label in [_heading, _detail]:
 		label.add_theme_font_size_override("font_size", roundi(fit * (21 if label == _heading else 17)))
 		label.position.x = 5 * fit
-		label.size.x = 356 * fit
+		label.size.x = _bubble.size.x - 2.0 * label.position.x
 	_heading.position.y = 3 * fit
-	var title_height := 69 if _next.visible else 100
-	if !_detail.text.is_empty():
-		title_height = 36 if _next.visible else 55
+	var title_height := 100 if _detail.text.is_empty() else 55
 	_heading.size.y = title_height * fit
-	_detail.position.y = (39 if _next.visible else 58) * fit
+	_detail.position.y = 58 * fit
 	_detail.size.y = 28 * fit
-	_next.position.y = 71 * fit
-	_next.size.y = 33 * fit
 	_bubble.queue_redraw()
 	_update_target()
+	_animate_paw()
+
+func _advances_from_bubble() -> bool:
+	return step == Step.RULE or step == Step.COUNT or step == Step.FINISH
 
 func _process(delta: float) -> void:
-	if visible and _focus.visible:
-		_time += delta
+	if !visible:
+		return
+	_time += delta
+	if !_advances_from_bubble():
 		_update_target()
+	_animate_paw()
 
 func _update_target() -> void:
 	if _focus.visible:
@@ -177,14 +197,15 @@ func _update_target() -> void:
 		_focus.position = rect.position
 		_focus.size = rect.size
 		_focus.queue_redraw()
-	var hit := _bubble.get_rect() if _next.visible else _focus.get_rect()
+	var hit := _bubble.get_rect() if _advances_from_bubble() else _focus.get_rect()
 	_action.position = hit.position
 	_action.size = hit.size
 
-func _draw_separator() -> void:
-	if _next.visible:
-		var edge := Vector2(_bubble.size.x * 0.05, _next.position.y)
-		_bubble.draw_line(edge, Vector2(_bubble.size.x - edge.x, edge.y), Color("#ccd3e6"), 2.0)
+func _draw_bubble() -> void:
+	var fit := STAGE.fit_scale(size)
+	var tail := PackedVector2Array([Vector2(1, 45) * fit, BUBBLE_TAIL_TIP * fit, Vector2(1, 67) * fit])
+	_bubble.draw_colored_polygon(tail, BUBBLE_COLOR)
+	_bubble.draw_polyline(tail, BUBBLE_COLOR, fit, true)
 
 func _draw_focus() -> void:
 	var fit := STAGE.fit_scale(size)
@@ -194,22 +215,22 @@ func _draw_focus() -> void:
 	ring.set_border_width_all(maxi(2, roundi(3 * fit)))
 	ring.set_corner_radius_all(roundi(10 * fit))
 	_focus.draw_style_box(ring, Rect2(Vector2.ZERO, _focus.size).grow(3 * fit))
-	if _next.visible:
-		return
-	var hand_scale := fit * (0.94 + 0.06 * cos(_time * TAU))
-	var point := _focus.size * Vector2(0.72, 0.5)
-	var angle := 0.35
-	if step == Step.KEY:
-		point = _focus.size * Vector2(0.6, 0.22)
-		angle = -1.45
-	_focus.draw_set_transform(point + Vector2.RIGHT.rotated(angle) * (5 + 5 * cos(_time * TAU)) * fit, angle, Vector2.ONE * hand_scale)
-	var outline := PackedVector2Array([Vector2(0,0),Vector2(2,-5),Vector2(7,-7),Vector2(31,-7),
-		Vector2(25,-14),Vector2(25,-19),Vector2(30,-22),Vector2(37,-19),Vector2(54,-7),
-		Vector2(60,2),Vector2(60,23),Vector2(54,32),Vector2(31,32),Vector2(26,28),
-		Vector2(25,21),Vector2(22,18),Vector2(22,12),Vector2(20,8),Vector2(20,6),
-		Vector2(6,6),Vector2(2,4),Vector2(0,0)])
-	_focus.draw_colored_polygon(outline, Color("#ffcc99"))
-	_focus.draw_polyline(outline, Color.WHITE, 3, true)
-	for i: int in range(3):
-		_focus.draw_line(Vector2(21 + 2*i, 6 + 8*i), Vector2(32 + i, 6 + 8*i), Color("#d38962"), 2, true)
-	_focus.draw_set_transform(Vector2.ZERO)
+
+func _animate_paw() -> void:
+	var fit := STAGE.fit_scale(size)
+	var point: Vector2
+	var angle := 0.0
+	if _advances_from_bubble():
+		point = _bubble.position + Vector2(_bubble.size.x - 34 * fit, 18 * fit)
+	elif step == Step.KEY:
+		point = _focus.position + _focus.size * Vector2(0.5, 0.19)
+	else:
+		point = _focus.position + _focus.size * Vector2(0.72, 0.5)
+		angle = PI * 0.6
+	var lift := 0.5 + 0.5 * cos(_time * TAU)
+	var offset := Vector2.UP.rotated(angle) * 8.0 * lift * fit
+	_paw.size = Vector2.ONE * 85.0 * fit
+	_paw.pivot_offset = PAW_TIP * _paw.size
+	_paw.position = point + offset - _paw.pivot_offset
+	_paw.rotation = angle
+	(_paw.material as ShaderMaterial).set_shader_parameter("shadow_opacity", 1.0 - lift)

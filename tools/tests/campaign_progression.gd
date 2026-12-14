@@ -315,6 +315,17 @@ func check_tutorial(main: TestUI, width: int) -> void:
 		return
 	var tutorial := main._tutorial
 	check(GameSession.revealed.count(false) == 4, "Four moves in the first crossword")
+	var grid := main._portrait_crossword
+	var tutorial_row := tutorial._cat.get_global_rect().merge(tutorial._bubble.get_global_rect())
+	var keyboard_top: float = INF
+	for entry: Dictionary in main._portrait_game_keyboard_buttons:
+		keyboard_top = minf(keyboard_top, entry.button.get_global_rect().position.y)
+	var clearance: float = 18.0 * main.PORTRAIT_STAGE_LAYOUT.fit_scale(main.get_viewport_rect().size)
+	check(tutorial_row.position.y - grid.comment_area_top() >= clearance
+		and keyboard_top - tutorial_row.end.y >= clearance,
+		"Tutorial row leaves space above the first key row and below the crossword")
+	check(!grid._comment_fade.visible and !grid._comment_backdrop.visible
+		and !main._portrait_game_hint_buttons[0].visible, "Tutorial row replaces the comment and the hint")
 	for step: int in range(5):
 		if step == 3:
 			await get_tree().create_timer(0.6).timeout
@@ -324,6 +335,34 @@ func check_tutorial(main: TestUI, width: int) -> void:
 			await check_cat_eyes(tutorial._cat, width, str(step))
 		await capture_tutorial(width, str(step))
 		check(tutorial.step == step, "Tutorial step %d" % step)
+		if step <= 2:
+			var saved_time: float = tutorial._time
+			var paw_material := tutorial._paw.material as ShaderMaterial
+			tutorial.set_process(false)
+			tutorial._time = 0.0
+			tutorial._animate_paw()
+			var high: Vector2 = tutorial._paw.position
+			var high_scale: Vector2 = tutorial._paw.scale
+			check(is_zero_approx(paw_material.get_shader_parameter("shadow_opacity")), "Raised paw has no shadow")
+			if step == 2:
+				await capture_tutorial(width, "paw_raised")
+			tutorial._time = 0.5
+			tutorial._animate_paw()
+			var low: Vector2 = tutorial._paw.position
+			check(is_equal_approx(paw_material.get_shader_parameter("shadow_opacity"), 1.0), "Lowered paw has a visible shadow")
+			if step == 2:
+				await capture_tutorial(width, "paw_lowered")
+			var approach: Vector2 = low - high
+			var expected_direction := Vector2.DOWN.rotated(tutorial._paw.rotation)
+			check(approach.normalized().is_equal_approx(expected_direction)
+				and high_scale == Vector2.ONE and tutorial._paw.scale == Vector2.ONE,
+				"Tutorial paw moves toward the target along the claw direction at a fixed scale")
+			tutorial._time = 0.75
+			tutorial._animate_paw()
+			check(is_equal_approx(paw_material.get_shader_parameter("shadow_opacity"), 0.5), "Paw shadow fades during the lift")
+			tutorial._time = saved_time
+			tutorial._animate_paw()
+			tutorial.set_process(true)
 		if step == 2:
 			var before := GameSession.to_save_data()
 			for entry: Dictionary in main._portrait_game_keyboard_buttons:
@@ -334,9 +373,15 @@ func check_tutorial(main: TestUI, width: int) -> void:
 		if step >= 3:
 			var marked := main._portrait_game_keyboard_buttons.filter(func(entry: Dictionary): return entry.button.remaining_count > 0)
 			check(marked.size() == (1 if step == 3 else 3), "Counts reveal in sequence")
-		tap_at(tutorial._action.get_global_rect().get_center())
+		var tap_position := tutorial._action.get_global_rect().get_center()
+		if step in [0, 3, 4]:
+			var bubble := tutorial._bubble.get_global_rect()
+			tap_position = bubble.position + bubble.size * Vector2(0.93, 0.23)
+		tap_at(tap_position)
 		await get_tree().process_frame
 	check(!tutorial.visible and GameSession.revealed.count(false) == 3, "Finish bubble releases three moves")
+	check(grid._comment_fade.visible and grid._comment_backdrop.visible
+		and main._portrait_game_hint_buttons[0].visible, "Free play restores the comment and the hint")
 
 func check_cat_layers(cat: Control, width: int, step: int) -> void:
 	var body := cat.get("_body") as TextureRect
@@ -357,17 +402,19 @@ func check_cat_layers(cat: Control, width: int, step: int) -> void:
 		cat.call("_advance_animation", 0.2)
 		check(is_zero_approx(eyes.get_shader_parameter("drop")), "Cat settles inside its ring")
 	else:
-		cat.call("_advance_animation", 0.14)
-		check(is_equal_approx(eyes.get_shader_parameter("pose"), 0.5) and paws.modulate.a == 0.0, "Pose blends first")
-		await capture_tutorial(width, "pose")
-		cat.call("_advance_animation", 0.14)
-		check(eyes.get_shader_parameter("pose") == 1.0 and paws.modulate.a == 0.0, "Sly cat appears before paws")
-		await capture_tutorial(width, "sly")
-		cat.call("_advance_animation", 0.1)
-		check(is_equal_approx(paws.modulate.a, 0.5), "Paws fade in separately")
-		await capture_tutorial(width, "paws")
-		cat.call("_advance_animation", 0.15)
-		check(paws.modulate.a == 1.0, "Both paws finish appearing")
+		cat.call("_advance_animation", 0.07)
+		check(eyes.get_shader_parameter("pose") == 0.0 and is_equal_approx(body.modulate.a, 0.5)
+			and paws.modulate.a == 0.0, "Neutral cat fades out by itself")
+		await capture_tutorial(width, "neutral_fade")
+		cat.call("_advance_animation", 0.07)
+		check(is_zero_approx(body.modulate.a) and is_zero_approx(paws.modulate.a), "Only the ring remains at the pose switch")
+		await capture_tutorial(width, "pose_switch")
+		cat.call("_advance_animation", 0.07)
+		check(eyes.get_shader_parameter("pose") == 1.0 and is_equal_approx(body.modulate.a, 0.5)
+			and is_equal_approx(paws.modulate.a, 0.5), "Sly cat fades in with its paws")
+		await capture_tutorial(width, "sly_fade")
+		cat.call("_advance_animation", 0.08)
+		check(body.modulate.a == 1.0 and paws.modulate.a == 1.0, "Sly cat finishes appearing")
 	cat.set_process(true)
 
 func check_cat_eyes(cat: Control, width: int, step: String) -> void:
@@ -382,8 +429,10 @@ func check_cat_eyes(cat: Control, width: int, step: String) -> void:
 	get_viewport().push_input(touch, true)
 	cat.call("_process", 0.25)
 	var gaze: Vector2 = eyes.get_shader_parameter("gaze")
-	check(gaze.x < 0 and gaze.y < 0, "Cat looks at the touch above and left")
+	var rest_gaze: Vector2 = eyes.get_shader_parameter("rest_gaze")
+	check(gaze.x < 0 and is_equal_approx(gaze.y, rest_gaze.y), "Upper-left touch moves the gaze only horizontally")
 	await capture_tutorial(width, step + "_look")
+	cat.call("_process", 0.15)
 	tap_at(center + Vector2(25, 35))
 	cat.set("_blink_in", 0.0)
 	cat.call("_process", 0.1)
@@ -393,6 +442,14 @@ func check_cat_eyes(cat: Control, width: int, step: String) -> void:
 	gaze = eyes.get_shader_parameter("gaze")
 	check(gaze.x > 0 and gaze.y > 0 and eyes.get_shader_parameter("blink") == 0.0,
 		"Cat reopens both eyes looking toward the click")
+	cat.call("_process", 0.54)
+	check(gaze.is_equal_approx(eyes.get_shader_parameter("gaze")), "A new click restarts the 0.8-second gaze hold")
+	cat.call("_process", 0.03)
+	var returning_gaze: Vector2 = eyes.get_shader_parameter("gaze")
+	check(returning_gaze.distance_to(rest_gaze) < gaze.distance_to(rest_gaze)
+		and !returning_gaze.is_equal_approx(rest_gaze), "Cat returns smoothly after 0.8 seconds")
+	cat.call("_process", 0.2)
+	check(rest_gaze.is_equal_approx(eyes.get_shader_parameter("gaze")), "Cat settles at the resting gaze")
 	cat.set_process(true)
 
 func check_guided_unlimited_attempts(main: TestUI) -> void:
