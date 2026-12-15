@@ -47,7 +47,7 @@ func changed() -> void:
 		var state: int = StageLetterButton.LetterState.NORMAL
 		if GameSession.correct_letters.has(letter):
 			state = StageLetterButton.LetterState.CORRECT
-		elif GameSession.wrong_letters.has(letter) or GameSession.removed_wrong_letters.has(letter):
+		elif GameSession.wrong_letters.has(letter):
 			state = StageLetterButton.LetterState.WRONG
 		if button.letter_state != state:
 			button.configure(letter, state, 29, state != 0, main.pending_letter_markers.has(letter))
@@ -132,26 +132,12 @@ func run() -> void:
 	check(main.sounds.size() == 2, "first quick guess gets a sound")
 	finish_bounce(second)
 	check(main.sounds.size() == 3, "second quick guess gets its own sound")
-	# Several removed letters share one action and one sound.
-	var removed_a: StageLetterButton = add_key("К")
-	var removed_b: StageLetterButton = add_key("Л")
-	GameSession.removed_wrong_letters.append_array(PackedStringArray(["К", "Л"]))
-	GameSession.hint_letters_selected.emit(PackedStringArray(["К", "Л"]), false)
-	GameSession.changed.emit()
-	check(main.sounds.size() == 3, "remove hint has no immediate sound")
-	start_feedback_paused(removed_a)
-	start_feedback_paused(removed_b)
-	await get_tree().process_frame
-	resume_feedback(removed_a)
-	resume_feedback(removed_b)
-	finish_bounce(removed_b)
-	check(main.sounds.size() == 4, "first removed letter produces sound")
-	finish_bounce(removed_a)
-	check(main.sounds.size() == 4 and main._pending_wrong_letter_feedback.is_empty(), "multi-letter hint produces one sound")
+	GameSession.hint_letters_selected.emit(PackedStringArray(["К"]), true)
+	check(main.sounds == [false, false, false, true], "reveal hint produces one correct sound")
 	# Correct letters keep their immediate sound and fade while settling.
 	var correct: StageLetterButton = add_key("А")
 	main._press_letter_at("А")
-	check(main.sounds == [false, false, false, false, true], "correct sound unchanged")
+	check(main.sounds == [false, false, false, true, true], "correct sound unchanged")
 	check(correct._label.get_theme_color("font_color") == correct.UI_PALETTE.SUCCESS_BORDER, "correct letter turns green")
 	start_feedback_paused(correct)
 	await get_tree().process_frame

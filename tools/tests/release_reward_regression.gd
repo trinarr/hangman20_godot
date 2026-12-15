@@ -128,7 +128,6 @@ func run_tests() -> void:
 	ui._on_action_request_rewarded(request_id, "", 1)
 	check(GameState.get_hint_count(GameState.HINT_OPEN_LETTER) == hints_before + 1, "inventory grant is idempotent")
 
-	var legacy_hints: int = GameState.get_hint_count(GameState.HINT_REMOVE_WRONG)
 	hints_before = GameState.get_hint_count(GameState.HINT_OPEN_LETTER)
 	request_id = GameState.begin_rewarded_action_request("hint_remove", {})
 	GameState.rewarded_action_requests[request_id]["earned"] = true
@@ -136,9 +135,8 @@ func run_tests() -> void:
 	GameState.load_game()
 	ui._retry_action_rewards()
 	ui._on_action_request_rewarded(request_id, "", 1)
-	check(GameState.get_hint_count(GameState.HINT_OPEN_LETTER) == hints_before + 1
-		and GameState.get_hint_count(GameState.HINT_REMOVE_WRONG) == legacy_hints
-		and !GameState.rewarded_action_requests.has(request_id), "Old earned ad saves one reveal-letter hint and cannot pay twice")
+	check(GameState.get_hint_count(GameState.HINT_OPEN_LETTER) == hints_before
+		and !GameState.rewarded_action_requests.has(request_id), "Retired hint receipt grants no compensation")
 
 	var before_coins: int = GameState.get_soft_currency()
 
@@ -309,7 +307,7 @@ func run_tests() -> void:
 
 func _check_hint_refill_receipts(ui: TestUI, ads: TestAds, native: NativeAds) -> void:
 	var legacy := GameState._migrate_save_payload({
-		"save_version": 14, "hint_counts": {GameState.HINT_OPEN_LETTER: 3},
+		"save_version": 9, "hint_counts": {GameState.HINT_OPEN_LETTER: 3},
 	})
 	check(legacy["hint_counts"][GameState.HINT_OPEN_LETTER] == 3
 		and legacy["hint_refill_ad_views_remaining"] == 5 and legacy["hint_refill_ad_cooldown_until"] == 0,

@@ -117,6 +117,7 @@ func run() -> void:
 		check(state.begin_rewarded_double_request("final").is_empty(), "Second restart cannot create duplicate x2")
 		finish()
 		return
+	check_campaign_upgrade()
 	check_legacy_single_stage_loss()
 	check_ticket_surplus()
 	check_tutorial_chest_recovery()
@@ -124,7 +125,7 @@ func run() -> void:
 	cross_language_receipt("stage_coin")
 	reset()
 	var current_payload: Dictionary = {"save_version": state.SAVE_FORMAT_VERSION, "soft_currency": 321}
-	var funded_profile: Dictionary = state._migrate_save_payload({"save_version": 15, "soft_currency": 123, "stars": 73})
+	var funded_profile: Dictionary = state._migrate_save_payload({"save_version": 9, "soft_currency": 123, "stars": 73})
 	check(funded_profile.soft_currency == 123 and funded_profile.stars == 73 and !funded_profile.starting_reward_pending,
 		"Previously funded profiles retain their balances and cannot receive the starting chest")
 	var migrated_profile: Dictionary = state._migrate_save_payload({"save_version":3, "player_name":"OldPlayer", "settings":[1,1,1,1,1,2], "stars":73})
@@ -142,7 +143,7 @@ func run() -> void:
 	for custom: bool in [false, true]:
 		var migrated_name: Dictionary = state._migrate_save_payload({"save_version":6, "player_name_is_custom":custom, "soft_currency":123})
 		check(migrated_name.save_version == state.SAVE_FORMAT_VERSION and migrated_name.player_name_free_change_used == custom and migrated_name.soft_currency == 123, "Migration records whether an existing player already chose a manual nickname")
-	var legacy_rewards: Dictionary = {"save_version":7, "soft_currency":123, "single_player":{"ru":{"levels":{"1":[1, 0]}}}}
+	var legacy_rewards: Dictionary = {"save_version":7, "soft_currency":123, "single_player":{"ru":{"unlocked_level":2,"levels":{"1":[1, 1]}}}}
 	var migrated_rewards: Dictionary = state._migrate_save_payload(legacy_rewards)
 	check(migrated_rewards.save_version == state.SAVE_FORMAT_VERSION and migrated_rewards.soft_currency == 123 and migrated_rewards.single_player.ru.stage_coin_rewards.is_empty(), "Stage-credit migration preserves balance and initializes an empty history")
 	check(migrated_rewards.single_player.ru.levels == legacy_rewards.single_player.ru.levels and !legacy_rewards.single_player.ru.has("stage_coin_rewards"), "Stage-credit migration preserves progress and leaves the legacy source unchanged")
@@ -187,69 +188,6 @@ func run() -> void:
 	check(!state.update_player_profile("A", 1, 1) and !state.update_player_profile("Player", 3, 1) and !state.update_player_profile("Player", 1, 0), "Profile rejects invalid name and appearance IDs")
 	var v8: Dictionary = state._migrate_save_payload({"save_version": 8, "player_name": "BeforeCrash", "soft_currency": 125})
 	check(v8.save_version == state.SAVE_FORMAT_VERSION and v8.pending_profile_update.is_empty() and v8.soft_currency == 125, "Migration from 8 adds an empty profile transaction without changing balance")
-	var old_active := {"kind": "word", "language": "ru", "level_index": 3, "word_slot": 1}
-	var old_quiz := {"kind": "quiz", "language": "en", "level_index": 4, "word_slot": 0}
-	var earned := {"kind": "next", "language": "ru", "level_index": 3, "word_slot": 0}
-	var v9 := {
-		"save_version": 9,
-		"active_single_player_session": old_active,
-		"single_player_resume_states": {
-			"ru": {"active_session": earned, "pending_reward": {"amount": 20}},
-			"en": {"active_session": old_quiz},
-		},
-		"single_player": {"ru": {"levels": {"3": [1, 0, 0]}}},
-		"soft_currency": 125,
-	}
-	var migrated_v9: Dictionary = state._migrate_save_payload(v9)
-	check(migrated_v9.save_version == state.SAVE_FORMAT_VERSION and migrated_v9.active_single_player_session.is_empty() and migrated_v9.single_player_resume_states.en.active_session.is_empty(), "Migration ends obsolete v9 word and quiz rounds in both snapshot locations")
-	check(migrated_v9.single_player_resume_states.ru == v9.single_player_resume_states.ru and migrated_v9.single_player == v9.single_player and migrated_v9.soft_currency == 125, "Migration preserves completed stages, pending rewards and coins")
-	old_active["data"] = {"round_id": "legacy-crossword", "mistakes": 5, "loss_deferred": true, "attempt_offer_size": 5}
-	var v10 := {
-		"save_version": 10,
-		"active_single_player_session": old_active,
-		"single_player_resume_states": {
-			"ru": {"active_session": old_quiz},
-			"en": {"active_session": old_active.duplicate(true)},
-		},
-	}
-	var migrated_v10: Dictionary = state._migrate_save_payload(v10)
-	var expected_word: Dictionary = old_active.duplicate(true)
-	expected_word.data["attempt_limit"] = 6
-	expected_word.data["misplaced_letters"] = []
-	expected_word.data["total_mistakes"] = 6
-	expected_word.data["continued"] = false
-	check(migrated_v10.save_version == state.SAVE_FORMAT_VERSION and migrated_v10.active_single_player_session == expected_word and migrated_v10.single_player_resume_states.en.active_session == expected_word, "Previously started crosswords retain six attempts and their pending offer")
-	check(migrated_v10.single_player_resume_states.ru.active_session == old_quiz, "Attempt limit migration preserves active quizzes")
-	var offered := {"kind": "word", "level_index": 5, "data": {
-		"attempt_limit": 3, "mistakes": 2, "attempt_offer_count": 1, "loss_deferred": true}}
-	var bought := offered.duplicate(true)
-	bought.data.loss_deferred = false
-	bought.data.mistakes = 1
-	var migrated_v16: Dictionary = state._migrate_save_payload({
-		"save_version": 16, "active_single_player_session": offered,
-		"single_player_resume_states": {"en": {"active_session": bought}, "ru": {"active_session": earned}},
-	})
-	var offer_data: Dictionary = migrated_v16.active_single_player_session.data
-	var bought_data: Dictionary = migrated_v16.single_player_resume_states.en.active_session.data
-	check(!offer_data.continued and offer_data.total_mistakes == 3, "An open offer counts the last mistake but not a continuation")
-	check(bought_data.continued and bought_data.total_mistakes == 3 and bought_data.mistakes == 1,
-		"A legacy purchase keeps playable attempts without restoring the bonus")
-	check(migrated_v16.single_player_resume_states.ru.active_session == earned, "Migration preserves earned rewards")
-	var migrated_v12: Dictionary = state._migrate_save_payload({
-		"save_version": 12, "active_single_player_session": expected_word,
-	})
-	check(migrated_v12.save_version == state.SAVE_FORMAT_VERSION and migrated_v12.active_single_player_session == expected_word, "A board saved before starters remains untouched")
-	var pilot_word: Dictionary = expected_word.duplicate(true)
-	pilot_word.data["crossword_starter_cells"] = [0]
-	pilot_word.data["crossword_starter_variant"] = 1
-	var migrated_v13: Dictionary = state._migrate_save_payload({
-		"save_version": 13, "crossword_starter_variant": 1, "active_single_player_session": pilot_word,
-		"single_player_resume_states": {"en": {"active_session": pilot_word}},
-	})
-	pilot_word.data.erase("crossword_starter_variant")
-	check(migrated_v13.save_version == state.SAVE_FORMAT_VERSION and !migrated_v13.has("crossword_starter_variant")
-		and migrated_v13.active_single_player_session == pilot_word and migrated_v13.single_player_resume_states.en.active_session == pilot_word,
-		"Removing the pilot keeps saved starters in active and alternate-language rounds")
 	var transaction_profile: Dictionary = state.capture_player_profile_state()
 	var transaction_balance: int = state.soft_currency
 	var transaction_id: String = state.begin_player_profile_update("Pending name", 1, 1)
@@ -375,6 +313,66 @@ func check_ticket_surplus() -> void:
 	var deadline: int = state.heart_recovery_at
 	state.load_game()
 	check(state.get_hearts() == limit - 1 and state.heart_recovery_at == deadline and state.get_heart_recovery_seconds() > 0, "Reload resumes the active countdown")
+
+func check_campaign_upgrade() -> void:
+	reset()
+	var bucket := {
+		"unlocked_level": 3, "levels": {"2": [1, 2], "3": [1, 0, 0]},
+		"selected_themes": {"2": 9, "3": 9}, "level_seeds": {"3": 99},
+		"level_question_slots": {"3": [1]}, "level_question_ids": {"3": {"1": 262}},
+		"level_word_assignments": {"3": [{"id": "old"}]}, "theme_reroll_states": {"3": 1},
+		"stage_coin_rewards": {"2": {"0": {"amount": 4}}, "3": {"0": {"amount": 5}}},
+		"word_stats": {"9": {"played": {"WORD": true}}}, "completed_attempts": 3,
+	}
+	var stage := {"kind": "next", "language": "ru", "theme_id": 9, "level_index": 3, "word_slot": 0,
+		"data": {"reward_currency": "stars", "reward_amount": 8, "reward_claimed": false}}
+	var v9 := {
+		"save_version": 9, "word_language": "ru", "soft_currency": 125, "stars": 12,
+		"hint_counts": {"remove_wrong": 7, "open_letter": 3},
+		"active_single_player_session": stage,
+		"single_player_resume_states": {
+			"ru": {"active_session": stage.duplicate(true)},
+			"en": {"active_session": {"kind": "quiz", "language": "en", "level_index": 3, "word_slot": 1}},
+		},
+		"single_player": {"ru": bucket, "en": bucket.duplicate(true)},
+	}
+	write_json(state.SAVE_PATH, v9)
+	for load_index in range(2):
+		state.load_game()
+		var saved: Dictionary = state._read_save_dictionary(state.SAVE_PATH)
+		check(saved.save_version == 10 and saved.active_single_player_session.is_empty()
+			and saved.single_player_resume_states.is_empty(), "Upgrade resets both languages on load %d" % load_index)
+		check(saved.stars == 20 and saved.soft_currency == 125 and !saved.starting_reward_pending,
+			"Duplicate stage snapshots credit one earned prize across reloads")
+		check(!saved.hint_counts.has("remove_wrong") and saved.hint_counts.open_letter == 3,
+			"Retired hints disappear without compensation")
+		for language in ["ru", "en"]:
+			var campaign: Dictionary = saved.single_player[language]
+			for field: String in state.LEVEL_HISTORY_FIELDS:
+				check(!campaign[field].has("3"), language + " reset " + field)
+			check(campaign.unlocked_level == 3 and campaign.levels["2"] == [1.0, 2.0]
+				and campaign.stage_coin_rewards["2"]["0"].amount == 4 and campaign.word_stats == bucket.word_stats
+				and campaign.completed_attempts == 3, language + " completed progress and history survive")
+	check(bucket.levels.has("3") and stage.data.reward_claimed == false, "Source fixture remains intact")
+	v9.single_player_resume_states.erase("ru")
+	stage.data = {"reward_currency": "coins", "reward_amount": 10, "reward_claimed": false}
+	v9.soft_currency = state.MAX_CURRENCY_BALANCE - 2
+	check(state._migrate_save_payload(v9).soft_currency == state.MAX_CURRENCY_BALANCE, "Global stage respects balance cap")
+	stage.data.reward_claimed = true
+	check(state._migrate_save_payload(v9).soft_currency == v9.soft_currency, "Claimed stage cannot pay twice")
+	stage.level_index = 2
+	v9.pending_single_player_reward = {"language": "ru", "level_index": 2, "word_count": 2, "amount": 20}
+	var completed: Dictionary = state._migrate_save_payload(v9)
+	check(completed.active_single_player_session == stage and completed.pending_single_player_reward == v9.pending_single_player_reward,
+		"Completed level retains both prize screens")
+	for kind in ["word", "theme"]:
+		stage.kind = kind
+		stage.level_index = 3
+		var migrated: Dictionary = state._migrate_save_payload(v9)
+		check(migrated.active_single_player_session.is_empty() and !migrated.single_player.ru.levels.has("3")
+			and bucket.levels.has("3"), kind + " resets without mutating input")
+	v9.active_single_player_session = {}
+	check(!state._migrate_save_payload(v9).single_player.ru.levels.has("3"), "Attempt without a snapshot also resets")
 
 func prepare_restart() -> void:
 	reset()

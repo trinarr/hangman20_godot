@@ -23,7 +23,17 @@ const SAVE_PATH := "user://save_hangman.json"
 const SAVE_TMP_PATH := "user://save_hangman.tmp"
 const SAVE_BACKUP_PATH := "user://save_hangman.bak"
 const WORD_CONTENT: GDScript = preload("res://scripts/core/word_content_migration.gd")
-const SAVE_FORMAT_VERSION: int = 17
+const LEVEL_HISTORY_FIELDS := [
+	"levels",
+	"stage_coin_rewards",
+	"selected_themes",
+	"level_seeds",
+	"theme_reroll_states",
+	"level_question_slots",
+	"level_question_ids",
+	"level_word_assignments",
+]
+const SAVE_FORMAT_VERSION: int = 10
 const PLAYER_PROFILE = preload("res://scripts/core/player_profile.gd")
 const PROFILE_NICKNAMES = preload("res://scripts/core/profile_nicknames.gd")
 const SAVE_MIGRATION_BASE_VERSION: int = 2
@@ -31,7 +41,6 @@ const LEGAL_DOCUMENTS_VERSION: int = 3
 const SINGLE_PLAYER_LEVEL_HISTORY_LIMIT: int = 64
 const SINGLE_PLAYER_MAX_SAVED_LEVEL_SLOTS: int = 16
 const HINT_OPEN_LETTER: String = "open_letter"
-const HINT_REMOVE_WRONG: String = "remove_wrong" # Reserved saved inventory key.
 const HINT_COMMENT: String = "comment"
 const HINT_QUIZ_FIFTY_FIFTY: String = "quiz_fifty_fifty"
 const HINT_QUIZ_REPLACE_QUESTION: String = "quiz_replace_question"
@@ -248,7 +257,6 @@ var _save_batch_depth: int = 0
 var _save_retry_pending: bool = false
 var hint_counts: Dictionary = {
 	HINT_OPEN_LETTER: GAME_DESIGN.get_int("economy.hints.starting_open_letter_count"),
-	HINT_REMOVE_WRONG: 0,
 	HINT_COMMENT: DEFAULT_HINT_COUNT,
 	HINT_QUIZ_FIFTY_FIFTY: DEFAULT_HINT_COUNT,
 	HINT_QUIZ_REPLACE_QUESTION: DEFAULT_HINT_COUNT,
@@ -509,7 +517,7 @@ func load_game() -> void:
 			var request: Variant = action_requests[request_id]
 			if request is Dictionary and request.get("context") is Dictionary:
 				# Preserve identity across reload; only an earned receipt is replayed.
-				if str(request.get("action", "")) in ["coin_refill", "heart_refill", "hint_refill", "hint_open", "hint_remove", "extra_attempt", "theme_reroll"]:
+				if str(request.get("action", "")) in ["coin_refill", "heart_refill", "hint_refill", "hint_open", "extra_attempt", "theme_reroll"]:
 					rewarded_action_requests[str(request_id)] = request.duplicate(true)
 	_load_hint_counts_from_save(parsed)
 	_load_hearts_from_save(parsed)
@@ -610,103 +618,54 @@ func _apply_save_migration_step(_payload: Dictionary, from_version: int) -> bool
 			_payload["save_version"] = 9
 			return true
 		9:
-			if _is_unfinished_round(_payload.get("active_single_player_session")):
-				_payload["active_single_player_session"] = {}
-			var resume_states: Variant = _payload.get("single_player_resume_states", {})
-			if resume_states is Dictionary:
-				for state: Variant in resume_states.values():
-					if state is Dictionary and _is_unfinished_round(state.get("active_session")):
-						state["active_session"] = {}
-			_payload["save_version"] = 10
-			return true
-		10:
-			_record_legacy_word_attempt_limit(_payload.get("active_single_player_session"))
-			var resume_states: Variant = _payload.get("single_player_resume_states", {})
-			if resume_states is Dictionary:
-				for state: Variant in resume_states.values():
-					if state is Dictionary:
-						_record_legacy_word_attempt_limit(state.get("active_session"))
-			_payload["save_version"] = 11
-			return true
-		11:
-			_initialize_word_misplaced_letters(_payload.get("active_single_player_session"))
-			var resume_states: Variant = _payload.get("single_player_resume_states", {})
-			if resume_states is Dictionary:
-				for state: Variant in resume_states.values():
-					if state is Dictionary:
-						_initialize_word_misplaced_letters(state.get("active_session"))
-			_payload["save_version"] = 12
-			return true
-		12:
-			# Version 13 introduced starter snapshots. Existing rounds keep their grid.
-			_payload["save_version"] = 13
-			return true
-		13:
-			_payload.erase("crossword_starter_variant")
-			_remove_word_starter_variant(_payload.get("active_single_player_session"))
-			var resume_states: Variant = _payload.get("single_player_resume_states", {})
-			if resume_states is Dictionary:
-				for state: Variant in resume_states.values():
-					if state is Dictionary:
-						_remove_word_starter_variant(state.get("active_session"))
-			_payload["save_version"] = 14
-			return true
-		14:
+			_reset_legacy_campaign_attempts(_payload)
+			if _payload.get("hint_counts") is Dictionary:
+				_payload["hint_counts"].erase("remove_wrong")
 			_payload["hint_refill_ad_views_remaining"] = HINT_REFILL_AD_MAX_VIEWS
 			_payload["hint_refill_ad_cooldown_until"] = 0
-			_payload["save_version"] = 15
-			return true
-		15:
 			_payload["starting_reward_pending"] = false
-			_payload["save_version"] = 16
-			return true
-		16:
-			_migrate_word_error_history(_payload.get("active_single_player_session"))
-			var resume_states: Variant = _payload.get("single_player_resume_states", {})
-			if resume_states is Dictionary:
-				for state: Variant in resume_states.values():
-					if state is Dictionary:
-						_migrate_word_error_history(state.get("active_session"))
-			_payload["save_version"] = 17
+			_payload["save_version"] = 10
 			return true
 		_:
 			push_error("Missing save migration step from version %d" % from_version)
 			return false
 
-func _migrate_word_error_history(session: Variant) -> void:
-	if !(session is Dictionary) or session.get("kind") != "word" or !(session.get("data") is Dictionary):
-		return
-	var data: Dictionary = session.data
-	var limit := clampi(int(data.get("attempt_limit", GAME_DESIGN.get_int("gameplay.max_mistakes"))), 1, 64)
-	var pending := bool(data.get("loss_deferred", false))
-	# Offers are counted on display. Free refills have no offer counter.
-	var accepted := int(data.get("attempt_offer_count", 0)) > int(pending)
-	var errors := limit if pending else clampi(int(data.get("mistakes", 0)), 0, limit)
-	var known_errors := 0
-	for key: String in ["wrong_letters", "misplaced_letters"]:
-		if data.get(key) is Array:
-			known_errors += data[key].size()
-	# Older saves lack repeated misplaced guesses. Keep the known lower bound.
-	errors = maxi(errors, known_errors)
-	if int(session.get("level_index", -1)) == GAME_DESIGN.get_int("progression.guided_onboarding.required_start_level") - 1:
-		accepted = accepted or errors > limit or (errors == limit and !pending)
-	data["continued"] = accepted
-	data["total_mistakes"] = maxi(errors, limit) if accepted else errors
+func _reset_legacy_campaign_attempts(payload: Dictionary) -> void:
+	var campaigns: Variant = payload.get("single_player")
+	var resumes: Variant = payload.get("single_player_resume_states")
+	var global_session := _normalize_active_single_player_session(payload.get("active_single_player_session"))
+	payload["active_single_player_session"] = {}
+	for language: String in ["ru", "en"]:
+		var bucket: Variant = campaigns.get(language) if campaigns is Dictionary else null
+		var unlocked := 0
+		if bucket is Dictionary:
+			unlocked = maxi(int(bucket.get("unlocked_level", 0)), 0)
+			for field: String in LEVEL_HISTORY_FIELDS:
+				if bucket.get(field) is Dictionary:
+					bucket[field].erase(str(unlocked))
 
-func _is_unfinished_round(session: Variant) -> bool:
-	return session is Dictionary and session.get("kind") in ["word", "quiz"]
-
-func _record_legacy_word_attempt_limit(session: Variant) -> void:
-	if session is Dictionary and session.get("kind") == "word" and session.get("data") is Dictionary:
-		session["data"]["attempt_limit"] = GAME_DESIGN.get_int("gameplay.max_mistakes")
-
-func _initialize_word_misplaced_letters(session: Variant) -> void:
-	if session is Dictionary and session.get("kind") == "word" and session.get("data") is Dictionary:
-		session["data"]["misplaced_letters"] = []
-
-func _remove_word_starter_variant(session: Variant) -> void:
-	if session is Dictionary and session.get("kind") == "word" and session.get("data") is Dictionary:
-		session["data"].erase("crossword_starter_variant")
+		# The global slot mirrors the selected language. Settle each stage only once.
+		var resume: Variant = resumes.get(language) if resumes is Dictionary else null
+		var session := _normalize_active_single_player_session(resume.get("active_session")) if resume is Dictionary else {}
+		if resume is Dictionary:
+			resume["active_session"] = {}
+		if session.get("language") != language:
+			session = global_session if global_session.get("language") == language else {}
+		if session.get("kind") != "next":
+			continue
+		if session.level_index < unlocked:
+			# Completed levels keep their normal prize screen and pending level reward.
+			if resume is Dictionary:
+				resume["active_session"] = session
+			if global_session.get("language") == language:
+				payload["active_single_player_session"] = session
+			continue
+		var reward := _stage_reward_from_session(session)
+		if reward.is_empty() or reward.claimed:
+			continue
+		var field := "stars" if reward.currency == STAGE_REWARD_STARS else "soft_currency"
+		var balance := int(payload.get(field, 0 if field == "stars" else STARTING_COINS))
+		payload[field] = clampi(balance + int(reward.amount), 0, MAX_CURRENCY_BALANCE)
 
 func _read_save_dictionary(path: String) -> Dictionary:
 	_finish_checkpoint()
@@ -1480,9 +1439,12 @@ func repair_legacy_single_stage_loss_reward() -> bool:
 	return false
 
 func get_active_single_player_stage_reward() -> Dictionary:
-	if str(active_single_player_session.get("kind", "")) != "next":
+	return _stage_reward_from_session(active_single_player_session)
+
+func _stage_reward_from_session(session: Dictionary) -> Dictionary:
+	if str(session.get("kind", "")) != "next":
 		return {}
-	var data_variant: Variant = active_single_player_session.get("data", {})
+	var data_variant: Variant = session.get("data", {})
 	if !(data_variant is Dictionary):
 		return {}
 	var data: Dictionary = data_variant
@@ -2072,16 +2034,7 @@ func _home_profile_compact_single_player_history() -> void:
 		var bucket: Dictionary = single_player[language_variant]
 		var unlocked_level: int = maxi(int(bucket.get("unlocked_level", 0)), 0)
 		var oldest_kept_level: int = maxi(unlocked_level - SINGLE_PLAYER_LEVEL_HISTORY_LIMIT, 0)
-		for field_name: String in [
-			"levels",
-			"stage_coin_rewards",
-			"selected_themes",
-			"level_seeds",
-			"theme_reroll_states",
-			"level_question_slots",
-			"level_question_ids",
-			"level_word_assignments",
-		]:
+		for field_name: String in LEVEL_HISTORY_FIELDS:
 			var values_variant: Variant = bucket.get(field_name, {})
 			if !(values_variant is Dictionary):
 				continue
@@ -2479,7 +2432,7 @@ func spend_stars(amount: int, persist: bool = true, purpose: String = "purchase"
 	return true
 
 func is_single_player_hint_unlocked(lang: String, hint_key: String) -> bool:
-	if hint_key == HINT_REMOVE_WRONG:
+	if !HINT_COSTS.has(hint_key):
 		return false
 	if hint_key == HINT_QUIZ_FIFTY_FIFTY:
 		return get_single_player_unlocked_level(lang) + 1 >= GAME_DESIGN.get_int_range("progression.hints.quiz_fifty_fifty_unlocked_from_level", 1, 1000000)

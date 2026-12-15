@@ -9253,7 +9253,7 @@ func _refresh_portrait_game_keyboard() -> void:
 			remaining_count = hidden_count
 		elif GameSession.correct_letters.has(letter) or GameSession.crossword_starter_letters.has(letter):
 			state = StageLetterButton.LetterState.CORRECT
-		elif GameSession.wrong_letters.has(letter) or GameSession.removed_wrong_letters.has(letter):
+		elif GameSession.wrong_letters.has(letter):
 			state = StageLetterButton.LetterState.WRONG
 		if _tutorial != null:
 			if hidden_count == 0:
@@ -11477,8 +11477,7 @@ func _deliver_action_request(request_id: String) -> void:
 	else:
 		# A late reward must not change an unrelated word. Preserve its value:
 		# hints enter inventory; attempts/theme reroll use the captured coin price.
-		# A confirmed legacy remove-letter ad is delivered as a reveal-letter hint.
-		if action in [&"hint_open", &"hint_remove"]:
+		if action == &"hint_open":
 			var hint_key: String = GameState.HINT_OPEN_LETTER
 			GameState.hint_counts[hint_key] = GameState.get_hint_count(hint_key) + 1
 		elif action in [&"extra_attempt", &"theme_reroll"]:
@@ -11507,7 +11506,7 @@ func _deliver_action_request(request_id: String) -> void:
 		elif action == &"extra_attempt":
 			amount = int(context.get("attempts", SINGLE_PLAYER_EXTRA_ATTEMPT_COUNT))
 			currency = "attempts"
-		elif action in [&"hint_open", &"hint_remove"]:
+		elif action == &"hint_open":
 			currency = GameState.HINT_OPEN_LETTER
 		elif action == &"theme_reroll" and !theme_rerolled:
 			amount = 0

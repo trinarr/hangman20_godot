@@ -93,22 +93,8 @@ func run() -> void:
 	state.load_game()
 	check(state.is_single_player_hint_unlocked("ru", state.HINT_QUIZ_REPLACE_QUESTION), "Unlock survives restart")
 	check(!state.is_single_player_hint_unlocked("en", state.HINT_QUIZ_REPLACE_QUESTION), "New language retains onboarding")
-	state.hint_counts[state.HINT_REMOVE_WRONG] = 2
-	check(state.save_game(), "Legacy hint inventory can be retained in the save")
-	state.hint_counts[state.HINT_REMOVE_WRONG] = 0
-	state.load_game()
-	check(state.get_hint_count(state.HINT_REMOVE_WRONG) == 2 and !state.can_pay_for_hint(state.HINT_REMOVE_WRONG)
-		and state.pay_for_hint(state.HINT_REMOVE_WRONG) == state.HintPayment.FAILED, "Retired inventory is preserved and cannot be spent")
-	var entry: Dictionary = database.get_words_by_index(0, 0)[0]
-	session.start_round(WordData.new(str(entry.text), float(entry.difficulty), 0, int(entry.index), str(entry.id)))
-	var removed_letter: String = Array(database.get_alphabet()).filter(
-		func(letter: String) -> bool: return !session.letters.has(letter)
-	).front()
-	var legacy_round: Dictionary = session.to_save_data()
-	legacy_round["removed_wrong_letters"] = [removed_letter]
-	legacy_round["remove_wrong_hint_used"] = true
-	check(session.restore_from_save_data(legacy_round) and session.removed_wrong_letters.has(removed_letter),
-		"A continued old round keeps its previously removed letters")
+	check(!state.hint_counts.has("remove_wrong") and !state.can_pay_for_hint("remove_wrong")
+		and state.pay_for_hint("remove_wrong") == state.HintPayment.FAILED, "Retired hint is absent and cannot be spent")
 	state.single_player = {}
 	main._quiz_single_player_embedded = false
 	check(!main._portrait_hint_progression_locked(state.HINT_QUIZ_REPLACE_QUESTION), "Standalone quiz is unchanged")

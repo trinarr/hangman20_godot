@@ -87,7 +87,7 @@ def main() -> None:
     project = read("project.godot")
 
     for token in (
-        "SAVE_FORMAT_VERSION: int = 17",
+        "SAVE_FORMAT_VERSION: int = 10",
         '"player_frame_id": player_frame_id',
         '_payload["save_version"] = 4',
         '_payload["save_version"] = 5',
@@ -96,13 +96,7 @@ def main() -> None:
         '_payload["save_version"] = 8',
         '_payload["save_version"] = 9',
         '_payload["save_version"] = 10',
-        '_payload["save_version"] = 11',
-        '_payload["save_version"] = 12',
-        '_payload["save_version"] = 13',
-        '_payload["save_version"] = 14',
-        '_payload["save_version"] = 15',
-        '_payload["save_version"] = 16',
-        '_payload["save_version"] = 17',
+        '_reset_legacy_campaign_attempts(_payload)',
         '_payload["starting_reward_pending"] = false',
         '"starting_reward_pending": starting_reward_pending',
         '"hint_refill_ad_views_remaining": hint_refill_ad_views_remaining',
@@ -639,8 +633,7 @@ def main() -> None:
     for field in ("total_mistakes", "continued"):
         require(
             f'"{field}": {field}' in function_body(session, "to_save_data")
-            and f'source.get("{field}"' in function_body(session, "restore_from_save_data")
-            and f'data["{field}"]' in function_body(game_state, "_migrate_word_error_history"),
+            and f'source.get("{field}"' in function_body(session, "restore_from_save_data"),
             f"Missing crossword history field: {field}",
         )
     require(

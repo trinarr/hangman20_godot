@@ -63,10 +63,12 @@ func run() -> void:
 			check(session.restore_from_save_data(saved), label + " existing v3 round resumes")
 			check(session.word_data.id == id and session.word_data.text == text and session.word_index == -1, label + " no stale index substitution")
 			check(session.revealed == revealed and session.mistakes == 1 and session.round_id == saved["round_id"], label + " round progress preserved")
-			check(session.open_hint_used and session.remove_wrong_hint_used and session.comment_hint_unlocked and session.open_hint_ad_reuse_available and session.remove_wrong_hint_ad_reuse_available, label + " purchased hint state preserved")
-			check(session.wrong_letters == PackedStringArray([wrong]) and session.removed_wrong_letters == PackedStringArray([removed]) and session.correct_letters == PackedStringArray([text[0]]), label + " letter state preserved")
+			check(session.open_hint_used and session.comment_hint_unlocked and session.open_hint_ad_reuse_available, label + " purchased hint state preserved")
+			check(session.wrong_letters == PackedStringArray([wrong]) and session.correct_letters == PackedStringArray([text[0]]), label + " letter state preserved")
 			check(session.word_hint_text == entry["hint"] and is_equal_approx(session.word_data.difficulty, float(item["difficulty"])), label + " old hint and difficulty preserved")
 			var serialized: Dictionary = session.to_save_data()
+			check(!serialized.has("removed_wrong_letters") and !serialized.has("remove_wrong_hint_used")
+				and !serialized.has("remove_wrong_hint_ad_reuse_available"), label + " retired hint data discarded")
 			check(session.restore_from_save_data(serialized) and session.to_save_data() == serialized, label + " repeat serialization stable")
 			var without_id: Dictionary = saved.duplicate(true)
 			without_id.erase("word_id")
@@ -79,14 +81,18 @@ func run() -> void:
 		var new_word: Dictionary = new_entries[0]
 		var old_key: String = CONTENT.normalize(str(first["answer"]))
 		var history: Dictionary = {str(first["theme_id"]): {"played": {old_key: true}, "guessed": {old_key: true}, "seen_count": {old_key: 3}, "last_seen": {old_key: 9}, "recent_words": [old_key]}}
-		var payload: Dictionary = {"save_version": 3, "word_language": language, "soft_currency": 777, "stars": 888, "hearts": 4, "single_player": {language: {"word_stats": history, "level_word_assignments": {"7": [{"id": first["id"], "text": first["answer"], "word_index": records[0]["word_index"]}]}}}, "pending_single_player_reward": {"amount": 99, "reward_id": "untouched"}, "rewarded_action_requests": {"receipt": {"round_id": "untouched-round"}}}
+		var payload: Dictionary = {"save_version": 3, "word_language": language, "soft_currency": 777, "stars": 888, "hearts": 4, "single_player": {language: {"unlocked_level": 8, "word_stats": history, "level_word_assignments": {"7": [{"id": first["id"], "text": first["answer"], "word_index": records[0]["word_index"]}]}}}, "pending_single_player_reward": {"amount": 99, "reward_id": "untouched"}, "rewarded_action_requests": {"receipt": {"round_id": "untouched-round"}}}
 		var migrated: Dictionary = state._migrate_save_payload(payload)
-		check(migrated == payload, language + " v3 history, balances, assignments and rewards untouched")
+		var expected_campaign: Dictionary = payload.single_player.duplicate(true)
+		expected_campaign[language]["stage_coin_rewards"] = {}
+		check(migrated.single_player == expected_campaign and migrated.soft_currency == 777 and migrated.stars == 888
+			and migrated.hearts == 4 and migrated.pending_single_player_reward == payload.pending_single_player_reward
+			and migrated.rewarded_action_requests == payload.rewarded_action_requests, language + " v3 history, balances, assignments and rewards untouched")
 		check(!JSON.stringify(migrated["single_player"]).contains(str(new_word["id"])), language + " new word receives no old history")
 		# An older save with a stable ID also resolves the archive during v2 -> v3.
 		var legacy: Dictionary = {"save_version": 2, "word_language": language, "active_single_player_session": {"kind": "word", "language": language, "data": {"word": first["answer"], "word_id": first["id"], "word_index": records[0]["word_index"], "theme_id": first["theme_id"], "round_id": "legacy-round"}}}
-		var converted: Dictionary = state._migrate_save_payload(legacy)
-		var data: Dictionary = converted["active_single_player_session"]["data"]
+		check(CONTENT.migrate_v2_to_v3(legacy), language + " v2 migration")
+		var data: Dictionary = legacy["active_single_player_session"]["data"]
 		check(data["word_id"] == first["id"] and int(data["word_index"]) == -1 and data["word_hint_text"] == first["hint"] and data["round_id"] == "legacy-round", language + " v2 archive reference migrates")
 	print("WORD_REBALANCE " + JSON.stringify({"checks": checks, "failures": failures}))
 	quit(0 if failures.is_empty() else 1)

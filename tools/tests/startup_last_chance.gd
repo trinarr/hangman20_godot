@@ -76,15 +76,6 @@ func restart_main(language: String) -> void:
 	await settle()
 	check(!main._portrait_game_entrance_active, "Restored word entrance finishes after loading can proceed")
 
-func write_legacy_save(language: String) -> void:
-	var payload: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(GameState.SAVE_PATH))
-	payload["save_version"] = 10
-	payload.active_single_player_session.data.erase("attempt_limit")
-	payload.single_player_resume_states[language].active_session.data.erase("attempt_limit")
-	var file := FileAccess.open(GameState.SAVE_PATH, FileAccess.WRITE)
-	file.store_string(JSON.stringify(payload))
-	file.close()
-
 func run() -> void:
 	Engine.time_scale = 8.0
 	var directory := OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
@@ -117,8 +108,6 @@ func run() -> void:
 			var saved := GameSession.to_save_data()
 			check(GameState.set_active_single_player_session({"kind":"word", "language":language,
 				"level_index":2, "word_slot":0, "theme_id":Database.get_theme_id(0), "data":saved}), "Persist interrupted third-level fixture")
-			if used_comment:
-				write_legacy_save(language)
 			var coins := GameState.get_soft_currency()
 			var hearts := GameState.get_hearts()
 			for _restart in range(2):
