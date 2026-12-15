@@ -191,7 +191,16 @@ static func _validate_loaded_config() -> void:
 	if get_int("progression.bonus_level.every_levels") <= 0:
 		_fatal_config_error("progression.bonus_level.every_levels must be greater than zero")
 	get_int_range("progression.quiz.level_interval", 1, 1000)
-	get_int_range("progression.quiz.questions_per_level", 1, 12)
+	var questions := get_int_range("progression.quiz.questions_per_level", 1, 12)
+	var quiz_coins := get_array("economy.rewards.quiz_coins_by_correct_answers")
+	if quiz_coins.size() != questions + 1:
+		_fatal_config_error("Quiz rewards must cover zero through all correct answers")
+	var previous_coins := 0
+	for value: Variant in quiz_coins:
+		var coins := _require_integer_value(value, "economy.rewards.quiz_coins_by_correct_answers")
+		if coins <= previous_coins or coins > get_int("economy.maximum_single_reward"):
+			_fatal_config_error("Quiz coin rewards must increase and fit the reward limit")
+		previous_coins = coins
 	if get_int("economy.maximum_balance") <= 0:
 		_fatal_config_error("economy.maximum_balance must be greater than zero")
 	if get_int("economy.maximum_single_reward") > get_int("economy.maximum_balance"):

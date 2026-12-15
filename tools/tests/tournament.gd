@@ -319,11 +319,11 @@ func run() -> void:
 	check(GameState.get_tournament_snapshot().phase == "finished", "Offline deadline finalizes without UI animation")
 	var coins_before := GameState.get_soft_currency()
 	var award := GameState.claim_tournament_reward()
-	check(bool(award.ok) and int(award.amount) == 200, "First place claims 200 coins")
-	check(GameState.get_soft_currency() == coins_before + 200, "Coin balance increments exactly once")
+	check(bool(award.ok) and int(award.amount) == 500, "First place claims 500 coins")
+	check(GameState.get_soft_currency() == coins_before + 500, "Coin balance increments exactly once")
 	check(!bool(GameState.claim_tournament_reward().ok), "Repeated reward claim rejected")
 	GameState.load_game()
-	check(GameState.get_tournament_snapshot().phase == "claimed" and GameState.get_soft_currency() == coins_before + 200, "Restart cannot award prize again")
+	check(GameState.get_tournament_snapshot().phase == "claimed" and GameState.get_soft_currency() == coins_before + 500, "Restart cannot award prize again")
 	check(!bool(GameState.claim_tournament_reward().ok), "Repeated reward claim after restart rejected")
 	check(GameState.start_tournament() and GameState.tournament_state.id != id, "Next tournament starts manually after reward")
 	for desired_rank in [2, 3, 10]:
@@ -333,7 +333,7 @@ func run() -> void:
 		now = int(GameState.tournament_state.ends_at)
 		var finished := GameState.get_tournament_snapshot()
 		check(int(finished.rank) == desired_rank, "Configured final placement")
-		var expected: int = {2: 120, 3: 70, 10: 0}[desired_rank]
+		var expected: int = {2: 300, 3: 150, 10: 0}[desired_rank]
 		check(int(GameState.claim_tournament_reward().get("amount", -1)) == expected, "Prize for place %d" % desired_rank)
 	var failed := FailedSaveState.new()
 	failed.tournament_time_source = func(): return now

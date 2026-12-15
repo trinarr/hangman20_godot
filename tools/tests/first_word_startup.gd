@@ -283,7 +283,7 @@ func check_tutorial_resume(language: String) -> void:
 
 func check_restored_tutorial_reward(balance: Vector2i) -> void:
 	var pending := GameState.get_pending_single_player_reward()
-	check(pending.get("tutorial_reward", false) and pending.get("amount") == 250 and pending.get("stars_amount") == 50
+	check(pending.get("tutorial_reward", false) and pending.get("amount") == 600 and pending.get("stars_amount") == 50
 		and !GameState.starting_reward_pending, "Restart restores the one-time tutorial chest and both amounts")
 	var prize := main.find_child("LevelCompletionRewardPrize", true, false) as Control
 	check(is_instance_valid(prize) and prize.has_node("ChestClosedVisual"), "The tutorial opens the chest presentation")
@@ -293,7 +293,7 @@ func check_restored_tutorial_reward(balance: Vector2i) -> void:
 		await get_tree().process_frame
 	var action: Control = main._portrait_final_reward_continue_button
 	check(is_instance_valid(action) and !action.get("button_disabled") and !is_instance_valid(main._portrait_final_reward_double_button)
-		and Vector2i(GameState.get_soft_currency(), GameState.get_stars()) == balance + Vector2i(250, 50),
+		and Vector2i(GameState.get_soft_currency(), GameState.get_stars()) == balance + Vector2i(600, 50),
 		"The tutorial chest credits both currencies and offers Continue")
 	check(GameState.claim_pending_single_player_reward() == 0 and GameState.claim_pending_single_player_level_stars() == 0,
 		"The same chest cannot pay twice")

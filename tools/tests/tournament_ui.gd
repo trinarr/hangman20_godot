@@ -199,7 +199,7 @@ func run() -> void:
 	now = int(GameState.tournament_state.ends_at)
 	page.refresh()
 	check(page._snapshot.phase == "finished" and page.find_child("TournamentAction", true, false) == null, "Deadline freezes the standings without exposing a claim button")
-	check(int(page._snapshot.reward) == 200, "Winner retains the configured prize until Home handles the claim")
+	check(int(page._snapshot.reward) == 500, "Winner retains the configured prize until Home handles the claim")
 	var coins_before := GameState.get_soft_currency()
 	view._check_tournament_expiry()
 	await settle()
@@ -207,9 +207,9 @@ func run() -> void:
 	check(is_instance_valid(finish.popup) and GameState.get_soft_currency() == coins_before, "Expiry opens the Home reward popup without granting coins")
 	finish._claim()
 	await settle()
-	check(GameState.get_tournament_snapshot().phase == "claimed" and GameState.get_soft_currency() == coins_before + 200, "Claim persists tournament coins before presentation")
+	check(GameState.get_tournament_snapshot().phase == "claimed" and GameState.get_soft_currency() == coins_before + 500, "Claim persists tournament coins before presentation")
 	check(GameState.tournament_state.id == id, "Claim never auto-starts next tournament")
-	await inspect_reward(main, 1, 200)
+	await inspect_reward(main, 1, 500)
 	# Exercise all podium destinations using the same frozen tournament schedule.
 	for rank in [2, 3]:
 		Database.interface_language = "en" if rank == 2 else "ru"
@@ -238,7 +238,7 @@ func run() -> void:
 		await inspect_reward(main, rank, amount)
 	# Closing during gift pressure/flash must cancel its callbacks safely.
 	var before_close := GameState.get_soft_currency()
-	main._show_tournament_reward({"rank": 1, "amount": 200})
+	main._show_tournament_reward({"rank": 1, "amount": 500})
 	var interrupted: Node = main._portrait_tournament_reward
 	main._show_leaderboard_screen(true)
 	check(interrupted._stopped, "Leaving during gift opening immediately stops its presentation")

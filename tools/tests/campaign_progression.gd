@@ -141,6 +141,8 @@ func run() -> void:
 					if DESIGN.is_quiz_level(level_index + 1):
 						var count: int = DESIGN.level_stage_count(level_index + 1)
 						var wins: int = GameState.get_single_level_guessed_count(language, level_index, count)
+						check(GameState.get_pending_single_player_reward().get("amount") == [10, 25, 55, 100][wins],
+							"The quiz chest pays coins by correct answer count")
 						check(int(GameState.get_pending_single_player_reward().get("stars_amount", 0)) == 10 + 5 * wins,
 							"The quiz chest saves stars based on correct answers")
 					if level_index == 19:
@@ -248,7 +250,7 @@ func check_opening_sequence(language: String, width: int) -> void:
 					and !main._portrait_final_reward_continue_button.get("button_disabled")),
 				"The tutorial chest reaches Continue"):
 				break
-			check(GameState.get_soft_currency() == 250 and GameState.get_stars() == 50,
+			check(GameState.get_soft_currency() == 600 and GameState.get_stars() == 50,
 				"Opening the tutorial chest deposits the starting balance")
 			check(!is_instance_valid(main._portrait_final_reward_double_button)
 				and main.content.find_child("ThemeUnlockProgress", true, false) == null,
@@ -679,7 +681,7 @@ func check_fixed_coin_reward_actions(main: TestUI, language: String, width: int)
 		return
 	var collect := reward.collect as StageLongButton
 	var ad_button := reward.action as StageLongButton
-	var amount: int = 25 + 5 * GameSession.get_remaining_attempts()
+	var amount: int = 30 + 10 * GameSession.get_remaining_attempts()
 	if language == "en" and width == 690:
 		if !bool(GameState.get_active_single_player_stage_reward().get("presentation_started", false)):
 			await reward.presentation_visible
@@ -1356,11 +1358,11 @@ func play_crossword(main: TestUI, width: int) -> void:
 		return
 	if DESIGN.is_bonus_level(level_index + 1):
 		var pending: Dictionary = GameState.get_pending_single_player_reward()
-		check(pending.get("amount") == 35 + 10 * remaining_attempts
+		check(pending.get("amount") == 60 + 20 * remaining_attempts
 			and pending.get("stars_amount") == 20 + 8 * remaining_attempts
 			and GameState.get_stars() == stars_before, "The bonus chest holds both rewards until payout")
 	elif level_index > 0:
-		check(GameState.get_active_single_player_stage_reward().get("amount") == 25 + 5 * remaining_attempts
+		check(GameState.get_active_single_player_stage_reward().get("amount") == 30 + 10 * remaining_attempts
 			and GameState.get_stars() == stars_before + 10 + 4 * remaining_attempts,
 			"A regular crossword pays both rewards based on remaining attempts")
 	check(!grid._input_enabled and main._portrait_game_keyboard_buttons.all(func(entry: Dictionary) -> bool: return entry.button.disabled), "Solving the grid locks all answers")

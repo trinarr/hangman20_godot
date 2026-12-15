@@ -406,6 +406,7 @@ func run() -> void:
 	check(editor._displayed_save_cost == 0, "First nickname change is offered free")
 	check(editor.save_button.button_text == tr("COMMON_FREE").to_upper() and editor.save_button.color_preset == editor.LONG.ColorPreset.GREEN, "An actual free change uses the green Free caption")
 	await capture_editor_offer("free")
+	GameState.add_soft_currency(2 * editor.DESIGN.get_int("economy.profile_name_change_cost"))
 	check(GameState.update_player_profile("Changed name", int(saved_identity.character_id), int(saved_identity.frame_id)), "An external profile update can match the edited draft")
 	check(editor.save_button.button_disabled, "Save compares with the current profile after an external update")
 	check(GameState.update_player_profile(saved_identity.nickname, int(saved_identity.character_id), int(saved_identity.frame_id)), "External profile fixture can be restored")

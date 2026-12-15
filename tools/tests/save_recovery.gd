@@ -86,9 +86,9 @@ func check_tutorial_chest_recovery() -> void:
 	state.starting_reward_pending = true
 	state.soft_currency = 0
 	state.stars = 0
-	check(state.prepare_tutorial_starting_reward("ru", 9) == 250 and state.save_game(),
+	check(state.prepare_tutorial_starting_reward("ru", 9) == 600 and state.save_game(),
 		"The starting chest is persisted before crediting the player")
-	check(state.claim_pending_single_player_reward() == 250, "The coin half of the tutorial chest pays once")
+	check(state.claim_pending_single_player_reward() == 600, "The coin half of the tutorial chest pays once")
 	state.load_game()
 	var chest: Dictionary = state.get_pending_single_player_reward()
 	check(chest.get("tutorial_reward", false) and chest.get("claimed", false) and !chest.get("stars_claimed", false),
@@ -96,7 +96,7 @@ func check_tutorial_chest_recovery() -> void:
 	var settled: Dictionary = state.settle_pending_single_player_reward()
 	check(settled.get("coins") == 0 and settled.get("stars") == 50, "Only the outstanding stars are paid")
 	state.load_game()
-	check(state.get_soft_currency() == 250 and state.get_stars() == 50
+	check(state.get_soft_currency() == 600 and state.get_stars() == 50
 		and state.prepare_tutorial_starting_reward("ru", 9) == 0, "Restart preserves both balances and rejects a second starting chest")
 
 func run() -> void:
@@ -111,7 +111,7 @@ func run() -> void:
 		finish()
 		return
 	if arguments.has("--restart-confirm"):
-		check(state.get_soft_currency() == 160, "Second process restart preserves paid balance")
+		check(state.get_soft_currency() == 460, "Second process restart preserves paid balance")
 		check(bool(state._rewarded_double_target("final").get("granted", false)), "Second restart preserves paid offer")
 		check(state.rewarded_double_requests.is_empty(), "Second restart preserves receipt compaction")
 		check(state.begin_rewarded_double_request("final").is_empty(), "Second restart cannot create duplicate x2")
@@ -385,7 +385,7 @@ func prepare_restart() -> void:
 	var request: String = state.begin_rewarded_double_request("final")
 	check(!request.is_empty(), "Restart fixture creates durable receipt")
 	state.set_word_language("en")
-	state.soft_currency = 125
+	state.soft_currency = 425
 	state.player_name_free_change_used = true
 	state.player_name = "BeforeCrash"
 	state.player_name_is_custom = true
@@ -402,7 +402,7 @@ func prepare_restart() -> void:
 
 func verify_restart() -> void:
 	# Do not call load_game: these values must come from autoload in a new process.
-	check(state.get_soft_currency() == 125, "Fresh process recovers newest temporary save and refunds the unconfirmed rename")
+	check(state.get_soft_currency() == 425, "Fresh process recovers newest temporary save and refunds the unconfirmed rename")
 	check(state.player_name == "BeforeCrash" and state.settings[5] == 1 and state.player_frame_id == 4 and state._pending_profile_update.is_empty(), "A fresh engine process restores the original profile before autoload services")
 	check(state.word_language == "en", "Fresh process restores selected language")
 	check(state.player_name_free_change_used and state.get_player_name_change_cost("Restart rename") == state.GAME_DESIGN.get_int("economy.profile_name_change_cost"), "Fresh process cannot reuse the free nickname change")
@@ -414,7 +414,7 @@ func verify_restart() -> void:
 	state.set_word_language("ru")
 	check(bool(state._rewarded_double_target("final").get("granted", false)), "Inactive offer is resolved after restart")
 	check(state.claim_rewarded_double_request(request).is_empty(), "Duplicate callback after restart is ignored")
-	check(state.get_soft_currency() == 160, "Restart and duplicate callback preserve exact balance")
+	check(state.get_soft_currency() == 460, "Restart and duplicate callback preserve exact balance")
 
 func finish() -> void:
 	print("SAVE_RECOVERY " + JSON.stringify({"checks":checks,"failures":failures}))

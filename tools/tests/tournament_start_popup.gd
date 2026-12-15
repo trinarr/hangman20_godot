@@ -256,13 +256,13 @@ func run() -> void:
 	var balance := GameState.get_soft_currency()
 	finish._claim()
 	await get_tree().create_timer(1.5).timeout
-	check(GameState.get_soft_currency() == balance + 200, "Previous tournament prize is paid once")
+	check(GameState.get_soft_currency() == balance + 500, "Previous tournament prize is paid once")
 	var reward: Node = main._portrait_tournament_reward
 	reward._request_continue()
 	reward._request_continue()
 	await settle()
 	check(GameState.tournament_state.id != previous_id and GameState.get_tournament_snapshot().phase == "active" and get_tree().get_nodes_in_group(INTRO.GROUP).size() == 1, "Leaving the prize screen immediately opens and starts one next tournament")
-	check(GameState.get_soft_currency() == balance + 200, "Repeated reward continuation cannot pay again")
+	check(GameState.get_soft_currency() == balance + 500, "Repeated reward continuation cannot pay again")
 	main.show_menu()
 	await settle()
 	check(get_tree().get_nodes_in_group(INTRO.GROUP).is_empty(), "Leaving an introduction releases its popup and sparkle tweens")

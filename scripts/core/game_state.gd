@@ -3235,7 +3235,11 @@ func mark_single_level_word_played(
 			completion_stars = crossword_completion_reward.y
 		else:
 			var guessed_count: int = get_single_level_guessed_count(lang, level_index, word_count, difficulty)
-			completion_bonus = _single_player_level_completion_bonus(level_index, guessed_count, word_count)
+			if quiz_chain and word_count == GAME_DESIGN.get_int("progression.quiz.questions_per_level"):
+				completion_bonus = int(GAME_DESIGN.get_array("economy.rewards.quiz_coins_by_correct_answers")[guessed_count])
+			else:
+				# Preserve the curve for legacy and mixed stages.
+				completion_bonus = _single_player_level_completion_bonus(level_index, guessed_count, word_count)
 			completion_stars = _single_player_level_completion_stars(level_index, guessed_count)
 		if award_completion_bonus:
 			add_soft_currency(completion_bonus, false, "gameplay", "level_reward")

@@ -53,7 +53,7 @@ func _process(_delta: float) -> void:
 func frames() -> void:
 	for _i in range(4):
 		await get_tree().process_frame
-func fixture(level_number: int = 5) -> void:
+func fixture(level_number: int = 5, base_amount: int = 25) -> void:
 	if is_instance_valid(ui):
 		ui.queue_free()
 		await frames()
@@ -64,7 +64,7 @@ func fixture(level_number: int = 5) -> void:
 	GameState.rewarded_double_requests.clear()
 	GameState.pending_single_player_reward = {}
 	GameState.current_mode = GameState.GameMode.SINGLE_PLAYER
-	GameState.active_single_player_session = {"kind": "next", "data": {"reward_currency": GameState.STAGE_REWARD_COINS, "reward_amount": 25, "reward_claimed": false, "reward_double_resolved": false, "reward_double_claimed": false}}
+	GameState.active_single_player_session = {"kind": "next", "data": {"reward_currency": GameState.STAGE_REWARD_COINS, "reward_amount": base_amount, "reward_claimed": false, "reward_double_resolved": false, "reward_double_claimed": false}}
 	ads = Ads.new()
 	native = NativeAds.new()
 	ads._native = native
@@ -90,7 +90,7 @@ func fixture(level_number: int = 5) -> void:
 	await get_tree().create_timer(6.0).timeout
 	check(collect != null and !collect.button_disabled and is_equal_approx(ui.COMPOSITED_FADE.get_opacity(collect), 1.0), "Collect becomes visible and interactive after its delay")
 	check(is_instance_valid(ui._portrait_final_reward_double_button) and !ui._portrait_final_reward_double_button.get("button_disabled"), "Fixture reveals the real stage x2 button")
-	var total: int = roundi(25 * ui._portrait_stage_reward.selected_multiplier())
+	var total: int = roundi(base_amount * ui._portrait_stage_reward.selected_multiplier())
 	check(ui._portrait_final_reward_double_button.get("button_text") == ("%s %d" % [tr("REWARD_GET"), total]).to_upper(), "Stage ad action displays the localized coin total")
 	var meter: Control = ui._portrait_stage_reward.multiplier_meter
 	if is_instance_valid(meter):

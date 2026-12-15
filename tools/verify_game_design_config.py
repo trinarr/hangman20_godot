@@ -306,6 +306,16 @@ def main() -> None:
     maximum_reward = require_int(resolve(config, "economy.maximum_single_reward"), "economy.maximum_single_reward")
     require(maximum_balance > 0 and maximum_reward <= maximum_balance,
             "Maximum balance/reward values are inconsistent")
+    quiz_path = "economy.rewards.quiz_coins_by_correct_answers"
+    quiz_coins = resolve(config, quiz_path)
+    questions = require_int(resolve(config, "progression.quiz.questions_per_level"), "progression.quiz.questions_per_level")
+    require(isinstance(quiz_coins, list) and len(quiz_coins) == questions + 1,
+            "Quiz rewards must cover zero through all correct answers")
+    previous = 0
+    for index, amount in enumerate(quiz_coins):
+        coins = require_int(amount, f"{quiz_path}[{index}]")
+        require(previous < coins <= maximum_reward, "Quiz coin rewards must increase and fit the reward limit")
+        previous = coins
     rename_cost = require_int(resolve(config, "economy.profile_name_change_cost"), "economy.profile_name_change_cost")
     require(0 < rename_cost <= maximum_balance, "Repeat nickname change cost must fit the currency balance")
 

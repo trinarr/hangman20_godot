@@ -181,6 +181,7 @@ func run() -> void:
 	add_child(main)
 	await get_tree().process_frame
 	Engine.time_scale = 8.0
+	await test_quiz_coin_table()
 	await test_mixed_stage_completion()
 	await test_level_rewards()
 	await test_stage_rewards_and_ad_receipts()
@@ -350,8 +351,18 @@ func test_campaign_claim_save_failure() -> void:
 	check(GameState.get_pending_single_player_reward().is_empty() and GameState.get_soft_currency() == 100 + int(reward.amount)
 		and GameState.get_stars() == 100 + int(reward.stars_amount), "Reload preserves the single successful completion claim")
 
+func test_quiz_coin_table() -> void:
+	for wins in range(4):
+		await setup_level(4, [], 3)
+		GameState.set_single_level_question_slots("ru", 4, [0, 1, 2])
+		for slot in range(3):
+			GameState.mark_single_level_word_played("ru", 4, slot, 3, slot < wins, true, -1, false, false)
+		var reward := GameState.get_pending_single_player_reward()
+		check(reward.get("amount") == [10, 25, 55, 100][wins] and reward.get("stars_amount") == 10 + 5 * wins,
+			"Quiz pays configured coins and unchanged stars for %d correct answers" % wins)
+
 func test_stage_rewards_and_ad_receipts() -> void:
-	for multiplier: float in [1.5, 2.0, 3.0]:
+	for multiplier: float in [2.0, 2.5, 3.0]:
 		await setup_level(2, [])
 		record_stage(true, false)
 		GameState.claim_active_single_player_stage_reward(true)

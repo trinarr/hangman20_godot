@@ -76,14 +76,14 @@
     }
   },
   "economy": {
-    "starting_coins": 250,
+    "starting_coins": 600,
     "starting_stars": 50,
     "maximum_balance": 2000000000,
     "maximum_single_reward": 1000000000,
     "hearts": {
       "maximum": 5,
       "recovery_seconds": 900,
-      "refill_cost": 200
+      "refill_cost": 500
     },
     "hints": {
       "starting_count": 2,
@@ -91,17 +91,17 @@
       "refill_purchase_count": 5,
       "refill_ad_count": 1,
       "costs": {
-        "open_letter": 40,
+        "open_letter": 100,
         "comment": 35,
-        "quiz_fifty_fifty": 40,
-        "quiz_replace_question": 40
+        "quiz_fifty_fifty": 100,
+        "quiz_replace_question": 100
       }
     },
-    "theme_reroll_cost": 20,
-    "profile_name_change_cost": 100,
+    "theme_reroll_cost": 50,
+    "profile_name_change_cost": 400,
     "extra_attempts": {
-      "base_cost": 40,
-      "cost_step": 10,
+      "base_cost": 100,
+      "cost_step": 50,
       "base_count": 2,
       "count_step": 1,
       "count_step_interval": 1
@@ -109,9 +109,10 @@
     "rewards": {
       "word_coins": 15,
       "single_stage_level": {"stage_count": 1, "currency": "coins", "amount": 20},
-      "crossword_win": {"base_coins": 25, "coins_per_attempt": 5, "base_stars": 10, "stars_per_attempt": 4},
-      "bonus_crossword_win": {"base_coins": 35, "coins_per_attempt": 10, "base_stars": 20, "stars_per_attempt": 8},
+      "crossword_win": {"base_coins": 30, "coins_per_attempt": 10, "base_stars": 10, "stars_per_attempt": 4},
+      "bonus_crossword_win": {"base_coins": 60, "coins_per_attempt": 20, "base_stars": 20, "stars_per_attempt": 8},
       "quiz_stage_coin_multiplier": 1.0,
+      "quiz_coins_by_correct_answers": [10, 25, 55, 100],
       "completion_coin_curve_strength": 1.0,
       "level_completion_base_coins": 10,
       "level_completion_per_win_coins": 10,
@@ -123,9 +124,9 @@
       "challenge_level_completion_per_win_stars": 10,
       "quick_quiz_answer_stars": 2,
       "lightning_quiz_answer_stars": 5,
-      "coin_refill_ad_coins": 40,
+      "coin_refill_ad_coins": 100,
       "stage_ad_multipliers_from_level": 5,
-      "stage_ad_multipliers": [1.5, 2.0, 3.0]
+      "stage_ad_multipliers": [2.0, 2.5, 3.0]
     },
     "coin_refill_ad": {
       "maximum_views": 5,
@@ -361,9 +362,9 @@
     "debug_opponent_stars": [40, 20, 0, 0, 0, 0, 0, 0, 0],
     "unlock_completed_levels": 10,
     "rewards_coins": [
-      200,
-      120,
-      70
+      500,
+      300,
+      150
     ],
     "opponent_star_ranges": [
       [

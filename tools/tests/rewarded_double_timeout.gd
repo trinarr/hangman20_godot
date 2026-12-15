@@ -10,14 +10,14 @@ func start() -> String:
 func check_stage_multiplier_totals() -> void:
 	for cursor: float in [0.1, 0.3, 0.5]:
 		var initial_balance: int = GameState.get_soft_currency()
-		await fixture()
+		await fixture(5, 50)
 		ui.run_collection_animation = true
-		check(GameState.get_soft_currency() == initial_balance + 25, "Stage base is saved exactly once before the ad")
+		check(GameState.get_soft_currency() == initial_balance + 50, "Stage base is saved exactly once before the ad")
 		var component: Node = ui._portrait_stage_reward
 		component.multiplier_meter.set_cursor(cursor)
-		var total: int = roundi(25 * component.selected_multiplier())
+		var total: int = [100, 125, 150][floori(cursor * 5)]
 		var request_id: String = start()
-		check(int(GameState.rewarded_double_requests[request_id].amount) == total - 25, "Receipt contains only the bonus beyond the saved base")
+		check(int(GameState.rewarded_double_requests[request_id].amount) == total - 50, "Receipt contains only the bonus beyond the saved base")
 		ads._on_rewarded_video_ad_loaded()
 		await frames()
 		ads._on_rewarded_for_request(request_id, "coins", 25)
