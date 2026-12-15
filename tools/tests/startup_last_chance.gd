@@ -150,6 +150,10 @@ func run() -> void:
 					GameSession.guess(letter)
 					break
 			await settle()
+			await restart_main(language)
+			check(GameSession.continued and GameSession.total_mistakes == attempt_limit + 1
+				and GameSession.get_reward_attempts() == 0 and GameSession.get_remaining_attempts() == attempt_limit - 1,
+				"Restart keeps the continuation, cumulative errors and playable attempts separately")
 			var attempt_hearts: Array[Node] = main._portrait_attempt_indicators.get_child(0).get_children()
 			check(attempt_hearts.size() == attempt_limit, "The header has one heart per allowed attempt")
 			var outline = main.UI_MATERIALS.OUTLINE

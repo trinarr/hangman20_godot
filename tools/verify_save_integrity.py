@@ -23,12 +23,12 @@ def read(path: str) -> str:
 
 
 def function_body(source: str, name: str) -> str:
-    match = re.search(rf"^func {re.escape(name)}\([^\n]*", source, re.M)
+    match = re.search(rf"^(?:static )?func {re.escape(name)}\([^\n]*", source, re.M)
     require(match is not None, f"Missing function: {name}")
-    next_function = re.search(r"^func ", source[match.end() :], re.M)
+    next_function = re.search(r"^(?:static )?func ", source[match.end() :], re.M)
     end = match.end() + next_function.start() if next_function else len(source)
     body = source[match.start() : end]
-    delegate = "_home_profile" + name
+    delegate = "_home_profile_" + name.lstrip("_")
     if not name.startswith("_home_profile") and re.search(rf"\b{re.escape(delegate)}\(", body):
         body += "\n" + function_body(source, delegate)
     return body
@@ -87,7 +87,7 @@ def main() -> None:
     project = read("project.godot")
 
     for token in (
-        "SAVE_FORMAT_VERSION: int = 15",
+        "SAVE_FORMAT_VERSION: int = 17",
         '"player_frame_id": player_frame_id',
         '_payload["save_version"] = 4',
         '_payload["save_version"] = 5',
@@ -101,6 +101,10 @@ def main() -> None:
         '_payload["save_version"] = 13',
         '_payload["save_version"] = 14',
         '_payload["save_version"] = 15',
+        '_payload["save_version"] = 16',
+        '_payload["save_version"] = 17',
+        '_payload["starting_reward_pending"] = false',
+        '"starting_reward_pending": starting_reward_pending',
         '"hint_refill_ad_views_remaining": hint_refill_ad_views_remaining',
         '"hint_refill_ad_cooldown_until": hint_refill_ad_cooldown_until',
         '"pending_profile_update": _pending_profile_update',
@@ -117,13 +121,12 @@ def main() -> None:
         "SAVE_TMP_PATH",
         "SAVE_BACKUP_PATH",
         "file.flush()",
-        "_read_save_dictionary(SAVE_TMP_PATH)",
         "DirAccess.rename_absolute",
         "_normalize_settings",
         "_normalize_records",
         'signal stars_changed(balance: int)',
         '"stars": stars',
-        'stars = clampi(int(parsed.get("stars", DEFAULT_STARS))',
+        'stars = clampi(int(parsed.get("stars", 0))',
         "LEGAL_DOCUMENTS_VERSION: int = 3",
         '"accepted_legal_documents_version": accepted_legal_documents_version',
         'int(parsed.get("accepted_legal_documents_version", 0))',
@@ -143,7 +146,7 @@ def main() -> None:
 
     migration_body = function_body(game_state, "_migrate_save_payload")
     load_body = function_body(game_state, "load_game")
-    save_body = function_body(game_state, "_home_profile_save_game")
+    save_body = function_body(game_state, "_write_save_file")
     require(
         "while version < SAVE_FORMAT_VERSION" in migration_body
         and "_apply_save_migration_step" in migration_body
@@ -151,15 +154,21 @@ def main() -> None:
         "Save migration pipeline must advance one explicit version at a time",
     )
     require(
-        "_migrate_save_payload(primary_payload)" in load_body
+        "_read_save_dictionary(SAVE_PATH)" in load_body
+        and "for recovery_path: String in [SAVE_TMP_PATH, SAVE_BACKUP_PATH]:" in load_body
+        and "_read_save_dictionary(recovery_path)" in load_body
+        and "_migrate_save_payload(primary_payload)" in load_body
         and "_migrate_save_payload(recovered_payload)" in load_body
         and "primary_version > SAVE_FORMAT_VERSION" in load_body
         and "save_needs_rewrite" in load_body,
         "Primary/recovery saves are not routed through migration with future-version protection",
     )
     require(
-        "existing_version >= SAVE_MIGRATION_BASE_VERSION" in save_body
-        and "existing_version <= SAVE_FORMAT_VERSION" in save_body,
+        "_write_save_file(_save_payload())" in function_body(game_state, "save_game")
+        and "existing_version >= SAVE_MIGRATION_BASE_VERSION" in save_body
+        and "if existing_version > SAVE_FORMAT_VERSION:\n\t\treturn false" in save_body
+        and "DirAccess.copy_absolute(save_absolute, backup_absolute)" in save_body
+        and save_body.index("existing_version > SAVE_FORMAT_VERSION") < save_body.index("DirAccess.copy_absolute"),
         "First post-migration rewrite does not preserve the compatible primary as backup",
     )
 
@@ -322,16 +331,19 @@ def main() -> None:
         and "_single_player_hides_close_controls" in function_body(
             portrait, "_refresh_game_screen"
         )
-        and "_single_player_hides_close_controls" in function_body(
-            portrait, "_show_single_player_reward_chain_screen"
-        ),
-        "A first-two-level gameplay or reward close button is still unconditional",
+        and "if !hide_quiz_close:" in function_body(portrait, "_show_quiz_game_screen"),
+        "Guided gameplay must hide the quiz and crossword close controls",
     )
     reward_screen = function_body(portrait, "_show_single_player_reward_chain_screen")
+    back = function_body(portrait, "_portrait_handle_back_request")
     require(
-        "!is_final_reward" in reward_screen
-        and "and !_single_player_hides_close_controls(level_index)" in reward_screen,
-        "Reward-chain close button is still limited to failed stages",
+        "PORTRAIT_PAGE_BACK_BUTTON_RECT" not in reward_screen
+        and re.search(
+            r'elif game_finished:\s+if _single_player_hides_close_controls\(single_player_active_level_index\)'
+            r'.*?or bool\(last_result_data.get\("single_player_level_completed", false\)\):'
+            r'\s+return\s+_result_back_action\(\)', back, re.S
+        ),
+        "Back must not bypass guided or completed rewards",
     )
 
     free_attempt_offer = function_body(
@@ -432,7 +444,7 @@ def main() -> None:
     quiz_speed_reward = function_body(portrait, "_quiz_speed_reward_amount")
     quiz_feedback_text = function_body(portrait, "_quiz_correct_feedback_text")
     require(
-        'loss_label.text = "-1"' in quiz_wrong_create
+        'loss_label.text = "−1"' in quiz_wrong_create
         and "LIFE_TICKET_ICON_TEXTURE" in quiz_wrong_create
         and "_add_portrait_icon_with_extrusion_to_holder(" in quiz_wrong_create
         and "PORTRAIT_QUIZ_FEEDBACK_PEAK_SCALE" in quiz_wrong_play
@@ -518,7 +530,9 @@ def main() -> None:
     )
     final_reward_finish = function_body(portrait, "_finish_single_player_final_reward_claim")
     require(
-        "_finish_completed_single_player_stage_result()" in final_reward_finish
+        "GameState.settle_pending_single_player_reward()" in final_reward_finish
+        and "_finish_level_after_reward(show_base_interstitial)" in final_reward_finish
+        and "_finish_completed_single_player_stage_result()" in function_body(portrait, "_finish_level_after_reward")
         and "_stop_final_reward_continue_attention()" in final_reward_finish
         and "_queue_campaign_reward_on_home(" in final_reward_finish
         and "GameState.STAGE_REWARD_STARS" in final_reward_finish,
@@ -622,6 +636,19 @@ def main() -> None:
         and "is_single_level_failed" not in level_prepare,
         "Crossword retry or quiz completion is missing from level progression",
     )
+    for field in ("total_mistakes", "continued"):
+        require(
+            f'"{field}": {field}' in function_body(session, "to_save_data")
+            and f'source.get("{field}"' in function_body(session, "restore_from_save_data")
+            and f'data["{field}"]' in function_body(game_state, "_migrate_word_error_history"),
+            f"Missing crossword history field: {field}",
+        )
+    require(
+        "GameSession.get_reward_attempts()" in function_body(main_source, "_finish_round")
+        and "continued = true" in function_body(session, "grant_deferred_attempt")
+        and "0 if continued" in function_body(session, "get_reward_attempts"),
+        "Refilled attempts must not increase the crossword reward",
+    )
     campaign_attempt_reward = function_body(main_source, "_grant_remaining_attempt_star_reward")
     require(
         "GameState.current_mode != GameState.GameMode.SINGLE_PLAYER" in campaign_attempt_reward,
@@ -629,9 +656,7 @@ def main() -> None:
     )
     reward_screen = function_body(portrait, "_show_single_player_reward_chain_screen")
     reward_continue = function_body(portrait, "_continue_from_single_player_reward_chain")
-    reward_exit_to_menu = function_body(
-        portrait, "_leave_single_player_failure_reward_to_menu"
-    )
+    reward_exit_to_menu = function_body(main_source, "_result_back_action")
     # Refill dismissal and continuation are exercised by level_reward_navigation.
     require(
         'tr("REWARD_STAGE_COMPLETED")' in reward_screen
@@ -665,7 +690,9 @@ def main() -> None:
         in completed_stage_finish
         and "_show_menu_after_campaign_reward(completed_level_index)" in completed_stage_finish
         and "_show_menu_screen(completed_level_index)" in function_body(portrait, "_show_menu_after_campaign_reward")
+        and 'last_result_data.get("single_player_retry_crossword", false)' in reward_exit_to_menu
         and "_discard_round_for_navigation()" in reward_exit_to_menu
+        and "show_menu()" in reward_exit_to_menu
         and "clear_active_single_player_session" not in reward_exit_to_menu,
         "Early Continue must open the next theme; later results return Home and preserve resumable rewards",
     )
@@ -759,7 +786,8 @@ def main() -> None:
     )
     require(
         "_stage_coin_and_star_counters" in quiz_screen
-        and "_stage_coin_and_star_counters" in reward_screen,
+        and "_resource_counters().stage_reward_counters(" in reward_screen
+        and "_stage_coin_and_star_counters(" in function_body(resource_counters, "stage_reward_counters"),
         "Standalone quiz and reward screens do not expose coins and stars",
     )
     require(

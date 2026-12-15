@@ -574,6 +574,11 @@ var _paper_rest_height := 0.0
 func tutorial_number(index: int) -> String:
 	return _number_labels[index].text
 
+func tutorial_number_center(index: int) -> Vector2:
+	var label := _number_labels[index]
+	# The number is left-aligned inside a wider label.
+	return label.get_global_transform() * (Vector2(label.get_minimum_size().x, label.size.y) * 0.5)
+
 func tutorial_tile(index: int) -> Control:
 	return _tiles[index]
 

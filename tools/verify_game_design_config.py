@@ -175,12 +175,11 @@ def validate_opening_crosswords(config: dict[str, Any]) -> None:
             require(set(boards) == {str(theme) for theme in themes}, f"{language} level {level} theme coverage")
             for theme, words in boards.items():
                 context = f"{language} level {level} theme {theme}"
-                require(isinstance(words, list) and len(words) == (1 if level == "2" else 2), f"{context}: wrong word count")
+                require(isinstance(words, list) and len(words) == 2, f"{context}: expected two words")
                 require(all(isinstance(word, str) and word.isalpha() and (int(theme), word) in answers
                             for word in words), f"{context}: expected single words from that theme")
                 require(len(set(words)) == len(words), f"{context}: duplicate word")
-                if len(words) == 2:
-                    require(bool(set(words[0]) & set(words[1])), f"{context}: the words must cross")
+                require(bool(set(words[0]) & set(words[1])), f"{context}: the words must cross")
                 cells = sum(map(len, words)) - (len(words) - 1)
                 require(cells > len(set("".join(words))), f"{context}: leave a repeated letter for the player")
 

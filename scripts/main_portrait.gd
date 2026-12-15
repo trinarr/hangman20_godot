@@ -630,7 +630,6 @@ var _portrait_attempt_indicators: PORTRAIT_ATTEMPT_INDICATORS
 var _portrait_game_input_group: Control = null
 var _portrait_coin_store_underlay: Control = null
 const CROSSWORD_TUTORIAL = preload("res://scripts/ui/crossword_tutorial.gd")
-const VICTORY_CAT = preload("res://scripts/ui/tutorial_victory_cat.gd")
 var _tutorial: CROSSWORD_TUTORIAL
 var _portrait_game_keyboard_buttons: Array = []
 var _portrait_game_hint_buttons: Array[Control] = []
@@ -2887,7 +2886,7 @@ func _home_profile_resume_saved_single_player_level() -> void:
 	):
 		show_menu()
 		return
-	if session.is_empty() and !pending.is_empty() and bool(pending.get("presentation_started", false)):
+	if session.is_empty() and !pending.is_empty() and bool(pending.get("presentation_started", false)) and !bool(pending.get("tutorial_reward", false)):
 		var completed_level: int = int(pending.get("level_index", -1))
 		if _single_player_hides_close_controls(completed_level) and !_single_player_returns_home_after_reward(completed_level):
 			var settled := GameState.settle_presented_pending_single_player_reward(true)
@@ -2923,6 +2922,7 @@ func _home_profile_resume_saved_single_player_level() -> void:
 		)
 		last_result_data = {
 			"lines": [],
+			"tutorial_completed": bool(pending.get("tutorial_reward", false)),
 			"single_player_level_index": level_index,
 			"single_player_word_slot": word_slot,
 			"single_player_played_count": word_count,
@@ -9286,15 +9286,20 @@ func _request_skip_tutorial() -> void:
 func _confirm_skip_tutorial() -> void:
 	if game_finished or !is_instance_valid(_tutorial) or !_tutorial.visible or !_is_tutorial_crossword():
 		return
-	# A skipped tutorial only changes progression, statistics and the active session.
 	var previous_progress := GameState.single_player.duplicate(true)
 	var previous_statistics := GameState.profile_statistics.duplicate(true)
 	var previous_session := GameState.get_active_single_player_session()
+	var previous_resume_states := GameState.single_player_resume_states.duplicate(true)
+	var previous_reward := GameState.get_pending_single_player_reward()
+	var previous_starting_reward_pending: bool = GameState.starting_reward_pending
 	var result := _single_player_mark_current_word_finished({}, true, false, true, false)
 	if !result.get("tutorial_completed", false) or !GameState.save_game():
 		GameState.single_player = previous_progress
 		GameState.profile_statistics = previous_statistics
 		GameState.active_single_player_session = previous_session
+		GameState.single_player_resume_states = previous_resume_states
+		GameState.pending_single_player_reward = previous_reward
+		GameState.starting_reward_pending = previous_starting_reward_pending
 		_invalidate_single_player_level_cache()
 		_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
 		return
@@ -9462,8 +9467,8 @@ func _finish_crossword_victory(generation: int) -> void:
 	if generation == result_transition_generation and game_screen_visible:
 		_show_single_player_reward_chain_screen(content)
 
-func _grant_remaining_attempt_star_reward(result: Dictionary, is_win: bool) -> Dictionary:
-	var rewarded_result := super._grant_remaining_attempt_star_reward(result, is_win)
+func _grant_remaining_attempt_star_reward(result: Dictionary, is_win: bool, star_reward: int = -1) -> Dictionary:
+	var rewarded_result := super._grant_remaining_attempt_star_reward(result, is_win, star_reward)
 	var amount: int = int(rewarded_result.get("remaining_attempt_star_reward_amount", 0))
 	if amount > 0 and _single_player_returns_home_after_reward(single_player_active_level_index) \
 		and single_player_active_word_slot == _single_player_level_word_count(single_player_active_level_index) - 1:
@@ -10895,11 +10900,6 @@ func _stage_reward_chain_continue_button() -> Control:
 	_portrait_single_reward_continue_button = continue_button
 	return continue_button
 
-func _start_tutorial_high_five(cat: VICTORY_CAT, continue_button: Control) -> void:
-	if is_instance_valid(cat) and cat.is_inside_tree():
-		cat.celebrate()
-	_reveal_single_player_reward_continue_button(continue_button)
-
 func _reveal_single_player_reward_continue_button(continue_button: Control) -> void:
 	if (
 		continue_button == null
@@ -12323,7 +12323,7 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 		and !bool(active_stage_reward.get("double_resolved", true))
 	)
 	var tutorial_result := level_index == 0 and final_stage_completed and bool(last_result_data.get("tutorial_completed", false))
-	if !tutorial_result and final_stage_completed and !is_level_summary and (
+	if final_stage_completed and !is_level_summary and (
 		active_stage_reward.is_empty() or (bool(active_stage_reward.get("claimed", false)) and !stage_double_pending)
 	):
 		_finish_completed_single_player_stage_result()
@@ -12335,7 +12335,7 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 	)
 	var reward_on_home: bool = _single_player_returns_home_after_reward(level_index)
 	var offer_stage_double: bool = show_stage_prize and stage_double_pending and reward_on_home and _portrait_ads_enabled()
-	var direct_single_stage_prize: bool = tutorial_result or (show_stage_prize and final_stage_completed and word_count == 1)
+	var direct_single_stage_prize: bool = show_stage_prize and final_stage_completed and word_count == 1
 	# Quiz slots do not keep an active GameSession round, so GameSession.theme_id
 	# is -1 by the time their reward screen is shown. Resolve the reward theme
 	# from saved metadata without selecting content; retain the active round as fallback.
@@ -12473,7 +12473,7 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 	# bounce, making the success/failure title the first screen element shown.
 	var final_reward_background_overlay: Control = null
 	var gameplay_cover: SCREEN_COVER_TRANSITION = null
-	if is_level_summary or show_stage_prize or tutorial_result:
+	if is_level_summary or show_stage_prize:
 		# Reuse the same backdrop treatment as Home and quiz gameplay. The main
 		# reward differs only by repeating the mono icon of the rewarded topic.
 		if live_reward_background != null:
@@ -12529,7 +12529,7 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 	reward_body.modulate.a = 0.0
 	reward_screen_content.add_child(reward_body)
 	content = reward_body
-	if retained_header.is_empty() and !tutorial_result:
+	if retained_header.is_empty():
 		_resource_counters().stage_reward_counters(PORTRAIT_GAME_CURRENCY_COUNTER_RECT)
 	_show_campaign_reward_balances_before_collection()
 
@@ -12545,17 +12545,7 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 	var continue_button: Control = null
 	var final_reward_completion := Callable()
 	var prepare_payouts := Callable()
-	if tutorial_result:
-		var cat_holder := _stage_holder(REWARD_PRIZE_COMPONENT.centered_prize_rect(get_viewport_rect().size, Vector2.ONE * 320), Control.MOUSE_FILTER_IGNORE)
-		var cat := VICTORY_CAT.new()
-		cat.name = "TutorialVictoryCat"
-		cat_holder.add_child(cat)
-		cat.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-		var previous_content := _portrait_begin_bottom_attached_group()
-		continue_button = _stage_reward_chain_continue_button()
-		content = previous_content
-		final_reward_completion = _start_tutorial_high_five.bind(cat, continue_button)
-	elif show_stage_prize:
+	if show_stage_prize:
 		var additional_stars: int = 0
 		if direct_single_stage_prize and prize_currency == GameState.STAGE_REWARD_COINS:
 			additional_stars = maxi(int(last_result_data.get("remaining_attempt_star_reward_amount", 0)), 0)
@@ -12565,8 +12555,9 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 		if offer_stage_double:
 			_prepare_final_reward_rewarded_ad()
 			_portrait_final_reward_double_button = presentation.action
-		var theme_progress := _stage_level_theme_unlock_progress()
-		presentation.on_collect_reveal = _start_level_theme_progress_reveal.bind(theme_progress)
+		if !tutorial_result:
+			var theme_progress := _stage_level_theme_unlock_progress()
+			presentation.on_collect_reveal = _start_level_theme_progress_reveal.bind(theme_progress)
 		final_reward_completion = Callable(presentation, "begin_direct").bind(title_panel)
 	elif is_level_summary:
 		var completion_reward_amount: int = maxi(
@@ -12628,7 +12619,7 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 			COMPOSITED_FADE.wrap(completion_amount_label)
 
 		if is_final_reward:
-			var theme_unlock_progress_control := _stage_level_theme_unlock_progress()
+			var theme_unlock_progress_control := _stage_level_theme_unlock_progress() if !tutorial_result else null
 			var final_reward_content: Control = _portrait_begin_bottom_attached_group()
 			var prize_visuals := _ensure_reward_prize_visuals()
 			var final_action_button: Control

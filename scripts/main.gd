@@ -1326,7 +1326,8 @@ func _single_player_mark_current_word_finished(
 	is_win: bool,
 	counts_as_loss: bool = true,
 	defer_final_reward: bool = false,
-	persist: bool = true
+	persist: bool = true,
+	remaining_attempts: int = -1
 ) -> Dictionary:
 	if single_player_active_level_index < 0 or single_player_active_word_slot < 0:
 		return data
@@ -1345,6 +1346,13 @@ func _single_player_mark_current_word_finished(
 	var level_word_count: int = _single_player_level_word_count(single_player_active_level_index)
 	var stage_theme_index: int = _single_player_level_selected_theme(single_player_active_level_index)
 	var tutorial_win := is_win and _is_tutorial_crossword()
+	var bonus_level := _single_player_is_bonus_level(single_player_active_level_index)
+	var crossword_win := is_win and !tutorial_win and remaining_attempts >= 0
+	var single_crossword_win := crossword_win and level_word_count == 1
+	var crossword_reward: Vector2i = GAME_DESIGN.crossword_win_reward(remaining_attempts, bonus_level) if single_crossword_win else Vector2i.ZERO
+	if crossword_win and (!bonus_level or !single_crossword_win):
+		var star_reward: int = crossword_reward.y if single_crossword_win else remaining_attempts
+		result = _grant_remaining_attempt_star_reward(result, true, star_reward)
 	var progress: Dictionary = GameState.mark_single_level_word_played(
 		Database.current_language,
 		single_player_active_level_index,
@@ -1359,7 +1367,8 @@ func _single_player_mark_current_word_finished(
 		_single_player_stage_reward_amount(single_player_active_level_index, single_player_active_word_slot, level_word_count)
 		if _single_player_stage_reward_currency(single_player_active_level_index, single_player_active_word_slot, level_word_count) == GameState.STAGE_REWARD_STARS else 0,
 		"win" if is_win else ("loss" if counts_as_loss else "forfeit"),
-		!tutorial_win
+		!tutorial_win,
+		crossword_reward if bonus_level else Vector2i.ZERO
 	)
 	_invalidate_single_player_level_cache()
 	if !result.has("lines") or !(result["lines"] is Array):
@@ -1380,11 +1389,17 @@ func _single_player_mark_current_word_finished(
 		result["retry_crossword_entries"] = GameSession.crossword.entries.duplicate(true)
 	result["single_player_stage_won"] = is_win
 	result["single_player_unlocked_next"] = bool(progress.get("unlocked_next", false))
-	result["single_player_completion_bonus"] = int(progress.get("completion_bonus", 0))
 	var level_completed: bool = bool(progress.get("completed", false))
 	var completion_bonus: int = int(progress.get("completion_bonus", 0))
+	var tutorial_reward_amount: int = 0
+	if tutorial_win and level_completed:
+		result["tutorial_completed"] = true
+		tutorial_reward_amount = GameState.prepare_tutorial_starting_reward(
+			Database.current_language, Database.get_theme_id(stage_theme_index))
+		completion_bonus += tutorial_reward_amount
+	result["single_player_completion_bonus"] = completion_bonus
 	var has_deferred_completion_reward: bool = (
-		defer_final_reward and level_completed and completion_bonus > 0
+		(defer_final_reward or tutorial_reward_amount > 0) and level_completed and completion_bonus > 0
 	)
 	result["single_player_reward_deferred"] = has_deferred_completion_reward
 	result["single_player_deferred_reward_amount"] = (
@@ -1392,27 +1407,27 @@ func _single_player_mark_current_word_finished(
 	)
 	var stage_reward_currency: String = ""
 	var stage_reward_amount: int = 0
-	var uses_level_prize: bool = _single_player_is_bonus_level(single_player_active_level_index) and level_word_count == 1
+	var uses_level_prize: bool = tutorial_reward_amount > 0 or (bonus_level and level_word_count == 1)
 	uses_level_prize = uses_level_prize or GameState.is_single_player_quiz_chain(
 		Database.current_language, single_player_active_level_index, level_word_count)
-	# A regular crossword pays the single-stage coin prize for either outcome.
+	# Completed legacy stages can still have a configured prize after a loss.
 	var has_stage_reward: bool = !retry_crossword and !uses_level_prize and (is_win or (
 		level_completed and !GameState.GAME_DESIGN.single_stage_reward(level_word_count).is_empty()
 	))
-	if tutorial_win and level_completed:
-		has_stage_reward = false
-		result["tutorial_completed"] = true
 	if has_stage_reward:
 		stage_reward_currency = _single_player_stage_reward_currency(
 			single_player_active_level_index,
 			single_player_active_word_slot,
 			level_word_count
 		)
-		stage_reward_amount = _single_player_stage_reward_amount(
-			single_player_active_level_index,
-			single_player_active_word_slot,
-			level_word_count
-		)
+		if single_crossword_win:
+			stage_reward_amount = crossword_reward.x
+		else:
+			stage_reward_amount = _single_player_stage_reward_amount(
+				single_player_active_level_index,
+				single_player_active_word_slot,
+				level_word_count
+			)
 		result["single_player_stage_reward_currency"] = stage_reward_currency
 		result["single_player_stage_reward_amount"] = stage_reward_amount
 	if level_completed and int(progress.get("completion_bonus", 0)) > 0:
@@ -2253,15 +2268,15 @@ func _is_tutorial_crossword() -> bool:
 	return GameState.current_mode == GameState.GameMode.SINGLE_PLAYER and single_player_active_level_index == 0 \
 		and GameSession.is_tutorial_crossword()
 
-func _grant_remaining_attempt_star_reward(result: Dictionary, is_win: bool) -> Dictionary:
+func _grant_remaining_attempt_star_reward(result: Dictionary, is_win: bool, star_reward: int = -1) -> Dictionary:
 	var rewarded_result: Dictionary = result.duplicate(true)
 	if !is_win or GameState.current_mode != GameState.GameMode.SINGLE_PLAYER or _is_tutorial_crossword():
 		return rewarded_result
-	var remaining_attempts: int = GameSession.get_remaining_attempts()
-	if remaining_attempts <= 0:
+	var amount: int = GameSession.get_reward_attempts() if star_reward < 0 else star_reward
+	if amount <= 0:
 		return rewarded_result
 	var previous_balance: int = GameState.get_stars()
-	var final_balance: int = GameState.add_gameplay_stars(remaining_attempts, false, "remaining_attempts")
+	var final_balance: int = GameState.add_gameplay_stars(amount, false, "remaining_attempts")
 	var credited_amount: int = maxi(final_balance - previous_balance, 0)
 	if credited_amount <= 0:
 		return rewarded_result
@@ -2286,7 +2301,6 @@ func _finish_round(is_win: bool) -> void:
 			== _single_player_level_word_count(single_player_active_level_index) - 1
 	)
 	last_result_data = GameSession.finish_result(is_win)
-	last_result_data = _grant_remaining_attempt_star_reward(last_result_data, is_win)
 	if GameState.current_mode == GameState.GameMode.SINGLE_PLAYER:
 		if (
 			!is_win
@@ -2299,7 +2313,8 @@ func _finish_round(is_win: bool) -> void:
 			is_win,
 			true,
 			defer_single_player_final_reward,
-			!tutorial_win
+			!tutorial_win,
+			GameSession.get_reward_attempts()
 		)
 		if tutorial_win:
 			# Keep the solved grid until GameState's automatic retry commits this result.

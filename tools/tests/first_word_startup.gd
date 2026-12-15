@@ -79,6 +79,11 @@ func close_main() -> void:
 	await get_tree().process_frame
 
 func run() -> void:
+	check(GameState.starting_reward_pending and GameState.get_soft_currency() == 0 and GameState.get_stars() == 0,
+		"A new profile holds the starting balance until the tutorial chest")
+	check(GameState.get_hint_count(GameState.HINT_OPEN_LETTER) == 3, "A fresh profile starts with three crossword letter hints")
+	check(GameState.get_hint_count(GameState.HINT_QUIZ_FIFTY_FIFTY) == 2
+		and GameState.get_hint_count(GameState.HINT_QUIZ_REPLACE_QUESTION) == 2, "The quiz keeps its own starting hint count")
 	# Direct-Main fixtures start from the profile already prepared by Startup.
 	GameState.ensure_initial_player_profile()
 	GameState.save_game()
@@ -167,6 +172,7 @@ func run() -> void:
 						"Failed skip keeps confirmation and tutorial available")
 					check(GameState.single_player == progress and GameState.profile_statistics == stats
 						and GameState.get_active_single_player_session() == saved
+						and GameState.starting_reward_pending and GameState.get_pending_single_player_reward().is_empty()
 						and FileAccess.get_file_as_string(GameState.SAVE_PATH) == before, "Failed skip rolls back without writing")
 				GameState._save_write_in_progress = false
 				main._confirm_skip_tutorial()
@@ -177,10 +183,7 @@ func run() -> void:
 				GameState.interface_language = language
 				start_main()
 				await settle()
-				check(main.content.find_child("TutorialVictoryCat", true, false) != null
-					and GameState.get_active_single_player_stage_reward().is_empty()
-					and balance == Vector2i(GameState.get_soft_currency(), GameState.get_stars()),
-					"Restart after skip restores the tutorial result without a payout")
+				await check_restored_tutorial_reward(balance)
 			main.show_menu()
 			await get_tree().create_timer(2.0).timeout
 			check(main.home_builds == 1 and !main.get_node("StartupPreparation").preparing, "Later navigation builds Home without repeating the startup hold")
@@ -276,9 +279,33 @@ func check_tutorial_resume(language: String) -> void:
 	GameState.interface_language = language
 	start_main()
 	await settle()
-	check(main.content.find_child("TutorialVictoryCat", true, false) != null
-		and GameState.get_active_single_player_stage_reward().is_empty()
-		and balance == Vector2i(GameState.get_soft_currency(), GameState.get_stars()), "Restart restores the cat without paying a prize")
+	await check_restored_tutorial_reward(balance)
+
+func check_restored_tutorial_reward(balance: Vector2i) -> void:
+	var pending := GameState.get_pending_single_player_reward()
+	check(pending.get("tutorial_reward", false) and pending.get("amount") == 250 and pending.get("stars_amount") == 50
+		and !GameState.starting_reward_pending, "Restart restores the one-time tutorial chest and both amounts")
+	var prize := main.find_child("LevelCompletionRewardPrize", true, false) as Control
+	check(is_instance_valid(prize) and prize.has_node("ChestClosedVisual"), "The tutorial opens the chest presentation")
+	var deadline := Time.get_ticks_msec() + 10000
+	while (!is_instance_valid(main._portrait_final_reward_continue_button)
+		or main._portrait_final_reward_continue_button.get("button_disabled")) and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	var action: Control = main._portrait_final_reward_continue_button
+	check(is_instance_valid(action) and !action.get("button_disabled") and !is_instance_valid(main._portrait_final_reward_double_button)
+		and Vector2i(GameState.get_soft_currency(), GameState.get_stars()) == balance + Vector2i(250, 50),
+		"The tutorial chest credits both currencies and offers Continue")
+	check(GameState.claim_pending_single_player_reward() == 0 and GameState.claim_pending_single_player_level_stars() == 0,
+		"The same chest cannot pay twice")
+	var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
+	if !directory.is_empty():
+		await RenderingServer.frame_post_draw
+		var filename := "tutorial_chest_%s_%d.png" % [Database.current_language, get_window().size.x]
+		get_viewport().get_texture().get_image().save_png(directory.path_join(filename))
+	if is_instance_valid(action):
+		action.emit_signal("pressed")
+		check(GameState.get_pending_single_player_reward().is_empty() and !GameState.starting_reward_pending,
+			"Continuing settles the chest and consumes the starting grant")
 
 func check_first_word_other_theme_resume(language: String) -> void:
 	reset_profile(language)

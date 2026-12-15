@@ -122,6 +122,8 @@ func run() -> void:
 					await get_tree().process_frame
 					continue
 				main._confirm_single_player_theme_selection(level_index, int(options[0]))
+				if level_index == 3:
+					check(GameSession.crossword.entries.size() == 3, "Displayed level 3 starts with three crossword words")
 				if level_index == 4:
 					await play_quizzes(main, language, dimensions.x)
 				else:
@@ -136,13 +138,11 @@ func run() -> void:
 				else:
 					var prize: Node = main.content.find_child("LevelCompletionRewardPrize", true, false)
 					check(prize != null and prize.has_node("ChestClosedVisual"), "Quiz and hard crossword levels open a chest")
-					var count: int = DESIGN.level_stage_count(level_index + 1)
-					var wins: int = GameState.get_single_level_guessed_count(language, level_index, count)
-					var prefix: String = "challenge_" if DESIGN.is_bonus_level(level_index + 1) else ""
-					var expected_stars: int = DESIGN.get_int("economy.rewards.%slevel_completion_base_stars" % prefix)
-					expected_stars += wins * DESIGN.get_int("economy.rewards.%slevel_completion_per_win_stars" % prefix)
-					check(int(GameState.get_pending_single_player_reward().get("stars_amount", 0)) == expected_stars,
-						"The chest saves the configured level star reward")
+					if DESIGN.is_quiz_level(level_index + 1):
+						var count: int = DESIGN.level_stage_count(level_index + 1)
+						var wins: int = GameState.get_single_level_guessed_count(language, level_index, count)
+						check(int(GameState.get_pending_single_player_reward().get("stars_amount", 0)) == 10 + 5 * wins,
+							"The quiz chest saves stars based on correct answers")
 					if level_index == 19:
 						await check_bonus_chest_theme_progress(main, language, dimensions.x)
 					elif language == "ru" and dimensions.x == 960:
@@ -208,6 +208,9 @@ func check_opening_sequence(language: String, width: int) -> void:
 	GameState.clear_active_single_player_session(false)
 	GameState.clear_pending_single_player_reward(false)
 	GameState.guided_onboarding_completed = false
+	GameState.starting_reward_pending = true
+	GameState.soft_currency = 0
+	GameState.stars = 0
 	GameState.accepted_legal_documents_version = GameState.LEGAL_DOCUMENTS_VERSION
 	GameState.ad_personalization_choice = GameState.AdPersonalizationChoice.DENIED
 	GameState.hearts = GameState.MAX_HEARTS
@@ -222,6 +225,7 @@ func check_opening_sequence(language: String, width: int) -> void:
 		check(header != null and header.text == title, "Numbering starts after the tutorial")
 		check(main.single_player_active_level_index == level_index and !is_instance_valid(main._home_logo_reveal),
 			"Opening crosswords follow in order without Home")
+		check(GameSession.crossword.entries.size() == 2, "The tutorial and displayed levels 1–2 start with two crossword words")
 		check(!GameState.is_single_player_guided_onboarding_completed() and !is_instance_valid(main._portrait_game_back_button),
 			"Opening gameplay stays inside the guided sequence")
 		main.collections.clear()
@@ -235,30 +239,22 @@ func check_opening_sequence(language: String, width: int) -> void:
 		if !main.game_finished:
 			await play_crossword(main, width)
 		if level_index == 0:
-			var button: Control = main._portrait_single_reward_continue_button
-			if !await ready_when(func(): return is_instance_valid(button) and !button.get("disabled"), "Tutorial reaches Continue"):
+			var chest := main.content.find_child("LevelCompletionRewardPrize", true, false) as Control
+			check(is_instance_valid(chest) and chest.has_node("ChestClosedVisual"), "The tutorial reward opens a chest")
+			main._portrait_handle_back_request()
+			check(!is_instance_valid(main._home_logo_reveal), "Back cannot bypass the tutorial chest")
+			if !await ready_when(func():
+				return (is_instance_valid(main._portrait_final_reward_continue_button)
+					and !main._portrait_final_reward_continue_button.get("button_disabled")),
+				"The tutorial chest reaches Continue"):
 				break
-			check(main.content.find_child("TutorialVictoryCat", true, false) != null and main.collections.is_empty()
-				and GameState.get_active_single_player_stage_reward().is_empty()
-				and balance == Vector2i(GameState.get_soft_currency(), GameState.get_stars()), "Tutorial only shows the cat without credit")
-			var cat := main.content.find_child("TutorialVictoryCat", true, false) as Control
-			if cat != null:
-				check(cat.get("_elapsed") >= 0.0 and cat.mouse_filter == Control.MOUSE_FILTER_IGNORE,
-					"Reward reveal starts the high five without blocking Continue")
-				cat.set_process(false)
-				cat.set("_elapsed", 0.0)
-				var blend := cat.material as ShaderMaterial
-				cat.call("_process", 0.2)
-				check(blend.get_shader_parameter("fade") == 0.0, "The cat waits in its seated pose")
-				await capture_tutorial(width, "victory_seated")
-				cat.call("_process", 0.14)
-				check(is_equal_approx(blend.get_shader_parameter("fade"), 0.5), "Two complete portraits crossfade")
-				await capture_tutorial(width, "victory_fade")
-				cat.call("_process", 0.14)
-				cat.call("celebrate")
-				check(blend.get_shader_parameter("fade") == 1.0 and not cat.is_processing(), "The high five stays still")
+			check(GameState.get_soft_currency() == 250 and GameState.get_stars() == 50,
+				"Opening the tutorial chest deposits the starting balance")
+			check(!is_instance_valid(main._portrait_final_reward_double_button)
+				and main.content.find_child("ThemeUnlockProgress", true, false) == null,
+				"The tutorial chest offers only Continue")
 			await capture_tutorial(width, "victory")
-			button.pressed.emit()
+			main._portrait_final_reward_continue_button.emit_signal("pressed")
 			continue
 		var component: Node = main._portrait_stage_reward
 		if !is_instance_valid(component):
@@ -273,6 +269,11 @@ func check_opening_sequence(language: String, width: int) -> void:
 				break
 			check(main.collections == [{"currency": GameState.STAGE_REWARD_COINS, "home": false}],
 				"The first two results animate coins on the result screen")
+			await ready_when(func(): return is_equal_approx(main.COMPOSITED_FADE.get_opacity(component.action), 1.0),
+				"Opening result Continue finishes appearing")
+			var progress := main.content.find_child("ThemeUnlockProgress", true, false) as Control
+			check(is_instance_valid(progress) and progress.is_visible_in_tree(), "The next reward shows theme unlock progress")
+			await capture_tutorial(width, "next_reward")
 			component.action.pressed.emit()
 			if level_index == 1:
 				check(get_tree().get_first_node_in_group("single_player_theme_popup") != null,
@@ -371,7 +372,9 @@ func check_tutorial(main: TestUI, width: int) -> void:
 		check(tutorial._cat.joyful == (step >= 4), "The cat smiles after the first correct letter")
 		if step == 0 or step == 4:
 			await check_cat_layers(tutorial._cat, width, step)
+			tutorial._action.disabled = true
 			await check_cat_eyes(tutorial._cat, width, str(step))
+			tutorial._action.disabled = false
 		await capture_tutorial(width, str(step))
 		if step in [2, 3]:
 			check(tutorial._focus.visible and tutorial._ring.border_color == PALETTE.SUCCESS,
@@ -412,13 +415,29 @@ func check_tutorial(main: TestUI, width: int) -> void:
 			check(is_equal_approx(paw_material.get_shader_parameter("shadow_opacity"), 0.5), "Paw shadow fades during the lift")
 			if step in [1, 2, 3, 4]:
 				var ripple := tutorial._count_wave if step == 4 else tutorial._focus
+				if step == 1:
+					var number_duration := tutorial.NUMBER_WAVE_DURATION
+					var cycle := number_duration + tutorial.WAVE_DURATION
+					for elapsed: float in [number_duration * 0.25, cycle + number_duration * 0.25]:
+						tutorial._time = tutorial._rule_start + elapsed
+						ripple.queue_redraw()
+						await RenderingServer.frame_post_draw
+						check(is_equal_approx(tutorial._wave.border_color.a, 0.85 * 0.75), "Number wave starts each cycle")
+					await capture_tutorial(width, "wave_number")
+					tutorial._time = tutorial._rule_start + number_duration - 0.001
+					ripple.queue_redraw()
+					await RenderingServer.frame_post_draw
+					check(tutorial._wave.border_color.a < 0.01, "Number wave fades out before the cell wave")
+					tutorial._time = tutorial._rule_start + number_duration + 0.001
 				ripple.queue_redraw()
 				await RenderingServer.frame_post_draw
 				var wave_alpha := tutorial._wave.border_color.a
 				check(tutorial._wave.border_color.is_equal_approx(Color(PALETTE.SUCCESS, wave_alpha)), "Ripple is green")
 				var wave_radius := tutorial._wave.corner_radius_top_left
 				await capture_tutorial(width, "wave_" + str(step))
-				tutorial._time = 1.25
+				if step == 1:
+					check(is_equal_approx(wave_alpha, 0.85 * 0.999), "Cell wave begins as soon as the number wave ends")
+				tutorial._time = tutorial._rule_start + tutorial.NUMBER_WAVE_DURATION + 0.5 if step == 1 else 1.25
 				ripple.queue_redraw()
 				await RenderingServer.frame_post_draw
 				check(tutorial._wave.border_color.a < wave_alpha and tutorial._wave.corner_radius_top_left > wave_radius,
@@ -456,17 +475,20 @@ func check_tutorial(main: TestUI, width: int) -> void:
 					"Choice dismisses skip confirmation"):
 				return
 			if step == 5:
-				await ready_when(func(): return main.content.find_child("TutorialVictoryCat", true, false) != null,
-					"Confirmed skip opens the completed tutorial")
-				check(GameState.get_active_single_player_session().kind == "next"
+				await ready_when(func(): return is_instance_valid(main._portrait_final_reward_continue_button),
+					"Confirmed skip opens the tutorial chest")
+				check(GameState.get_pending_single_player_reward().get("tutorial_reward", false)
 					and main.last_result_data.get("tutorial_completed", false) and !GameSession.is_active,
 					"Skip saves completion without entering free play")
 				return
 			check(tutorial.step == step, "Cancel keeps the current step")
 		var tap_position := tutorial._action.get_global_rect().get_center()
 		if step in [0, 1, 4, 5]:
-			var bubble := tutorial._bubble.get_global_rect()
-			tap_position = bubble.position + bubble.size * Vector2(0.93, 0.23)
+			check(tutorial._action.get_global_rect().is_equal_approx(tutorial.get_global_rect()), "Dialogue accepts a tap anywhere")
+			tap_position = Vector2(40, tutorial.size.y * 0.6)
+		else:
+			tap_at(Vector2(40, tutorial.size.y * 0.6))
+			check(tutorial.step == step and !tutorial._action.disabled, "Cell and key still require precise taps")
 		var old_text := tutorial._heading.text
 		tap_at(tap_position)
 		if step == 5:
@@ -618,7 +640,7 @@ func check_guided_unlimited_attempts(main: TestUI) -> void:
 			if errors > GameSession.attempt_limit:
 				break
 	check(GameSession.unlimited_attempts and !is_instance_valid(main._portrait_attempt_indicators)
-		and GameSession.wrong_letters.size() == errors and errors > GameSession.attempt_limit
+		and GameSession.wrong_letters.size() == errors and GameSession.total_mistakes == errors and errors > GameSession.attempt_limit
 		and GameSession.is_active and !GameSession.has_deferred_loss(), "Early crossword accepts errors past the normal limit without attempt markers or an offer")
 
 func check_guided_third_level_refill(main: TestUI) -> void:
@@ -644,7 +666,10 @@ func check_guided_third_level_refill(main: TestUI) -> void:
 	main._portrait_handle_modal_back_request()
 	check(get_tree().get_first_node_in_group("single_player_last_chance_popup") == popup
 		and GameSession.has_deferred_loss() and !main.game_finished, "Back cannot close the third-level offer")
+	check(GameSession.total_mistakes == 3 and !GameSession.continued, "The pending last mistake counts before accepting")
 	main._purchase_single_player_extra_attempt()
+	check(GameSession.continued and GameSession.total_mistakes == 3 and GameSession.get_reward_attempts() == 0,
+		"The free continuation restores no reward bonus")
 	check(GameSession.is_active and GameSession.round_id == round_id and GameSession.get_remaining_attempts() == 3
 		and GameState.get_hearts() == hearts and GameState.get_soft_currency() == coins, "The free refill restores three attempts on the same grid without charging")
 
@@ -654,7 +679,7 @@ func check_fixed_coin_reward_actions(main: TestUI, language: String, width: int)
 		return
 	var collect := reward.collect as StageLongButton
 	var ad_button := reward.action as StageLongButton
-	var amount: int = DESIGN.get_int("economy.rewards.single_stage_level.amount")
+	var amount: int = 25 + 5 * GameSession.get_remaining_attempts()
 	if language == "en" and width == 690:
 		if !bool(GameState.get_active_single_player_stage_reward().get("presentation_started", false)):
 			await reward.presentation_visible
@@ -1262,10 +1287,45 @@ func check_exit_popup_actions(popup: Node, context: String) -> bool:
 	check(has_actions, context + " offers Continue and Exit")
 	return has_actions and close_buttons.is_empty()
 
+func check_paid_continuation(main: TestUI, purchases: int) -> void:
+	var errors := 0
+	for purchase in range(purchases):
+		for letter: String in Database.get_alphabet():
+			if GameSession.letters.has(letter) or GameSession.wrong_letters.has(letter):
+				continue
+			main._press_letter(letter)
+			errors += 1
+			if GameSession.has_deferred_loss():
+				break
+		if !await ready_when(func(): return get_tree().get_first_node_in_group("single_player_last_chance_popup") != null,
+				"Paid continuation opens"):
+			return
+		var before := GameState.get_soft_currency()
+		var cost := main._single_player_extra_attempt_cost()
+		main._purchase_single_player_extra_attempt()
+		check(GameState.get_soft_currency() == before - cost and GameSession.get_remaining_attempts() == 2 + purchase,
+			"Purchase restores playable attempts at the offered cost")
+		check(GameSession.total_mistakes == errors and GameSession.continued and GameSession.get_reward_attempts() == 0,
+			"Purchases preserve all errors and never restore the reward bonus")
+		await ready_when(func(): return !get_tree().has_group("single_player_last_chance_popup"), "Paid offer closes")
+
 func play_crossword(main: TestUI, width: int) -> void:
 	if !await ready_when(func(): return GameSession.is_active and !main._portrait_game_entrance_active, "Crossword becomes interactive"):
 		return
 	var grid: Control = main._portrait_crossword
+	var level_index: int = main.single_player_active_level_index
+	if width == 690 and level_index in [3, 19]:
+		for letter: String in Database.get_alphabet():
+			if !GameSession.letters.has(letter):
+				main._press_letter(letter)
+			if GameSession.get_remaining_attempts() == 1:
+				break
+		check(GameSession.get_remaining_attempts() == 1, "Two mistakes reduce the crossword reward")
+	var paid := (level_index == 5 and width == 690) or (level_index == 9 and width == 960)
+	if paid:
+		await check_paid_continuation(main, 2 if level_index == 5 else 1)
+	var remaining_attempts: int = 0 if paid or level_index == 2 else GameSession.get_remaining_attempts()
+	var stars_before: int = GameState.get_stars()
 	var expected: Array = DESIGN.opening_crossword_words(
 		main.single_player_active_level_index + 1, Database.current_language, Database.get_theme_id(GameSession.theme_id))
 	var visible_codes: Dictionary = {}
@@ -1294,6 +1354,15 @@ func play_crossword(main: TestUI, width: int) -> void:
 	if GameSession.is_active:
 		check(false, "All crossword guesses finish the level")
 		return
+	if DESIGN.is_bonus_level(level_index + 1):
+		var pending: Dictionary = GameState.get_pending_single_player_reward()
+		check(pending.get("amount") == 35 + 10 * remaining_attempts
+			and pending.get("stars_amount") == 20 + 8 * remaining_attempts
+			and GameState.get_stars() == stars_before, "The bonus chest holds both rewards until payout")
+	elif level_index > 0:
+		check(GameState.get_active_single_player_stage_reward().get("amount") == 25 + 5 * remaining_attempts
+			and GameState.get_stars() == stars_before + 10 + 4 * remaining_attempts,
+			"A regular crossword pays both rewards based on remaining attempts")
 	check(!grid._input_enabled and main._portrait_game_keyboard_buttons.all(func(entry: Dictionary) -> bool: return entry.button.disabled), "Solving the grid locks all answers")
 	check(
 		last_cell >= 0 and grid._glyphs[last_cell].scale == main.PORTRAIT_WORD_LETTER_BOUNCE_START_SCALE
@@ -1417,9 +1486,6 @@ func check_live_reward_cover(main: TestUI, old_screen: Control, source_visual: C
 		and is_equal_approx(backdrop.global_position.y, title_block.global_position.y),
 		"The dark top bar extends to the banner below the resource counters")
 	for counter: Control in [main._portrait_currency_counter_visual, main._portrait_star_counter_visual]:
-		if main.last_result_data.get("tutorial_completed", false):
-			check(!is_instance_valid(counter), "Tutorial has no resource counters")
-			continue
 		check(is_instance_valid(counter) and backdrop != null and counter.get_global_rect().end.y <= backdrop.global_position.y,
 			"The resource counter stays entirely above the theme pattern")
 	if !await ready_when(func(): return cover.complete and !is_instance_id_valid(old_screen_id), "The fully opaque background releases the old gameplay screen"):

@@ -16,6 +16,8 @@ const POINTER := preload("res://assets/tutorial_pointer.png")
 const POINTER_SHADER := preload("res://scripts/ui/tutorial_pointer.gdshader")
 const PAW_TIP := Vector2(0.397, 0.865)
 const EXAMPLE_CELL := 1
+const NUMBER_WAVE_DURATION := 0.4
+const WAVE_DURATION := 1.0
 const KEY_PAW_DELAY := 0.18
 const SLIDE_DURATION := 0.36
 const ROW_FADE := 0.16
@@ -59,6 +61,7 @@ var _count_wave := Control.new()
 var _paw := TextureRect.new()
 var _action := Button.new()
 var _time := 0.0
+var _rule_start := 0.0
 var _ring := StyleBoxFlat.new()
 var _wave := StyleBoxFlat.new()
 
@@ -207,6 +210,8 @@ func _change_text(title: String) -> void:
 	_dialogue.finished.connect(_finish_dialogue, CONNECT_ONE_SHOT)
 
 func _finish_dialogue() -> void:
+	if step == Step.RULE:
+		_rule_start = _time
 	_dialogue = null
 	_action.disabled = false
 
@@ -374,7 +379,7 @@ func _update_target() -> void:
 		_focus.position = rect.position
 		_focus.size = rect.size
 		_focus.queue_redraw()
-	var hit := _bubble.get_rect() if _advances_from_bubble() else _focus.get_rect()
+	var hit := Rect2(Vector2.ZERO, size) if _advances_from_bubble() else _focus.get_rect()
 	_action.position = hit.position
 	_action.size = hit.size
 
@@ -387,18 +392,27 @@ func _draw_tail() -> void:
 func _draw_focus() -> void:
 	var fit := STAGE.fit_scale(size)
 	var rect := Rect2(Vector2.ZERO, _focus.size).grow(3 * fit)
-	if step != Step.RULE:
-		_ring.set_border_width_all(maxi(2, roundi(3 * fit)))
-		_ring.set_corner_radius_all(roundi(10 * fit))
-		_focus.draw_style_box(_ring, rect)
+	if step == Step.RULE:
+		if _dialogue != null:
+			return
+		var elapsed := fposmod(_time - _rule_start, NUMBER_WAVE_DURATION + WAVE_DURATION)
+		if elapsed < NUMBER_WAVE_DURATION:
+			var center: Vector2 = _focus.get_global_transform().affine_inverse() * _grid.tutorial_number_center(EXAMPLE_CELL)
+			var radius := 9.0 * fit
+			var number_rect := Rect2(center - Vector2.ONE * radius, Vector2.ONE * radius * 2.0)
+			_draw_wave(_focus, number_rect, fit, elapsed / NUMBER_WAVE_DURATION)
+		else:
+			_draw_wave(_focus, rect, fit, (elapsed - NUMBER_WAVE_DURATION) / WAVE_DURATION)
+		return
+	_ring.set_border_width_all(maxi(2, roundi(3 * fit)))
+	_ring.set_corner_radius_all(roundi(10 * fit))
+	_focus.draw_style_box(_ring, rect)
 	_draw_wave(_focus, rect, fit)
 
 func _draw_count_wave() -> void:
 	_draw_wave(_count_wave, Rect2(Vector2.ZERO, _count_wave.size), 1.0)
 
-func _draw_wave(layer: Control, rect: Rect2, fit: float) -> void:
-	# Start the ripple when the claw reaches the target.
-	var phase := fposmod(_time - 0.5, 1.0)
+func _draw_wave(layer: Control, rect: Rect2, fit: float, phase: float = fposmod(_time - 0.5, WAVE_DURATION) / WAVE_DURATION) -> void:
 	var spread := 9.0 * fit * (1.0 - pow(1.0 - phase, 2.0))
 	_wave.border_color = Color(PALETTE.SUCCESS, 0.85 * (1.0 - phase))
 	_wave.set_border_width_all(maxi(1, roundi(2 * fit)))

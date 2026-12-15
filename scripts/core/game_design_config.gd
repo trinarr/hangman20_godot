@@ -64,6 +64,17 @@ static func single_stage_reward(word_count: int) -> Dictionary:
 static func level_stage_count(level_number: int) -> int:
 	return get_int_range("progression.quiz.questions_per_level", 1, 12) if is_quiz_level(level_number) else 1
 
+static func crossword_win_reward(remaining_attempts: int, bonus_level: bool) -> Vector2i:
+	if bonus_level:
+		return Vector2i(
+			get_int("economy.rewards.bonus_crossword_win.base_coins") + remaining_attempts * get_int("economy.rewards.bonus_crossword_win.coins_per_attempt"),
+			get_int("economy.rewards.bonus_crossword_win.base_stars") + remaining_attempts * get_int("economy.rewards.bonus_crossword_win.stars_per_attempt")
+		)
+	return Vector2i(
+		get_int("economy.rewards.crossword_win.base_coins") + remaining_attempts * get_int("economy.rewards.crossword_win.coins_per_attempt"),
+		get_int("economy.rewards.crossword_win.base_stars") + remaining_attempts * get_int("economy.rewards.crossword_win.stars_per_attempt")
+	)
+
 static func level_crossword_word_count(level_number: int) -> int:
 	var count: int = _level_stage_range_value(level_number, "crossword_words")
 	if is_bonus_level(level_number):

@@ -29,6 +29,8 @@ var wrong_letters: PackedStringArray = []
 var misplaced_letters: PackedStringArray = []
 var removed_wrong_letters: PackedStringArray = []
 var mistakes: int = 0
+var total_mistakes: int = 0
+var continued: bool = false
 var attempt_limit: int = MAX_MISTAKES
 var unlimited_attempts: bool = false
 var is_active: bool = false
@@ -49,6 +51,9 @@ func get_remaining_attempts() -> int:
 	if loss_deferred:
 		return 0
 	return maxi(attempt_limit - mistakes, 0)
+
+func get_reward_attempts() -> int:
+	return 0 if continued else maxi(attempt_limit - total_mistakes, 0)
 
 func start_round(
 	word: WordData, word_count: int = 1,
@@ -104,6 +109,8 @@ func _reset_crossword_progress(starter_cells: Array) -> void:
 	misplaced_letters.clear()
 	removed_wrong_letters.clear()
 	mistakes = 0
+	total_mistakes = 0
+	continued = false
 	loss_deferred = false
 	open_hint_used = false
 	tutorial_hints_remaining = GAME_DESIGN.get_int_range("progression.guided_onboarding.tutorial_letter_hints", 0, 99)
@@ -143,6 +150,8 @@ func to_save_data() -> Dictionary:
 		"removed_wrong_letters": Array(removed_wrong_letters),
 		"attempt_limit": attempt_limit,
 		"mistakes": clampi(mistakes, 0, attempt_limit),
+		"total_mistakes": total_mistakes,
+		"continued": continued,
 		"loss_deferred": loss_deferred,
 		"open_hint_used": open_hint_used,
 		"remove_wrong_hint_used": remove_wrong_hint_used,
@@ -233,6 +242,9 @@ func _home_profile_restore_from_save_data(source: Dictionary, allow_unlimited_at
 	else:
 		mistakes = mini(mistakes, attempt_limit - 1)
 	loss_deferred = saved_loss_deferred and !unlimited_attempts
+	continued = bool(source.get("continued", false))
+	var minimum_errors := attempt_limit if continued or loss_deferred else mistakes
+	total_mistakes = maxi(minimum_errors, int(source.get("total_mistakes", 0)))
 	open_hint_used = bool(source.get("open_hint_used", false))
 	if round_id != str(source.get("round_id", "")):
 		tutorial_hints_remaining = maxi(0, GAME_DESIGN.get_int_range("progression.guided_onboarding.tutorial_letter_hints", 0, 99) - int(open_hint_used))
@@ -317,6 +329,8 @@ func _publish_correct_guess() -> void:
 		changed.emit()
 
 func _record_wrong_guess(letter: String, defer_loss: bool) -> bool:
+	# Count the last error before the offer, even when the player later continues.
+	total_mistakes += 1
 	# A wrong placement does not eliminate a letter that belongs to another cell.
 	if !letters.has(letter):
 		wrong_letters.append(letter)
@@ -346,6 +360,7 @@ func grant_deferred_attempt(attempt_count: int = 1) -> bool:
 	if !loss_deferred or !is_active:
 		return false
 	var granted_attempts: int = clampi(attempt_count, 1, attempt_limit)
+	continued = true
 	loss_deferred = false
 	# The deferred final mistake was never committed. Clearing the deferred flag
 	# already restores one attempt; roll back additional mistakes so the refill
@@ -506,6 +521,8 @@ func discard_current_round() -> void:
 	misplaced_letters.clear()
 	removed_wrong_letters.clear()
 	mistakes = 0
+	total_mistakes = 0
+	continued = false
 	attempt_limit = MAX_MISTAKES
 	unlimited_attempts = false
 	loss_deferred = false

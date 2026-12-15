@@ -107,6 +107,8 @@ func run_tests() -> void:
 	var before_views: int = GameState.extra_attempt_ad_views_remaining
 	ui._on_action_request_rewarded(request_id, "", 1)
 	check(!GameSession.has_deferred_loss() and GameSession.get_remaining_attempts() == 3, "close-before-reward restores three attempts")
+	check(GameSession.continued and GameSession.total_mistakes == 3 and GameSession.get_reward_attempts() == 0,
+		"Rewarded continuation restores play without restoring the bonus")
 	check(GameState.extra_attempt_ad_views_remaining == before_views - 1, "attempt quota consumed once")
 	ui._on_action_request_rewarded(request_id, "", 1)
 	check(GameState.extra_attempt_ad_views_remaining == before_views - 1, "duplicate callback ignored")
@@ -116,6 +118,8 @@ func run_tests() -> void:
 	request_id = GameState.begin_rewarded_action_request("hint_open", ui._action_reward_context(&"hint_open", -1))
 	var old_round: String = GameSession.round_id
 	GameSession.start_round(fixture_word())
+	check(!GameSession.continued and GameSession.total_mistakes == 0 and GameSession.get_reward_attempts() == GameSession.attempt_limit,
+		"The next round starts with a fresh bonus")
 	var revealed_before: Array = GameSession.revealed.duplicate()
 	var hints_before: int = GameState.get_hint_count(GameState.HINT_OPEN_LETTER)
 	ui._on_action_request_rewarded(request_id, "", 1)
@@ -207,13 +211,13 @@ func run_tests() -> void:
 	GameSession.start_round(fixture_word(), 3)
 	ui.hint_word_index = 1
 	GameSession.open_hint_used = true
-	GameSession.open_hint_ad_reuse_available = true
 	var origin := Control.new()
 	ui.add_child(origin)
 	ui._portrait_game_input_group = origin
-	GameState._single_player_bucket(Database.current_language)["unlocked_level"] = 0
-	check(!ui._show_portrait_rewarded_action(&"hint_open") and native.rewarded_shows == 1, "locked hint cannot show a cached ad")
-	GameState._single_player_bucket(Database.current_language)["unlocked_level"] = GameState.GAME_DESIGN.get_int("progression.hints.all_unlocked_from_level") - 1
+	GameState._single_player_bucket(Database.current_language)["unlocked_level"] = GameState.GAME_DESIGN.get_int("progression.hints.open_letter_unlocked_from_level") - 1
+	GameSession.open_hint_ad_reuse_available = false
+	check(!ui._show_portrait_rewarded_action(&"hint_open") and native.rewarded_shows == 1, "unavailable hint reuse cannot show a cached ad")
+	GameSession.open_hint_ad_reuse_available = true
 	check(GameSession.can_use_open_letter_hint_ad(1), "hint fixture meets production eligibility before showing")
 	var hint_cells: PackedInt32Array = GameSession.crossword.word_cell_indices(1)
 	var revealed_before_ad: Array = GameSession.revealed.duplicate()

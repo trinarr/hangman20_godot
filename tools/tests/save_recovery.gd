@@ -81,6 +81,24 @@ func cross_language_receipt(context: String) -> void:
 	check(state.claim_rewarded_double_request(request).is_empty(), context + ": duplicate callback ignored")
 	check(state.get_soft_currency() == credited, context + ": duplicate leaves balance unchanged")
 
+func check_tutorial_chest_recovery() -> void:
+	reset()
+	state.starting_reward_pending = true
+	state.soft_currency = 0
+	state.stars = 0
+	check(state.prepare_tutorial_starting_reward("ru", 9) == 250 and state.save_game(),
+		"The starting chest is persisted before crediting the player")
+	check(state.claim_pending_single_player_reward() == 250, "The coin half of the tutorial chest pays once")
+	state.load_game()
+	var chest: Dictionary = state.get_pending_single_player_reward()
+	check(chest.get("tutorial_reward", false) and chest.get("claimed", false) and !chest.get("stars_claimed", false),
+		"Restart keeps the partially paid tutorial chest")
+	var settled: Dictionary = state.settle_pending_single_player_reward()
+	check(settled.get("coins") == 0 and settled.get("stars") == 50, "Only the outstanding stars are paid")
+	state.load_game()
+	check(state.get_soft_currency() == 250 and state.get_stars() == 50
+		and state.prepare_tutorial_starting_reward("ru", 9) == 0, "Restart preserves both balances and rejects a second starting chest")
+
 func run() -> void:
 	state = root.get_node("GameState")
 	var arguments := OS.get_cmdline_user_args()
@@ -101,10 +119,14 @@ func run() -> void:
 		return
 	check_legacy_single_stage_loss()
 	check_ticket_surplus()
+	check_tutorial_chest_recovery()
 	cross_language_receipt("final")
 	cross_language_receipt("stage_coin")
 	reset()
 	var current_payload: Dictionary = {"save_version": state.SAVE_FORMAT_VERSION, "soft_currency": 321}
+	var funded_profile: Dictionary = state._migrate_save_payload({"save_version": 15, "soft_currency": 123, "stars": 73})
+	check(funded_profile.soft_currency == 123 and funded_profile.stars == 73 and !funded_profile.starting_reward_pending,
+		"Previously funded profiles retain their balances and cannot receive the starting chest")
 	var migrated_profile: Dictionary = state._migrate_save_payload({"save_version":3, "player_name":"OldPlayer", "settings":[1,1,1,1,1,2], "stars":73})
 	check(migrated_profile.save_version == state.SAVE_FORMAT_VERSION and migrated_profile.player_frame_id == 4 and migrated_profile.settings[5] == 2 and migrated_profile.stars == 73, "Profile migration preserves character and progress and defaults to the orange frame")
 	var model = preload("res://scripts/core/tournament_model.gd")
@@ -194,8 +216,25 @@ func run() -> void:
 	var expected_word: Dictionary = old_active.duplicate(true)
 	expected_word.data["attempt_limit"] = 6
 	expected_word.data["misplaced_letters"] = []
+	expected_word.data["total_mistakes"] = 6
+	expected_word.data["continued"] = false
 	check(migrated_v10.save_version == state.SAVE_FORMAT_VERSION and migrated_v10.active_single_player_session == expected_word and migrated_v10.single_player_resume_states.en.active_session == expected_word, "Previously started crosswords retain six attempts and their pending offer")
 	check(migrated_v10.single_player_resume_states.ru.active_session == old_quiz, "Attempt limit migration preserves active quizzes")
+	var offered := {"kind": "word", "level_index": 5, "data": {
+		"attempt_limit": 3, "mistakes": 2, "attempt_offer_count": 1, "loss_deferred": true}}
+	var bought := offered.duplicate(true)
+	bought.data.loss_deferred = false
+	bought.data.mistakes = 1
+	var migrated_v16: Dictionary = state._migrate_save_payload({
+		"save_version": 16, "active_single_player_session": offered,
+		"single_player_resume_states": {"en": {"active_session": bought}, "ru": {"active_session": earned}},
+	})
+	var offer_data: Dictionary = migrated_v16.active_single_player_session.data
+	var bought_data: Dictionary = migrated_v16.single_player_resume_states.en.active_session.data
+	check(!offer_data.continued and offer_data.total_mistakes == 3, "An open offer counts the last mistake but not a continuation")
+	check(bought_data.continued and bought_data.total_mistakes == 3 and bought_data.mistakes == 1,
+		"A legacy purchase keeps playable attempts without restoring the bonus")
+	check(migrated_v16.single_player_resume_states.ru.active_session == earned, "Migration preserves earned rewards")
 	var migrated_v12: Dictionary = state._migrate_save_payload({
 		"save_version": 12, "active_single_player_session": expected_word,
 	})
