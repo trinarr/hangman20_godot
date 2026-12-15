@@ -122,8 +122,12 @@ func run() -> void:
 			check(int(saved.get("theme_id", -1)) == 9 and Database.get_theme_id(GameSession.theme_id) == 9, "Fresh first crossword uses General in both the session and save")
 			check(!main._tutorial.visible and main._portrait_crossword._entrance_wave == null,
 				"Consent does not cover the tutorial entrance")
+			check(!main._tutorial.skip_button.is_visible_in_tree(), "Skip stays hidden before tutorial input")
 			main._accept_legal_documents()
 			main._accept_legal_documents()
+			while !main._tutorial.visible and main._portrait_game_entrance_active and Time.get_ticks_msec() < deadline:
+				check(!main._tutorial.skip_button.is_visible_in_tree(), "No premature skip during grid entrance")
+				await get_tree().process_frame
 			await settle()
 			check(main._portrait_crossword._entrance_wave != null and main._tutorial.visible, "First launch plays the grid wave before the tutorial")
 			await get_tree().create_timer(.5).timeout
@@ -151,6 +155,20 @@ func run() -> void:
 				await check_tutorial_resume(language)
 			else:
 				var balance := Vector2i(GameState.get_soft_currency(), GameState.get_stars())
+				var progress := GameState.single_player.duplicate(true)
+				var stats := GameState.profile_statistics.duplicate(true)
+				var before := FileAccess.get_file_as_string(GameState.SAVE_PATH)
+				main._request_skip_tutorial()
+				GameState._save_write_in_progress = true
+				for retry in range(2):
+					main._confirm_skip_tutorial()
+					check(GameSession.is_active and !main.game_finished and main._tutorial.visible
+						and get_tree().has_group("exit_game_popup") and is_instance_valid(main._portrait_ad_toast),
+						"Failed skip keeps confirmation and tutorial available")
+					check(GameState.single_player == progress and GameState.profile_statistics == stats
+						and GameState.get_active_single_player_session() == saved
+						and FileAccess.get_file_as_string(GameState.SAVE_PATH) == before, "Failed skip rolls back without writing")
+				GameState._save_write_in_progress = false
 				main._confirm_skip_tutorial()
 				check(main.last_result_data.get("tutorial_completed", false) and !GameSession.is_active,
 					"Skipping the welcome commits completion before the fade")
@@ -214,12 +232,44 @@ func check_tutorial_resume(language: String) -> void:
 		"Restart restores the original tutorial cells and clears guesses before saving")
 	for i: int in range(6):
 		await advance_tutorial()
-	var deadline := Time.get_ticks_msec() + 8000
-	while GameSession.is_active and Time.get_ticks_msec() < deadline:
-		var cell: int = main._portrait_crossword.selected_cell
-		if cell >= 0 and !GameSession.revealed[cell]:
-			main._press_letter(GameSession.letters[cell])
-		await get_tree().process_frame
+	await get_tree().create_timer(0.8).timeout
+	var stock := GameState.get_hint_count(GameState.HINT_OPEN_LETTER)
+	main._use_open_hint()
+	main._use_open_hint()
+	check(GameSession.revealed.count(false) == 2 and GameSession.tutorial_hints_remaining == 2
+		and GameState.get_hint_count(GameState.HINT_OPEN_LETTER) == stock, "Hint roll ignores repeated taps without spending stock")
+	await close_main()
+	GameState.load_game()
+	start_main()
+	await settle()
+	check(GameSession.revealed.count(false) == 4 and !GameSession.open_hint_used and GameSession.tutorial_hints_remaining == 3
+		and GameState.get_hint_count(GameState.HINT_OPEN_LETTER) == stock, "Restart resets only demonstration progress")
+	for i: int in range(6):
+		await advance_tutorial()
+	await get_tree().create_timer(0.8).timeout
+	for remaining in range(3, 0, -1):
+		var ready_by := Time.get_ticks_msec() + 4000
+		while (main._portrait_hint_counter_animation_active or !main._can_open_portrait_letter()) and Time.get_ticks_msec() < ready_by:
+			await get_tree().process_frame
+		var hint: StageRoundButton = main._portrait_game_hint_buttons[0]
+		var counter: Label = hint.get_meta("portrait_hint_counter_label", null)
+		check(hint.visible and !hint.disabled and is_instance_valid(counter) and counter.text == str(remaining),
+			"Tutorial displays its remaining free hints")
+		if remaining == 1 and language == "ru":
+			GameState._save_write_in_progress = true
+		hint.pressed.emit()
+		check(GameSession.tutorial_hints_remaining == remaining - 1 and GameSession.revealed.count(false) == remaining - 1,
+			"One tutorial hint opens one cell")
+	var exhausted: StageRoundButton = main._portrait_game_hint_buttons[0]
+	main._use_open_hint()
+	check(exhausted.visible and exhausted.disabled and !exhausted.has_meta("portrait_hint_counter_badge")
+		and GameState.get_hint_count(GameState.HINT_OPEN_LETTER) == stock, "Empty tutorial stock disables the hint without refill")
+	if language == "ru":
+		check(GameState._save_retry_pending and !main._portrait_crossword_victory_pending
+			and is_instance_valid(main._portrait_ad_toast), "Solved tutorial waits for a successful write")
+		GameState._save_write_in_progress = false
+		GameState._on_heart_tick()
+		check(!GameState._save_retry_pending, "Automatic retry saves the solved grid")
 	check(main.last_result_data.get("tutorial_completed", false), "Tutorial completion is committed before animation")
 	await close_main()
 	GameState.load_game()

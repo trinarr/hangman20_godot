@@ -63,7 +63,7 @@ func _start(saved: Dictionary, resume_saved: bool, next_level: int) -> bool:
 		_host._show_legal_consent_popup()
 	screen.tree_exiting.connect(queue_free, CONNECT_ONE_SHOT)
 	if _startup != null and bool(_startup.get("preparing")):
-		_startup.prepare_screen(screen)
+		_startup.prepare_screen(screen, _host._tutorial)
 		_startup.screen_revealed.connect(_on_screen_revealed, CONNECT_ONE_SHOT)
 	else:
 		queue_free()

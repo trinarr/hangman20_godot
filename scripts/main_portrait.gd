@@ -9187,9 +9187,6 @@ func _play_crossword_opening_wave(grid_id: int) -> void:
 	if game_finished:
 		_finish_portrait_game_entrance(grid_id)
 		return
-	if _tutorial != null and _tutorial.step != CROSSWORD_TUTORIAL.Step.FREE:
-		_tutorial.skip_button.show()
-		_slide_header_button(_tutorial.skip_button, PORTRAIT_MENU_SETTINGS_BUTTON_RECT, true)
 	_portrait_crossword.set_gameplay_visible(true, false)
 	_portrait_crossword.refresh(GameSession.revealed)
 	_portrait_crossword.play_entrance_wave(
@@ -9282,19 +9279,31 @@ func _refresh_portrait_game_keyboard() -> void:
 		entry["rest_disabled"] = disabled_value
 
 func _request_skip_tutorial() -> void:
-	if !_tutorial.visible:
+	if !is_instance_valid(_tutorial) or !_tutorial.visible or game_finished:
 		return
 	_show_simple_exit_popup(tr("TUTORIAL_SKIP_CONFIRM"), _confirm_skip_tutorial, 23)
 
 func _confirm_skip_tutorial() -> void:
-	_remove_exit_game_popup()
 	if game_finished or !is_instance_valid(_tutorial) or !_tutorial.visible or !_is_tutorial_crossword():
 		return
-	# Commit the tutorial result before the fade, without guessing the remaining letters.
+	# A skipped tutorial only changes progression, statistics and the active session.
+	var previous_progress := GameState.single_player.duplicate(true)
+	var previous_statistics := GameState.profile_statistics.duplicate(true)
+	var previous_session := GameState.get_active_single_player_session()
+	var result := _single_player_mark_current_word_finished({}, true, false, true, false)
+	if !result.get("tutorial_completed", false) or !GameState.save_game():
+		GameState.single_player = previous_progress
+		GameState.profile_statistics = previous_statistics
+		GameState.active_single_player_session = previous_session
+		_invalidate_single_player_level_cache()
+		_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
+		return
 	game_finished = true
 	GameSession.is_active = false
 	last_result_is_win = true
-	last_result_data = _single_player_mark_current_word_finished({}, true, false, true)
+	last_result_data = result
+	_notify_tutorial_completed()
+	_remove_exit_game_popup()
 	_tutorial.dismiss(_resume_finished_crossword.bind(result_transition_generation))
 
 func _on_crossword_tutorial_changed(settings_button: Control) -> void:
@@ -9314,9 +9323,15 @@ func _portrait_game_hint_state_signature() -> String:
 	return "%d:%d:%d:%d" % [
 		int(GameSession.is_active),
 		int(_portrait_hint_progression_locked(GameState.HINT_OPEN_LETTER)),
-		GameState.get_hint_count(GameState.HINT_OPEN_LETTER),
-		int(GameSession.can_use_open_letter_hint(_open_letter_hint_word_index())),
+		_portrait_letter_hint_count(),
+		int(_can_open_portrait_letter()),
 	]
+
+func _portrait_letter_hint_count() -> int:
+	return GameSession.tutorial_hints_remaining if _tutorial != null else GameState.get_hint_count(GameState.HINT_OPEN_LETTER)
+
+func _can_open_portrait_letter() -> bool:
+	return (_tutorial == null or GameSession.tutorial_hints_remaining > 0) and GameSession.can_use_open_letter_hint(_open_letter_hint_word_index())
 
 func _refresh_portrait_game_hints_if_needed(initial_entrance_layout: bool = false) -> void:
 	if _portrait_game_entrance_active and !initial_entrance_layout:
@@ -9503,7 +9518,7 @@ func _stage_portrait_hint_buttons() -> void:
 	# Called while the shared game-input bottom group is active. Badges are
 	# children of the buttons, so keyboard + hints + badges translate together.
 	var open_locked: bool = _portrait_hint_progression_locked(GameState.HINT_OPEN_LETTER)
-	var open_hint_disabled: bool = !GameSession.can_use_open_letter_hint(_open_letter_hint_word_index())
+	var open_hint_disabled: bool = !_can_open_portrait_letter()
 	# Use the standard round-button component for all hint actions. The doodle art
 	# remains a separate child so badges and state changes can be reused unchanged.
 	var open_button := _stage_round_button(
@@ -9515,7 +9530,7 @@ func _stage_portrait_hint_buttons() -> void:
 		0.0,
 		LONG_BUTTON_COLOR_ORANGE
 	)
-	open_button.visible = GameSession.is_active and (_tutorial == null or _tutorial.step == CROSSWORD_TUTORIAL.Step.FREE)
+	open_button.visible = GameSession.is_active if _tutorial == null else _tutorial.step == CROSSWORD_TUTORIAL.Step.FREE
 	open_button.set("stage_scale_multiplier", PORTRAIT_GAME_HINT_BUTTON_SCALE)
 	open_button.set("drop_shadow_enabled", true)
 	open_button.set("disabled_visual_opacity", 1.0)
@@ -10136,7 +10151,7 @@ func _stage_portrait_hint_counter(button: Control, hint_key: String) -> void:
 	button.set_meta(&"portrait_hint_counter_label", component.get("label"))
 
 func _create_portrait_hint_stock_badge(button: Control, hint_key: String) -> Dictionary:
-	var count: int = GameState.get_hint_count(hint_key)
+	var count: int = _portrait_letter_hint_count() if hint_key == GameState.HINT_OPEN_LETTER else GameState.get_hint_count(hint_key)
 	var badge_size := Vector2(PORTRAIT_GAME_HINT_COUNTER_SIZE, PORTRAIT_GAME_HINT_COUNTER_SIZE)
 	var badge_rect := Rect2(
 		Vector2(
@@ -10333,6 +10348,8 @@ func _finish_portrait_game_entrance(grid_id: int) -> void:
 	_refresh_portrait_game_runtime_state()
 	if _tutorial != null:
 		_tutorial.begin(MODAL_DIMMER_FADE_IN_DURATION, MODAL_DIMMER_FADE_OUT_DURATION)
+		if _tutorial.visible:
+			_slide_header_button(_tutorial.skip_button, PORTRAIT_MENU_SETTINGS_BUTTON_RECT, true)
 	if game_finished:
 		_resume_finished_crossword(result_transition_generation)
 	else:
@@ -12816,16 +12833,19 @@ func _open_letter_hint_word_index() -> int:
 
 func _use_open_hint() -> void:
 	var word_index := _open_letter_hint_word_index()
-	if !GameSession.can_use_open_letter_hint(word_index):
+	if _portrait_hint_counter_animation_active or !_can_open_portrait_letter():
+		return
+	if _tutorial != null and _tutorial.step != CROSSWORD_TUTORIAL.Step.FREE:
 		return
 	var hint_key: String = GameState.HINT_OPEN_LETTER
-	var previous_count: int = GameState.get_hint_count(hint_key)
+	var previous_count: int = _portrait_letter_hint_count()
 	if previous_count == 0:
 		_show_hint_refill_popup(hint_key)
 		return
 	_portrait_hint_counter_animation_active = previous_count > 1
 	_portrait_hint_counter_refresh_requested = false
-	if !GameSession.use_open_letter_hint(word_index):
+	var used := GameSession.use_tutorial_letter_hint(word_index) if _tutorial != null else GameSession.use_open_letter_hint(word_index)
+	if !used:
 		_portrait_hint_counter_animation_active = false
 		return
 	if previous_count > 1:

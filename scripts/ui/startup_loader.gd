@@ -252,6 +252,7 @@ func _on_prepared() -> void:
 
 func _start_fade() -> void:
 	_final_draw_after = -1
+	runtime.get_node("StartupPreparation").finish_warm_up()
 	var frame: Texture2D = load("res://scripts/ui/screen_cover_transition.gd").capture(get_viewport())
 	if frame == null:
 		_finish_loading()
@@ -331,6 +332,7 @@ func _finish_loading() -> void:
 		return
 	# Both the normal fade and the no-draw fallback release the game here.
 	var preparation := runtime.get_node("StartupPreparation")
+	preparation.finish_warm_up()
 	_overlay.tree_exited.connect(preparation.reveal_screen, CONNECT_DEFERRED | CONNECT_ONE_SHOT)
 	_overlay.queue_free()
 	if is_instance_valid(_ui_audio):

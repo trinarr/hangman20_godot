@@ -35,6 +35,7 @@ var is_active: bool = false
 var loss_deferred: bool = false
 var mode: int = GameState.GameMode.SINGLE_PLAYER
 var open_hint_used: bool = false
+var tutorial_hints_remaining: int = 0
 # Preserve consumed hints and their disabled letters in existing round snapshots.
 var remove_wrong_hint_used: bool = false
 var open_hint_ad_reuse_available: bool = false
@@ -105,6 +106,7 @@ func _reset_crossword_progress(starter_cells: Array) -> void:
 	mistakes = 0
 	loss_deferred = false
 	open_hint_used = false
+	tutorial_hints_remaining = GAME_DESIGN.get_int_range("progression.guided_onboarding.tutorial_letter_hints", 0, 99)
 	remove_wrong_hint_used = false
 	open_hint_ad_reuse_available = false
 	remove_wrong_hint_ad_reuse_available = false
@@ -232,6 +234,8 @@ func _home_profile_restore_from_save_data(source: Dictionary, allow_unlimited_at
 		mistakes = mini(mistakes, attempt_limit - 1)
 	loss_deferred = saved_loss_deferred and !unlimited_attempts
 	open_hint_used = bool(source.get("open_hint_used", false))
+	if round_id != str(source.get("round_id", "")):
+		tutorial_hints_remaining = maxi(0, GAME_DESIGN.get_int_range("progression.guided_onboarding.tutorial_letter_hints", 0, 99) - int(open_hint_used))
 	remove_wrong_hint_used = bool(source.get("remove_wrong_hint_used", false))
 	open_hint_ad_reuse_available = bool(source.get("open_hint_ad_reuse_available", false))
 	remove_wrong_hint_ad_reuse_available = bool(source.get("remove_wrong_hint_ad_reuse_available", false))
@@ -410,6 +414,14 @@ func _open_letter_hint_candidates(word_index: int) -> PackedInt32Array:
 				candidates.append(index)
 	return candidates
 
+func use_tutorial_letter_hint(word_index: int) -> bool:
+	if tutorial_hints_remaining <= 0 or !can_use_open_letter_hint(word_index) or !is_tutorial_crossword():
+		return false
+	tutorial_hints_remaining -= 1
+	open_hint_used = true
+	_apply_open_letter_hint(_open_letter_hint_candidates(word_index), "tutorial")
+	return true
+
 func use_open_letter_hint(word_index: int = 0) -> bool:
 	if !can_use_open_letter_hint(word_index):
 		return false
@@ -500,6 +512,7 @@ func discard_current_round() -> void:
 	is_active = false
 	mode = GameState.GameMode.SINGLE_PLAYER
 	open_hint_used = false
+	tutorial_hints_remaining = 0
 	remove_wrong_hint_used = false
 	open_hint_ad_reuse_available = false
 	remove_wrong_hint_ad_reuse_available = false

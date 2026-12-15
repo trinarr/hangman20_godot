@@ -778,6 +778,16 @@ func run() -> void:
 				var completed: Array[Node] = []
 				var final_progress: Array[float] = []
 				var fade_ready: Array[bool] = [false]
+				var warmed := [false]
+				var observe_warmup := func():
+					if existing or warmed[0] or !is_instance_valid(loader.runtime) or !is_instance_valid(loader._overlay) or !loader._overlay.visible:
+						return
+					var tutorial = loader.runtime._tutorial
+					if is_instance_valid(tutorial) and tutorial.is_visible_in_tree():
+						warmed[0] = tutorial._bubble.is_visible_in_tree() and tutorial._paw.is_visible_in_tree() \
+							and tutorial._heading.get_content_height() > 0 and !tutorial._cat.can_process() \
+							and tutorial._cat._entrance == 0.0 and tutorial._action.disabled
+				RenderingServer.frame_pre_draw.connect(observe_warmup)
 				loader.fade_started.connect(func():
 					loader._transition._tween.pause()
 					fade_ready[0] = true
@@ -881,6 +891,8 @@ func run() -> void:
 						fade_checked = true
 						await check_loading_fade(loader, language, dimensions.x, existing)
 					await get_tree().process_frame
+				RenderingServer.frame_pre_draw.disconnect(observe_warmup)
+				check(existing or warmed[0], "Tutorial renders under the opaque loader without advancing the cat")
 				check(fade_checked, "Every completed startup uses the smooth page fade")
 				check(completed.size() == 1 and is_instance_valid(loader.runtime), "Loading finishes exactly once")
 				check(final_progress == [1.0], "Loading reaches 100% before revealing the runtime")

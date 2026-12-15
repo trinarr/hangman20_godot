@@ -3155,7 +3155,8 @@ func mark_single_level_word_played(
 	persist: bool = true,
 	_stage_theme_index: int = -1,
 	stage_stars: int = 0,
-	outcome: String = ""
+	outcome: String = "",
+	notify_completion: bool = true
 ) -> Dictionary:
 	_ensure_profile_statistics()
 	var statuses := ensure_single_level_progress(lang, level_index, word_count, difficulty)
@@ -3220,7 +3221,7 @@ func mark_single_level_word_played(
 		)
 	if persist:
 		save_game()
-	if was_unplayed:
+	if was_unplayed and notify_completion:
 		stage_completed.emit(lang_key, level_index, word_slot, is_win, completed, get_single_level_question_slots(lang_key, level_index).has(word_slot), perfect, outcome if !outcome.is_empty() else ("win" if is_win else "loss"))
 	return {
 		"completed": completed,

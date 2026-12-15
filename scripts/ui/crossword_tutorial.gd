@@ -142,9 +142,33 @@ func _decorate(node: Control) -> void:
 func _ready() -> void:
 	get_viewport().size_changed.connect(_resize)
 	_resize()
+	if step == Step.WELCOME:
+		# Shape the first line at its final width while the grid is entering.
+		_heading.text = tr(TEXT[step])
+		_layout()
+		_heading.get_content_height()
 
 func _resize() -> void:
 	size = get_viewport_rect().size
+
+func warm_up() -> void:
+	if step != Step.WELCOME:
+		return
+	# Draw the real materials, font and composited layers behind the opaque loader.
+	# Freeze input, gaze and pose until the normal entrance starts.
+	process_mode = Node.PROCESS_MODE_DISABLED
+	_action.disabled = true
+	_avatar_fade.opacity = 0.5
+	_bubble_fade.opacity = 0.5
+	_paw.show()
+	show()
+
+func finish_warm_up() -> void:
+	if process_mode != Node.PROCESS_MODE_DISABLED:
+		return
+	hide()
+	_paw.hide()
+	process_mode = Node.PROCESS_MODE_INHERIT
 
 func begin(fade_duration: float, fade_out_duration: float) -> void:
 	if step == Step.FREE or visible:
@@ -172,7 +196,8 @@ func _reveal_bubble(progress: float) -> void:
 
 func _change_text(title: String) -> void:
 	if _bubble_fade.opacity == 0.0:
-		_heading.text = title
+		if _heading.text != title:
+			_heading.text = title
 		return
 	_action.disabled = true
 	_dialogue = create_tween().set_trans(Tween.TRANS_SINE)

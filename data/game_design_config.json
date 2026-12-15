@@ -32,7 +32,8 @@
     },
     "guided_onboarding": {
       "required_start_level": 3,
-      "first_word_theme_id": 9
+      "first_word_theme_id": 9,
+      "tutorial_letter_hints": 3
     },
     "opening_crosswords": {
       "ru": {

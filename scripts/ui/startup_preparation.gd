@@ -10,6 +10,7 @@ var _logo: Control
 var _cover: ColorRect
 var _native: Object
 var _screen: Control
+var _warmup: Control
 
 func _ready() -> void:
 	layer = 1000
@@ -36,10 +37,17 @@ func prepare_home(logo: Control, fonts: Node, home: Control, after_entrance: Cal
 	home.tree_exiting.connect(_cancel, CONNECT_ONE_SHOT)
 	_release.call_deferred()
 
-func prepare_screen(screen: Control) -> void:
+func prepare_screen(screen: Control, warmup: Control = null) -> void:
 	_screen = screen
+	if splash_managed_by_loader:
+		_warmup = warmup
 	screen.tree_exiting.connect(_cancel, CONNECT_ONE_SHOT)
 	_release.call_deferred()
+
+func finish_warm_up() -> void:
+	if is_instance_valid(_warmup):
+		_warmup.finish_warm_up()
+	_warmup = null
 
 func _release() -> void:
 	if !preparing or !is_instance_valid(_screen):
@@ -47,6 +55,8 @@ func _release() -> void:
 	# Submit the real screen, including mandatory consent, before native release.
 	_cover.hide()
 	if splash_managed_by_loader:
+		if is_instance_valid(_warmup):
+			_warmup.warm_up()
 		_complete_preparation()
 		return
 	await RenderingServer.frame_post_draw
@@ -79,6 +89,7 @@ func reveal_screen() -> void:
 	screen_revealed.emit()
 
 func _cancel() -> void:
+	finish_warm_up()
 	preparing = false
 	entrance_pending = false
 	set_process(false)

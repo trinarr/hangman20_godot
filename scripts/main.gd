@@ -1344,6 +1344,7 @@ func _single_player_mark_current_word_finished(
 	var result: Dictionary = data.duplicate(true)
 	var level_word_count: int = _single_player_level_word_count(single_player_active_level_index)
 	var stage_theme_index: int = _single_player_level_selected_theme(single_player_active_level_index)
+	var tutorial_win := is_win and _is_tutorial_crossword()
 	var progress: Dictionary = GameState.mark_single_level_word_played(
 		Database.current_language,
 		single_player_active_level_index,
@@ -1357,7 +1358,8 @@ func _single_player_mark_current_word_finished(
 		stage_theme_index,
 		_single_player_stage_reward_amount(single_player_active_level_index, single_player_active_word_slot, level_word_count)
 		if _single_player_stage_reward_currency(single_player_active_level_index, single_player_active_word_slot, level_word_count) == GameState.STAGE_REWARD_STARS else 0,
-		"win" if is_win else ("loss" if counts_as_loss else "forfeit")
+		"win" if is_win else ("loss" if counts_as_loss else "forfeit"),
+		!tutorial_win
 	)
 	_invalidate_single_player_level_cache()
 	if !result.has("lines") or !(result["lines"] is Array):
@@ -1397,7 +1399,7 @@ func _single_player_mark_current_word_finished(
 	var has_stage_reward: bool = !retry_crossword and !uses_level_prize and (is_win or (
 		level_completed and !GameState.GAME_DESIGN.single_stage_reward(level_word_count).is_empty()
 	))
-	if is_win and level_completed and _is_tutorial_crossword():
+	if tutorial_win and level_completed:
 		has_stage_reward = false
 		result["tutorial_completed"] = true
 	if has_stage_reward:
@@ -2234,6 +2236,16 @@ func _on_hint_letters_selected(letters: PackedStringArray, is_correct: bool) -> 
 func _on_round_won() -> void:
 	_finish_round(true)
 
+func _notify_tutorial_completed() -> void:
+	GameState.stage_completed.emit(Database.current_language, single_player_active_level_index,
+		single_player_active_word_slot, true, true, false, bool(last_result_data.single_player_level_perfect), "win")
+
+func _on_tutorial_win_saved(generation: int) -> void:
+	if generation != result_transition_generation or !game_finished or !last_result_data.get("tutorial_completed", false):
+		return
+	_notify_tutorial_completed()
+	_present_finished_crossword(true)
+
 func _on_round_lost() -> void:
 	_finish_round(false)
 
@@ -2281,12 +2293,21 @@ func _finish_round(is_win: bool) -> void:
 			and _single_player_hearts_enabled_for_level(single_player_active_level_index)
 		):
 			GameState.lose_heart(false)
+		var tutorial_win := is_win and _is_tutorial_crossword()
 		last_result_data = _single_player_mark_current_word_finished(
 			last_result_data,
 			is_win,
 			true,
-			defer_single_player_final_reward
+			defer_single_player_final_reward,
+			!tutorial_win
 		)
+		if tutorial_win:
+			# Keep the solved grid until GameState's automatic retry commits this result.
+			if !GameState.save_game():
+				GameState.save_committed.connect(_on_tutorial_win_saved.bind(result_transition_generation), CONNECT_ONE_SHOT)
+				_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
+				return
+			_notify_tutorial_completed()
 	_present_finished_crossword(is_win)
 
 func _result_continue_button_text() -> String:
