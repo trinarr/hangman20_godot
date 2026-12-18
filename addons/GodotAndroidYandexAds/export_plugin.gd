@@ -35,7 +35,7 @@ class AndroidExportPlugin extends EditorExportPlugin:
 
 
 	func _get_android_dependencies(platform, debug):
-		var dependencies := PackedStringArray(["com.yandex.android:mobileads-mediation:8.7.0.0"])
+		var dependencies := PackedStringArray(["com.yandex.android:mobileads-mediation:8.8.1.0"])
 		var store: String = _review_store()
 		if REVIEW_DEPENDENCIES.has(store):
 			dependencies.append(REVIEW_DEPENDENCIES[store])
@@ -81,6 +81,7 @@ class AndroidExportPlugin extends EditorExportPlugin:
 		# The public initialize(Context, listener) API prepares Yandex on demand.
 		for provider: String in [
 			"com.applovin.sdk.AppLovinInitProvider",
+			"io.bidmachine.BidMachineInitProvider",
 			"com.startapp.sdk.adsbase.StartAppInitProvider",
 			"com.yandex.mobile.ads.core.initializer.YandexAdsInitializeProvider",
 		]:

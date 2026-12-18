@@ -232,7 +232,7 @@ public class FullscreenAdShowTest {
                 '\t\t\tpush_error("Unsafe Yandex export manifest")\n\t\t\treturn\n'
                 '\t\tif !manifest.contains(\'android:name="com.applovin.sdk.AppLovinInitProvider" tools:node="remove"\'):\n'
                 '\t\t\tpush_error("Early AppLovin provider is not removed")\n\t\t\treturn\n'
-                '\t\tfor provider: String in ["com.startapp.sdk.adsbase.StartAppInitProvider", "com.yandex.mobile.ads.core.initializer.YandexAdsInitializeProvider"]:\n'
+                '\t\tfor provider: String in ["io.bidmachine.BidMachineInitProvider", "com.startapp.sdk.adsbase.StartAppInitProvider", "com.yandex.mobile.ads.core.initializer.YandexAdsInitializeProvider"]:\n'
                 '\t\t\tif !manifest.contains(\'android:name="%s" tools:node="remove"\' % provider):\n'
                 '\t\t\t\tpush_error("Early mediation provider is not removed: " + provider)\n\t\t\t\treturn\n'
                 '\t\tif !manifest.contains(\'android:name="com.my.target.autoInitMode" android:value="0"\'):\n'
