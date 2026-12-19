@@ -15,8 +15,6 @@ class TestUI:
 		pass
 	func _remove_single_player_last_chance_popup() -> void:
 		pass
-	func _clear_hero_animation_overlay() -> void:
-		pass
 	func _show_portrait_ad_not_ready_toast() -> void:
 		pass
 

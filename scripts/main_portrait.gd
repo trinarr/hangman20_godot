@@ -3666,7 +3666,6 @@ func _record_single_player_quiz_result(is_win: bool, persist: bool = true) -> vo
 		return
 	game_finished = true
 	last_result_is_win = is_win
-	hero_force_default_pose = false
 	var result: Dictionary = {"lines": []}
 	var word_count: int = _single_player_level_word_count(single_player_active_level_index)
 	var defer_final_reward: bool = (
@@ -9069,7 +9068,6 @@ func _refresh_game_screen() -> void:
 	_portrait_game_hint_signature = ""
 	_portrait_word_letter_bounce_active_count = 0
 	_portrait_word_letter_bounce_generation += 1
-	_capture_hero_animation_phase()
 	for child: Node in content.get_children():
 		content.remove_child(child)
 		child.queue_free()
@@ -10175,16 +10173,6 @@ func _create_portrait_hint_stock_badge(button: Control, hint_key: String) -> Dic
 		"state": PORTRAIT_BUTTON_BADGE_STATE_FREE if count > 0 else PORTRAIT_BUTTON_BADGE_STATE_PLUS,
 	})
 
-func _play_hero_animation_range(nested_start_time: float, nested_end_time: float) -> void:
-	# Play on the displayed hierarchy. Swapping a hidden resting symbol for a
-	# freshly instantiated autoplay scene can expose a different pose while the
-	# new scene starts or waits for its background resource request.
-	if hero_static_symbol == null or !is_instance_valid(hero_static_symbol):
-		return
-	hero_static_symbol.play_nested_range(
-		_hero_animation_time(), nested_start_time, nested_end_time, HERO_ANIMATION_SPEED_SCALE
-	)
-
 func _prepare_portrait_game_entrance() -> void:
 	_portrait_game_entrance_active = true
 	_portrait_crossword.set_input_enabled(false)
@@ -10430,7 +10418,6 @@ func _grant_single_player_extra_attempt() -> void:
 	# Apply and persist the attempt before any presentation work. A native ad can
 	# return through an Android lifecycle transition where the process is killed
 	# before an awaited tween completes.
-	_clear_hero_animation_overlay()
 	if !game_finished:
 		GameSession.grant_deferred_attempt(_single_player_extra_attempt_count())
 	single_player_extra_attempt_claim_in_progress = false

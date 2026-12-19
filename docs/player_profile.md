@@ -1,11 +1,17 @@
 # Player profile
 
-The Profile tab contains a fixed identity card (shared default El Tigre avatar,
+The Profile tab contains a fixed identity card (selected cat and frame,
 local player name or localized Player fallback, and current star balance).
 Only the statistics section below it scrolls. It reuses the leaderboard's elastic
 scroll and the existing portrait safe-area layout.
 
-Five rows show lifetime gameplay stars earned, completed campaign chains,
+The editor shows the selected cat and nickname without the star counter.
+Avatar and Frame use matching grids and the same tab animation as Settings.
+Both views show the nickname left-aligned in dark blue directly on the paper.
+The blue pencil beside the draft nickname opens the standard Change name dialog. The first rename is free. Later changes show the coin price. Confirming a name commits it independently and keeps draft appearance changes in the editor. Save in the editor only commits the avatar and frame, free of charge. Six portraits
+share six frame colors, including yellow (ID 6). The calm tutorial cat (ID 6) is first and selected by default. The five costumed cats keep IDs 1–5. New names have a 15-character limit. Appearance edits preserve existing names up to 18 characters, including legacy punctuation and repeated spaces. Only actual renames use the current input rules.
+
+Four rows show completed campaign chains,
 completed hard chains, correct quiz answers, and guessed words. Russian and
 English activity contributes to the same totals. The UI uses shared font
 profiles, heading shader effects, and procedural icons from `profile_line_icon.gd`.

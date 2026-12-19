@@ -25,6 +25,7 @@ func _ready() -> void:
 		button.set_anchors_preset(Control.PRESET_FULL_RECT)
 		var caption: String = COPY.localized("PROFILE_TITLE", "Профиль", "Profile") if index == 0 else tr("SETTINGS_TITLE")
 		TABS.configure(button, caption, false)
+		TABS.enable_caption_press(button)
 		host._connect_stage_button_action(button, select_tab.bind(key))
 		holder.add_child(button)
 		_buttons[key] = button

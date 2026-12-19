@@ -408,7 +408,7 @@ func check_cold_damaged_resume(language: String, dimensions: Vector2i) -> void:
 	Database.load_languages(language, language)
 	start_main()
 	await settle()
-	check(main.hero_static_symbol == null and is_instance_valid(main._portrait_crossword), "Restart shows the crossword without a character")
+	check(is_instance_valid(main._portrait_crossword), "Restart shows the crossword without a character")
 	check(GameSession.to_save_data() == saved_round and GameSession.get_remaining_attempts() == 1, "Current-format resume preserves the numbered grid and attempts")
 	check(!is_instance_valid(main._portrait_attempt_indicators) and GameSession.unlimited_attempts, "The restored first crossword hides attempt markers")
 	var title := main._portrait_top_bar_content.find_child("GameLevelTitle", true, false) as Label

@@ -7,6 +7,7 @@ const TEXT = preload("res://scripts/ui/button_text_style.gd")
 const EXTRUSION = preload("res://scripts/ui/portrait_icon_extrusion.gd")
 const OUTLINE = preload("res://scripts/ui/colored_icon_outline.gd")
 var icon_texture: Texture2D
+var icon_offset := Vector2(-4, 0) # Compact score rows leave extra room for digits.
 var value := ""
 var _value_label: Label
 var _value_origin_x := 0.0
@@ -72,9 +73,13 @@ static func width_for_value(text: String, height: float) -> float:
 	var text_width := _value_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _value_font_size(height)).x
 	return ceilf(text_left + text_width + 4.0 + (STYLE.TRAILING_INSET + 2.0) * factor)
 
+func icon_origin() -> Vector2:
+	var factor := size.y / 48.0
+	var base := Vector2(2.0 * factor + STYLE.ICON_SIZE * 0.28, (size.y - STYLE.ICON_SIZE) * 0.5)
+	return base + STYLE.STAR_ICON_OFFSET + icon_offset
+
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var factor := size.y / 48.0
 	var plate_rect := STYLE.panel_rect(Rect2(Vector2.ZERO, size))
 	var plate := Panel.new()
 	plate.name = "CounterBackground"
@@ -86,8 +91,7 @@ func _ready() -> void:
 	style.set_corner_radius_all(roundi(plate_rect.size.y * 0.5))
 	plate.add_theme_stylebox_override("panel", style)
 	add_child(plate)
-	var base_icon_position := Vector2(2.0 * factor + STYLE.ICON_SIZE * 0.28, (size.y - STYLE.ICON_SIZE) * 0.5)
-	var icon_position := base_icon_position + STYLE.STAR_ICON_OFFSET + Vector2(-4, 0)
+	var icon_position := icon_origin()
 	var icon_size := Vector2.ONE * STYLE.ICON_SIZE
 	var shadows := EXTRUSION._create_portrait_icon_extrusion_layers(self, icon_texture, "ScoreStarShadow", 0, STYLE.ICON_SHADOW_ALPHA)
 	EXTRUSION._layout_portrait_icon_extrusion_layers(shadows, icon_position, icon_size)

@@ -3,13 +3,6 @@ extends RefCounted
 const NAMES = preload("res://data/tournament_nicknames.gd")
 const PROFILE = preload("res://scripts/core/player_profile.gd")
 
-static func _integer(value: Variant, minimum: int, maximum: int) -> bool:
-	return (value is int or value is float) and is_finite(float(value)) \
-		and float(value) == floor(float(value)) and value >= minimum and value <= maximum
-
-static func valid_appearance(profile: Dictionary) -> bool:
-	return _integer(profile.get("character_id"), 1, 2) and _integer(profile.get("frame_id"), 1, PROFILE.FRAME_COLORS.size())
-
 static func normalize_public_profile(value: Variant) -> Dictionary:
 	if !(value is Dictionary) or value.get("is_filler") != false or value.get("is_me") != false:
 		return {}
@@ -22,11 +15,9 @@ static func normalize_public_profile(value: Variant) -> Dictionary:
 	for index in range(nickname.length()):
 		if nickname.unicode_at(index) < 32 or nickname.unicode_at(index) == 127:
 			return {}
-	# Legacy leaderboard rows use the published default appearance.
-	var appearance: Dictionary = value.duplicate(true)
-	appearance.merge(PROFILE.resolve_appearance(value), false)
-	if !valid_appearance(appearance):
+	if !PROFILE.valid_public_appearance(value):
 		return {}
+	var appearance := PROFILE.resolve_appearance(value)
 	return {"profile_id":"player:" + identifier, "nickname":nickname,
 		"character_id":int(appearance.character_id), "frame_id":int(appearance.frame_id), "is_real":true}
 
@@ -64,7 +55,7 @@ static func build_pool(language: String, config: Dictionary, real_profiles: Arra
 	for nickname: String in filler_names:
 		var cis_index := Array(NAMES.CIS).find(nickname)
 		var identifier := "filler:cis:%d" % cis_index if cis_index >= 0 else "filler:international:%d" % Array(NAMES.INTERNATIONAL).find(nickname)
-		pool.append({"profile_id":identifier, "nickname":nickname, "character_id":rng.randi_range(1, 2),
+		pool.append({"profile_id":identifier, "nickname":nickname, "character_id":rng.randi_range(1, PROFILE.AVATARS.size()),
 			"frame_id":rng.randi_range(1, PROFILE.FRAME_COLORS.size()), "is_real":false})
 	_shuffle(pool, rng)
 	return pool

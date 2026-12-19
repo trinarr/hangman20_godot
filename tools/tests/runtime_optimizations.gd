@@ -179,7 +179,7 @@ func test_crossword(selected: String) -> void:
 			await get_tree().create_timer(1.6).timeout
 			var root: Control = main._portrait_crossword
 			var board: RefCounted = GameSession.crossword
-			check(is_instance_valid(root) and main.hero_static_symbol == null, "Word level %d (%s, %s) must show the crossword without a character" % [level_index + 1, language, size])
+			check(is_instance_valid(root) and root.is_visible_in_tree(), "Word level %d (%s, %s) must show the crossword without a character" % [level_index + 1, language, size])
 			if !is_instance_valid(root) or board == null:
 				return
 			var number_fade: Node = root.find_child("NumberFade", true, false)
@@ -720,6 +720,9 @@ func test_crossword_scroll() -> void:
 
 func test_crossword_selection() -> void:
 	main.game_finished = false
+	# These fixed English words need the English keyboard and starter rules even in a RU-only run.
+	GameState.set_word_language("en")
+	Database.load_languages(GameState.interface_language, "en")
 	GameSession.start_round(WordData.new("C AT", 0.2, -1, -1))
 	var board: RefCounted = GameSession.WORD_CROSSWORD.restore("C AT", [
 		{"text": "C AT", "x": 0, "y": 0, "vertical": false},
@@ -931,6 +934,9 @@ func test_crossword_starters() -> void:
 				check(GameSession.restore_from_save_data(legacy) and GameSession.can_guess_cell(legacy_cell), "Restoring a legacy clue leaves the final move playable")
 	GameSession.start_round(WordData.new("QUART", 0.2, -1, -1))
 	check(GameSession.revealed.count(true) == 2, "A word without a recognized fragment still opens two letters")
+	# These fixed English words need the English keyboard and starter rules even in a RU-only run.
+	GameState.set_word_language("en")
+	Database.load_languages(GameState.interface_language, "en")
 	GameSession.start_round(WordData.new("SHIP", 0.2, -1, -1))
 	check(GameSession.revealed == [true, true, false, false], "A short word with a useful fragment keeps two cells for the player")
 	main.show_game_screen()

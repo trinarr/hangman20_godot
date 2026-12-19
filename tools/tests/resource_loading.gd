@@ -1,6 +1,5 @@
 extends Node
 const QUEUE = preload("res://scripts/core/threaded_resource_queue.gd")
-const HERO = preload("res://scripts/ui/flash_stage_symbol.gd")
 @export var quit_with_requests := false
 var checks := 0
 var failures := 0
@@ -38,9 +37,7 @@ func _ready() -> void:
 func run() -> void:
 	if quit_with_requests:
 		ThemeAssetCache.prewarm()
-		HERO.prewarm_hero_type(HERO.HeroType.LUCKY)
 		check(ThemeAssetCache._loads.pending_count() == 20, "Shutdown starts with uncollected icon tasks")
-		check(HERO._hero_loads.pending_count() == 2, "Shutdown starts with uncollected hero tasks")
 		print("RESOURCE_LOADING checks=%d failures=%d" % [checks, failures])
 		get_tree().quit(1 if failures else 0)
 		return
@@ -84,39 +81,15 @@ func run() -> void:
 	check(ThemeAssetCache._requests.is_empty() and ThemeAssetCache._cache.size() == 20, "Unused icon requests finish without any screen owner")
 	ThemeAssetCache._loads.loader = ResourceLoader
 	ThemeAssetCache._cache.clear()
-	# Exercise the real loader with a UI node removed before background completion.
-	for character: int in [HERO.HeroType.LUCKY, HERO.HeroType.EL_TIGRE]:
-		HERO.prewarm_hero_type(character)
-		var symbol := HERO.new()
-		symbol.hero_type = character
-		add_child(symbol)
-		symbol.queue_free()
-		await wait_for_requests()
-		check(HERO._hero_pose_requests.is_empty(), "Leaving the screen does not abandon hero tasks")
-		var states: Array[String] = HERO.HERO_TYPE_1_STATES if character == HERO.HeroType.LUCKY else HERO.HERO_TYPE_2_STATES
-		check(HERO._hero_pose_preloads.has(states.back()), "Terminal pose remains ready after its loader task is released")
-		for state in range(states.size()):
-			HERO._set_hero_cache_window(states, state)
-			HERO._request_hero_path(states[state])
-			await wait_for_requests()
-			check(HERO._hero_pose_cache.size() <= 5 and HERO._hero_pose_preloads.size() <= 2, "Pose cache and preloads remain bounded across states")
 	ThemeAssetCache.prewarm()
 	await wait_for_requests()
 	check(ThemeAssetCache._requests.is_empty() and ThemeAssetCache._cache.size() == 20, "Real icon prewarm completes without opening category pages")
-	HERO.prewarm_hero_type(HERO.HeroType.LUCKY)
-	HERO.prewarm_hero_type(HERO.HeroType.EL_TIGRE)
-	await wait_for_requests()
-	var retained: Array = HERO._hero_pose_cache.keys() + HERO._hero_pose_preloads.keys()
-	var only_current_character := true
-	for retained_path: String in retained:
-		only_current_character = only_current_character and retained_path in HERO.HERO_TYPE_2_STATES
-	check(only_current_character and HERO._hero_pose_preloads.size() <= 2, "Late results from a previous character do not expand the new cache window")
 	print("RESOURCE_LOADING checks=%d failures=%d" % [checks, failures])
 	get_tree().quit(1 if failures else 0)
 
 func wait_for_requests() -> void:
 	var deadline := Time.get_ticks_msec() + 10000
-	while !HERO._hero_pose_requests.is_empty() or !ThemeAssetCache._requests.is_empty():
+	while !ThemeAssetCache._requests.is_empty():
 		if Time.get_ticks_msec() >= deadline:
 			check(false, "Background requests complete within timeout")
 			return

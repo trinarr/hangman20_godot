@@ -33,7 +33,7 @@ const LEVEL_HISTORY_FIELDS := [
 	"level_question_ids",
 	"level_word_assignments",
 ]
-const SAVE_FORMAT_VERSION: int = 10
+const SAVE_FORMAT_VERSION: int = 11
 const PLAYER_PROFILE = preload("res://scripts/core/player_profile.gd")
 const PROFILE_NICKNAMES = preload("res://scripts/core/profile_nicknames.gd")
 const SAVE_MIGRATION_BASE_VERSION: int = 2
@@ -229,8 +229,8 @@ var _fullscreen_ad_active: bool = false
 # 2 - reserved; retained for released-save compatibility
 # 3 - sound/music: 1 off, 2 on
 # 4 - vibration: 1 off, 2 on
-# 5 - hero: 1 Lucky, 2 El Tigre
-var settings: Array = [1, 1, 2, 1, 2, 1]
+# 5 - profile avatar ID (1..6)
+var settings: Array = [1, 1, 2, 1, 2, PLAYER_PROFILE.DEFAULT_AVATAR_ID]
 
 # Records:
 # 0 - archived counters; retained for released-save compatibility
@@ -474,7 +474,7 @@ func load_game() -> void:
 
 	# Every section is normalized independently. One malformed optional field must
 	# never discard an otherwise valid profile or restore economy defaults.
-	player_name = str(parsed.get("player_name", "")).strip_edges().left(PLAYER_PROFILE.NAME_MAX_LENGTH)
+	player_name = str(parsed.get("player_name", "")).strip_edges().left(PLAYER_PROFILE.STORED_NAME_MAX_LENGTH)
 	player_frame_id = clampi(int(parsed.get("player_frame_id", PLAYER_PROFILE.DEFAULT_FRAME_ID)), 1, PLAYER_PROFILE.FRAME_COLORS.size())
 	player_name_is_custom = bool(parsed.get("player_name_is_custom", !player_name.is_empty()))
 	player_name_free_change_used = bool(parsed.get("player_name_free_change_used", false))
@@ -587,7 +587,7 @@ func _apply_save_migration_step(_payload: Dictionary, from_version: int) -> bool
 			return WORD_CONTENT.migrate_v2_to_v3(_payload)
 		3:
 			_payload["player_frame_id"] = PLAYER_PROFILE.DEFAULT_FRAME_ID
-			_payload["player_name"] = str(_payload.get("player_name", "")).strip_edges().left(PLAYER_PROFILE.NAME_MAX_LENGTH)
+			_payload["player_name"] = str(_payload.get("player_name", "")).strip_edges().left(PLAYER_PROFILE.STORED_NAME_MAX_LENGTH)
 			_payload["save_version"] = 4
 			return true
 		4:
@@ -625,6 +625,10 @@ func _apply_save_migration_step(_payload: Dictionary, from_version: int) -> bool
 			_payload["hint_refill_ad_cooldown_until"] = 0
 			_payload["starting_reward_pending"] = false
 			_payload["save_version"] = 10
+			return true
+		10:
+			# IDs 1 and 2 keep their slots. Older clients cannot read avatars 3–6.
+			_payload["save_version"] = 11
 			return true
 		_:
 			push_error("Missing save migration step from version %d" % from_version)
@@ -687,11 +691,13 @@ static func _read_save_file(path: String) -> Dictionary:
 	return parsed
 
 func _normalize_settings(source: Variant) -> Array:
-	var result: Array = [1, 1, 2, 2, 2, 1]
+	var result: Array = [1, 1, 2, 2, 2, PLAYER_PROFILE.DEFAULT_AVATAR_ID]
 	if source is Array:
 		for index: int in range(mini((source as Array).size(), result.size())):
 			var value: int = int((source as Array)[index])
-			result[index] = value if value == 1 or value == 2 else result[index]
+			var maximum := PLAYER_PROFILE.AVATARS.size() if index == 5 else 2
+			if value >= 1 and value <= maximum:
+				result[index] = value
 	return result
 
 func _normalize_records(source: Variant) -> Array:
@@ -948,7 +954,7 @@ func ensure_initial_player_profile() -> bool:
 	player_name_base = player_name
 	player_name_server_id = ""
 	player_name_is_custom = false
-	settings[5] = 1
+	settings[5] = PLAYER_PROFILE.DEFAULT_AVATAR_ID
 	player_frame_id = 3
 	return save_game()
 
@@ -960,7 +966,7 @@ func apply_server_player_id(identifier: String) -> bool:
 	if player_name != player_name_base + player_name_server_id:
 		return false
 	var candidate := player_name_base + identifier
-	if !PLAYER_PROFILE.valid_name(candidate) or _save_batch_depth > 0:
+	if candidate.length() > PLAYER_PROFILE.NAME_MAX_LENGTH or !PLAYER_PROFILE.valid_name(candidate) or _save_batch_depth > 0:
 		return false
 	var previous_name := player_name
 	var previous_id := player_name_server_id
@@ -976,7 +982,7 @@ func apply_server_player_id(identifier: String) -> bool:
 func get_player_profile() -> Dictionary:
 	return {
 		"nickname": player_name if PLAYER_PROFILE.valid_name(player_name) else tr("PROFILE_DEFAULT_NAME"),
-		"character_id": clampi(int(settings[5]), 1, 2),
+		"character_id": clampi(int(settings[5]), 1, PLAYER_PROFILE.AVATARS.size()),
 		"frame_id": player_frame_id,
 	}
 
@@ -1074,8 +1080,8 @@ func _recover_pending_profile_update(payload: Dictionary) -> bool:
 	if !_profile_checkpoint_integer(refund, 0, MAX_CURRENCY_BALANCE):
 		return true
 	# This is a rollback snapshot, not new nickname input: retain legacy/empty names.
-	if !(previous.get("nickname") is String) or str(previous.nickname).length() > PLAYER_PROFILE.NAME_MAX_LENGTH \
-		or !_profile_checkpoint_integer(previous.get("character_id"), 1, 2) \
+	if !(previous.get("nickname") is String) or str(previous.nickname).length() > PLAYER_PROFILE.STORED_NAME_MAX_LENGTH \
+		or !_profile_checkpoint_integer(previous.get("character_id"), 1, PLAYER_PROFILE.AVATARS.size()) \
 		or !_profile_checkpoint_integer(previous.get("frame_id"), 1, PLAYER_PROFILE.FRAME_COLORS.size()) \
 		or !(previous.get("custom") is bool) or !(previous.get("free_change_used") is bool):
 		return true
@@ -1103,7 +1109,8 @@ func update_player_profile(nickname: String, character_id: int, frame_id: int, n
 
 func _commit_player_profile(nickname: String, character_id: int, frame_id: int, nickname_changed: bool = true) -> bool:
 	nickname = PLAYER_PROFILE.trim_name_spaces(nickname)
-	if !PLAYER_PROFILE.valid_custom_name(nickname) or character_id < 1 or character_id > 2 or frame_id < 1 or frame_id > PLAYER_PROFILE.FRAME_COLORS.size() or _save_batch_depth > 0:
+	var name_valid := PLAYER_PROFILE.valid_name(nickname) if nickname == player_name else PLAYER_PROFILE.valid_custom_name(nickname)
+	if !name_valid or character_id < 1 or character_id > PLAYER_PROFILE.AVATARS.size() or frame_id < 1 or frame_id > PLAYER_PROFILE.FRAME_COLORS.size() or _save_batch_depth > 0:
 		return false
 	var cost := get_player_name_change_cost(nickname)
 	if get_soft_currency() < cost:

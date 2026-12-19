@@ -79,7 +79,7 @@ static func normalize(value: Variant) -> Dictionary:
 			opponent.merge(appearance, true)
 			opponent.profile_id = "legacy:" + id
 			opponent.is_real = false
-		if !ROSTER.valid_appearance(opponent) or !(opponent.get("profile_id") is String) \
+		if !ROSTER.PROFILE.valid_appearance(opponent) or !(opponent.get("profile_id") is String) \
 			or str(opponent.profile_id).is_empty() or profiles.has(opponent.profile_id) or !(opponent.get("is_real") is bool):
 			return {}
 		profiles[opponent.profile_id] = true

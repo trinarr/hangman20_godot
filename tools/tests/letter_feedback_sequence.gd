@@ -9,12 +9,6 @@ class TestUI:
 		_clear()
 	func _play_letter_feedback_sound(is_correct: bool) -> void:
 		sounds.append(is_correct)
-	func _sync_hero_pose_state() -> void:
-		pass
-	func _play_hero_wrong_guess_animation(_mistakes: int) -> void:
-		pass
-	func _play_hero_correct_guess_animation() -> void:
-		pass
 	func _portrait_ads_enabled() -> bool:
 		return false
 

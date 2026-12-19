@@ -389,7 +389,8 @@ func check_tutorial_delivery(question: Dictionary, documents_first: bool) -> voi
 		check(GameState.accept_legal_documents(), "Final consent signal starts sender")
 	await settle(restored)
 	check(restored.calls.size() == 2 and restored.calls[0].path == "/auth/v1/signup"
-		and restored.calls[1].payload.p_answer == selected and restored._state.pending.is_empty(),
+		and restored.calls[1].payload.p_answer is int and restored.calls[1].payload.p_answer == selected
+		and restored._state.pending.is_empty(),
 		"Saved gates automatically authenticate and submit restored tutorial answer in either order")
 	var saved: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(restored._save_path()))
 	check(saved.pending.is_empty(), "Automatic delivery persists queue acknowledgement")

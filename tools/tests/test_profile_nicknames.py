@@ -31,9 +31,9 @@ class ProfileNicknameChecks(unittest.TestCase):
                     for word in pair:
                         self.assertRegex(word, "^" + pattern + "$")
                     name = "".join(pair)
-                    # Every base leaves room for an eight-digit leaderboard ID.
+                    # Every base leaves room for a five-digit leaderboard ID.
                     self.assertTrue(2 <= len(name) <= 10, name)
-                    self.assertLessEqual(len(name + "12345678"), 18)
+                    self.assertLessEqual(len(name + "12345"), 15)
                     key = normalized(name)
                     self.assertNotIn(key, reserved)
                     self.assertFalse(any(value.startswith(key) and value[len(key):].isdigit() for value in reserved), name)
@@ -43,5 +43,5 @@ class ProfileNicknameChecks(unittest.TestCase):
     def test_short_names_remain_available_for_long_ids(self):
         pools = json.loads((ROOT / "data/profile_nicknames.json").read_text(encoding="utf-8"))
         for language, pairs in pools.items():
-            eligible = ["".join(words) for words in pairs if len("".join(words)) + 13 <= 18]
+            eligible = ["".join(words) for words in pairs if len("".join(words)) + 10 <= 15]
             self.assertGreaterEqual(len(eligible), 2, language)

@@ -41,7 +41,7 @@ func test_roster(config: Dictionary) -> void:
 			for entry: Dictionary in pool:
 				ids[entry.profile_id] = true
 				names[entry.nickname] = true
-				appearances_valid = appearances_valid and MODEL.ROSTER.valid_appearance(entry) and !entry.has("stars")
+				appearances_valid = appearances_valid and MODEL.ROSTER.PROFILE.valid_appearance(entry) and !entry.has("stars")
 				if entry.is_real:
 					actual_real += 1
 				elif entry.nickname in MODEL.NAMES.CIS:
@@ -59,10 +59,12 @@ func test_roster(config: Dictionary) -> void:
 	filler.is_filler = true
 	invalid.append(filler)
 	var bad := public_profile(4)
-	bad.frame_id = 6
+	bad.frame_id = 7
 	invalid.append(bad)
 	var duplicate_name := public_profile(5)
 	duplicate_name.nickname = "Real1"
+	duplicate_name.avatar_frame_id = 6
+	check(MODEL.ROSTER.normalize_public_profile(duplicate_name).frame_id == 6, "Tournament uses modern yellow frame")
 	invalid.append(duplicate_name)
 	var accepted := 0
 	for entry: Dictionary in pool_for(config, "ru", invalid):

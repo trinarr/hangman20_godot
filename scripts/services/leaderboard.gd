@@ -44,7 +44,7 @@ func _ensure_store_loaded() -> void:
 		_confirmed_stars = int(saved.confirmed_stars)
 	var profile: Variant = saved.get("synced_profile")
 	if profile is Dictionary and PROFILE.valid_name(str(profile.get("nickname", ""))) \
-		and _integer_in_range(profile.get("character_id"), 1, 2) and _integer_in_range(profile.get("frame_id"), 1, 5):
+		and PROFILE.valid_appearance(profile):
 		_synced_profile = {"nickname": profile.nickname, "character_id": int(profile.character_id), "frame_id": int(profile.frame_id)}
 	for language: String in ["ru", "en"]:
 		var board: Variant = saved.boards.get(language)
@@ -55,15 +55,14 @@ func _ensure_store_loaded() -> void:
 				for row: Dictionary in board[key]:
 					row.stars = int(row.stars)
 					row.rank = int(row.rank)
-					for field: String in ["character_id", "frame_id"]:
-						if row.has(field):
-							row[field] = int(row[field])
+					if row.is_filler and saved.get("filler_appearance_version") != 1:
+						row.merge(PROFILE.filler_appearance(row.player_id), true)
+					else:
+						PROFILE.normalize_public_appearance(row)
 			board.total_players = int(board.total_players)
 			if board.me != null:
 				board.me.stars = int(board.me.stars)
-				for field: String in ["character_id", "frame_id"]:
-					if board.me.has(field):
-						board.me[field] = int(board.me[field])
+				PROFILE.normalize_public_appearance(board.me)
 				if board.me.rank != null:
 					board.me.rank = int(board.me.rank)
 				if board.me.top_percent != null:
@@ -76,7 +75,7 @@ func _save_store() -> void:
 	if file == null:
 		_debug_log("Could not save local roster")
 		return
-	file.store_string(JSON.stringify({"version":1, "owner_id":_owner_id, "boards":_boards, "synced_profile":_synced_profile, "confirmed_stars":_confirmed_stars}))
+	file.store_string(JSON.stringify({"version":1, "filler_appearance_version":1, "owner_id":_owner_id, "boards":_boards, "synced_profile":_synced_profile, "confirmed_stars":_confirmed_stars}))
 	file.close()
 	if DirAccess.rename_absolute(path + ".tmp", path) != OK:
 		_debug_log("Could not replace local roster")
@@ -105,9 +104,6 @@ func _valid_saved_board(board: Variant) -> bool:
 		and board.has("me") and (board.me == null or _valid_row(board.me, true))
 
 func _merge_board(board: Dictionary, language: String) -> Dictionary:
-	# Upgrade legacy cached fillers in place, preserving roster and score history.
-	for entry: Dictionary in board.fillers:
-		entry.merge(PROFILE.resolve_appearance(entry), true)
 	var real_rows: Array = board.real_top.duplicate(true)
 	var previous_fillers: int = board.fillers.size()
 	var rows: Array = real_rows + board.fillers.duplicate(true)
@@ -366,10 +362,8 @@ func _valid_row(row: Variant, own: bool = false) -> bool:
 		return false
 	if !(row.get("is_filler") is bool):
 		return false
-	# Legacy cached rosters have no appearance IDs. Validate any new fields together.
-	if row.has("character_id") or row.has("frame_id"):
-		if !_integer_in_range(row.get("character_id"), 1, 2) or !_integer_in_range(row.get("frame_id"), 1, 5):
-			return false
+	if !PROFILE.valid_public_appearance(row):
+		return false
 	if row.is_filler and (!str(row.player_id).begins_with("filler:") or row.get("is_me") != false):
 		return false
 	if !_integer_in_range(row.get("stars"), 1, MAX_STARS):
@@ -463,6 +457,14 @@ func _flush() -> void:
 			_cache_at_ms = -1
 			_cache_language = ""
 			_save_store()
+		# Migration 019 keeps character_id in the legacy range for older clients.
+		if body.me != null:
+			PROFILE.normalize_public_appearance(body.me)
+		if include_top:
+			for row: Dictionary in body.get("top", []):
+				PROFILE.normalize_public_appearance(row)
+			for row: Dictionary in body.get("fillers", []):
+				PROFILE.normalize_public_appearance(row)
 		var confirmed: int = int(body.me.stars) if body.me != null else 0
 		var acknowledgement_changed := confirmed != _confirmed_stars
 		_confirmed_stars = confirmed

@@ -185,7 +185,7 @@ func run() -> void:
 	state._save_blocked_by_future_version = true
 	check(!state.update_player_profile("OtherPlayer", 1, 1) and state.get_player_profile() == original_profile, "Failed profile write rolls back all three fields")
 	state._save_blocked_by_future_version = false
-	check(!state.update_player_profile("A", 1, 1) and !state.update_player_profile("Player", 3, 1) and !state.update_player_profile("Player", 1, 0), "Profile rejects invalid name and appearance IDs")
+	check(!state.update_player_profile("A", 1, 1) and !state.update_player_profile("Player", 7, 1) and !state.update_player_profile("Player", 1, 0), "Profile rejects invalid name and appearance IDs")
 	var v8: Dictionary = state._migrate_save_payload({"save_version": 8, "player_name": "BeforeCrash", "soft_currency": 125})
 	check(v8.save_version == state.SAVE_FORMAT_VERSION and v8.pending_profile_update.is_empty() and v8.soft_currency == 125, "Migration from 8 adds an empty profile transaction without changing balance")
 	var transaction_profile: Dictionary = state.capture_player_profile_state()
@@ -340,7 +340,7 @@ func check_campaign_upgrade() -> void:
 	for load_index in range(2):
 		state.load_game()
 		var saved: Dictionary = state._read_save_dictionary(state.SAVE_PATH)
-		check(saved.save_version == 10 and saved.active_single_player_session.is_empty()
+		check(saved.save_version == state.SAVE_FORMAT_VERSION and saved.active_single_player_session.is_empty()
 			and saved.single_player_resume_states.is_empty(), "Upgrade resets both languages on load %d" % load_index)
 		check(saved.stars == 20 and saved.soft_currency == 125 and !saved.starting_reward_pending,
 			"Duplicate stage snapshots credit one earned prize across reloads")

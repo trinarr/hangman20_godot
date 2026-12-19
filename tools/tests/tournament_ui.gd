@@ -86,7 +86,8 @@ func inspect_rows(main: Node, view: Control, page: Control) -> void:
 			var profile: Dictionary = GameState.get_player_profile()
 			check(avatar.get_meta("character_id") == profile.character_id and avatar.get_meta("frame_id") == profile.frame_id, "Own tournament avatar uses the selected profile")
 			check(face.get_node("PlayerScore").size == view.pinned.get_node("CardFace/PlayerScore").size, "Both lists use the same score plate")
-			check(page.portraits == view._portraits and page.portraits.get_child_count() == 2, "Tournament reuses the global portrait textures")
+			var shared_portrait: AtlasTexture = view._portraits.AVATAR.portrait(profile.character_id)
+			check(page.portraits == view._portraits and avatar.get_node("AvatarTexture").texture == shared_portrait, "Tournament reuses the global portrait textures")
 			var frozen_appearances_match := true
 			for index in range(3, page._snapshot.rows.size()):
 				var entry: Dictionary = page._snapshot.rows[index]

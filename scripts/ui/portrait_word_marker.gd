@@ -36,7 +36,7 @@ static func _build_portrait_result_word_marker_layer(
 		layer.add_child(stroke)
 	return layer
 
-static func _stage_portrait_result_word_marker(marker_size: Vector2) -> Node2D:
+static func _stage_portrait_result_word_marker(marker_size: Vector2, solid_center: bool = false) -> Node2D:
 	# Compose a broad base highlight plus a tighter darker pass on top.
 	# Each pass is rendered into its own CanvasGroup so opacity is applied once per
 	# layer instead of accumulating at stroke crossings.
@@ -126,4 +126,20 @@ static func _stage_portrait_result_word_marker(marker_size: Vector2) -> Node2D:
 	detail_layer.scale = Vector2(1.1, 1.1)
 	detail_layer.position = Vector2(detail_margin_x, detail_margin_y) - detail_size * 0.05
 	marker.add_child(detail_layer)
+	if solid_center:
+		_fill_between_strokes(base_layer)
+		_fill_between_strokes(detail_layer)
 	return marker
+
+static func _fill_between_strokes(layer: CanvasGroup) -> void:
+	# Join the outer stroke centerlines inside the same opacity group.
+	# The original rounded tips and uneven outer contours stay visible.
+	var top := layer.get_child(0) as Line2D
+	var bottom := layer.get_child(-1) as Line2D
+	var outline := top.points
+	var lower := bottom.points
+	lower.reverse()
+	outline.append_array(lower)
+	var fill := Polygon2D.new()
+	fill.polygon = outline
+	layer.add_child(fill)

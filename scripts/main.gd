@@ -8,15 +8,6 @@ var _resource_counter_state := RESOURCE_COUNTER_COMPONENT.CounterState.new()
 const QUIZ_SELECTION: GDScript = preload("res://scripts/core/quiz_selection.gd")
 
 const GAME_DESIGN: GDScript = preload("res://scripts/core/game_design_config.gd")
-const HERO_ANIMATION_SPEED_SCALE: float = 1.0
-const HERO_OUTER_FRAME_SAMPLE_OFFSET: float = 0.020833333333333332
-const HERO_NESTED_FRAME_SAMPLE_OFFSET: float = 0.020833333333333332
-const HERO_MOV_START_FRAME_TIME: float = 0.0
-const HERO_MOV_IDLE_FRAME_TIME: float = 0.16666666666666666 + HERO_NESTED_FRAME_SAMPLE_OFFSET
-const HERO_MOV_RECOVERY_START_FRAME_TIME: float = 0.20833333333333334 + HERO_NESTED_FRAME_SAMPLE_OFFSET
-const HERO_MOV_RECOVERY_END_FRAME_TIME: float = 0.375 + HERO_NESTED_FRAME_SAMPLE_OFFSET
-const HERO_TYPE_1_TERMINAL_END_FRAME_TIME: float = 1.6666666666666667
-const HERO_TYPE_2_TERMINAL_END_FRAME_TIME: float = 0.5
 var SETTINGS_TOGGLE_ON_VIBRATION_MS: int = GAME_DESIGN.get_int(
 	"gameplay.vibration.settings_toggle_ms"
 )
@@ -73,7 +64,6 @@ const ROUND_BUTTON_COLOR_BLUE: int = 2
 const STAGE_ROUND_BUTTON_SCRIPT: GDScript = preload("res://scripts/ui/stage_round_button.gd")
 const STAGE_LETTER_BUTTON_SCRIPT: GDScript = preload("res://scripts/ui/stage_letter_button.gd")
 const FLASH_STAGE_PANEL_SCRIPT: GDScript = preload("res://scripts/ui/flash_stage_panel.gd")
-const FLASH_STAGE_SYMBOL_SCRIPT: GDScript = preload("res://scripts/ui/flash_stage_symbol.gd")
 const THEME_ASSET_CACHE: GDScript = preload("res://scripts/core/theme_asset_cache.gd")
 const FLASH_STAGE_TEXTURE_SCRIPT: GDScript = preload("res://scripts/ui/flash_stage_texture.gd")
 const FLASH_STAGE_HORIZONTAL_FILL_SCRIPT: GDScript = preload("res://scripts/ui/flash_stage_horizontal_fill.gd")
@@ -94,9 +84,8 @@ const ABOUT_VK_ICON_SIZE := Vector2.ONE * 34.0 * STAGE_ROUND_BUTTON_SCRIPT.NAV_C
 const ABOUT_MAIL_ICON_SIZE := Vector2.ONE * 33.0 * STAGE_ROUND_BUTTON_SCRIPT.NAV_CANVAS_SCALE
 const CORRECT_LETTER_SOUND: AudioStream = preload("res://audio/Yes_New.wav")
 const WRONG_LETTER_SOUND: AudioStream = preload("res://audio/No_New.wav")
-const LUCKY_DEFEAT_SOUND: AudioStream = preload("res://audio/LuckyDefeat.wav")
 const RESULT_WIN_SOUND: AudioStream = preload("res://audio/LuckyWin.wav")
-const EL_TIGRE_DEFEAT_SOUND: AudioStream = preload("res://audio/CatDefeat.wav")
+const RESULT_DEFEAT_SOUND: AudioStream = preload("res://audio/CatDefeat.wav")
 const UI_CLICK_SOUND: AudioStream = UI_AUDIO_FEEDBACK.CLICK_SOUND
 const POPUP_OPEN_SOUND: AudioStream = UI_AUDIO_FEEDBACK.POPUP_OPEN_SOUND
 const MODAL_DIMMER_FADE_IN_DURATION: float = 0.18
@@ -131,13 +120,6 @@ var single_player_extra_attempt_offer_count: int = 0
 var single_player_extra_attempt_current_cost: int = SINGLE_PLAYER_EXTRA_ATTEMPT_COST
 var single_player_extra_attempt_current_count: int = SINGLE_PLAYER_EXTRA_ATTEMPT_COUNT
 var single_player_extra_attempt_claim_in_progress: bool = false
-var hero_animation_overlay: FlashStageSymbol = null
-var hero_static_symbol: FlashStageSymbol = null
-var hero_pose_round_token: int = 0
-var hero_pose_frame_index: int = -1
-var hero_nested_pose_time: float = HERO_MOV_IDLE_FRAME_TIME
-var hero_terminal_loop_time: float = HERO_MOV_START_FRAME_TIME
-var hero_force_default_pose: bool = false
 var game_screen_visible: bool = false
 var settings_toggle_buttons: Dictionary = {}
 var settings_word_language_buttons: Dictionary = {}
@@ -303,10 +285,6 @@ func _restore_attempt_offer(data: Dictionary) -> void:
 
 func _prewarm_runtime_assets() -> void:
 	THEME_ASSET_CACHE.prewarm()
-	# A restored word already owns its current/next pose window. Resetting it to
-	# state zero here can discard the still-streaming damaged pose on completion.
-	if !is_instance_valid(hero_static_symbol):
-		FLASH_STAGE_SYMBOL_SCRIPT.prewarm_hero_type(_selected_character_id())
 
 # Main.tscn always uses main_portrait.gd. Keep only the small virtual surface
 # that shared game logic calls; all screen construction lives in the portrait
@@ -397,9 +375,6 @@ func _heart_status_text(heart_count: int, recovery_seconds: int) -> String:
 func _refresh_game_screen() -> void:
 	pass
 
-func _create_hero_animation_overlay() -> FlashStageSymbol:
-	return null
-
 func _show_single_player_level_popup(
 	_level_index: int,
 	_selected_theme: int = -1,
@@ -460,17 +435,14 @@ func _build_root() -> void:
 
 func _clear(preserved_content: Control = null) -> void:
 	game_screen_visible = false
-	_capture_hero_animation_phase()
 	result_transition_generation += 1
 	pending_letter_markers.clear()
 	pending_letter_marker_is_correct = false
 	_pending_wrong_letter_feedback.clear()
-	_clear_hero_animation_overlay()
 	heart_count_label = null
 	heart_status_label = null
 	heart_add_badge_visual = null
 	heart_counter_button = null
-	hero_static_symbol = null
 	settings_toggle_buttons.clear()
 	settings_word_language_buttons.clear()
 	_remove_exit_game_popup()
@@ -628,10 +600,6 @@ func _apply_transparent_button_style(button: Button, show_text: bool = true, fon
 	else:
 		BUTTON_TEXT_STYLE_SCRIPT.apply(button, Color.TRANSPARENT, Color.TRANSPARENT, 0)
 	button.add_theme_font_size_override("font_size", font_size)
-func _selected_character_id() -> int:
-	if GameState.settings.size() > 5:
-		return int(GameState.settings[5])
-	return 1
 func _set_settings_word_language(language_code: String) -> void:
 	var previous_language: String = GameState.word_language
 	GameState.set_word_language(language_code)
@@ -748,7 +716,7 @@ func _play_popup_open_sound() -> void:
 
 func _play_result_sound_once(is_win: bool, data: Dictionary = {}) -> void:
 	var sound_key := "%d:%d:%d" % [
-		_current_hero_round_token(),
+		_current_round_sound_token(),
 		GameState.current_mode,
 		int(is_win),
 	]
@@ -757,7 +725,7 @@ func _play_result_sound_once(is_win: bool, data: Dictionary = {}) -> void:
 	last_result_sound_key = sound_key
 	var stream: AudioStream = RESULT_WIN_SOUND
 	if !is_win:
-		stream = EL_TIGRE_DEFEAT_SOUND if _selected_character_id() == 2 else LUCKY_DEFEAT_SOUND
+		stream = RESULT_DEFEAT_SOUND
 	_play_game_sound(result_audio_player, stream)
 
 func _stop_game_audio_if_disabled() -> void:
@@ -1784,10 +1752,6 @@ func _prepare_single_player_extra_attempt_offers(_level_index: int) -> void:
 	_reset_single_player_extra_attempt_offers()
 
 func _grant_single_player_extra_attempt() -> void:
-	# A reaction overlay from the previous wrong guess can still be playing under
-	# the modal. Remove it before the session signal refreshes the restored pose,
-	# otherwise the static hero remains hidden until that old animation finishes.
-	_clear_hero_animation_overlay()
 	GameSession.grant_deferred_attempt(_single_player_extra_attempt_count())
 	single_player_extra_attempt_claim_in_progress = false
 
@@ -2046,7 +2010,6 @@ func _finish_forfeit_exit(leaving_after_last_chance: bool, heart_was_consumed: b
 		show_menu()
 		return
 	GameSession.discard_current_round()
-	hero_force_default_pose = false
 	_show_single_player_forfeit_reward_screen(heart_was_consumed)
 
 func _remove_exit_game_popup() -> void:
@@ -2059,114 +2022,13 @@ func show_game_screen() -> void:
 	# helper symbols that the original AS3 created/controlled at runtime.  Drawing
 	# it as a static backdrop caused the white dead spots and wrong orange button
 	# ghosts on the gameplay screen. Rebuild it from runtime stage controls.
-	hero_force_default_pose = false
 	_clear()
 	game_screen_visible = true
 	_refresh_game_screen()
-func _play_hero_animation_range(nested_start_time: float, nested_end_time: float) -> void:
-	_clear_hero_animation_overlay()
-	if hero_static_symbol != null and is_instance_valid(hero_static_symbol):
-		hero_static_symbol.visible = false
-	var overlay: FlashStageSymbol = _create_hero_animation_overlay()
-	overlay.animation_time = _hero_animation_time()
-	overlay.nested_animation_time = nested_start_time
-	overlay.playback_finished.connect(_on_hero_animation_finished)
-	hero_animation_overlay = overlay
-	overlay.call_deferred(
-		"play_nested_range",
-		_hero_animation_time(),
-		nested_start_time,
-		nested_end_time,
-		HERO_ANIMATION_SPEED_SCALE
-	)
-
-func _play_hero_wrong_guess_animation(current_mistakes: int) -> void:
-	_sync_hero_pose_state()
-	if _hero_uses_terminal_loop(current_mistakes):
-		_configure_hero_static_animation()
-		return
-	# HeroTries.Adder(0) advances the outer pose. Its nested timeline then plays
-	# the original reaction frames 0..4 and holds on frame 4.
-	_play_hero_animation_range(HERO_MOV_START_FRAME_TIME, HERO_MOV_IDLE_FRAME_TIME)
-
-func _play_hero_correct_guess_animation() -> void:
-	# In the original AS3 a correct letter resumes the current Mov timeline from
-	# Flash frame 6 (CreateJS/Godot frame index 5) through its stop on frame 9.
-	_play_hero_animation_range(HERO_MOV_RECOVERY_START_FRAME_TIME, HERO_MOV_RECOVERY_END_FRAME_TIME)
-
-func _clear_hero_animation_overlay() -> void:
-	if hero_animation_overlay != null and is_instance_valid(hero_animation_overlay):
-		hero_animation_overlay.queue_free()
-	hero_animation_overlay = null
-	if hero_static_symbol != null and is_instance_valid(hero_static_symbol):
-		hero_static_symbol.visible = true
-
-func _on_hero_animation_finished() -> void:
-	_clear_hero_animation_overlay()
-
-func _hero_frame_index_for_mistakes(mistake_count: int) -> int:
-	return clampi(mistake_count, 0, 6)
-
-func _hero_animation_time_for_mistakes(mistake_count: int) -> float:
-	# Imported Flash keys are rounded to milliseconds (0.042, 0.083, ...), while
-	# exact 24 FPS boundaries can fall just before them (1 / 24 = 0.041666...).
-	# Sampling halfway through the outer frame selects every discrete pose safely.
-	return float(_hero_frame_index_for_mistakes(mistake_count)) / 24.0 + HERO_OUTER_FRAME_SAMPLE_OFFSET
-
-func _hero_animation_time() -> float:
-	# Flash currentFrame is one-based: its original `7 - currentFrame` counter
-	# maps zero mistakes to outer frame index 0 and the sixth mistake to index 6.
-	if hero_force_default_pose:
-		return _hero_animation_time_for_mistakes(0)
-	return _hero_animation_time_for_mistakes(GameSession.mistakes)
-
-func _current_hero_round_token() -> int:
+func _current_round_sound_token() -> int:
 	if GameSession.word_data == null:
 		return 0
 	return GameSession.word_data.get_instance_id()
-
-func _sync_hero_pose_state() -> void:
-	var round_token: int = _current_hero_round_token()
-	var frame_index: int = 0 if hero_force_default_pose else _hero_frame_index_for_mistakes(GameSession.mistakes)
-	if round_token == hero_pose_round_token and frame_index == hero_pose_frame_index:
-		return
-	hero_pose_round_token = round_token
-	hero_pose_frame_index = frame_index
-	hero_nested_pose_time = HERO_MOV_IDLE_FRAME_TIME
-	hero_terminal_loop_time = HERO_MOV_START_FRAME_TIME
-
-func _hero_uses_terminal_loop(mistake_count: int = -1) -> bool:
-	if hero_force_default_pose:
-		return false
-	var resolved_mistakes: int = GameSession.mistakes if mistake_count < 0 else mistake_count
-	return _hero_frame_index_for_mistakes(resolved_mistakes) == 6
-
-func _hero_terminal_loop_end_time() -> float:
-	if GameState.settings.size() > 5 and int(GameState.settings[5]) == 2:
-		return HERO_TYPE_2_TERMINAL_END_FRAME_TIME
-	return HERO_TYPE_1_TERMINAL_END_FRAME_TIME
-
-func _capture_hero_animation_phase() -> void:
-	if !_hero_uses_terminal_loop():
-		return
-	if hero_static_symbol == null or !is_instance_valid(hero_static_symbol):
-		return
-	hero_terminal_loop_time = hero_static_symbol.get_nested_playback_position()
-
-func _configure_hero_static_animation() -> void:
-	if hero_static_symbol == null or !is_instance_valid(hero_static_symbol):
-		return
-	_sync_hero_pose_state()
-	hero_static_symbol.nested_animation_time = hero_nested_pose_time
-	if _hero_uses_terminal_loop():
-		hero_static_symbol.call_deferred(
-			"play_nested_loop",
-			_hero_animation_time(),
-			HERO_MOV_START_FRAME_TIME,
-			_hero_terminal_loop_end_time(),
-			HERO_ANIMATION_SPEED_SCALE,
-			hero_terminal_loop_time
-		)
 
 func _press_letter(letter: String) -> void:
 	_press_letter_at(letter)
@@ -2175,19 +2037,7 @@ func _press_letter_at(letter: String, cell_index: int = -1, on_resolved: Callabl
 	letter = WordManager.normalize_word(letter)
 	if !GameSession.can_guess_letter(letter, cell_index):
 		return
-	_sync_hero_pose_state()
-	var round_token_before_guess: int = _current_hero_round_token()
-	var previous_mistakes: int = GameSession.mistakes
 	var is_correct_letter: bool = GameSession.letters[cell_index] == letter if cell_index >= 0 else GameSession.letters.has(letter)
-	var should_play_recovery: bool = (
-		is_correct_letter
-		and !_hero_uses_terminal_loop()
-		and is_equal_approx(hero_nested_pose_time, HERO_MOV_IDLE_FRAME_TIME)
-	)
-	if should_play_recovery:
-		# Set the resting phase before guess() emits changed, so the rebuilt static
-		# symbol is already waiting on frame 9 underneath the transition overlay.
-		hero_nested_pose_time = HERO_MOV_RECOVERY_END_FRAME_TIME
 	pending_letter_markers.clear()
 	pending_letter_markers.append(letter)
 	pending_letter_marker_is_correct = is_correct_letter
@@ -2208,15 +2058,6 @@ func _press_letter_at(letter: String, cell_index: int = -1, on_resolved: Callabl
 		on_resolved.call(letter, guess_was_correct)
 	if GameSession.has_deferred_loss():
 		call_deferred("_show_single_player_last_chance_popup")
-		return
-	# A round signal can replace the current screen synchronously. Never let the
-	# previous word's animation appear over the next screen.
-	if round_token_before_guess != _current_hero_round_token():
-		return
-	if GameSession.mistakes > previous_mistakes:
-		_play_hero_wrong_guess_animation(GameSession.mistakes)
-	elif guess_was_correct and should_play_recovery:
-		_play_hero_correct_guess_animation()
 
 func _use_open_hint() -> void:
 	var word_index := _open_letter_hint_word_index()
@@ -2290,10 +2131,6 @@ func _finish_round(is_win: bool) -> void:
 
 	game_finished = true
 	last_result_is_win = is_win
-	# Keep the hero in the pose reached during the round. The pristine/default
-	# pose is reserved for the Single Player reward screen and should never
-	# replace the gameplay pose just because the word was solved.
-	hero_force_default_pose = false
 	var defer_single_player_final_reward: bool = (
 		GameState.current_mode == GameState.GameMode.SINGLE_PLAYER
 		and single_player_active_level_index >= 0

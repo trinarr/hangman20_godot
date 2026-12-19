@@ -1,10 +1,9 @@
 # Profile and full Settings screen
 
 Home's former settings gear is replaced by a rounded square avatar slot on the
-left of the resource counters. The slot uses El Tigre as the shared default avatar; it can be replaced through
-`profile_avatar_button.gd.avatar_texture`. Texture fitting and rounded masking
+left of the resource counters. The slot uses the selected cat from the shared portrait atlas. Texture fitting and rounded masking
 are supported. The Profile tab displays the local nickname, wallet stars and
-five persistent gameplay statistics; see `player_profile.md`.
+four persistent gameplay statistics; see `player_profile.md`.
 
 The avatar opens Profile through Home's transition with a smooth fade to the tabbed page. Profile
 and Settings are enabled tabs matching the leaderboard's tab band. The Profile
