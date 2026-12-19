@@ -220,6 +220,9 @@ func check_crossword_opening(language: String, size: Vector2i) -> void:
 		await frame()
 		return
 	var opening: Tween = actual_transition.get("_tween")
+	# A process tick may already have advanced the tween before this coroutine
+	# resumes. Sample absolute positions from the same origin on every GPU.
+	opening.stop()
 	opening.pause()
 	var hint_key: StageLetterButton
 	var used_key: StageLetterButton

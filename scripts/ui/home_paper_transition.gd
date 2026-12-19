@@ -191,21 +191,34 @@ func _start_gather() -> void:
 	_tween.tween_callback(_at_gather_peak)
 
 func _at_gather_peak() -> void:
+	_foreground.hide()
+	if is_instance_valid(_header_overlay):
+		_header_overlay.hide()
 	# Present maximum inward displacement before constructing the destination.
 	RenderingServer.frame_post_draw.connect(_queue_navigation, CONNECT_ONE_SHOT)
 
 func _queue_navigation() -> void:
 	call_deferred("_navigate")
 
+func build_after_frame(build: Callable) -> void:
+	# Restore the saved round and build its controls in separate frames.
+	# This cover owns the continuation, so closing it cancels the build.
+	_action = build
+	_navigated = false
+	RenderingServer.frame_post_draw.connect(_queue_navigation, CONNECT_ONE_SHOT)
+
 func _navigate() -> void:
-	if _navigated:
+	if _navigated or is_queued_for_deletion():
 		return
 	_navigated = true
-	committing = true
-	if _action.is_valid():
-		_action.call()
-	committing = false
+	var action := _action
 	_action = Callable()
+	committing = true
+	if action.is_valid():
+		action.call()
+	committing = false
+	if !_navigated:
+		return
 	# The destination's deferred layout/entrance work is queued before opening.
 	call_deferred("_reveal_destination")
 

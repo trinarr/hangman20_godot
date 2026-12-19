@@ -47,7 +47,8 @@ class MSDFImports(unittest.TestCase):
         self.assertTrue(set(map(ord, 'ЁёЯяAaZz019')) <= set(characters))
         for profile in fonts.profiles():
             config = fonts.preload_config(Path(fonts.filename(profile)))
-            if profile[:2] in {(760, 35), (680, 25)}:
+            if profile[:2] in {(760, 35), (680, 25), (600, 25), (550, 25)}:
+                self.assertTrue(set(map(ord, 'ЁЯЩЪAZQ019')) <= set(fonts.preload_value(config)[0]['chars']))
                 self.assertIn('Vector2i(64, 0)', config)
                 self.assertIn(f'{int.from_bytes(b"wght", "big")}: {float(profile[0])}', config)
                 self.assertIn(f'{int.from_bytes(b"wdth", "big")}: {float(profile[1])}', config)

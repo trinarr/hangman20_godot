@@ -69,6 +69,10 @@ func run() -> void:
 		var destination: Control = main.content
 		var destination_parent: Control = opening.get("_destination_parent")
 		var old_home: Control = opening.get("_outgoing_page")
+		var home_frame: TextureRect = opening.get("_home_frame")
+		if is_instance_valid(home_frame):
+			check(!old_home.visible and home_frame.texture is Texture2DRD,
+				page + ": GPU snapshot replaces the paused Home during opening")
 		var open_tween: Tween = opening.get("_tween")
 		open_tween.pause()
 		await rendered_frame()
@@ -84,6 +88,8 @@ func run() -> void:
 		get_window().size = Vector2i(Vector2(previous_size) * Vector2(0.8, 0.9))
 		for _frame in range(4):
 			await rendered_frame()
+		check(!is_instance_valid(home_frame) and old_home.visible,
+			page + ": resize restores live Home without retaining a stale frame")
 		check(surface.page_viewport.get_texture().get_size() == Vector2(get_window().size),
 			page + ": temporary page texture follows a live window resize")
 		get_window().size = previous_size
@@ -110,7 +116,9 @@ func run() -> void:
 			var profile: Control = main._portrait_profile
 			check(get_viewport().size_changed.is_connected(profile._layout), "Profile layout is subscribed to its native viewport after handoff")
 			var previous_profile_height: float = profile.player_profile.size.y
-			get_window().size = Vector2i(Vector2(previous_size) * Vector2(0.8, 0.9))
+			# A desktop may clamp the initial window height. Cross the 480:800
+			# aspect threshold so the logical stage actually grows in height.
+			get_window().size = Vector2i(mini(int(previous_size.x * 0.8), int(previous_size.y * 0.45)), int(previous_size.y * 0.9))
 			for _frame in range(4):
 				await rendered_frame()
 			var resized_native: Image = await rendered_frame()

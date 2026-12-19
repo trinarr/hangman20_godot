@@ -40,9 +40,31 @@ const DISPLAY_BUTTON_FONT_SCALE: float = 1.25
 static var _variations: Dictionary = {}
 static var _variable_bitmap_font: FontFile
 static var _msdf_warning_paths: Dictionary = {}
+static var _loads = preload("res://scripts/core/threaded_resource_queue.gd").new()
+static var _prepared: Dictionary = {}
+
+static func _msdf_path(weight: float, width: float, grade: float, thin_stroke: float) -> String:
+	return "res://fonts/msdf/RobotoFlexUI_%d_%d_%d_%d_%d.ttf" % [
+		int(weight), int(width), int(grade), int(thin_stroke), int(ROBOTO_FLEX_THICK_STROKE)]
+
+static func prepare_gameplay_fonts() -> void:
+	for path: String in [
+		_msdf_path(ROBOTO_FLEX_KEYBOARD_WEIGHT, ROBOTO_FLEX_BUTTON_WIDTH, ROBOTO_FLEX_KEYBOARD_GRADE, ROBOTO_FLEX_BUTTON_THIN_STROKE),
+		_msdf_path(ROBOTO_FLEX_GAMEPLAY_LETTER_WEIGHT, ROBOTO_FLEX_BUTTON_WIDTH, ROBOTO_FLEX_GAMEPLAY_LETTER_GRADE, ROBOTO_FLEX_BUTTON_THIN_STROKE),
+	]:
+		if !ResourceLoader.has_cached(path) and ResourceLoader.exists(path):
+			_loads.request(path, "FontFile", _retain_font)
+
+static func _retain_font(path: String, resource: Resource) -> void:
+	if resource is FontFile:
+		_prepared[path] = resource
 
 static func _load_msdf_font(path: String, expected_size: int = 64) -> FontFile:
-	var font: FontFile = ResourceLoader.load(path) as FontFile if ResourceLoader.exists(path) else null
+	_loads.take(path, true)
+	var font := _prepared.get(path) as FontFile
+	_prepared.erase(path)
+	if font == null and ResourceLoader.exists(path):
+		font = ResourceLoader.load(path) as FontFile
 	if font != null and font.multichannel_signed_distance_field and font.msdf_size == expected_size and font.msdf_pixel_range == 24:
 		return font
 	if !_msdf_warning_paths.has(path):
@@ -65,8 +87,7 @@ static func _roboto_flex_font(
 		return _variations[profile] as Font
 	# Use baked outlines for MSDF and the hinted variable source for fallback.
 	var base_font: Font = FALLBACK_DISPLAY_FONT
-	var msdf_path := "res://fonts/msdf/RobotoFlexUI_%d_%d_%d_%d_%d.ttf" % [
-		int(weight), int(width), int(grade), int(thin_stroke), int(ROBOTO_FLEX_THICK_STROKE)]
+	var msdf_path := _msdf_path(weight, width, grade, thin_stroke)
 	var msdf_font: FontFile = _load_msdf_font(msdf_path, 48 if weight == ROBOTO_FLEX_HEAVY_DISPLAY_WEIGHT else 64) if use_msdf else null
 	if msdf_font != null:
 		base_font = msdf_font

@@ -2635,6 +2635,7 @@ func _show_menu_screen(completed_level_index: int = -1) -> void:
 
 	_portrait_screen(0.0, -1.0, PORTRAIT_BLUE, false)
 	_stage_home_pattern_background()
+	UI_FONTS.prepare_gameplay_fonts()
 	_stage_home_resource_counters(Callable(self, "show_menu"))
 	_show_campaign_reward_balances_before_collection()
 
@@ -2674,6 +2675,7 @@ func _show_menu_screen(completed_level_index: int = -1) -> void:
 	single_player_button.name = "HomeSinglePlayerButton"
 	single_player_button.set("drop_shadow_enabled", true)
 	for button: Control in home_buttons:
+		COMPOSITED_FADE.branch(button, true)
 		button.hide()
 		button.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	# The logo controller starts the button bounce at the peel midpoint.
@@ -2996,7 +2998,10 @@ func _home_profile_resume_saved_single_player_level() -> void:
 				if _remember_campaign_crossword_words():
 					_persist_active_single_player_word_session()
 				Analytics.resume_stage(level_index, word_slot, "word")
-				show_game_screen()
+				if is_instance_valid(_home_transition) and _home_transition.get_script() == HOME_PAPER_TRANSITION_SCRIPT and _home_transition.committing:
+					_home_transition.build_after_frame(show_game_screen)
+				else:
+					show_game_screen()
 				return
 		"quiz":
 			var quiz_data_variant: Variant = session.get("data", {})

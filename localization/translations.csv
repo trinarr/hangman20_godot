@@ -1,13 +1,13 @@
 keys,ru,en
 TUTORIAL_TITLE,ОБУЧЕНИЕ,TUTORIAL
 TUTORIAL_COMPLETE,ЗАВЕРШЕНО,COMPLETED
-TUTORIAL_WELCOME,Добро пожаловать в Word Trials! Сейчас я тебе всё расскажу!,Welcome to Word Trials! Let me show you how to play!
+TUTORIAL_WELCOME,"Добро пожаловать в Word Trials! Давай покажу, как играть!",Welcome to Word Trials! Let me show you how to play!
 TUTORIAL_SKIP_CONFIRM,Пропустить обучение?,Skip the tutorial?
-TUTORIAL_RULE,"Число обозначает букву. Например, %s — это %s.","Each number stands for a letter. For example, %s means %s."
-TUTORIAL_CELL,Заполни ячейку правильной буквой по её цифре,Use the number to fill in the correct letter
-TUTORIAL_KEY,Выбери правильную букву,Choose the correct letter
-TUTORIAL_MORE,Отлично! Буква стала [color=%s]оранжевой[/color]. Значит она используется где-то еще,Great! The letter turned [color=%s]orange[/color]. That means it appears somewhere else too.
-TUTORIAL_FINISH,"Используй подсказку, если будет сложно. Удачи!",Use a hint if you get stuck. Good luck!
+TUTORIAL_RULE,"Каждому числу соответствует буква. Например, %s — это %s.","Each number stands for a letter. For example, %s means %s."
+TUTORIAL_CELL,Нажми на выделенную клетку,Tap the highlighted cell
+TUTORIAL_KEY,Теперь выбери нужную букву,Now tap the matching letter
+TUTORIAL_MORE,Отлично! Буква стала [color=%s]оранжевой[/color] — она есть где-то еще на поле!,Great! [color=%s]Orange[/color] means this letter appears elsewhere on the board!
+TUTORIAL_FINISH,"Если станет сложно, воспользуйся подсказкой. Удачи!",Use a hint if you get stuck. Good luck!
 COMMON_CONTINUE,Продолжить,Continue
 COMMON_FREE,Бесплатно,Free
 COMMON_AD,Реклама,Ad
@@ -31,7 +31,7 @@ THEME_HISTORY,ИСТОРИЯ,HISTORY
 THEME_GENERAL,ОБЩИЕ ЗНАНИЯ,GENERAL
 THEME_FILM_MUSIC,КИНО И МУЗЫКА,FILM AND MUSIC
 VIBRATION,Вибрация,Vibration
-SOUND_MUSIC,Звуки и музыка,Sounds and music
+SOUND_MUSIC,Звук и музыка,Sound and music
 LANGUAGE_RU_SHORT,Рус,Rus
 LANGUAGE_EN_SHORT,Eng,Eng
 ON,Вкл,On
@@ -54,12 +54,12 @@ to continue the game"
 EXTRA_ATTEMPTS_DESCRIPTION_MANY,"Добавьте %d попыток,
 чтобы продолжить игру","Add %d attempts
 to continue the game"
-TICKET_REFILL_TITLE,БОЛЬШЕ БИЛЕТОВ!,MORE TICKETS!
+TICKET_REFILL_TITLE,НУЖНЫ БИЛЕТЫ?,MORE TICKETS!
 TICKET_NEXT,Следующий билет:,Next ticket:
 TICKET_GET_ONE,ПОЛУЧИТЬ 1,GET 1
 TICKET_REFILL,ВОСПОЛНИТЬ,REFILL
 HINT_REFILL_TITLE,Нет подсказок?,Out of hints?
-HINT_REFILL_REVEAL,Открывает случайную правильную букву,Reveals a random correct letter
+HINT_REFILL_REVEAL,Открывает случайную букву,Reveals a random correct letter
 HINT_REFILL_REPLACE,Заменяет текущий вопрос,Replaces the current question
 HINT_REFILL_FIFTY_FIFTY,Убирает 2 неверных ответа,Removes two wrong answers
 REFILL_BUY_AMOUNT,Купить x%d,Buy x%d
@@ -87,9 +87,9 @@ LEGAL_ACCEPT,Принять,Accept
 QUIZ_FEEDBACK_LIGHTNING,МОЛНИЕНОСНО!,LIGHTNING FAST!
 QUIZ_FEEDBACK_FAST,ВОТ ЭТО СКОРОСТЬ!,THAT WAS FAST!
 QUIZ_FEEDBACK_CORRECT,ВЕРНО!,CORRECT!
-QUIZ_NO_REPLACEMENT,Нет других вопросов для замены,No other questions available
+QUIZ_NO_REPLACEMENT,Других вопросов пока нет,No other questions available
 LEVEL_COMPLETED_TITLE,ЗАВЕРШЕН,COMPLETED
-CAMPAIGN_WORDS_EXHAUSTED,Новые слова пока закончились,You've played all available words
+CAMPAIGN_WORDS_EXHAUSTED,Вы отгадали все доступные слова!,You've solved all available words!
 THEME_NEW_BADGE,НОВАЯ,NEW
 USER_CONSENT_TITLE,Настройка рекламы,Personalized Ads
 USER_CONSENT_ACCEPT,Принять,Accept

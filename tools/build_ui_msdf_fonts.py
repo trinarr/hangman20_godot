@@ -37,14 +37,24 @@ def preload_characters():
 def preload_config(path):
     values = settings()
     shared = {(values['ROBOTO_FLEX_DISPLAY_WEIGHT'], values['ROBOTO_FLEX_DISPLAY_WIDTH']),
-              (values['ROBOTO_FLEX_BUTTON_WEIGHT'], values['ROBOTO_FLEX_BUTTON_WIDTH'])}
+              (values['ROBOTO_FLEX_BUTTON_WEIGHT'], values['ROBOTO_FLEX_BUTTON_WIDTH']),
+              (values['ROBOTO_FLEX_KEYBOARD_WEIGHT'], values['ROBOTO_FLEX_BUTTON_WIDTH']),
+              (values['ROBOTO_FLEX_GAMEPLAY_LETTER_WEIGHT'], values['ROBOTO_FLEX_BUTTON_WIDTH'])}
     for profile in profiles():
         if filename(profile) == path.name and profile[:2] in shared:
             # Match FontVariation's exact axes, even for the static generated TTF.
             axes = ', '.join(f'{int.from_bytes(tag.encode(), "big")}: {float(value)}'
                              for tag, value in zip(('wght', 'wdth', 'GRAD', 'YOPQ', 'XOPQ'), profile))
+            chars = preload_characters()
+            if profile[0] in (values['ROBOTO_FLEX_KEYBOARD_WEIGHT'], values['ROBOTO_FLEX_GAMEPLAY_LETTER_WEIGHT']):
+                # A word language may differ from the UI language.
+                alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ'
+                if profile[0] == values['ROBOTO_FLEX_GAMEPLAY_LETTER_WEIGHT']:
+                    chars = sorted(map(ord, alphabet + '0123456789'))
+                else:
+                    chars = sorted(set(chars).union(map(ord, alphabet + alphabet.lower())))
             return ('[{"name": "Shared UI RU EN", "size": Vector2i(64, 0), '
-                    f'"chars": {preload_characters()}, "glyphs": [], '
+                    f'"chars": {chars}, "glyphs": [], '
                     f'"variation_opentype": {{{axes}}}}}]')
     return '[]'
 

@@ -28,8 +28,8 @@ void fragment() {
 	float upper_shift = max(0.0, original_top + 16.0 * unit) * progress - anticipation;
 	float lower_destination = lower_stop_y >= 0.0 ? lower_stop_y : canvas_size.y + 16.0 * unit;
 	float lower_shift = (lower_destination - original_bottom) * progress - anticipation;
-	vec4 edges = home_torn_blue_edges(pixel.x, unit,
-		vec2(original_top - upper_shift, original_bottom + lower_shift));
+	vec4 edges = home_visible_edges(pixel, unit,
+		vec2(original_top - upper_shift, original_bottom + lower_shift), 0.0);
 	float top = edges.x;
 	float bottom = lower_stop_y >= 0.0 ? min(edges.w, lower_stop_y) : edges.w;
 	float aa = max(0.65, fwidth(pixel.y));
@@ -52,10 +52,12 @@ void fragment() {
 	float shadow = home_torn_fiber_shadow(pixel.y, edges, unit);
 	if (!destination_ready) {
 		// Retain Home paper while the foreground fades, before navigation.
-		vec3 paper = portrait_paper(pixel);
-		paper *= 1.0 - shadow;
-		paper = mix(paper, fiber_rgb, fiber);
-		COLOR = vec4(mix(blue, paper, opening), opacity);
+		vec3 face = blue;
+		if (opening > 0.0) {
+			vec3 paper = portrait_paper(pixel) * (1.0 - shadow);
+			face = mix(blue, mix(paper, fiber_rgb, fiber), opening);
+		}
+		COLOR = vec4(face, opacity);
 	} else {
 		// Fade the paper rims and their shadows together during separation.
 		float blue_alpha = upper_blue + (1.0 - upper_blue) * lower_blue * lower_opacity;

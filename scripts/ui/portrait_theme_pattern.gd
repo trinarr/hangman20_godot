@@ -63,6 +63,11 @@ static func _layout_multi_theme_pattern(clip_root: Control, motion: Control, the
 	var cols: int = int(ceil((clip_size.x + overscan * 2.0) / spacing)) + 2
 	var rows: int = int(ceil((clip_size.y + overscan * 2.0) / spacing)) + 2
 	var clip_bounds := Rect2(Vector2.ZERO, clip_size)
+	var repeat_offset := Vector2(spacing * 0.5, -spacing)
+	if animated:
+		# Include every icon that can enter the clip during one linear loop.
+		# Keep the original row/column indices for texture selection and alpha.
+		clip_bounds = clip_bounds.merge(Rect2(-repeat_offset, clip_size))
 	var icon_bounds: Rect2 = Transform2D(ICON_ROTATION, Vector2.ZERO) * Rect2(Vector2.ZERO, icon_size)
 	var icon_count: int = 0
 	var texture_count: int = theme_textures.size()
@@ -77,8 +82,7 @@ static func _layout_multi_theme_pattern(clip_root: Control, motion: Control, the
 				-overscan + float(col) * spacing + (spacing * 0.5 if row % 2 == 0 else 0.0),
 				-overscan + float(row) * spacing
 			)
-			# Static icons outside the clip cannot scroll into view.
-			if !animated and !clip_bounds.intersects(Rect2(icon_position + icon_bounds.position, icon_bounds.size)):
+			if (!animated or clip_root.clip_contents) and !clip_bounds.intersects(Rect2(icon_position + icon_bounds.position, icon_bounds.size)):
 				continue
 			var icon: TextureRect
 			if icon_count < motion.get_child_count():
@@ -123,7 +127,6 @@ static func _layout_multi_theme_pattern(clip_root: Control, motion: Control, the
 	var move_tween := motion.create_tween()
 	move_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	move_tween.set_loops()
-	var repeat_offset := Vector2(spacing * 0.5, -spacing)
 	var move := move_tween.tween_property(
 		motion,
 		"position",

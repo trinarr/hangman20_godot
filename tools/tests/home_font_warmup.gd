@@ -117,6 +117,17 @@ func check_imported_glyphs() -> void:
 	# Run before any warmup or Home creation: Continue must be ready even when
 	# the player taps immediately, without relying on idle frames first.
 	var text_server: TextServer = TextServerManager.get_primary_interface()
+	for font: FontVariation in [FONTS.gameplay_letter_font(), FONTS.keyboard_font()]:
+		var rid: RID = font.get_rids()[0]
+		var size := Vector2i(font.base_font.msdf_size, 0)
+		var cached := text_server.font_get_glyph_list(rid, size)
+		var letters := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ"
+		if font == FONTS.keyboard_font():
+			letters += letters.to_lower()
+		for character: String in letters:
+			var glyph := text_server.font_get_glyph_index(rid, WARMUP.FONT_SIZE, character.unicode_at(0), 0)
+			check(cached.has(glyph) and text_server.font_get_glyph_texture_idx(rid, size, glyph) >= 0,
+				"Crossword glyph ready before first entry: " + character)
 	for language: String in ["ru", "en"]:
 		Database.load_languages(language, language)
 		var warmup := CountingWarmup.new()

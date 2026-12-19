@@ -42,6 +42,7 @@ SUITES = {
     "portrait_stage_reward": (True, None),
     "campaign_progression": (True, None),
     "stage_screen_cover_render": (True, None),
+    "home_paper_transition_render": (True, r"HOME_PAPER_TRANSITION_RENDER failures=0"),
     "tabbed_page_transition_render": (True, None),
     "gameplay_layout": (True, None),
     "portrait_popup_component": (True, None),
@@ -97,7 +98,7 @@ def main():
     failed = []
     for name, settings in runs:
         auto_gpu = name in ("startup_loading", "gameplay_layout", "campaign_progression",
-                            "stage_screen_cover_render", "tabbed_page_transition_render")
+                            "stage_screen_cover_render", "tabbed_page_transition_render", "home_paper_transition_render")
         visual = name in MATRICES or name in ("level_reward_navigation", "startup_last_chance")
         use_gpu = args.gpu or auto_gpu or (visual and bool(args.mode or args.lang or args.size))
         if "HANGMAN_PROFILE_PREVIEW_SIZE" in settings:
