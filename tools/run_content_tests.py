@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import shutil
 import subprocess
+from godot_test_modes import MATRICES, add_modes, plan
 from godot_test_runner import configure_console, has_engine_errors, isolated_environment, run_godot
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -56,6 +57,13 @@ SUITES = {
 }
 
 
+CASES = {
+    "gameplay_layout": ("keyboard", "quiz", "refills"),
+    "campaign_progression": ("tutorial", "cat", "levels", "rewards"),
+    "startup_loading": ("normal", "errors", "leaks"),
+}
+
+
 def has_successful_summary(name, pattern, output):
     if pattern is not None:
         return re.search(rf"^{pattern}$", output, re.MULTILINE) is not None
@@ -76,23 +84,37 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", default="godot")
     parser.add_argument("--suite", choices=["all", *SUITES], default="all")
-    parser.add_argument("--gpu", action="store_true", help="Use the project renderer with a background window (automatic for campaign_progression, stage_screen_cover_render and tabbed_page_transition_render)")
+    parser.add_argument("--gpu", action="store_true", help="Use the project renderer with a background window (automatic for startup_loading, gameplay_layout, campaign_progression and transition render suites)")
+    parser.add_argument("--case", help="Run one scenario. " + " | ".join(f"{k}: {', '.join(v)}" for k, v in CASES.items()))
+    add_modes(parser)
     args = parser.parse_args()
+    if args.case is not None and args.case not in CASES.get(args.suite, ()):
+        parser.error("Invalid case for the selected suite")
+    selected = list(SUITES) if args.suite == "all" else [args.suite]
+    runs = plan(parser, args, selected)
     executable = shutil.which(args.godot)
     if executable is None:
         parser.error("Godot executable not found")
     failed = []
-    selected = list(SUITES) if args.suite == "all" else [args.suite]
-    for name in selected:
-        use_gpu = args.gpu or name in ("campaign_progression", "stage_screen_cover_render", "tabbed_page_transition_render")
+    for name, settings in runs:
+        auto_gpu = name in ("startup_loading", "gameplay_layout", "campaign_progression",
+                            "stage_screen_cover_render", "tabbed_page_transition_render")
+        visual = name in MATRICES or name in ("level_reward_navigation", "startup_last_chance")
+        use_gpu = args.gpu or auto_gpu or (visual and bool(args.mode or args.lang or args.size))
+        if "HANGMAN_PROFILE_PREVIEW_SIZE" in settings:
+            print(name, settings["HANGMAN_PROFILE_PREVIEW_LANGUAGE"], settings["HANGMAN_PROFILE_PREVIEW_SIZE"], flush=True)
         scene, summary = SUITES[name]
         path = f"res://tools/tests/{name}.{'tscn' if scene else 'gd'}"
         arguments = [path] if scene else ["--script", path]
         with isolated_environment(executable, ROOT) as env:
+            env.update(settings)
             if use_gpu:
                 env["HANGMAN_TEST_HIDE_WINDOW"] = "1"
             try:
-                result = run_godot(executable, ROOT, arguments, env, headless=not use_gpu)
+                # Full GPU matrices can take longer than a single 150-second run.
+                full_matrix = name in MATRICES and not settings["HANGMAN_TEST_SIZE"] and "HANGMAN_PROFILE_PREVIEW_SIZE" not in settings
+                result = run_godot(executable, ROOT, arguments, env, headless=not use_gpu,
+                                   timeout=360 if full_matrix else 150)
             except subprocess.TimeoutExpired as error:
                 print(f"FAIL {name}: timeout", flush=True)
                 if error.stdout:
@@ -102,12 +124,12 @@ def main():
         print(result.stdout, end="", flush=True)
         ok = (result.returncode == 0 and has_successful_summary(name, summary, result.stdout)
               and not has_engine_errors(result.stdout))
-        if name in ("resource_loading", "resource_loading_shutdown"):
+        if name in ("resource_loading", "resource_loading_shutdown") or args.case == "leaks":
             ok = ok and "ObjectDB instances" not in result.stdout
         print(f"{'PASS' if ok else 'FAIL'} {name}", flush=True)
         if not ok:
             failed.append(name)
-    print(f"CONTENT_TESTS suites={len(selected)} failures={len(failed)} failed={failed}", flush=True)
+    print(f"CONTENT_TESTS suites={len(runs)} failures={len(failed)} failed={failed}", flush=True)
     return 1 if failed else 0
 
 

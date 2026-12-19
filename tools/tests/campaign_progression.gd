@@ -1,5 +1,7 @@
 extends Node
 
+const MATRIX = preload("res://tools/tests/test_matrix.gd")
+
 const DESIGN = preload("res://scripts/core/game_design_config.gd")
 const PALETTE = preload("res://scripts/ui/ui_palette.gd")
 
@@ -85,100 +87,141 @@ func ready_when(predicate: Callable, message: String) -> bool:
 	check(ready, message)
 	return ready
 
+var selected_case := OS.get_environment("HANGMAN_TEST_CASE")
+
 func run() -> void:
 	Engine.time_scale = 6.0
+	if selected_case == "cat":
+		await check_cat_animation()
+	else:
+		await check_campaign()
+	print("CAMPAIGN_PROGRESSION ", JSON.stringify({"checks": checks, "failures": failures}))
+	get_tree().quit(int(!failures.is_empty()))
+
+func check_cat_animation() -> void:
+	get_window().size = MATRIX.sizes().front()
+	Database.load_languages(MATRIX.languages().front(), MATRIX.languages().front())
+	var cat := preload("res://scripts/ui/tutorial_cat.gd").new()
+	cat.size = Vector2(186, 186)
+	cat.position = (get_viewport().get_visible_rect().size - cat.size) * 0.5
+	add_child(cat)
+	for step: int in [0, 4]:
+		cat.joyful = step == 4
+		await check_cat_layers(cat, get_window().size.x, step)
+		await check_cat_eyes(cat, get_window().size.x, str(step))
+	cat.queue_free()
+	await get_tree().process_frame
+
+func check_campaign() -> void:
+	if selected_case in ["", "levels"]:
+		check_campaign_rules()
+	for language: String in MATRIX.languages():
+		GameState.interface_language = language
+		GameState.word_language = language
+		Database.load_languages(language, language)
+		if selected_case in ["", "levels"]:
+			check_word_queues()
+			check_no_repeated_crossword_words(language)
+		for dimensions: Vector2i in MATRIX.sizes():
+			get_window().min_size = dimensions
+			get_window().size = dimensions
+			if selected_case in ["", "tutorial"]:
+				await check_opening_sequence(language, dimensions.x)
+			if selected_case != "tutorial":
+				await check_levels(language, dimensions)
+
+func check_campaign_rules() -> void:
 	check_crossword_connectivity()
 	check(is_equal_approx(DESIGN.get_float("timings.animations.quiz.feedback_hold_seconds"), 1.0), "The result holds for 1 second before exiting")
 	for level: int in range(1, 31):
 		check(DESIGN.is_bonus_level(level) == (level % 10 == 0), "Every tenth level is hard")
 		check(DESIGN.level_stage_count(level) == (3 if level % 10 == 5 else 1), "Only levels ending in five have three questions")
-	for language: String in ["ru", "en"]:
-		GameState.interface_language = language
-		GameState.word_language = language
-		Database.load_languages(language, language)
-		check_word_queues()
-		check_no_repeated_crossword_words(language)
-		for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
-			get_window().min_size = dimensions
-			get_window().size = dimensions
-			await check_opening_sequence(language, dimensions.x)
-			for level_index: int in [3, 4, 5, 9, 19]:
-				GameState.single_player = {}
-				GameState.single_player_resume_states = {}
-				GameState.clear_active_single_player_session(false)
-				GameState.clear_pending_single_player_reward(false)
-				GameState.accepted_legal_documents_version = GameState.LEGAL_DOCUMENTS_VERSION
-				GameState.ad_personalization_choice = GameState.AdPersonalizationChoice.DENIED
-				GameState._single_player_bucket(language)["unlocked_level"] = level_index
-				GameState.hearts = GameState.MAX_HEARTS
-				GameSession.discard_current_round()
-				var main := TestUI.new()
-				main.show_reward_ads = level_index in [3, 19]
-				add_child(main)
-				var options: Array = main._single_player_level_theme_options(level_index)
-				check(!options.is_empty(), "The level offers a theme")
-				if options.is_empty():
-					main.queue_free()
-					await get_tree().process_frame
-					continue
-				main._confirm_single_player_theme_selection(level_index, int(options[0]))
-				if level_index == 3:
-					check(GameSession.crossword.entries.size() == 3, "Displayed level 3 starts with three crossword words")
+
+func check_levels(language: String, dimensions: Vector2i) -> void:
+	GameState.guided_onboarding_completed = true
+	GameState.starting_reward_pending = false
+	GameState.soft_currency = DESIGN.get_int("economy.starting_coins")
+	for level_index: int in [3, 4, 5, 9, 19]:
+		if selected_case == "rewards" and level_index == 5:
+			continue
+		GameState.single_player = {}
+		GameState.single_player_resume_states = {}
+		GameState.clear_active_single_player_session(false)
+		GameState.clear_pending_single_player_reward(false)
+		GameState.accepted_legal_documents_version = GameState.LEGAL_DOCUMENTS_VERSION
+		GameState.ad_personalization_choice = GameState.AdPersonalizationChoice.DENIED
+		GameState._single_player_bucket(language)["unlocked_level"] = level_index
+		GameState.hearts = GameState.MAX_HEARTS
+		GameSession.discard_current_round()
+		var main := TestUI.new()
+		main.show_reward_ads = level_index in [3, 19]
+		add_child(main)
+		var options: Array = main._single_player_level_theme_options(level_index)
+		check(!options.is_empty(), "The level offers a theme")
+		if options.is_empty():
+			main.queue_free()
+			await get_tree().process_frame
+			continue
+		main._confirm_single_player_theme_selection(level_index, int(options[0]))
+		if level_index == 3:
+			check(GameSession.crossword.entries.size() == 3, "Displayed level 3 starts with three crossword words")
+		if level_index == 4:
+			await play_quizzes(main, language, dimensions.x)
+		else:
+			if selected_case != "rewards" and ((level_index == 5 and dimensions.x == 960) or (level_index == 9 and dimensions.x == 690)):
+				await check_failed_crossword_retry(main, language, level_index)
+			await play_crossword(main, dimensions.x)
+		if selected_case != "levels":
+			await check_level_reward(main, language, dimensions, level_index)
+		main.queue_free()
+		await get_tree().process_frame
+
+func check_level_reward(main: TestUI, language: String, dimensions: Vector2i, level_index: int) -> void:
+	check(main.content.find_child("SinglePlayerRewardChain", true, false) == null, "No separate stage chain between gameplay and prize")
+	if !DESIGN.is_quiz_level(level_index + 1) and !DESIGN.is_bonus_level(level_index + 1):
+		check(main.content.find_child("StageCoinLargeReward", true, false) != null, "A normal crossword goes directly to the coin prize")
+		if level_index == 3:
+			await check_fixed_coin_reward_actions(main, language, dimensions.x)
+	else:
+		var prize: Node = main.content.find_child("LevelCompletionRewardPrize", true, false)
+		check(prize != null and prize.has_node("ChestClosedVisual"), "Quiz and hard crossword levels open a chest")
+		if DESIGN.is_quiz_level(level_index + 1):
+			var count: int = DESIGN.level_stage_count(level_index + 1)
+			var wins: int = GameState.get_single_level_guessed_count(language, level_index, count)
+			check(GameState.get_pending_single_player_reward().get("amount") == [10, 25, 55, 100][wins],
+				"The quiz chest pays coins by correct answer count")
+			check(int(GameState.get_pending_single_player_reward().get("stars_amount", 0)) == 10 + 5 * wins,
+				"The quiz chest saves stars based on correct answers")
+		if level_index == 19:
+			await check_bonus_chest_theme_progress(main, language, dimensions.x)
+		elif MATRIX.is_first(language, dimensions):
+			var before: int = GameState.get_soft_currency()
+			var stars_before: int = GameState.get_stars()
+			var pending: Dictionary = GameState.get_pending_single_player_reward()
+			main._clear()
+			GameState.load_game()
+			GameState.interface_language = language
+			main._resume_saved_single_player_level()
+			check(GameState.get_pending_single_player_reward().get("claim_id") == pending.get("claim_id")
+				and GameState.get_soft_currency() == before and GameState.get_stars() == stars_before,
+				"An unclaimed chest survives a restart without paying early")
+			var restored_prize: Node = main.content.find_child("LevelCompletionRewardPrize", true, false)
+			check(restored_prize != null and restored_prize.has_node("ChestClosedVisual"), "Restart restores the chest presentation")
+			if await ready_when(func(): return is_instance_valid(main._portrait_final_reward_continue_button) and !main._portrait_final_reward_continue_button.get("button_disabled"), "Restored chest reaches Continue"):
+				if level_index == 4 and restored_prize != null:
+					check(!restored_prize.visible and main.content.find_child("ChestStarPayout", true, false) != null,
+						"The quiz chest gives way to the two prizes before Continue")
+					var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
+					if !directory.is_empty():
+						await RenderingServer.frame_post_draw
+						get_viewport().get_texture().get_image().save_png(directory.path_join("quiz_chest_%s_%d.png" % [language, dimensions.x]))
+				main._portrait_final_reward_continue_button.pressed.emit()
 				if level_index == 4:
-					await play_quizzes(main, language, dimensions.x)
-				else:
-					if (level_index == 5 and dimensions.x == 960) or (level_index == 9 and dimensions.x == 690):
-						await check_failed_crossword_retry(main, language, level_index)
-					await play_crossword(main, dimensions.x)
-				check(main.content.find_child("SinglePlayerRewardChain", true, false) == null, "No separate stage chain between gameplay and prize")
-				if !DESIGN.is_quiz_level(level_index + 1) and !DESIGN.is_bonus_level(level_index + 1):
-					check(main.content.find_child("StageCoinLargeReward", true, false) != null, "A normal crossword goes directly to the coin prize")
-					if level_index == 3:
-						await check_fixed_coin_reward_actions(main, language, dimensions.x)
-				else:
-					var prize: Node = main.content.find_child("LevelCompletionRewardPrize", true, false)
-					check(prize != null and prize.has_node("ChestClosedVisual"), "Quiz and hard crossword levels open a chest")
-					if DESIGN.is_quiz_level(level_index + 1):
-						var count: int = DESIGN.level_stage_count(level_index + 1)
-						var wins: int = GameState.get_single_level_guessed_count(language, level_index, count)
-						check(GameState.get_pending_single_player_reward().get("amount") == [10, 25, 55, 100][wins],
-							"The quiz chest pays coins by correct answer count")
-						check(int(GameState.get_pending_single_player_reward().get("stars_amount", 0)) == 10 + 5 * wins,
-							"The quiz chest saves stars based on correct answers")
-					if level_index == 19:
-						await check_bonus_chest_theme_progress(main, language, dimensions.x)
-					elif language == "ru" and dimensions.x == 960:
-						var before: int = GameState.get_soft_currency()
-						var stars_before: int = GameState.get_stars()
-						var pending: Dictionary = GameState.get_pending_single_player_reward()
-						main._clear()
-						GameState.load_game()
-						GameState.interface_language = language
-						main._resume_saved_single_player_level()
-						check(GameState.get_pending_single_player_reward().get("claim_id") == pending.get("claim_id")
-							and GameState.get_soft_currency() == before and GameState.get_stars() == stars_before,
-							"An unclaimed chest survives a restart without paying early")
-						var restored_prize: Node = main.content.find_child("LevelCompletionRewardPrize", true, false)
-						check(restored_prize != null and restored_prize.has_node("ChestClosedVisual"), "Restart restores the chest presentation")
-						if await ready_when(func(): return is_instance_valid(main._portrait_final_reward_continue_button) and !main._portrait_final_reward_continue_button.get("button_disabled"), "Restored chest reaches Continue"):
-							if level_index == 4 and restored_prize != null:
-								check(!restored_prize.visible and main.content.find_child("ChestStarPayout", true, false) != null,
-									"The quiz chest gives way to the two prizes before Continue")
-								var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
-								if !directory.is_empty():
-									await RenderingServer.frame_post_draw
-									get_viewport().get_texture().get_image().save_png(directory.path_join("quiz_chest_ru_960.png"))
-							main._portrait_final_reward_continue_button.pressed.emit()
-							if level_index == 4:
-								await check_level_five_store_review(main)
-							check(GameState.get_soft_currency() == before + int(pending.amount), "The chest pays its coin amount once")
-							check(GameState.get_stars() == stars_before + int(pending.stars_amount), "The restored chest pays level stars once")
-							check(GameState.claim_pending_single_player_reward() == 0, "Claiming the chest again adds no coins")
-							check(GameState.claim_pending_single_player_level_stars() == 0, "Claiming the chest again adds no stars")
-				main.queue_free()
-				await get_tree().process_frame
-	print("CAMPAIGN_PROGRESSION ", JSON.stringify({"checks": checks, "failures": failures}))
-	get_tree().quit(int(!failures.is_empty()))
+					await check_level_five_store_review(main)
+				check(GameState.get_soft_currency() == before + int(pending.amount), "The chest pays its coin amount once")
+				check(GameState.get_stars() == stars_before + int(pending.stars_amount), "The restored chest pays level stars once")
+				check(GameState.claim_pending_single_player_reward() == 0, "Claiming the chest again adds no coins")
+				check(GameState.claim_pending_single_player_level_stars() == 0, "Claiming the chest again adds no stars")
 
 func check_level_five_store_review(main: TestUI) -> void:
 	check(main.store_review_requests.is_empty(), "The level prize does not launch a store review")
@@ -372,7 +415,7 @@ func check_tutorial(main: TestUI, width: int) -> void:
 		if step == 4:
 			await get_tree().create_timer(0.6).timeout
 		check(tutorial._cat.joyful == (step >= 4), "The cat smiles after the first correct letter")
-		if step == 0 or step == 4:
+		if selected_case.is_empty() and step in [0, 4]:
 			await check_cat_layers(tutorial._cat, width, step)
 			tutorial._action.disabled = true
 			await check_cat_eyes(tutorial._cat, width, str(step))

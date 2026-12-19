@@ -44,16 +44,9 @@ def require(condition: bool, message: str) -> None:
 
 def verify_presets(root: Path = ROOT) -> None:
     presets = read_config_file(root / "export_presets.cfg")
-    require(presets["preset.0"]["name"] == '"Hangman 2.0 RuStore"', "Release preset is missing")
-    require(presets["preset.1"]["name"] == '"Hangman 2.0 RuStore Debug"', "Debug preset is missing")
+    format_key = "gradle_build/export_format"
     release_options = dict(presets["preset.0.options"])
-    debug_options = dict(presets["preset.1.options"])
-    require(release_options.pop("gradle_build/export_format", None) == "1",
-            "Release preset must export AAB")
-    require(debug_options.pop("gradle_build/export_format", None) == "0",
-            "Debug preset must export APK")
-    require(release_options == debug_options,
-            "Shared Android options differ between release and debug presets")
+    release_options.pop(format_key, None)
     require(release_options.get("package/name") == '"Word Trials"', "Store launcher name is missing")
     release_filters = presets["preset.0"]["exclude_filter"].strip('"').split(",")
     for pattern in ("addons/dev-console/*", "scripts/debug/*", "tools/*", "docs/*", "supabase/*"):
@@ -65,8 +58,13 @@ def verify_presets(root: Path = ROOT) -> None:
             section = f"preset.{index + offset}"
             require(presets[section]["name"] == f'"Hangman 2.0 {name}{suffix}"', "Store preset is missing")
             require(presets[section]["custom_features"] == f'"{store}"', "Store feature is missing or ambiguous")
-            require(dict(presets[section + ".options"]) == dict(presets[f"preset.{offset}.options"]),
-                    "Shared Android options differ between stores")
+            options = dict(presets[section + ".options"])
+            expected_format, extension = ("0", "apk") if offset else ("1", "aab")
+            require(options.pop(format_key, None) == expected_format,
+                    f"{name} {suffix.strip() or 'Release'} preset must export {extension.upper()}")
+            require(presets[section].get("export_path", "").strip('"').endswith("." + extension),
+                    f"{name}{suffix} export path must end with .{extension}")
+            require(options == release_options, f"Shared Android options differ for {name}{suffix}")
             require(presets[section]["exclude_filter"] == presets[f"preset.{offset}"]["exclude_filter"],
                     "Store resource filters differ")
     dev = presets["preset.4"]

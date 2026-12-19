@@ -61,6 +61,12 @@ func check(value: bool, message: String) -> void:
 		failures += 1
 		push_error(message)
 
+func finish_animation(tween: Tween) -> void:
+	if tween != null and tween.is_valid():
+		tween.pause()
+		tween.custom_step(1.0)
+	await settle()
+
 func settle() -> void:
 	for _frame in range(6):
 		await get_tree().process_frame
@@ -146,8 +152,7 @@ func check_leaderboard_profile_return() -> void:
 		check(await service.sync_profile_and_wait(), "Profile upload can be retried successfully")
 		check(!transport.calls.back().payload.p_include_top and transport.calls.size() == requests + 2, "Successful profile retry uploads only the profile")
 		main._close_profile_screen()
-		await get_tree().create_timer(0.4).timeout
-		await settle()
+		await finish_animation(main._home_transition._tween)
 		check(main._portrait_leaderboard == view and view._live and view.visible, "Profile back restores the same live leaderboard")
 		check(view._tournament_selected == tournament, "Profile back preserves the selected leaderboard tab")
 		check(view.scroll.scroll_vertical == global_scroll and view._tournament.scroll.scroll_vertical == tournament_scroll, "Profile back preserves both scroll positions including the hidden tab")
@@ -185,8 +190,7 @@ func check_leaderboard_profile_return() -> void:
 	await settle()
 	check(!is_instance_valid(view) and !is_instance_valid(main._profile_leaderboard), "Unrelated navigation frees the retained leaderboard")
 	main._show_leaderboard_screen(true)
-	await get_tree().create_timer(0.4).timeout
-	await settle()
+	await finish_animation(main._tabbed_header_tween)
 	service.queue_free()
 	transport.queue_free()
 	fixture.free()
@@ -254,8 +258,7 @@ func run() -> void:
 	check(opening_home.visible and is_equal_approx(opening_home.modulate.a, 1.0), "Home stays opaque until the new screen covers it")
 	check(is_equal_approx(opening_logo.get("_reveal_progress"), opening_progress), "Opening freezes Home paper instead of folding it")
 	check(!opening_logo.material.get_shader_parameter("reverse_departure"), "Opening does not enable reverse paper shader")
-	opening_transition._tween.play()
-	await get_tree().create_timer(0.3).timeout
+	await finish_animation(opening_transition._tween)
 	check(is_instance_valid(main._portrait_profile), "Avatar opens profile screen")
 	check(!is_instance_valid(opening_home), "Home is removed after the new page is fully visible")
 	check(main.content.get_parent() == main.ui and !is_instance_valid(opening_surface), "Destination returns to native UI and releases the transition surface")
@@ -333,7 +336,7 @@ func run() -> void:
 	editor._tween.custom_step(0.05)
 	check(is_equal_approx(float(editor._title_fade.get("opacity")), 1.0) and !editor._opened, "Title completes its hundred-millisecond reveal before the popup settles")
 	editor._tween.custom_step(editor.OPEN_GROW_DURATION + editor.OPEN_SETTLE_DURATION - editor._open_elapsed + 0.001)
-	await get_tree().create_timer(0.30).timeout
+	await settle()
 	check(editor.close_button.visible and editor._close_holder.open_bounce_complete, "Standard close icon appears after the popup bounce finishes")
 	check(is_equal_approx(float(editor._title_fade.get("opacity")), 1.0) and is_equal_approx(editor._title.modulate.a, 1.0), "Title is fully visible when the popup finishes opening")
 	check(editor._hero.bounds.size.y * editor._hero.body.scale.y <= 270.0 * 0.65 * 1.15 + 0.001, "Full-body preview grows fifteen percent from its reduced size")
@@ -453,14 +456,14 @@ func run() -> void:
 	editor._form.get_node("FrameColor2").pressed.emit()
 	check(!old_check_tween.is_valid() and !selected_check.visible, "Rapid frame selection cancels the previous check animation")
 	editor._form.get_node("FrameColor1").pressed.emit()
-	await get_tree().create_timer(0.4).timeout
+	await finish_animation(editor._check_tween)
 	check(selected_check.scale.is_equal_approx(Vector2.ONE) and is_equal_approx(selected_check.modulate.a, 1.0), "Selection check settles at full opacity and its enlarged size")
 	check(editor.nickname.stage_rect.position.y == 20 and editor._swatches[1].position.y == 100, "Nickname and frames precede the character area")
 	var selected_swatch: Button = editor._swatches[1]
 	selected_swatch.button_down.emit()
-	await get_tree().create_timer(0.07).timeout
+	await finish_animation(selected_swatch._press_tween)
 	selected_swatch.button_up.emit()
-	await get_tree().create_timer(0.10).timeout
+	await finish_animation(selected_swatch._press_tween)
 	check(selected_swatch.scale.is_equal_approx(Vector2.ONE * 1.15), "Selected frame retains its enlargement after pressing")
 	var wide_name := "Ш".repeat(18)
 	var resolved: Dictionary = editor.nickname._resolved_display_font(wide_name, 320)
@@ -609,7 +612,7 @@ func run() -> void:
 	store_coin_visual = store_layer.find_child("CurrencyCounterVisual", true, false)
 	check(store_coin_visual.pivot_offset.is_equal_approx(editor_coin_visual.pivot_offset), "Reopening the store still inherits the surviving editor counter")
 	main._close_coin_store()
-	await get_tree().create_timer(0.3).timeout
+	await settle()
 	main.coin_store_enabled = false
 	var profile_sync := ProfileSyncMock.new()
 	add_child(profile_sync)
@@ -637,7 +640,7 @@ func run() -> void:
 
 	editor.close()
 	check(!editor._closing, "Close cannot interrupt the pending server save")
-	await get_tree().create_timer(0.2).timeout
+	await settle()
 	await capture_editor_offer("saving")
 	profile_sync.answered.emit(false)
 	check(is_instance_valid(editor) and !editor._saving and !editor._closing and !editor.save_button.button_disabled, "Server failure leaves a retryable editor open")
@@ -650,14 +653,14 @@ func run() -> void:
 
 	check(GameState.get_player_profile() == old_profile and GameState.soft_currency == rename_cost, "Server failure restores identity and refunds the rename while keeping the draft")
 	check(nickname_edit.text == committed_name, "Failed save retains the edited nickname for retry")
-	await get_tree().create_timer(0.2).timeout
+	await settle()
 	await capture_editor_offer("save-error")
 	editor.save_button.pressed.emit()
 	check(editor._saving and GameState.soft_currency == 0 and profile_sync.calls == 2, "Retry in the same popup charges the refunded price")
 	profile_sync.answered.emit(false)
 	check(!editor._saving and GameState.soft_currency == rename_cost and GameState.get_player_profile() == old_profile, "Repeated failure refunds immediately and restores identity again")
 	editor.close()
-	await get_tree().create_timer(0.3).timeout
+	await finish_animation(editor._tween)
 	check(!is_instance_valid(editor) and GameState.get_player_profile() == old_profile, "Closing a failed save keeps the original profile")
 	GameState.load_game()
 	check(GameState.get_player_profile() == old_profile and GameState.soft_currency == rename_cost, "Original identity and refund survive reload after closing")
@@ -669,7 +672,7 @@ func run() -> void:
 	editor.profile_service = profile_sync
 	player_body._editor = editor
 	player_body.add_child(editor)
-	await get_tree().create_timer(0.65).timeout
+	await finish_animation(editor._tween)
 	check(editor.nickname.get_line_edit().text == old_profile.nickname and editor.selected_character == int(old_profile.character_id) and editor._selected_color_index + 1 == int(old_profile.frame_id), "Reopening restores the original identity rather than the discarded draft")
 	check(profile_sync.calls == 2 and GameState.soft_currency == rename_cost, "Reopening does not submit or spend coins")
 	editor.nickname.get_line_edit().text = committed_name
@@ -682,8 +685,7 @@ func run() -> void:
 	editor.save_button.pressed.emit()
 	check(profile_sync.calls == 3 and GameState.soft_currency == 0, "Retry charges the refunded price once")
 	profile_sync.answered.emit(true)
-	await get_tree().create_timer(0.25).timeout
-	await settle()
+	await finish_animation(editor._tween)
 	check(!is_instance_valid(editor) and profile_avatar.visible and is_equal_approx(profile_avatar.modulate.a, 1.0), "Save closes once and restores the avatar")
 	check(main._portrait_ad_toast.visible and main._portrait_ad_toast._message_label.text == tr("PROFILE_SAVE_SUCCESS").to_upper() and main._portrait_ad_toast._status_icon.is_success, "Successful server save shows the standard green success toast")
 	var toast_top: float = main._portrait_ad_toast.get_global_rect().position.y
@@ -699,20 +701,20 @@ func run() -> void:
 	player_body._editor._switch_character()
 	player_body._editor._select_color((committed_frame % 5))
 	player_body._editor.close()
-	await get_tree().create_timer(0.25).timeout
+	await finish_animation(player_body._editor._tween)
 	check(!is_instance_valid(player_body._editor) and is_equal_approx(profile_avatar.modulate.a, 1.0), "Closing during expansion cancels the old tween")
 	check(GameState.get_player_profile() == committed_profile, "Closing without Save discards the profile draft")
 	profile_avatar.pressed.emit()
-	await get_tree().create_timer(0.65).timeout
+	await finish_animation(player_body._editor._tween)
 	player_body._editor.close_button.pressed.emit()
-	await get_tree().create_timer(0.25).timeout
+	await finish_animation(player_body._editor._tween)
 	check(!is_instance_valid(player_body._editor) and profile_avatar.visible, "Standard close icon dismisses the popup and restores the source")
 	var saved_character_id: int = GameState.settings[5]
 	for character_id: int in [1, 2]:
 		GameState.settings[5] = character_id
 		profile_avatar.refresh_character()
 		profile_avatar.pressed.emit()
-		await get_tree().create_timer(0.4).timeout
+		await finish_animation(player_body._editor._tween)
 		var closing_editor: CanvasLayer = player_body._editor
 		closing_editor._switch_character()
 		closing_editor._select_color((GameState.player_frame_id % 5))
@@ -748,7 +750,7 @@ func run() -> void:
 	keyboard_editor.ime_active_override = false
 	await settle()
 	check(ime_edit.text == "Ёж" and ime_edit.caret_column == 1 and !keyboard_editor.save_button.button_disabled, "Finished IME composition filters the native buffer and restores Save")
-	await get_tree().create_timer(0.65).timeout
+	await finish_animation(keyboard_editor._tween)
 	var normal_rect: Rect2 = keyboard_editor._shell.get_rect()
 	keyboard_editor.keyboard_height_override = roundi(keyboard_editor.get_window().size.y * 0.15)
 	keyboard_editor._layout()
@@ -765,7 +767,7 @@ func run() -> void:
 	keyboard_editor._layout()
 	check(keyboard_editor._shell.get_rect().is_equal_approx(normal_rect), "Hiding the keyboard restores the authored position")
 	keyboard_editor.close()
-	await get_tree().create_timer(0.25).timeout
+	await finish_animation(keyboard_editor._tween)
 	var bottom_margin: float = 12.0 * player_body.scale.y
 	check(is_equal_approx(player_body.get_global_rect().end.y, main.get_viewport_rect().size.y - bottom_margin), "Profile fills the height to the bottom margin")
 	player_body.size.y -= 400.0
@@ -885,12 +887,12 @@ func run() -> void:
 	check(closing_transition.find_children("*", "CanvasGroup", true, false).is_empty(), "Closing uses no mixed-Z CanvasGroup")
 	main._close_profile_screen()
 	check(main._home_transition == closing_transition, "Repeated Back does not restart transition")
-	await get_tree().create_timer(0.12).timeout
+	closing_transition._tween.pause()
+	closing_transition._tween.custom_step(closing_transition.CLOSE_SECONDS * 0.5)
 	check(snapshot.modulate.a > 0.0 and snapshot.modulate.a < 1.0, "One opacity fades every pixel of the captured screen")
 	check(snapshot.texture.get_image().get_data() == main.captured_texture.get_image().get_data(), "Header and background pixels remain intact throughout the fade")
 	check(is_equal_approx(main.content.modulate.a, 1.0), "Ready Home remains opaque underneath the fading frame")
-	await get_tree().create_timer(0.16).timeout
-	await settle()
+	await finish_animation(closing_transition._tween)
 	check(!is_instance_valid(outgoing) and !is_instance_valid(closing_transition), "Completed transition frees the outgoing page")
 	check(!main._tabbed_closing, "Completed fade releases navigation")
 	check(!is_instance_valid(main._portrait_profile), "Back returns from profile to origin")
@@ -898,7 +900,7 @@ func run() -> void:
 	check(!is_instance_valid(main._portrait_header_fill), "Home has no header backdrop")
 	main._open_tabbed_page(Callable(main, "_show_leaderboard_screen"))
 	check(main._home_transition.opening and is_instance_valid(main._portrait_leaderboard), "Leaderboard opens immediately with a fade and no paper")
-	await get_tree().create_timer(0.4).timeout
+	await finish_animation(main._home_transition._tween)
 	check(main.content.find_child("PatternMotion", true, false) == null, "Leaderboard has no animated pattern")
 	check(main._portrait_leaderboard.get("_live"), "Opening preserves leaderboard live subscriptions")
 	var leaderboard_background: Control = main.content.find_child("TabbedPageBackground", true, false)
@@ -913,7 +915,7 @@ func run() -> void:
 	main._close_leaderboard_screen()
 	check(main._tabbed_closing, "Leaderboard close fades its whole page")
 	check(main.content.find_child("HomeAvatarButton", true, false) != null, "Leaderboard return builds Home before fading")
-	await get_tree().create_timer(0.4).timeout
+	await finish_animation(main._home_transition._tween)
 	check(main.content.find_child("HomeAvatarButton", true, false) != null, "Leaderboard animated close returns Home")
 	# Cancelling an opening releases retained Home and the destination group.
 	main.show_profile()
@@ -973,7 +975,7 @@ func run() -> void:
 	var stale_body: Control = main._portrait_profile.player_profile
 	var stale_avatar: Button = stale_body.identity.get_node("ProfileAvatar")
 	stale_avatar.pressed.emit()
-	await get_tree().create_timer(0.65).timeout
+	await finish_animation(stale_body._editor._tween)
 	var stale_editor: Node = stale_body._editor
 	var stale_sync := ProfileSyncMock.new()
 	add_child(stale_sync)

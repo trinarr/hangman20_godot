@@ -1,5 +1,7 @@
 extends Node
 
+const MATRIX = preload("res://tools/tests/test_matrix.gd")
+
 const STARTUP = preload("res://scripts/ui/startup_preparation.gd")
 var checks: int = 0
 var failures: Array[String] = []
@@ -88,8 +90,8 @@ func run() -> void:
 	GameState.ensure_initial_player_profile()
 	GameState.save_game()
 	baseline = FileAccess.get_file_as_string(GameState.SAVE_PATH)
-	for language: String in ["ru", "en"]:
-		for size: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
+	for language: String in MATRIX.languages():
+		for size: Vector2i in MATRIX.sizes():
 			get_window().min_size = Vector2i.ONE
 			get_window().size = size
 			reset_profile(language)
@@ -195,9 +197,9 @@ func run() -> void:
 			check(!main.get_node("StartupPreparation").preparing, "Leaving the word during preparation cancels startup callbacks")
 			await close_main()
 		await check_first_word_other_theme_resume(language)
-		for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
+		for dimensions: Vector2i in MATRIX.sizes():
 			await check_guided_stage_resume(language, dimensions)
-		for size: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
+		for size: Vector2i in MATRIX.sizes():
 			await check_cold_damaged_resume(language, size)
 	await check_quiz_ad_consent()
 	await check_first_quiz_retry()
@@ -419,8 +421,8 @@ func check_cold_damaged_resume(language: String, dimensions: Vector2i) -> void:
 
 
 func check_first_quiz_retry() -> void:
-	for language: String in ["ru", "en"]:
-		for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
+	for language: String in MATRIX.languages():
+		for dimensions: Vector2i in MATRIX.sizes():
 			get_window().min_size = Vector2i.ONE
 			get_window().size = dimensions
 			reset_profile(language)
@@ -505,8 +507,8 @@ func check_first_quiz_retry() -> void:
 			await close_main()
 
 func check_quiz_ad_consent() -> void:
-	for language: String in ["ru", "en"]:
-		for dimensions: Vector2i in [Vector2i(960,1600),Vector2i(690,1536)]:
+	for language: String in MATRIX.languages():
+		for dimensions: Vector2i in MATRIX.sizes():
 			reset_profile(language)
 			get_window().min_size = dimensions
 			get_window().size = dimensions

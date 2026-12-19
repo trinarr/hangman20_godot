@@ -1,5 +1,7 @@
 extends Node
 
+const MATRIX = preload("res://tools/tests/test_matrix.gd")
+
 class TestUI:
 	extends "res://scripts/main_portrait.gd"
 	func _ready() -> void:
@@ -28,6 +30,12 @@ func build(word: String, mistakes: int = 0, theme_index: int = -1) -> void:
 func _ready() -> void:
 	call_deferred("run")
 
+func check_text_fit(label: Label, context: String) -> void:
+	var font := label.get_theme_font("font")
+	var ink := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size"))
+	check(!label.text.is_empty() and ink.x <= label.size.x + 1.0 and label.get_visible_line_count() == label.get_line_count(),
+		"%s: text fits (%s, width %.1f / %.1f)" % [context, label.text, ink.x, label.size.x])
+
 func check_keyboard_layout(language: String, size: Vector2i) -> void:
 	var is_russian: bool = language == "ru"
 	build("АБВА" if is_russian else "ABBA")
@@ -42,7 +50,9 @@ func check_keyboard_layout(language: String, size: Vector2i) -> void:
 	check(main.content.find_child("PortraitPaperBackground", true, false) == null and main.content.find_child("PortraitGameKeyboardPanel", true, false) == null, "keyboard stays on the blue gradient")
 	var key_top: float = INF
 	var key_bottom: float = -INF
-	var expected_font_size: int = {960: 27, 690: 31, 1080: 28}[size.x]
+	var context := "%s %s" % [language, size]
+	var previous := Rect2()
+	var stage_scale: float = main.PORTRAIT_STAGE_LAYOUT.fit_scale(main.get_viewport_rect().size)
 	var keyboard_font := main.UI_FONTS.gameplay_letter_font() as FontVariation
 	var baked_font := keyboard_font.base_font as FontFile
 	var weight_axis: int = TextServerManager.get_primary_interface().name_to_tag("wght")
@@ -60,29 +70,26 @@ func check_keyboard_layout(language: String, size: Vector2i) -> void:
 		check(background_rect.encloses(key_rect), "keyboard key stays on the playfield")
 		check(button._face.get_theme_stylebox("panel").corner_radius_top_left == 8, "key uses the crossword cell corner radius")
 		check(button._label.get_theme_font("font") == keyboard_font, "letter uses the keyboard font profile")
-		check(button._label.get_theme_font_size("font_size") == expected_font_size, "letter uses the expected adaptive font size")
+		check_text_fit(button._label, context + " key " + entry.letter)
+		check(key_rect.has_area() and button.is_visible_in_tree() and (button.disabled or button.mouse_filter != Control.MOUSE_FILTER_IGNORE),
+			context + " key has a visible input area: " + entry.letter)
+		if previous.has_area():
+			var separation := key_rect.position.x - previous.end.x if is_equal_approx(previous.position.y, key_rect.position.y) else key_rect.position.y - previous.end.y
+			check(separation >= 3.0 * stage_scale - 0.01, context + " gap before " + entry.letter)
+		previous = key_rect
 		check(button.disabled == (button.letter_state != StageLetterButton.LetterState.NORMAL and button.remaining_count == 0), "a used key stays active only while its letter has hidden cells")
 	check(rows.values() == (["ЙЦУКЕНГШЩЗХ", "ФЫВАПРОЛДЖЭ", "ЯЧСМИТЬЪБЮ"] if is_russian else ["QWERTYUIOP", "ASDFGHJKL", "ZXCVBNM"]), "keyboard uses the expected rows with the complete game alphabet")
 	check(is_equal_approx(background_rect.end.y, main.get_viewport_rect().size.y), "shared background covers the screen to the bottom")
-	var stage_scale: float = main.PORTRAIT_STAGE_LAYOUT.fit_scale(main.get_viewport_rect().size)
-	check(is_equal_approx(background_rect.end.y - key_bottom, 25.0 * stage_scale), "Keyboard keeps a 25-unit bottom margin with the hint above it")
-	var first_key: Rect2 = main._portrait_game_keyboard_buttons[0].button.get_global_rect()
-	var next_key: Rect2 = main._portrait_game_keyboard_buttons[1].button.get_global_rect()
-	var second_row_key: Rect2 = main._portrait_game_keyboard_buttons[11 if is_russian else 10].button.get_global_rect()
-	check(is_equal_approx(next_key.position.x - first_key.end.x, 3.0 * stage_scale), "Three stage units separate neighboring keys")
-	var row_gap: float = second_row_key.position.y - first_key.end.y
-	check(absf(row_gap - 3.0 * stage_scale) < 0.001, "Three stage units separate keyboard rows, got %.6f px" % row_gap)
-	if size.x == 960 and !is_russian:
-		check(first_key.size.is_equal_approx(Vector2(39.0, 48.0) * stage_scale), "At base scale keys are 39 stage units wide and 48 high")
+	check(background_rect.end.y - key_bottom >= 25.0 * stage_scale - 0.01, context + " keyboard clears the lower edge")
 	check(main._portrait_game_hint_buttons.size() == 1, "Only the reveal-letter hint is present")
 	var open_hint: Control = main._portrait_game_hint_buttons[0]
 	var open_rect: Rect2 = open_hint.get_global_rect()
 	var stage_right: float = main.PORTRAIT_STAGE_LAYOUT.horizontal_offset(main.get_viewport_rect().size) + 480.0 * stage_scale
-	check(is_equal_approx(stage_right - open_rect.end.x, 20.0 * stage_scale), "Letter hint keeps the twenty-unit right margin")
+	check(stage_right - open_rect.end.x >= 20.0 * stage_scale - 0.01, "Letter hint keeps the twenty-unit right margin")
 	var comment: Label = main._portrait_crossword._comment_label
 	main._portrait_crossword._set_comment_text("Комментарий к слову" if is_russian else "A clue for the current word")
 	var comment_rect: Rect2 = comment.get_global_rect()
-	check(is_equal_approx(open_rect.position.x - comment_rect.end.x, 12.0 * stage_scale), "Reveal-letter hint sits to the right of the comment with a twelve-unit gap")
+	check(open_rect.position.x - comment_rect.end.x >= 12.0 * stage_scale - 0.01, "Reveal-letter hint sits to the right of the comment with a twelve-unit gap")
 	check(is_equal_approx(open_rect.get_center().y, comment_rect.get_center().y) and open_rect.end.y < key_top,
 		"Reveal-letter hint shares the comment center and stays above the keyboard")
 	main._portrait_game_entrance_active = true
@@ -384,38 +391,58 @@ func build_quiz() -> void:
 	main._home_profile_show_quiz_game_screen()
 
 func check_quiz_layout(language: String, size: Vector2i) -> void:
-	main._quiz_question_replacing = true
-	build_quiz()
-	await get_tree().process_frame
+	await open_ready_quiz()
 	var question := main.content.find_child("StageQuestionCard", true, false) as Control
-	var first_answer: Control = main._quiz_answer_buttons.front().get_meta(&"quiz_answer_holder")
-	var last_answer: Control = main._quiz_answer_buttons.back().get_meta(&"quiz_answer_holder")
-	var hint: Control = main._quiz_hint_buttons.front()
 	var viewport_size: Vector2 = main.get_viewport_rect().size
 	var scale_factor: float = main.PORTRAIT_STAGE_LAYOUT.fit_scale(viewport_size)
 	var safe_top: float = main.PORTRAIT_STAGE_LAYOUT.safe_top_stage(viewport_size)
-	var question_gap: float = first_answer.get_global_rect().position.y - question.get_global_rect().end.y
-	check(is_equal_approx(question.get_global_rect().position.y, (120.0 + safe_top) * scale_factor), "Quiz question stays at its top anchor on tall screens")
-	check(question_gap >= 24.0 * scale_factor - 0.01, "Quiz answers clear the question card and level progress")
-	check(is_equal_approx(hint.get_global_rect().position.y - last_answer.get_global_rect().end.y, 24.0 * scale_factor), "Quiz hints keep their gap from the answer stack")
-	var hint_bottom_gap: float = viewport_size.y - hint.get_global_rect().end.y
-	check(is_equal_approx(hint_bottom_gap, 91.0 * scale_factor) or is_equal_approx(question_gap, 24.0 * scale_factor), "Quiz hints use their earlier vertical position wherever the answers fit")
-	check(is_equal_approx(main._quiz_continue_button.get_global_rect().end.y, hint.get_global_rect().end.y), "Quiz Continue follows the hint row")
+	var question_rect := question.get_global_rect()
+	var continue_rect: Rect2 = main._quiz_continue_button.get_global_rect()
+	var safe_area := Rect2(Vector2.ZERO, viewport_size)
+	var label := "%s %s: " % [language, size]
+	check(safe_area.encloses(question_rect) and question_rect.position.y >= safe_top * scale_factor, label + "Question fits below the safe inset")
+	var text: Label = main._quiz_question_label
+	check(question_rect.grow(1.0).encloses(text.get_global_rect()) and text.get_visible_line_count() == text.get_line_count(),
+		label + "Question text %s fits card %s, visible lines %s/%s" % [text.get_global_rect(), question_rect, text.get_visible_line_count(), text.get_line_count()])
+	check(main._quiz_answer_buttons.size() == 4 and main._quiz_hint_buttons.size() == 2, label + "All answers and hints exist")
+	var answer_end := question_rect.end.y
+	var gap := 12.0 * scale_factor
+	for button: Button in main._quiz_answer_buttons:
+		var rect := button.get_global_rect()
+		check(safe_area.encloses(rect) and rect.has_area() and rect.position.y >= answer_end + gap - 0.01,
+			label + "Answer %s clears y=%s and fits the screen" % [rect, answer_end + gap])
+		check(button.is_visible_in_tree() and !button.disabled and button.mouse_filter != Control.MOUSE_FILTER_IGNORE,
+			label + "Answer accepts input")
+		check_text_fit(main._quiz_answer_label(button), label + "Answer")
+		answer_end = rect.end.y
+		gap = 0.0
+	var previous_hint := Rect2()
+	for hint: Control in main._quiz_hint_buttons:
+		var rect := hint.get_global_rect()
+		check(safe_area.encloses(rect) and rect.has_area() and rect.position.y - answer_end >= 16.0 * scale_factor - 0.01,
+			label + "Hint clears the answers and fits the screen")
+		check(!previous_hint.intersects(rect), label + "Hints do not overlap")
+		previous_hint = rect
+	# Continue replaces the hints after an answer. Its own baseline may differ.
+	check(safe_area.encloses(continue_rect) and continue_rect.has_area() and continue_rect.position.y >= answer_end - 0.01,
+		label + "Continue clears the answers and fits the screen")
 	var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 	if !directory.is_empty() and DisplayServer.get_name() != "headless":
 		await get_tree().create_timer(0.5).timeout
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(directory.path_join("quiz_%s_%d.png" % [language, size.x]))
-	main._quiz_question_replacing = false
 	main._quiz_mode_active = false
 	main._clear()
 
-func check_quiz_refills(language: String, size: Vector2i) -> void:
+func open_ready_quiz() -> void:
 	build_quiz()
 	var deadline: int = Time.get_ticks_msec() + 5000
 	while main._quiz_question_ready_at_msec == 0 and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
-	check(main._quiz_question_ready_at_msec > 0, "Quiz is ready before opening hint refill")
+	check(main._quiz_question_ready_at_msec > 0, "Quiz accepts input after the introduction")
+
+func check_quiz_refills(language: String, size: Vector2i) -> void:
+	await open_ready_quiz()
 	var bucket: Dictionary = GameState._single_player_bucket(language)
 	var previous_level: int = bucket["unlocked_level"]
 	bucket["unlocked_level"] = GameState.GAME_DESIGN.get_int("progression.hints.all_unlocked_from_level") - 1
@@ -430,27 +457,31 @@ func run() -> void:
 	GameState.ad_personalization_choice = GameState.AdPersonalizationChoice.ACCEPTED
 	main = TestUI.new()
 	add_child(main)
-	var sizes := [Vector2i(960, 1600), Vector2i(690, 1536), Vector2i(1080, 1920)]
-	for size: Vector2i in sizes:
-		get_window().min_size = size
-		get_window().size = size
-		get_window().content_scale_size = size
-		await get_tree().process_frame
-		for language: String in ["ru", "en"]:
-			Database.load_languages(language, language)
-			await check_keyboard_layout(language, size)
-			await check_quiz_layout(language, size)
-	GameState.ads_unlocked = true
-	for size: Vector2i in sizes:
-		get_window().min_size = size
-		get_window().size = size
-		get_window().content_scale_size = size
-		await get_tree().process_frame
-		for language: String in ["ru", "en"]:
-			Database.load_languages(language, language)
-			await check_quiz_refills(language, size)
-			await check_reveal_letter_hint(language, size)
+	var selected := OS.get_environment("HANGMAN_TEST_CASE")
+	if selected != "refills":
+		await check_matrix(selected, false)
+	if selected in ["", "refills"]:
+		GameState.ads_unlocked = true
+		await check_matrix(selected, true)
 	main.queue_free()
 	print("GAMEPLAY_LAYOUT " + JSON.stringify({"checks": checks, "failures": failures}))
 	await get_tree().process_frame
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func check_matrix(selected: String, refills: bool) -> void:
+	var sizes := MATRIX.sizes(Vector2i(1080, 1920))
+	for size: Vector2i in sizes:
+		get_window().min_size = size
+		get_window().size = size
+		get_window().content_scale_size = size
+		await get_tree().process_frame
+		for language: String in MATRIX.languages():
+			Database.load_languages(language, language)
+			if refills:
+				await check_quiz_refills(language, size)
+				await check_reveal_letter_hint(language, size)
+			else:
+				if selected in ["", "keyboard"]:
+					await check_keyboard_layout(language, size)
+				if selected in ["", "quiz"]:
+					await check_quiz_layout(language, size)

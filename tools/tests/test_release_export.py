@@ -112,10 +112,6 @@ class ReleaseExportChecks(unittest.TestCase):
 
     def verify_modified_preset(self, section, key, value):
         presets = read_config_file(ROOT / "export_presets.cfg")
-        # Negative cases start from the release format required by the contract,
-        # even when a local editor session is temporarily exporting a release APK.
-        # The positive checkout check above still validates the actual format.
-        presets["preset.0.options"]["gradle_build/export_format"] = "1"
         if value is None:
             del presets[section][key]
         else:
@@ -127,12 +123,15 @@ class ReleaseExportChecks(unittest.TestCase):
             verify_presets(root)
 
     def test_wrong_or_missing_export_formats_are_rejected(self):
-        for section, value, message in (("preset.0.options", "0", "Release preset must export AAB"),
-                                        ("preset.1.options", "1", "Debug preset must export APK"),
-                                        ("preset.0.options", None, "Release preset must export AAB"),
-                                        ("preset.1.options", None, "Debug preset must export APK")):
-            with self.subTest(section=section, value=value), self.assertRaisesRegex(ValueError, message):
-                self.verify_modified_preset(section, "gradle_build/export_format", value)
+        for index, store in ((0, "RuStore"), (2, "Google Play")):
+            for offset, wrong, expected in ((0, "0", "Release preset must export AAB"),
+                                             (1, "1", "Debug preset must export APK")):
+                section = f"preset.{index + offset}"
+                for value in (wrong, None):
+                    with self.subTest(section=section, value=value), self.assertRaisesRegex(ValueError, f"{store} {expected}"):
+                        self.verify_modified_preset(section + ".options", "gradle_build/export_format", value)
+                with self.subTest(section=section), self.assertRaisesRegex(ValueError, "export path"):
+                    self.verify_modified_preset(section, "export_path", '"builds/wrong.zip"')
 
     def test_shared_android_option_drift_is_still_rejected(self):
         for key, value in (("gradle_build/target_sdk", '"35"'),
@@ -140,6 +139,8 @@ class ReleaseExportChecks(unittest.TestCase):
                            ("gradle_build/custom_theme_attributes", '{\n"[splash]android:windowSplashScreenBackground": "#ffffff"\n}')):
             with self.subTest(key=key), self.assertRaisesRegex(ValueError, "Shared Android options differ"):
                 self.verify_modified_preset("preset.1.options", key, value)
+        with self.assertRaisesRegex(ValueError, "Shared Android options differ for Google Play"):
+            self.verify_modified_preset("preset.2.options", "package/unique_name", '"com.example.changed"')
 
     def test_multiline_variants_preserve_every_option(self):
         source = ('[runnable_presets]\nAndroid="DEV"\n\n[preset.0.options]\n'

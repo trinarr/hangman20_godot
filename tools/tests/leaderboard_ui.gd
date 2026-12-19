@@ -1,4 +1,6 @@
 extends Node
+
+const MATRIX = preload("res://tools/tests/test_matrix.gd")
 const SCREEN = preload("res://scripts/ui/portrait_leaderboard.gd")
 var checks := 0
 var failures := 0
@@ -457,10 +459,10 @@ func inspect_rank_progress() -> void:
 	acknowledged.me.rank = 1
 	progress.begin(acknowledged, "ru")
 	check(progress.change({"player_id": "6", "rank": 4}, "ru") == 2, "Own cached row rank wins over a newer background score acknowledgement")
-	for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536), Vector2i(1080, 1920)]:
+	for dimensions: Vector2i in MATRIX.sizes(Vector2i(1080, 1920)):
 		get_window().min_size = dimensions
 		get_window().size = dimensions
-		for language: String in ["ru", "en"]:
+		for language: String in MATRIX.languages():
 			Database.interface_language = language
 			TranslationServer.set_locale(language)
 			var mock := MockService.new()
@@ -536,19 +538,21 @@ func inspect_rank_progress() -> void:
 				await settle()
 			view.scroll.scroll_vertical = 0
 			await settle()
-			mock.snapshot = progress_snapshot(later, language)
-			mock.leaderboard_ready.emit(mock.snapshot, false)
-			check(view._row_by_id["6"].get_node("CardFace/PlayerRankDirection").color == SCREEN.PALETTE.SUCCESS, "Second response still compares with entry rank 6, not previous response rank 4")
-			view._select_tab(true)
-			view._select_tab(false)
-			check(view._row_by_id["6"].get_node("CardFace/PlayerRankDirection").color == SCREEN.PALETTE.SUCCESS and mock.cache_reads == 1, "Tab switching preserves the fixed comparison point")
-			mock.sync_failed.emit()
-			view._retry.pressed.emit()
-			await settle()
-			check(view._row_by_id["6"].get_node("CardFace/PlayerRankDirection").color == SCREEN.PALETTE.SUCCESS, "Error and retry preserve the entry comparison point")
-			mock.snapshot = progress_snapshot(original, language)
-			mock.leaderboard_ready.emit(mock.snapshot, false)
-			check(view._row_by_id["6"].get_node("CardFace/PlayerRank").get_theme_color("font_color") == SCREEN.PALETTE.TEXT_DARK and !view._row_by_id["6"].has_node("CardFace/PlayerRankDirection"), "Returning to entry rank removes its arrow while keeping the rank dark")
+			var check_behavior := MATRIX.is_first(language, dimensions)
+			if check_behavior:
+				mock.snapshot = progress_snapshot(later, language)
+				mock.leaderboard_ready.emit(mock.snapshot, false)
+				check(view._row_by_id["6"].get_node("CardFace/PlayerRankDirection").color == SCREEN.PALETTE.SUCCESS, "Second response still compares with entry rank 6, not previous response rank 4")
+				view._select_tab(true)
+				view._select_tab(false)
+				check(view._row_by_id["6"].get_node("CardFace/PlayerRankDirection").color == SCREEN.PALETTE.SUCCESS and mock.cache_reads == 1, "Tab switching preserves the fixed comparison point")
+				mock.sync_failed.emit()
+				view._retry.pressed.emit()
+				await settle()
+				check(view._row_by_id["6"].get_node("CardFace/PlayerRankDirection").color == SCREEN.PALETTE.SUCCESS, "Error and retry preserve the entry comparison point")
+				mock.snapshot = progress_snapshot(original, language)
+				mock.leaderboard_ready.emit(mock.snapshot, false)
+				check(view._row_by_id["6"].get_node("CardFace/PlayerRank").get_theme_color("font_color") == SCREEN.PALETTE.TEXT_DARK and !view._row_by_id["6"].has_node("CardFace/PlayerRankDirection"), "Returning to entry rank removes its arrow while keeping the rank dark")
 			var medal_order := [2, 6, 1, 4, 5, 3, 7, 8, 9, 10]
 			for id in range(11, 31):
 				medal_order.append(id)
@@ -581,6 +585,11 @@ func inspect_rank_progress() -> void:
 			view.dispose()
 			view.queue_free()
 			await settle()
+			# Navigation and snapshot history do not depend on the viewport.
+			# Keep the extended visual fixtures for every requested capture.
+			if !check_behavior and directory.is_empty():
+				mock.queue_free()
+				continue
 			var reopened := SCREEN.new()
 			reopened.initial_tournament = true
 			reopened.service = mock
@@ -592,7 +601,7 @@ func inspect_rank_progress() -> void:
 			reopened._select_tab(false)
 			await settle()
 			check(reopened._row_by_id["6"].get_node("CardFace/PlayerRankDirection").color == SCREEN.PALETTE.ERROR, "New visit compares with entry rank 2 even when the first Global request occurs later")
-			if dimensions == Vector2i(960, 1600) and language == "ru":
+			if check_behavior:
 				mock.snapshot = progress_snapshot(original, language)
 				mock.snapshot.top = mock.snapshot.top.filter(func(row: Dictionary): return row.player_id != "6")
 				mock.snapshot.me.rank = null
@@ -790,10 +799,10 @@ func inspect_error_ui(main: Node, data: Dictionary) -> void:
 	var old_size := get_window().size
 	var old_min := get_window().min_size
 	var old_language: String = Database.interface_language
-	for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536), Vector2i(1080, 1920)]:
+	for dimensions: Vector2i in MATRIX.sizes(Vector2i(1080, 1920)):
 		get_window().min_size = dimensions
 		get_window().size = dimensions
-		for language: String in ["ru", "en"]:
+		for language: String in MATRIX.languages():
 			Database.interface_language = language
 			TranslationServer.set_locale(language)
 			main._show_leaderboard_screen()
@@ -823,17 +832,18 @@ func inspect_error_ui(main: Node, data: Dictionary) -> void:
 			check(view._loading and !view._has_error and view._status.visible and !view._retry.visible and view._status.text == tr("LEADERBOARD_LOADING"), "Retry immediately enters Loading without a visible button")
 			check(view._status.get_global_rect().get_center().distance_to(get_viewport().get_visible_rect().get_center()) < 1.0, "Loading text is centered at every viewport size")
 			check(view._status.get_theme_font("font") == SCREEN.FONTS.keyboard_font() and view._status.has_node("DisplayTextShaderEffect"), "Loading uses the same text styling as the error")
-			view._retry.pressed.emit()
-			check(view._loading and !view._retry.visible, "Repeated Retry does not reset or cancel the active loading state")
 			if !directory.is_empty() and DisplayServer.get_name() != "headless":
 				await RenderingServer.frame_post_draw
 				check(get_viewport().get_texture().get_image().save_png(directory.path_join("leaderboard_loading_%dx%d_%s.png" % [dimensions.x, dimensions.y, language])) == OK, "Save centered-loading GPU preview")
-			view._select_tab(true)
-			check(!view._status.visible and !view._retry.visible and view._tournament.visible, "Global loading controls never overlap the tournament tab")
-			view._select_tab(false)
-			check(view._loading and view._status.visible and !view._retry.visible and view.rows.get_child_count() == 0, "Returning to Global retains the pending Loading state")
-			view._failed()
-			check(!view._loading and view._retry.visible, "A real failed attempt leaves Loading and restores Retry")
+			if MATRIX.is_first(language, dimensions):
+				view._retry.pressed.emit()
+				check(view._loading and !view._retry.visible, "Repeated Retry does not reset or cancel the active loading state")
+				view._select_tab(true)
+				check(!view._status.visible and !view._retry.visible and view._tournament.visible, "Global loading controls never overlap the tournament tab")
+				view._select_tab(false)
+				check(view._loading and view._status.visible and !view._retry.visible and view.rows.get_child_count() == 0, "Returning to Global retains the pending Loading state")
+				view._failed()
+				check(!view._loading and view._retry.visible, "A real failed attempt leaves Loading and restores Retry")
 			view.service = previous_service
 			pending.queue_free()
 			main.show_menu()

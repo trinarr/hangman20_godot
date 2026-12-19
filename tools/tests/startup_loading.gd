@@ -1,5 +1,7 @@
 extends Node
 
+const MATRIX = preload("res://tools/tests/test_matrix.gd")
+
 const LOADER = preload("res://scripts/ui/startup_loader.gd")
 const VERSION = preload("res://scripts/ui/application_version.gd")
 const PALETTE = preload("res://scripts/ui/ui_palette.gd")
@@ -393,16 +395,18 @@ func check_legal_intro(loader: Node) -> void:
 		await get_tree().process_frame
 	check(is_instance_valid(stage._open_tween) and !stage.open_bounce_complete, "Legal entrance owns a live standard tween")
 	if is_instance_valid(stage._open_tween):
-		# Sample fixed animation times, independent of frames spent constructing the popup.
+		# stop() resets the clock but leaves the current scale on the node.
 		stage._open_tween.stop()
-		stage._open_tween.custom_step(0.04)
+		stage.scale = Vector2.ONE * stage._rest_scale * stage.OPEN_START_FACTOR
+		stage._open_tween.custom_step(stage.OPEN_GROW_DURATION * 0.1)
 		var early: float = stage.scale.x
 		await draw_frame()
 		var first: Image = get_viewport().get_texture().get_image()
-		stage._open_tween.custom_step(0.04)
+		stage._open_tween.custom_step(stage.OPEN_GROW_DURATION * 0.65)
 		await draw_frame()
-		check(!is_equal_approx(early, stage.scale.x), "Legal entrance moves between intermediate scales")
-		check(sample_distance(first, get_viewport().get_texture().get_image()) > 0.0, "GPU frames show the legal entrance moving")
+		check(stage.scale.x > early, "Legal entrance grows between intermediate scales")
+		check(sample_distance(first, get_viewport().get_texture().get_image()) > 0.0,
+			"GPU frames show the legal entrance moving at %s" % get_window().size)
 		stage._open_tween.custom_step(1.0)
 	await get_tree().create_timer(0.2).timeout
 	check(stage.open_bounce_complete and is_equal_approx(popup.dimmer.color.a, 0.874), "Legal intro completes with the standard dimmer opacity")
@@ -738,15 +742,53 @@ func check_unprepared_runtime_retries_once() -> void:
 	loader.queue_free()
 	await get_tree().process_frame
 
+func check_threaded_release() -> void:
+	var path: String = LOADER.RUNTIME_PATH
+	check(!ResourceLoader.has_cached(path), "Threaded probe starts cold")
+	var error := ResourceLoader.load_threaded_request(path)
+	check(error == OK, "Threaded request accepted")
+	if error != OK:
+		return
+	var deadline := Time.get_ticks_msec() + 20000
+	while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_LOADED:
+		check(false, "Threaded Main load completed")
+		return
+	var packed := ResourceLoader.load_threaded_get(path) as PackedScene
+	check(packed != null, "Main scene loaded without instantiation")
+	var reference: WeakRef = weakref(packed)
+	packed = null
+	await get_tree().process_frame
+	check(reference.get_ref() == null, "Released Main scene is no longer retained")
+
 func run() -> void:
+	var selected := OS.get_environment("HANGMAN_TEST_CASE")
+	if selected == "leaks":
+		await check_threaded_release()
+	else:
+		await check_startup(selected)
+	print("STARTUP_LOADING " + JSON.stringify({"checks": checks, "failures": failures}))
+	get_tree().quit(0 if failures.is_empty() else 1)
+
+func check_startup(selected: String) -> void:
 	check(ProjectSettings.get_setting("application/run/main_scene") == "res://scenes/Startup.tscn", "Normal launch enters the lightweight loader")
 	check(!ResourceLoader.has_cached(LOADER.RUNTIME_PATH), "Loading screen does not preload Main")
 	check(!ResourceLoader.has_cached("res://scripts/ui/home_logo_paper_reveal.gd") and !ResourceLoader.has_cached("res://shaders/home_logo_paper_reveal.gdshader") and !ResourceLoader.has_cached("res://flash_assets/word_paper_backside.png"), "Cold startup excludes the reveal controller, shader and back-face texture")
 	check(!ResourceLoader.has_cached("res://scripts/ui/legal_consent_popup.gd"), "Cold startup does not preload legal UI")
-	await check_runtime_without_script()
-	await check_first_profile_startup()
+	if selected != "normal":
+		await check_runtime_without_script()
+	if selected != "errors":
+		await check_first_profile_startup()
 	GameState.save_game()
 	baseline = FileAccess.get_file_as_string(GameState.SAVE_PATH)
+	if selected != "normal":
+		await check_load_failures()
+	await check_startup_matrix(selected)
+	if selected != "normal":
+		await check_cancellation_and_retry()
+
+func check_load_failures() -> void:
 	await check_cold_database_startup("en")
 	await check_cold_database_startup("ru")
 	await check_cold_database_startup("en", false, "ru", true)
@@ -755,11 +797,13 @@ func run() -> void:
 	await check_startup_without_draws()
 	await check_stalled_resource_keeps_request()
 	await check_unprepared_runtime_retries_once()
-	for language: String in ["ru", "en"]:
-		for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536), Vector2i(1080, 1920)]:
+
+func check_startup_matrix(selected: String) -> void:
+	for language: String in MATRIX.languages():
+		for dimensions: Vector2i in MATRIX.sizes(Vector2i(1080, 1920)):
 			get_window().min_size = Vector2i.ONE
 			get_window().size = dimensions
-			for existing: bool in [false, true]:
+			for existing: bool in ([false] if selected == "errors" else [false, true]):
 				reset_profile(language, existing)
 				var muted: bool = dimensions.x == 690
 				GameState.settings[3] = 1 if muted else 2
@@ -862,10 +906,11 @@ func run() -> void:
 					await check_legal_intro(loader)
 					check(loader._legal_popup.stage.open_bounce_complete and is_equal_approx(loader._legal_popup.dimmer.color.a, 0.874), "Startup entrance and dimmer reach their standard final state")
 					if accepted_early:
-						await check_consent_save_failure(loader, language, dimensions.x)
+						if selected != "normal":
+							await check_consent_save_failure(loader, language, dimensions.x)
 						await check_legal_close(loader, muted)
 						check(GameState.has_accepted_legal_documents() and loader._packed == null, "Documents can be accepted while resource loading is pending")
-						check(!loader.screen._toast.visible, "Successful early acceptance hides the obsolete error")
+						check(!is_instance_valid(loader.screen._toast) or !loader.screen._toast.visible, "Successful early acceptance hides the obsolete error")
 						waiting.released = true
 				if !existing and !accepted_early:
 					var resource_deadline: int = Time.get_ticks_msec() + 20000
@@ -874,12 +919,12 @@ func run() -> void:
 					await get_tree().create_timer(0.15).timeout
 					check(loader._packed != null and loader.runtime == null and completed.is_empty(), "Ready resources cannot dismiss loading or build gameplay until consent is accepted")
 					await capture("loading_consent_%s_%d.png" % [language, dimensions.x])
-					await check_consent_save_failure(loader, language, dimensions.x)
-					await check_legal_close(loader, muted, language == "en" and dimensions.x == 960)
+					if selected != "normal":
+						await check_consent_save_failure(loader, language, dimensions.x)
+					await check_legal_close(loader, muted, selected != "normal" and language == "en" and dimensions.x == 960)
 					loader._accept_legal_documents()
 					check(GameState.has_accepted_legal_documents(), "Consent acceptance persists successfully and repeated clicks are harmless")
-					check(!loader.screen._toast.visible, "Successful retry hides the obsolete consent error")
-					check(!loader.screen._toast.visible, "Successful retry removes the obsolete consent error")
+					check(!is_instance_valid(loader.screen._toast) or !loader.screen._toast.visible, "Successful retry hides the obsolete consent error")
 				var previous: float = loader.screen.progress
 				var fade_checked: bool = false
 				var deadline: int = Time.get_ticks_msec() + 20000
@@ -910,11 +955,15 @@ func run() -> void:
 					check(home_icon.size.is_equal_approx(pattern_size), "Loading pattern has exactly Home's icon dimensions")
 				loader.queue_free()
 				await get_tree().process_frame
-	for language: String in ["ru", "en"]:
-		for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536), Vector2i(1080, 1920)]:
+	if selected == "errors":
+		return
+	for language: String in MATRIX.languages():
+		for dimensions: Vector2i in MATRIX.sizes(Vector2i(1080, 1920)):
 			await check_original_legal_geometry(language, dimensions)
 		for muted: bool in [false, true]:
 			await check_runtime_legal_feedback(language, muted)
+
+func check_cancellation_and_retry() -> void:
 	await check_legal_cancellation(false)
 	await check_legal_cancellation(true)
 	reset_profile("ru", false)
@@ -957,5 +1006,3 @@ func run() -> void:
 	retry.queue_free()
 	await get_tree().create_timer(0.3).timeout
 	check(get_tree().get_nodes_in_group(&"portrait_modal_popup").is_empty(), "Cancelled loader cannot create a late game or popup")
-	print("STARTUP_LOADING " + JSON.stringify({"checks": checks, "failures": failures}))
-	get_tree().quit(0 if failures.is_empty() else 1)

@@ -1,4 +1,6 @@
 extends Node
+
+const MATRIX = preload("res://tools/tests/test_matrix.gd")
 const SCREEN = preload("res://scripts/ui/portrait_leaderboard.gd")
 const MODEL = preload("res://scripts/core/tournament_model.gd")
 class TestUI extends "res://scripts/main_portrait.gd":
@@ -31,12 +33,12 @@ func inspect_rows(main: Node, view: Control, page: Control) -> void:
 		await settle()
 	var previous_size := get_window().size
 	var previous_language: String = Database.interface_language
-	for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536), Vector2i(1080, 1920)]:
+	for dimensions: Vector2i in MATRIX.sizes(Vector2i(1080, 1920)):
 		get_window().min_size = dimensions
 		get_window().size = dimensions
 		await settle()
 		check(is_equal_approx(page.get_global_rect().end.y, (view.size.y - 12.0) * view.scale.y), "Tournament fills the available height to the bottom margin")
-		for language: String in ["ru", "en"]:
+		for language: String in MATRIX.languages():
 			Database.interface_language = language
 			TranslationServer.set_locale(language)
 			# The fixture keeps one live screen while switching languages. Refresh its static captions too.
@@ -250,7 +252,7 @@ func run() -> void:
 	view = main._portrait_leaderboard
 	page = view._tournament
 	# Inspect both localizations using the existing CSV translations.
-	for language: String in ["ru", "en"]:
+	for language: String in MATRIX.languages():
 		Database.interface_language = language
 		TranslationServer.set_locale(language)
 		page.refresh()

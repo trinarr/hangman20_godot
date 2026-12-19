@@ -1,4 +1,6 @@
 extends Node
+
+const MATRIX = preload("res://tools/tests/test_matrix.gd")
 const INTRO = preload("res://scripts/ui/tournament_start_popup.gd")
 const MODEL = preload("res://scripts/core/tournament_model.gd")
 class TestUI extends "res://scripts/main_portrait.gd":
@@ -70,10 +72,10 @@ func run() -> void:
 	add_child(main)
 	var duration: int = GameState.TOURNAMENT_MODEL.duration_seconds(GameState.GAME_DESIGN.get_value("tournament"), OS.is_debug_build())
 	var fixture_duration: int = GameState.GAME_DESIGN.get_int("tournament.duration_seconds")
-	for dimensions: Vector2i in [Vector2i(960,1600), Vector2i(690,1536)]:
+	for dimensions: Vector2i in MATRIX.sizes():
 		get_window().min_size = dimensions
 		get_window().size = dimensions
-		for language: String in ["ru", "en"]:
+		for language: String in MATRIX.languages():
 			Database.interface_language = language
 			TranslationServer.set_locale(language)
 			GameState.tournament_state = {}

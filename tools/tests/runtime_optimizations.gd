@@ -1,5 +1,7 @@
 extends Node
 
+const MATRIX = preload("res://tools/tests/test_matrix.gd")
+
 # Run through run_reward_tests.py --suite runtime_optimizations for save isolation.
 var main: Node
 var checks: int = 0
@@ -122,14 +124,14 @@ func check_wrong_guess_feedback(key: StageLetterButton, tile: Panel, directory: 
 	tween.custom_step(settle)
 	check(key._label.scale.is_equal_approx(Vector2.ONE) and is_zero_approx(fade.opacity) and fade.is_queued_for_deletion(), "The temporary letter disappears when the key finishes returning")
 
-func test_crossword() -> void:
+func test_crossword(selected: String) -> void:
 	var design = GameSession.GAME_DESIGN
 	for level: int in [2, 3, 4, 5, 10, 11, 15, 20, 21, 25, 30]:
 		check(design.level_stage_count(level) == (3 if level in [5, 15, 25] else 1), "A level is one crossword or three quiz questions")
-	for language: String in ["ru", "en"]:
+	for language: String in MATRIX.languages():
 		GameState.set_word_language(language)
 		Database.load_languages(language, language)
-		for size: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
+		for size: Vector2i in MATRIX.sizes():
 			get_window().min_size = size
 			get_window().size = size
 			get_window().content_scale_size = size
@@ -187,7 +189,12 @@ func test_crossword() -> void:
 			check(is_instance_valid(number_fade) and !number_fade._compositing and !opaque_keys.is_empty()
 				and opaque_keys.all(func(entry: Dictionary) -> bool: return !entry.button._key_visual._compositing),
 				"Fully opaque cell numbers and keys stop using the backbuffer after entrance")
-			await check_prepared_crossword_popups()
+			if selected != "visuals":
+				await check_prepared_crossword_popups()
+			if selected == "performance":
+				main._clear()
+				await get_tree().process_frame
+				continue
 			var paper_pattern := root.get_node_or_null("CrosswordPaperPattern") as Control
 			var pattern_motion := root.get_node_or_null("CrosswordPaperPattern/PatternMotion") as Control
 			check(!main.content.has_node("PortraitGameBackground/PortraitGameThemePattern"), "The blue crossword backdrop has no pattern")
@@ -575,6 +582,8 @@ func test_crossword() -> void:
 			check(victory_wave == null or !victory_wave.is_valid(), "Leaving the screen cancels the active victory wave")
 			check(!main._portrait_crossword_victory_pending, "Leaving the screen cancels the deferred victory animation")
 
+	if selected == "performance":
+		return
 	main.game_finished = false
 	GameSession.start_round(WordData.new("GRID", 0.2, -1, -1))
 	main.show_game_screen()
@@ -652,7 +661,7 @@ func test_crossword_scroll() -> void:
 	var legacy: RefCounted = crossword.restore("ABCDEFGHIJKL", saved)
 	check(legacy != null and legacy.entries == saved and legacy.bounds.size.y == 17,
 		"A wider saved layout still restores with all its cells")
-	for size: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536), Vector2i(720, 1280)]:
+	for size: Vector2i in MATRIX.sizes(Vector2i(720, 1280)):
 		get_window().min_size = size
 		get_window().size = size
 		get_window().content_scale_size = Vector2i(960, 1600) if size.x == 690 else size
@@ -856,7 +865,7 @@ func test_crossword_starters() -> void:
 	GameState.current_mode = GameState.GameMode.SINGLE_PLAYER
 	main.single_player_active_level_index = 0
 	main.single_player_active_word_slot = -1
-	for language: String in ["ru", "en"]:
+	for language: String in MATRIX.languages():
 		GameState.interface_language = language
 		GameState.set_word_language(language)
 		Database.load_languages(language, language)
@@ -870,7 +879,7 @@ func test_crossword_starters() -> void:
 		check(word != null, "The starter fragment test uses a real catalog word")
 		if word == null:
 			return
-		for size: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
+		for size: Vector2i in MATRIX.sizes():
 			get_window().min_size = size
 			get_window().size = size
 			get_window().content_scale_size = size
@@ -1028,20 +1037,28 @@ func run() -> void:
 	GameState.guided_onboarding_completed = true
 	GameState.accepted_legal_documents_version = GameState.LEGAL_DOCUMENTS_VERSION
 	Database.load_languages("ru", "ru")
+	var selected := OS.get_environment("HANGMAN_TEST_CASE")
+	if selected != "saves":
+		await test_runtime_ui(selected)
+	if selected in ["", "saves"]:
+		test_receipt_compaction()
+	print("RUNTIME_OPTIMIZATIONS ", JSON.stringify({"checks": checks, "failures": failures}))
+	get_tree().quit(0 if failures.is_empty() else 1)
+
+func test_runtime_ui(selected: String) -> void:
 	main = load("res://scenes/Main.tscn").instantiate()
 	add_child(main)
 	await get_tree().process_frame
 	# Intermediate animation assertions need the game's normal frame/time ratio.
 	Engine.time_scale = 1.0
-	await test_crossword()
-	await test_crossword_scroll()
-	await test_crossword_selection()
-	await test_crossword_starters()
-	await test_pattern_reuse()
-	test_receipt_compaction()
+	await test_crossword(selected)
+	if selected != "performance":
+		await test_crossword_scroll()
+		await test_crossword_selection()
+		await test_crossword_starters()
+	if selected != "visuals":
+		await test_pattern_reuse()
 	# Let asynchronous scene/texture loads and deferred Home work finish.
 	await get_tree().create_timer(8.0).timeout
 	main.queue_free()
 	await get_tree().process_frame
-	print("RUNTIME_OPTIMIZATIONS ", JSON.stringify({"checks":checks, "failures":failures}))
-	get_tree().quit(0 if failures.is_empty() else 1)

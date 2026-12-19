@@ -1,5 +1,7 @@
 extends Node
 
+const MATRIX = preload("res://tools/tests/test_matrix.gd")
+
 class CountingOffer extends "res://scripts/ui/portrait_stage_reward.gd":
 	var full_configurations: int = 0
 	func _sync_final_reward_double_button_content(button: Control) -> void:
@@ -86,17 +88,17 @@ func _process(_delta: float) -> void:
 func _ready() -> void:
 	call_deferred("run")
 
-func check_first_level_reward() -> void:
+func check_regular_crossword_reward() -> void:
 	GameState.accepted_legal_documents_version = GameState.LEGAL_DOCUMENTS_VERSION
 	var original_size: Vector2i = get_window().size
 	var original_min: Vector2i = get_window().min_size
 	main.ads_enabled = false
 	main.quiz_stage = false
-	for language: String in ["ru", "en"]:
+	for language: String in MATRIX.languages():
 		GameState.set_word_language(language)
 		GameState.interface_language = language
 		Database.load_languages(language, language)
-		for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
+		for dimensions: Vector2i in MATRIX.sizes():
 			get_window().min_size = dimensions
 			get_window().size = dimensions
 			main._clear()
@@ -108,23 +110,23 @@ func check_first_level_reward() -> void:
 			GameState.guided_onboarding_completed = false
 			GameState.soft_currency = GameState.GAME_DESIGN.get_int("economy.starting_coins")
 			GameState.stars = 0
+			GameState.starting_reward_pending = false
+			GameState._single_player_bucket(language)["unlocked_level"] = 1
 			var before: int = GameState.soft_currency
 			var theme: int = Database.get_theme_index_by_id(9)
-			GameState.select_single_level_theme(language, 0, theme, 1)
-			main._invalidate_single_player_level_cache()
-			GameState.set_single_level_question_slots(language, 0, [])
-			main._start_single_player_word(0, 0)
-			check(main._single_player_level_word_count(0) == 1 and !main._single_player_stage_is_quiz(0, 0), "Fresh first level uses one real word stage")
+			main._confirm_single_player_theme_selection(1, theme)
+			check(main.single_player_active_level_index == 1 and !GameSession.is_tutorial_crossword(), "First regular crossword follows the tutorial")
 			for letter: String in GameSession.letters:
 				GameSession.guess(letter, true)
-			var attempt_stars: int = GameSession.get_remaining_attempts()
-			var attempts_result: Dictionary = main._grant_remaining_attempt_star_reward({}, true)
-			check(attempt_stars > 0 and GameState.stars == attempt_stars and int(attempts_result.get("remaining_attempt_star_reward_amount", 0)) == attempt_stars, "First level keeps its remaining-attempt star reward")
+			var attempts: int = GameSession.get_reward_attempts()
+			var payout: Vector2i = GameState.GAME_DESIGN.crossword_win_reward(attempts, false)
+			var attempt_stars: int = payout.y
 			main.game_finished = true
 			main.last_result_is_win = true
-			main.last_result_data = main._single_player_mark_current_word_finished(attempts_result, true, true, true, true)
+			main.last_result_data = main._single_player_mark_current_word_finished({}, true, true, true, true, attempts)
+			check(attempt_stars > 0 and GameState.stars == attempt_stars, "Regular crossword credits its stars")
 			var stage: Dictionary = GameState.get_active_single_player_stage_reward()
-			var expected: int = GameState.GAME_DESIGN.get_int("economy.rewards.single_stage_level.amount")
+			var expected: int = payout.x
 			check(stage.get("currency") == GameState.STAGE_REWARD_COINS and int(stage.get("amount", 0)) == expected, "Real first word has one coin reward")
 			check(GameState.get_pending_single_player_reward().is_empty() and GameState.soft_currency == before, "No second completion reward or early coin payment is created")
 			main._show_single_player_reward_chain_screen()
@@ -134,12 +136,15 @@ func check_first_level_reward() -> void:
 			var progress_stage := main.content.find_child("ThemeUnlockProgressStage", true, false) as Control
 			check(progress_stage != null and progress_stage.get("stage_rect") == main._portrait_level_theme_progress_rect(main.PORTRAIT_LEVEL_THEME_PROGRESS_SIZE), "One-stage coin reward uses the theme progress slot under the level title")
 			var initial_progress := main.content.find_child("ThemeUnlockProgress", true, false) as Control
+			if !is_instance_valid(initial_progress) or !is_instance_valid(main._portrait_stage_reward):
+				check(false, "Regular prize needs a reward component and theme progress")
+				continue
 			check(!initial_progress.has_node("UnlockBarFrame") and !initial_progress.has_node("UnlockThemeIcon"), "Hidden progress defers its icon and shadow")
 			var previous_coin: Control = main._portrait_currency_counter_visual
 			var previous_star: Control = main._portrait_star_counter_visual
-			check(initial_progress != null and !initial_progress.visible and initial_progress.get_node("UnlockBar").value == 0.0, "Theme progress starts hidden at the pre-level value")
+			check(initial_progress != null and !initial_progress.visible and initial_progress.get_node("UnlockBar").value == 1.0, "Theme progress starts hidden at the pre-level value")
 			check(!bool(GameState.get_active_single_player_stage_reward().get("presentation_started", false)), "Hidden first prize has no presentation marker")
-			if language == "ru" and dimensions.x == 960:
+			if MATRIX.is_first(language, dimensions):
 				await check_direct_prize_flight()
 			main._clear()
 			GameState.load_game()
@@ -151,6 +156,9 @@ func check_first_level_reward() -> void:
 			await check_direct_prize_bounce()
 			var button: Control = main._portrait_stage_reward.action
 			var restored_progress := main.content.find_child("ThemeUnlockProgress", true, false) as Control
+			if !is_instance_valid(restored_progress):
+				check(false, "Restored prize needs theme progress")
+				continue
 			await campaign_wait(func() -> bool: return !button.button_disabled or restored_progress.visible, "First level begins revealing progress and Continue")
 			check(!button.button_disabled and restored_progress.visible, "The first level reveals theme progress and Continue in the same frame")
 			check(restored_progress.has_node("UnlockThemeIcon/Artwork"), "Progress builds the icon on first reveal")
@@ -161,7 +169,7 @@ func check_first_level_reward() -> void:
 			var stars := main.content.find_child("StageStarLargeReward", true, false) as Control
 			await check_prize_glints([prize, stars], "stage_reward_glints_%s_%d.png" % [language, dimensions.x])
 			check(!button.button_disabled and GameState.soft_currency == before + expected and GameState.stars == attempt_stars, "The only first-level reward pays coins once and preserves only remaining-attempt stars")
-			check(restored_progress != null and restored_progress.is_visible_in_tree() and restored_progress.get_node("UnlockBar").value == 1.0, "Restored coin reward reveals and advances theme progress by one level")
+			check(restored_progress != null and restored_progress.is_visible_in_tree() and restored_progress.get_node("UnlockBar").value == 2.0, "Restored coin reward reveals and advances theme progress by one level")
 			GameState.claim_active_single_player_stage_reward()
 			check(GameState.soft_currency == before + expected and GameState.stars == attempt_stars, "Repeated stage claim cannot pay coins twice or grant stage stars")
 			var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
@@ -191,7 +199,7 @@ func check_first_level_reward() -> void:
 			else:
 				button.pressed.emit()
 			await get_tree().process_frame
-			check(get_tree().get_nodes_in_group("single_player_theme_popup").is_empty() and main.single_player_active_level_index == 1 and Database.get_theme_id(GameState.get_single_level_selected_theme(language, 1)) == 9 and GameState.get_pending_single_player_reward().is_empty(), "The first prize starts the second level in General without a theme popup")
+			check(!get_tree().get_nodes_in_group("single_player_theme_popup").is_empty() and GameState.get_pending_single_player_reward().is_empty(), "After the first regular prize the player selects a theme")
 			GameState.load_game()
 			check(GameState.soft_currency == before + expected and GameState.stars == attempt_stars, "First level reload preserves one coin payment and only remaining-attempt stars")
 
@@ -426,7 +434,7 @@ func run() -> void:
 	add_child(main)
 	await check_offer_update_work()
 	await check_reward_policy_and_timing()
-	await check_first_level_reward()
+	await check_regular_crossword_reward()
 	await check_legacy_prize_and_currency()
 	await check_prize_without_double()
 	await check_restart_after_visible_prize()
@@ -663,11 +671,11 @@ func campaign_capture(ui: Node, tag: String, language: String, width: int) -> vo
 func check_legacy_prize_and_currency() -> void:
 	var policy: Dictionary = GameState.GAME_DESIGN.get_value("economy.rewards.single_stage_level")
 	var old_currency: String = str(policy.currency)
-	for language: String in ["ru","en"]:
+	for language: String in MATRIX.languages():
 		GameState.word_language = language
 		GameState.interface_language = language
 		Database.load_languages(language,language)
-		for dimensions: Vector2i in [Vector2i(960,1600),Vector2i(690,1536)]:
+		for dimensions: Vector2i in MATRIX.sizes():
 			main._clear()
 			get_window().min_size = dimensions
 			get_window().size = dimensions
@@ -691,7 +699,7 @@ func check_legacy_prize_and_currency() -> void:
 			GameState.set_active_single_player_session({"kind":"next","language":language,"level_index":1,"word_slot":0,"theme_id":9,
 				"data":{"result":result,"reward_currency":"coins","reward_amount":0,"reward_claimed":true,"reward_double_resolved":true}})
 			main._invalidate_single_player_level_cache()
-			if language=="ru" and dimensions.x==960:
+			if MATRIX.is_first(language, dimensions):
 				GameState._save_write_in_progress = true
 				main._resume_saved_single_player_level()
 				GameState._save_write_in_progress = false

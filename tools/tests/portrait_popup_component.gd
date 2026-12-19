@@ -1,5 +1,7 @@
 extends Node
 
+const MATRIX = preload("res://tools/tests/test_matrix.gd")
+
 class TestUI:
 	extends "res://scripts/main_portrait.gd"
 	var open_sounds: int = 0
@@ -123,9 +125,9 @@ func check_last_chance_layout() -> void:
 		if GameSession.has_deferred_loss():
 			break
 	check(GameSession.has_deferred_loss(), "last-chance fixture reaches deferred loss")
-	for language: String in ["ru", "en"]:
+	for language: String in MATRIX.languages():
 		Database.load_languages(language, language)
-		for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
+		for dimensions: Vector2i in MATRIX.sizes():
 			get_window().min_size = Vector2i.ONE
 			get_window().size = dimensions
 			for ads: bool in [false, true]:
@@ -206,10 +208,10 @@ func check_opening_input() -> void:
 	var original_size: Vector2i = get_window().size
 	var original_min: Vector2i = get_window().min_size
 	var original_speed: float = Engine.time_scale
-	for language: String in ["ru", "en"]:
+	for language: String in MATRIX.languages():
 		GameState.interface_language = language
 		TranslationServer.set_locale(language)
-		for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
+		for dimensions: Vector2i in MATRIX.sizes():
 			get_window().min_size = dimensions
 			get_window().size = dimensions
 			for restored: bool in [false, true]:
@@ -383,9 +385,9 @@ func capture_popup(name: String) -> void:
 
 func check_quiz_settings_popup() -> void:
 	var sound_setting: int = int(GameState.settings[3])
-	for language: String in ["ru", "en"]:
+	for language: String in MATRIX.languages():
 		Database.load_languages(language, language)
-		for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
+		for dimensions: Vector2i in MATRIX.sizes():
 			get_window().size = dimensions
 			main._start_quiz_theme(0)
 			var quiz_content: Control = main.content
@@ -431,9 +433,9 @@ func check_android_back() -> void:
 	main.game_screen_visible = false
 	main._home_logo_reveal = Control.new()
 	main.content.add_child(main._home_logo_reveal)
-	for language: String in ["ru", "en"]:
+	for language: String in MATRIX.languages():
 		Database.load_languages(language, language)
-		for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
+		for dimensions: Vector2i in MATRIX.sizes():
 			get_window().size = dimensions
 			main.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
 			await get_tree().process_frame

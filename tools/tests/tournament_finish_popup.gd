@@ -1,4 +1,6 @@
 extends Node
+
+const MATRIX = preload("res://tools/tests/test_matrix.gd")
 const MODEL = preload("res://scripts/core/tournament_model.gd")
 const PROMPT = preload("res://scripts/ui/tournament_finish_popup.gd")
 class TestUI extends "res://scripts/main_portrait.gd":
@@ -80,10 +82,10 @@ func run() -> void:
 	main.show_menu()
 	await settle()
 	check(get_tree().get_nodes_in_group(PROMPT.GROUP).is_empty(), "No prize means no blocking popup")
-	for dimensions: Vector2i in [Vector2i(960,1600), Vector2i(690,1536), Vector2i(1080,1920)]:
+	for dimensions: Vector2i in MATRIX.sizes(Vector2i(1080,1920)):
 		get_window().min_size = dimensions
 		get_window().size = dimensions
-		for language: String in ["ru", "en"]:
+		for language: String in MATRIX.languages():
 			Database.interface_language = language
 			TranslationServer.set_locale(language)
 			for rank in [1, 2, 3]:
@@ -171,8 +173,16 @@ func run() -> void:
 				check(popup.find_child("TournamentFinishError", true, false) == null, "System errors do not add text inside the popup")
 				var toast: Control = main._portrait_ad_toast
 				check(is_instance_valid(toast) and toast.visible and toast._message_label.text == tr("TOURNAMENT_SAVE_ERROR").to_upper(), "Failed claim uses the standard localized toast")
-				await get_tree().create_timer(0.2).timeout
-				check(toast.get_global_rect().position.y >= 0.0 and toast.get_global_rect().end.y < get_viewport().get_visible_rect().size.y * 0.2, "System toast stays at the top of the viewport")
+				await get_tree().create_timer(StageToast.TOAST_ENTER_DURATION + 0.05).timeout
+				var screen_rect := get_viewport().get_visible_rect()
+				var toast_rect := toast.get_global_rect()
+				var fit: float = main.PORTRAIT_STAGE_LAYOUT.fit_scale(screen_rect.size)
+				var inset: float = main.PORTRAIT_STAGE_LAYOUT.safe_top_inset_pixels(screen_rect.size)
+				var header_bottom: float = main.PORTRAIT_STAGE_LAYOUT.SAFE_TOP_EXTRA_MARGIN + main.PORTRAIT_HEADER_HEIGHT
+				# A wrapped translation grows downwards without moving the top edge.
+				var gap: float = (toast_rect.position.y - inset) / fit - header_bottom
+				check(screen_rect.encloses(toast_rect) and absf(gap - StageToast.TOAST_PARENT_GAP) <= 1.0,
+					"System toast fits below the header, rect=%s gap=%.2f" % [toast_rect, gap])
 				check(toast.get_parent().get_parent().get_parent().layer > popup.layer and toast.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Toast appears above the modal without blocking input")
 				await capture("tournament_finish_error_%dx%d_%s_rank%d" % [dimensions.x,dimensions.y,language,rank])
 				if language == "ru" and rank == 2:
