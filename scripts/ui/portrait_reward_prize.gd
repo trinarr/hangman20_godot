@@ -178,7 +178,7 @@ func stage_reward_action(parent: Control, rect: Rect2, on_pressed: Callable, but
 	content = parent
 	var caption := tr("REWARD_GET") if watch_ad else tr("COMMON_CONTINUE")
 	var color := LONG_BUTTON_COLOR_BLUE if watch_ad else REWARD_CONTINUE_COLOR
-	var button := _stage_main_button(rect, on_pressed, caption, 22, watch_ad, 0.32, false, false, false, color)
+	var button := _stage_main_button(rect, on_pressed, caption, 22, true, 0.32, false, false, false, color)
 	content = previous_content
 	button.name = button_name
 	if watch_ad:
@@ -188,7 +188,6 @@ func stage_reward_action(parent: Control, rect: Rect2, on_pressed: Callable, but
 		button.set_meta(&"attention_after_reveal", true)
 	FADE.set_opacity(button, 0.0)
 	button.z_index = 120
-	button.set("button_disabled", true)
 	return button
 
 static func style_reward_heading(label: Label, color: Color) -> void:
@@ -291,28 +290,24 @@ func _build_reward_resource_visual(holder: Control, texture: Texture2D, outline_
 	bind_reward_outline(holder, outline_units, [visual], shadows)
 
 func bind_reward_outline(holder: Control, outline_units: float, visuals: Array[TextureRect], shadows: Array[TextureRect],
-	flash_material: ShaderMaterial = null) -> void:
-	var face_material := UI_MATERIALS.OUTLINE.material().duplicate() as ShaderMaterial
+	face_material: ShaderMaterial = null) -> void:
+	if face_material == null:
+		face_material = UI_MATERIALS.OUTLINE.material().duplicate() as ShaderMaterial
 	var outline_materials: Array[ShaderMaterial] = [face_material]
 	for visual: TextureRect in visuals:
 		if UI_MATERIALS.OUTLINE.supports(visual.texture):
 			visual.material = face_material
 	for shadow: TextureRect in shadows:
 		outline_materials.append(shadow.material as ShaderMaterial)
-	if flash_material != null:
-		outline_materials.append(flash_material)
 	UI_MATERIALS.OUTLINE.bind_stage_width(holder, outline_units, outline_materials)
 
-func _set_main_reward_icon_shadow_texture(holder: Control, texture: Texture2D) -> void:
-	if holder == null or !is_instance_valid(holder) or texture == null:
-		return
-	var layers_variant: Variant = holder.get_meta(&"main_reward_icon_shadow_layers", [])
-	if !(layers_variant is Array):
-		return
-	for layer_variant: Variant in layers_variant:
-		var layer := layer_variant as TextureRect
-		if layer != null and is_instance_valid(layer):
-			layer.texture = texture
+static func chest_material() -> ShaderMaterial:
+	var face := ShaderMaterial.new()
+	face.shader = REWARD_CHEST_FLASH_SHADER
+	face.set_shader_parameter("colored_outline", true)
+	face.set_shader_parameter("outline_color", PORTRAIT_UI_PALETTE.TEXT_DARK)
+	face.set_shader_parameter("flash", 0.0)
+	return face
 
 func stage_reward_chest(rect: Rect2, closed_texture: Texture2D, open_texture: Texture2D) -> Control:
 	# Keep both final-prize states alive from the moment the transition is created.
@@ -325,15 +320,6 @@ func stage_reward_chest(rect: Rect2, closed_texture: Texture2D, open_texture: Te
 	# mask the lower part of the icon like the comment-popup shell masks its theme
 	# icon. Child z-indices stay at zero because CanvasItem z is relative by default.
 	holder.z_index = 20
-	var shadows := _attach_main_reward_icon_shadow(
-		holder,
-		closed_texture,
-		"FinalRewardChestShadow"
-	)
-	# Keep the chest shadow completely hidden throughout the white pressure/flash
-	# effect. It is revealed only after that overlay has fully faded away.
-	_set_main_reward_icon_shadow_alpha(holder, 0.0)
-
 	var closed_visual := TextureRect.new()
 	closed_visual.name = "ChestClosedVisual"
 	closed_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -355,28 +341,11 @@ func stage_reward_chest(rect: Rect2, closed_texture: Texture2D, open_texture: Te
 	open_visual.z_index = 0
 	open_visual.visible = false
 
-	var flash_overlay := TextureRect.new()
-	flash_overlay.name = "ChestFlashOverlay"
-	flash_overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	flash_overlay.texture = closed_texture
-	flash_overlay.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	flash_overlay.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
-	var flash_material := ShaderMaterial.new()
-	flash_material.shader = REWARD_CHEST_FLASH_SHADER
-	flash_material.set_shader_parameter("colored_outline", true)
-	flash_overlay.material = flash_material
-	holder.add_child(flash_overlay)
-	flash_overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	flash_overlay.z_index = 1
-	FADE.set_opacity(flash_overlay, 0.0)
-	flash_overlay.visible = false
-	bind_reward_outline(holder, LARGE_REWARD_OUTLINE_UNITS, [closed_visual, open_visual], shadows, flash_material)
-
+	# Both states share the same flash strength, independently of other chests.
+	var face := chest_material()
+	bind_reward_outline(holder, LARGE_REWARD_OUTLINE_UNITS, [closed_visual, open_visual], [], face)
 	holder.set_meta(&"reward_chest_closed_visual", closed_visual)
 	holder.set_meta(&"reward_chest_open_visual", open_visual)
-	holder.set_meta(&"reward_chest_flash_overlay", flash_overlay)
-	# Reward shine follows the final visible prize art. The chest is a composite
-	# Control, so publish its open texture explicitly for the overlay effect.
 	return holder
 
 func _set_reward_chest_icon_open_state(chest_icon: Control, is_open: bool) -> void:
@@ -404,24 +373,6 @@ func _set_reward_chest_icon_open_state(chest_icon: Control, is_open: bool) -> vo
 	):
 		closed_visual.visible = !is_open
 		open_visual.visible = is_open
-		_set_main_reward_icon_shadow_texture(
-			chest_icon,
-			open_visual.texture if is_open else closed_visual.texture
-		)
-		var flash_overlay := _reward_chest_flash_overlay(chest_icon)
-		if flash_overlay != null and is_instance_valid(flash_overlay):
-			flash_overlay.texture = open_visual.texture if is_open else closed_visual.texture
-		return
-
-func _reward_chest_flash_overlay(chest_icon: Control) -> TextureRect:
-	if chest_icon == null or !is_instance_valid(chest_icon):
-		return null
-	var flash_overlay := chest_icon.get_meta(
-		&"reward_chest_flash_overlay", null
-	) as TextureRect
-	if flash_overlay == null and chest_icon.has_node("ChestFlashOverlay"):
-		flash_overlay = chest_icon.get_node("ChestFlashOverlay") as TextureRect
-	return flash_overlay
 
 func play_chest_burst(
 	pack: Control,
@@ -449,11 +400,7 @@ func play_chest_burst(
 	if _stopped or !is_instance_valid(pack) or !pack.is_inside_tree():
 		return
 
-	var flash_overlay: TextureRect = _reward_chest_flash_overlay(pack)
-	if flash_overlay != null and is_instance_valid(flash_overlay):
-		FADE.set_opacity(flash_overlay, 0.0)
-		flash_overlay.visible = true
-
+	var face := pack.get_node("ChestClosedVisual").material as ShaderMaterial
 	var shake_unit: float = maxf(6.0, pack.size.x * 0.045)
 	var shake_step_seconds: float = 0.035
 	var peak_flash_alpha: float = 0.82
@@ -478,15 +425,9 @@ func play_chest_burst(
 		shake_step.set_trans(Tween.TRANS_SINE)
 		shake_step.set_ease(Tween.EASE_IN_OUT)
 	var pressure_duration: float = shake_step_seconds * float(shake_offsets.size())
-	if flash_overlay != null and is_instance_valid(flash_overlay):
-		var flash_in_tween := _tween(flash_overlay)
-		flash_in_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-		flash_in_tween.tween_property(
-			FADE.branch(flash_overlay),
-			"opacity",
-			peak_flash_alpha,
-			pressure_duration
-		)
+	var flash_in_tween := _tween(pack)
+	flash_in_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	flash_in_tween.tween_property(face, "shader_parameter/flash", peak_flash_alpha, pressure_duration)
 	await shake_tween.finished
 	if _stopped or !is_instance_valid(pack) or !pack.is_inside_tree():
 		return
@@ -513,13 +454,7 @@ func play_chest_burst(
 	)
 	settle_position.set_trans(Tween.TRANS_SINE)
 	settle_position.set_ease(Tween.EASE_OUT)
-	if flash_overlay != null and is_instance_valid(flash_overlay):
-		settle_tween.tween_property(
-			FADE.branch(flash_overlay),
-			"opacity",
-			0.0,
-			PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SETTLE_DURATION
-		)
+	settle_tween.tween_property(face, "shader_parameter/flash", 0.0, PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SETTLE_DURATION)
 	if !chest_payouts.is_empty():
 		animate_chest_payout(pack, chest_payouts, settle_tween)
 	await settle_tween.finished
@@ -527,11 +462,12 @@ func play_chest_burst(
 		return
 	pack.pivot_offset = Vector2.ZERO
 	pack.position = rest_position
-	if flash_overlay != null and is_instance_valid(flash_overlay):
-		FADE.set_opacity(flash_overlay, 0.0)
-		flash_overlay.visible = false
 	if chest_payouts.is_empty():
-		# Only now, after the white overlay is fully gone, ease the shader shadow in.
+		# Only a chest that stays on screen ever needs a shadow.
+		var opened := pack.get_node("ChestOpenVisual") as TextureRect
+		var shadows := _attach_main_reward_icon_shadow(pack, opened.texture, "FinalRewardChestShadow")
+		bind_reward_outline(pack, LARGE_REWARD_OUTLINE_UNITS, [], shadows, face)
+		_set_main_reward_icon_shadow_alpha(pack, 0.0)
 		_fade_main_reward_icon_shadow_in(pack)
 	else:
 		pack.hide()

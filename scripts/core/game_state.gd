@@ -965,8 +965,13 @@ func apply_server_player_id(identifier: String) -> bool:
 		return false
 	if player_name != player_name_base + player_name_server_id:
 		return false
+	if player_name_base.length() + identifier.length() > PLAYER_PROFILE.NAME_MAX_LENGTH:
+		# A replacement account must never inherit the previous account's suffix.
+		if player_name_server_id.is_empty():
+			return false
+		identifier = ""
 	var candidate := player_name_base + identifier
-	if candidate.length() > PLAYER_PROFILE.NAME_MAX_LENGTH or !PLAYER_PROFILE.valid_name(candidate) or _save_batch_depth > 0:
+	if !PLAYER_PROFILE.valid_name(candidate) or _save_batch_depth > 0:
 		return false
 	var previous_name := player_name
 	var previous_id := player_name_server_id

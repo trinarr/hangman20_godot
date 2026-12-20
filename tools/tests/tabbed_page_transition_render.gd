@@ -8,6 +8,10 @@ class TestUI extends "res://scripts/main_portrait.gd":
 	func _portrait_ads_enabled() -> bool:
 		return false
 
+class NoCopyTransition extends "res://scripts/ui/tabbed_page_transition.gd":
+	func _copy_home_frame() -> Texture2D:
+		return null
+
 var failures := 0
 var checks := 0
 
@@ -38,6 +42,27 @@ func check_blend(background: Image, foreground: Image, blended: Image, opacity: 
 			worst_error = maxf(worst_error, maxf(absf(expected.r - actual.r), maxf(absf(expected.g - actual.g), absf(expected.b - actual.b))))
 	check(worst_error < 0.025, message + "; error=" + str(worst_error))
 
+func check_copy_failure() -> void:
+	var root := Control.new()
+	add_child(root)
+	var home := Control.new()
+	var destination := Control.new()
+	root.add_child(home)
+	root.add_child(destination)
+	var opening := NoCopyTransition.new()
+	add_child(opening)
+	opening.start(home, opening.prepare_destination.bind(destination), true)
+	opening._tween.pause()
+	opening._tween.custom_step(opening.OPEN_SECONDS * 0.5)
+	await rendered_frame()
+	check(opening._home_frame == null and home.is_visible_in_tree() and !home.can_process()
+		and is_equal_approx(opening._page_surface.modulate.a, 0.5), "Failed GPU copy keeps paused Home visible during fade")
+	opening._tween.custom_step(opening.OPEN_SECONDS)
+	await rendered_frame()
+	check(!is_instance_valid(home) and !is_instance_valid(opening) and destination.get_parent() == root,
+		"Failed GPU copy still hands off the live page and releases Home")
+	root.queue_free()
+
 func run() -> void:
 	if DisplayServer.get_name() == "headless":
 		push_error("This pixel regression requires a real rendering display")
@@ -53,6 +78,9 @@ func run() -> void:
 		TranslationServer.set_locale(language)
 	GameState.ensure_initial_player_profile()
 	GameState.accepted_legal_documents_version = GameState.LEGAL_DOCUMENTS_VERSION
+	await check_copy_failure()
+	var gpu_copy: bool = RenderingServer.get_rendering_device() != null \
+		and ProjectSettings.get_setting("rendering/driver/threads/thread_model", 1) != 2
 	var main := TestUI.new()
 	add_child(main)
 	for page: String in ["profile", "settings", "leaderboard"]:
@@ -70,9 +98,11 @@ func run() -> void:
 		var destination_parent: Control = opening.get("_destination_parent")
 		var old_home: Control = opening.get("_outgoing_page")
 		var home_frame: TextureRect = opening.get("_home_frame")
-		if is_instance_valid(home_frame):
-			check(!old_home.visible and home_frame.texture is Texture2DRD,
+		if gpu_copy:
+			check(is_instance_valid(home_frame) and !old_home.visible and home_frame.texture is Texture2DRD,
 				page + ": GPU snapshot replaces the paused Home during opening")
+		else:
+			check(home_frame == null and old_home.visible, page + ": live Home remains visible without GPU copy support")
 		var open_tween: Tween = opening.get("_tween")
 		open_tween.pause()
 		await rendered_frame()
@@ -163,7 +193,7 @@ func run() -> void:
 			continue
 		var snapshot: TextureRect = transition.get_node("ClosingPageSnapshot")
 		var frame_ref: WeakRef = weakref(snapshot.texture)
-		if RenderingServer.get_rendering_device() != null and ProjectSettings.get_setting("rendering/driver/threads/thread_model", 1) != 2:
+		if gpu_copy:
 			check(snapshot.texture is Texture2DRD, page + ": snapshot remains on the GPU")
 		var captured: Image = snapshot.texture.get_image()
 		# The native window exposes RGB8, its rendering-device texture RGBA8.

@@ -85,7 +85,7 @@ QUIZ_FEEDBACK_FAST,ВОТ ЭТО СКОРОСТЬ!,THAT WAS FAST!
 QUIZ_FEEDBACK_CORRECT,ВЕРНО!,CORRECT!
 QUIZ_NO_REPLACEMENT,Других вопросов пока нет,No other questions available
 LEVEL_COMPLETED_TITLE,ЗАВЕРШЕН,COMPLETED
-CAMPAIGN_WORDS_EXHAUSTED,Вы отгадали все доступные слова!,You've solved all available words!
+CAMPAIGN_WORDS_EXHAUSTED,Пока нет новых слов,No new words available right now
 THEME_NEW_BADGE,НОВАЯ,NEW
 USER_CONSENT_TITLE,Настройка рекламы,Personalized Ads
 USER_CONSENT_ACCEPT,Принять,Accept

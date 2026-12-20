@@ -582,6 +582,8 @@ func test_crossword(selected: String) -> void:
 			check(victory_wave == null or !victory_wave.is_valid(), "Leaving the screen cancels the active victory wave")
 			check(!main._portrait_crossword_victory_pending, "Leaving the screen cancels the deferred victory animation")
 
+	if selected != "visuals":
+		await check_early_crossword_settings()
 	if selected == "performance":
 		return
 	main.game_finished = false
@@ -594,6 +596,32 @@ func test_crossword(selected: String) -> void:
 	check(!main._portrait_game_entrance_active, "Closing the grid did not cancel its entrance")
 	await get_tree().create_timer(1.6).timeout
 	check(!is_instance_valid(closing_grid) and !main._portrait_game_entrance_active, "An old grid entrance survived screen closure")
+
+func check_early_crossword_settings() -> void:
+	main.game_finished = false
+	GameSession.start_round(WordData.new("GRID", 0.2, -1, -1))
+	main.show_game_screen()
+	main._show_settings_popup()
+	main._clear()
+	main.show_game_screen()
+	await RenderingServer.frame_post_draw
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(is_instance_valid(main._game_settings_popup) and !main._game_settings_popup.popup_root.visible
+		and get_tree().get_first_node_in_group(&"settings_popup") == null, "An early request does not follow a replaced grid")
+	main._clear()
+	main.show_game_screen()
+	main._show_settings_popup()
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		check(!is_instance_valid(main._game_settings_popup), "Settings wait for the first crossword frame")
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(is_instance_valid(main._game_settings_popup) and main._game_settings_popup.popup_root.visible
+		and main._game_popup_request == &"", "The current grid opens its queued settings request")
+	main._clear()
+	await get_tree().process_frame
+	check(!is_instance_valid(main._crossword_exit_popup), "Closing cancels remaining popup preparation")
 
 func check_prepared_crossword_popups() -> void:
 	var settings: CanvasLayer = main._game_settings_popup

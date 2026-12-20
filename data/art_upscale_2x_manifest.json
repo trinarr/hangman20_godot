@@ -1,7 +1,7 @@
 {
   "scale": 2,
   "algorithm": "Lanczos, premultiplied alpha, lossless PNG; native 2x button slices preserved",
-  "file_count": 49,
+  "file_count": 51,
   "files": [
     {
       "path": "flash_assets/about_mail_icon_86.png",
@@ -198,7 +198,7 @@
       ],
       "source_mode": "RGBA",
       "source_sha256": "aaba50ef950b280009992ca7c26bac2c9f6b6f978721f2563208b9e0a42e3593",
-      "target_sha256": "aaba50ef950b280009992ca7c26bac2c9f6b6f978721f2563208b9e0a42e3593",
+      "target_sha256": "01f423568c1ac1c3b4421922594418b29fe0d03c1ee30f5be765ce3bb547f4da",
       "native_2x": true
     },
     {
@@ -741,6 +741,36 @@
       "target_sha256": "3e9f46450855158e3e086e86059e5a17f8188468868b3d19e0051a158305495c",
       "native_2x": true,
       "source_sha256": "3e9f46450855158e3e086e86059e5a17f8188468868b3d19e0051a158305495c"
+    },
+    {
+      "path": "flash_assets/chest_stars_reward.png",
+      "source_size": [
+        512,
+        512
+      ],
+      "target_size": [
+        512,
+        512
+      ],
+      "source_mode": "RGBA",
+      "source_sha256": "07c6d98879e8772ef030f8aaabdf8caf7ac76c621b7ccf80ac70daf12f3c0be5",
+      "target_sha256": "07c6d98879e8772ef030f8aaabdf8caf7ac76c621b7ccf80ac70daf12f3c0be5",
+      "native_2x": true
+    },
+    {
+      "path": "flash_assets/tutorial_skip_icon.png",
+      "source_size": [
+        256,
+        256
+      ],
+      "target_size": [
+        256,
+        256
+      ],
+      "source_mode": "RGBA",
+      "source_sha256": "8fabd7e9340b7fcb58d6c8ab3e26430e54c7b366f985e6332ae8c49405d2edf2",
+      "target_sha256": "8fabd7e9340b7fcb58d6c8ab3e26430e54c7b366f985e6332ae8c49405d2edf2",
+      "native_2x": true
     }
   ],
   "postprocesses": [

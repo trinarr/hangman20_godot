@@ -258,6 +258,8 @@ func check_direct_prize_flight() -> void:
 				check(is_zero_approx(main.COMPOSITED_FADE.get_opacity(shadow)), "Direct prize shadow waits until landing")
 	if DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
+		for shadow: TextureRect in prize.get_meta("main_reward_icon_shadow_layers"):
+			check(shadow.get("_state").is_empty(), "Transparent prize shadow skips mask preparation during flight")
 		if stars != null:
 			var coin_visual := prize.find_child("CoinPackVisual", true, false) as Control
 			var star_visual := stars.find_child("CoinPackVisual", true, false) as Control
@@ -312,6 +314,11 @@ func check_prize_glints(visuals: Array[Control], capture_name: String = "") -> v
 		if is_instance_valid(visual) and is_instance_valid(visual.get_parent()) and visual.name == &"PayoutVisual":
 			label = str(visual.get_parent().name)
 		check(layer != null and layer.get_child_count() == 3, "Three glints start automatically on " + label)
+		if DisplayServer.get_name() != "headless" and is_instance_valid(visual):
+			await RenderingServer.frame_post_draw
+			for shadow: TextureRect in visual.get_meta("main_reward_icon_shadow_layers", []):
+				check(!shadow.get("_state").is_empty(), "Visible prize shadow resumes rendering on %s (alpha=%s, visible=%s, size=%s)" % [
+					label, shadow.self_modulate.a, shadow.is_visible_in_tree(), shadow.size])
 		if layer == null:
 			continue
 		for sparkle: Node2D in layer.get_children():
@@ -485,7 +492,9 @@ func run() -> void:
 	var coins := main.content.find_child("ChestCoinPayout", true, false) as Control
 	var stars := main.content.find_child("ChestStarPayout", true, false) as Control
 	var chest := main.content.find_child("LevelCompletionRewardPrize", true, false) as Control
-	var flash: Control = main._reward_chest_flash_overlay(chest)
+	var face := chest.get_node("ChestClosedVisual").material as ShaderMaterial
+	check(face == chest.get_node("ChestOpenVisual").material and !chest.has_node("ChestFlashOverlay")
+		and !chest.has_meta("main_reward_icon_shadow_layers"), "Payout chest uses one face pass without an invisible shadow")
 	var coin_glow := coins.get_node_or_null("PayoutGlow") as TextureRect
 	var star_glow := stars.get_node_or_null("PayoutGlow") as TextureRect
 	var saw_payout := false
@@ -503,7 +512,7 @@ func run() -> void:
 		var chest_open: bool = chest.get_node("ChestOpenVisual").visible
 		var coin_alpha: float = main.COMPOSITED_FADE.get_opacity(coins)
 		var star_alpha: float = main.COMPOSITED_FADE.get_opacity(stars)
-		var flash_alpha: float = main.COMPOSITED_FADE.get_opacity(flash)
+		var flash_alpha: float = face.get_shader_parameter("flash")
 		saw_chest_fade = saw_chest_fade or (chest_open and chest_alpha > 0.15 and chest_alpha < 0.8)
 		if !saw_launch_on_burst and chest_open and flash_alpha > 0.05 and coin_alpha > 0.1 and coin_alpha < 0.9 and star_alpha > 0.1:
 			saw_launch_on_burst = true
@@ -524,7 +533,7 @@ func run() -> void:
 					await RenderingServer.frame_post_draw
 					get_viewport().get_texture().get_image().save_png(capture_dir.path_join("chest_payout_transition.png"))
 		saw_payout = saw_payout or (coin_alpha > 0.9 and star_alpha > 0.9)
-		saw_pressure_flash = saw_pressure_flash or (flash.is_visible_in_tree() and flash.self_modulate.a * flash.modulate.a > 0.5 and chest.get_meta("reward_chest_closed_visual").visible)
+		saw_pressure_flash = saw_pressure_flash or (chest.is_visible_in_tree() and flash_alpha > 0.5 and chest.get_meta("reward_chest_closed_visual").visible)
 		if chest.visible:
 			saw_early_payout_glint = saw_early_payout_glint or coins.has_node("PayoutVisual/RewardCoinSparkleLayer") \
 				or stars.has_node("PayoutVisual/RewardCoinSparkleLayer")

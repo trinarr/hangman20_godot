@@ -8910,6 +8910,11 @@ func _crossword_popup_owner_is_current(grid_id: int) -> bool:
 	return game_screen_visible and is_instance_valid(_portrait_crossword) and _portrait_crossword.get_instance_id() == grid_id
 
 func _prepare_crossword_popups(grid_id: int) -> void:
+	# Deferred navigation can reach process_frame before the grid's first draw.
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		if !is_inside_tree() or !_crossword_popup_owner_is_current(grid_id):
+			return
 	await get_tree().process_frame
 	if !_crossword_popup_owner_is_current(grid_id):
 		return
@@ -10462,9 +10467,6 @@ func _stage_main_reward_coin_pack_transition(rect: Rect2, outline_units: float =
 
 func _stage_reward_chest_transition(rect: Rect2) -> Control:
 	return _ensure_reward_prize_visuals().stage_reward_chest(rect, _reward_chest_closed_texture(), _reward_chest_open_texture())
-
-func _reward_chest_flash_overlay(chest_icon: Control) -> TextureRect:
-	return _ensure_reward_prize_visuals()._reward_chest_flash_overlay(chest_icon)
 
 func _portrait_level_theme_progress_rect(size: Vector2) -> Rect2:
 	# Theme progress belongs to the header zone, not to the centered reward group.
@@ -12997,14 +12999,14 @@ func _on_leaderboard_tournament_finished(source: WeakRef) -> void:
 	else:
 		TOURNAMENT_START_POPUP.present(self)
 
-func _show_tournament_reward(award: Dictionary) -> void:
+func _show_tournament_reward(award: Dictionary, prepared: Node = null) -> void:
 	_clear()
 	_portrait_screen(0.0)
 	_stage_home_pattern_background()
 	var return_action := Callable(self, "_show_next_tournament")
-	_portrait_tournament_reward = TOURNAMENT_REWARD_COMPONENT.new()
+	_portrait_tournament_reward = prepared if prepared != null else TOURNAMENT_REWARD_COMPONENT.new()
 	_portrait_tournament_reward.name = "TournamentReward"
-	content.add_child(_portrait_tournament_reward)
+	_portrait_tournament_reward.attach_to(content)
 	_portrait_tournament_reward.click_requested.connect(_play_ui_click_sound)
 	_portrait_tournament_reward.continue_requested.connect(return_action)
 	_portrait_tournament_reward.present(self, content, award)

@@ -20,9 +20,7 @@ void vertex() {
 	// Rasterize only the strip. Preserve stage UVs for grain, ink and the fold.
 	// The reverse peel also draws the independent title outside the sheet.
 	if (!reverse_departure) {
-		float margin = 8.0 * logo_rect.z / 304.128 + 2.0;
-		float y = logo_rect.y + logo_rect.w * mix(490.0, 865.0, UV.y) / 1254.0;
-		VERTEX.y = y + mix(-margin, margin, UV.y);
+		VERTEX.y = title_strip_y(UV.y, logo_rect);
 		UV.y = VERTEX.y / canvas_size.y;
 	}
 }
@@ -31,7 +29,7 @@ void fragment() {
 	vec2 pixel = UV * canvas_size;
 	float unit = max(0.01, logo_rect.z / 304.128);
 	// Match the position and height of the paper in the startup renderer.
-	vec2 edge_bases = logo_rect.y + logo_rect.w * vec2(490.0, 865.0) / 1254.0;
+	vec2 edge_bases = title_edges(logo_rect);
 	vec4 edges = home_visible_edges(pixel, unit, edge_bases, departure_inset);
 	float top = edges.x;
 	float bottom = edges.w;

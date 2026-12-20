@@ -10,6 +10,7 @@ var popup: CanvasLayer
 var claim_button: Control
 var _tournament_id := ""
 var _claiming := false
+var _prepared_reward: Node
 
 func _ready() -> void:
 	var timer := Timer.new()
@@ -90,7 +91,14 @@ func _build(snapshot: Dictionary) -> void:
 		reward_rect.position.y = panel_rect.get_center().y - block_height * 0.5
 	host._stage_refill_status_glow(panel, panel_rect, reward_rect, &"TournamentFinishRewardGlow")
 	var reward: Control = host._stage_texture(reward_rect, reward_texture)
-	host.UI_MATERIALS.OUTLINE.apply(reward, reward_texture, host.UI_MATERIALS.OUTLINE.POPUP_UNITS)
+	if gift:
+		# Draw with the flight shader now so its first use does not stall the claim.
+		var face: ShaderMaterial = host.REWARD_PRIZE_COMPONENT.chest_material()
+		reward.material = face
+		var materials: Array[ShaderMaterial] = [face]
+		host.UI_MATERIALS.OUTLINE.bind_stage_width(reward, host.UI_MATERIALS.OUTLINE.POPUP_UNITS, materials)
+	else:
+		host.UI_MATERIALS.OUTLINE.apply(reward, reward_texture, host.UI_MATERIALS.OUTLINE.POPUP_UNITS)
 	reward.name = "TournamentFinishReward"
 	reward.z_index = 11
 	if !gift:
@@ -133,6 +141,18 @@ func _build(snapshot: Dictionary) -> void:
 	else:
 		stage.open_bounce_finished.connect(claim_button.set.bind("attention_bounce_enabled", true), CONNECT_ONE_SHOT)
 	host.content = previous
+	_prepare_reward(popup)
+
+func _prepare_reward(target: CanvasLayer) -> void:
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+	if !is_inside_tree():
+		return
+	await get_tree().process_frame
+	if !is_inside_tree() or _claiming or !is_instance_valid(target) or popup != target:
+		return
+	_prepared_reward = host.TOURNAMENT_REWARD_COMPONENT.new()
+	_prepared_reward.prepare_actions()
 
 func _claim() -> void:
 	if _claiming or !is_instance_valid(popup) or str(GameState.tournament_state.get("id", "")) != _tournament_id:
@@ -159,10 +179,15 @@ func _claim() -> void:
 			host._portrait_top_bar_content.hide()
 		RenderingServer.force_draw(false)
 		award["previous_frame"] = host._capture_tabbed_page_texture()
+	var prepared := _prepared_reward
+	_prepared_reward = null
 	_remove_popup()
-	host._show_tournament_reward(award)
+	host._show_tournament_reward(award, prepared)
 
 func _remove_popup() -> void:
+	if is_instance_valid(_prepared_reward):
+		_prepared_reward.free()
+		_prepared_reward = null
 	if is_instance_valid(popup) and popup.get_parent() != null:
 		popup.hide()
 		popup.remove_from_group(GROUP)

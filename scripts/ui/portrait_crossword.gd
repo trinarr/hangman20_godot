@@ -849,7 +849,6 @@ func _add_separator(tile: Panel, symbol: String, font: Font) -> void:
 func _label(tile: Panel, node_name: String, value: String, rect: Rect2, font_size: int, font: Font) -> Label:
 	var label := Label.new()
 	label.name = node_name
-	label.text = value
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.position = rect.position
 	label.size = rect.size
@@ -858,5 +857,7 @@ func _label(tile: Panel, node_name: String, value: String, rect: Rect2, font_siz
 	label.add_theme_font_override("font", font)
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", PALETTE.TEXT_DARK)
+	# Size the empty label before measuring text with the final font.
+	label.text = value
 	tile.add_child(label)
 	return label

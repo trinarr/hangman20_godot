@@ -116,6 +116,10 @@ func build(parent: Control, reward_amount: int, source_rect: Rect2, ads_enabled:
 	reward_currency = currency
 	ads_enabled = ads_enabled and reward_currency == "coins"
 	_meter_enabled = ads_enabled and level_number >= PORTRAIT_GAME_DESIGN.get_int("economy.rewards.stage_ad_multipliers_from_level")
+	_build_reward_prize(source_rect, additional_stars)
+	_build_reward_actions(ads_enabled, parent)
+
+func _build_reward_prize(source_rect: Rect2, additional_stars: int = 0) -> void:
 	if additional_stars > 0:
 		var star_source := source_rect
 		star_source.position.x += CHEST_PAYOUT_HORIZONTAL_OFFSET
@@ -143,16 +147,21 @@ func build(parent: Control, reward_amount: int, source_rect: Rect2, ads_enabled:
 		_additional_star_amount = _stage_large_reward_amount(
 			Rect2(amount_rect.position + star_offset, amount_rect.size), additional_stars, amount_font_size, "StageStarLargeRewardAmount"
 		)
-	var amount_label := _stage_large_reward_amount(amount_rect, reward_amount, amount_font_size, "StageCoinLargeRewardAmount")
+	var amount_label := _stage_large_reward_amount(amount_rect, base_amount, amount_font_size, "StageCoinLargeRewardAmount")
 	amount_label.visible = !_meter_enabled or additional_stars > 0
 
+	prize = transition_pack
+	prize_glow = glow
+	prize_amount = amount_label
+
+func _build_reward_actions(ads_enabled: bool, parent: Node) -> Control:
 	var reward_content: Control = content
 	var bottom_group := Control.new()
 	bottom_group.name = "PortraitBottomAttached"
 	bottom_group.set_meta("portrait_bottom_attached", true)
 	bottom_group.set_anchors_preset(Control.PRESET_FULL_RECT)
 	bottom_group.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	content.add_child(bottom_group)
+	parent.add_child(bottom_group)
 	content = bottom_group
 	var action_rect: Rect2 = _portrait_primary_bottom_button_rect(PORTRAIT_FINAL_REWARD_DOUBLE_BUTTON_RECT)
 	var action_button: Control
@@ -183,15 +192,13 @@ func build(parent: Control, reward_amount: int, source_rect: Rect2, ads_enabled:
 			FADE.set_opacity(meter_holder, 0.0)
 		_configure_final_reward_double_button(action_button)
 		collect_holder = _stage_coin_reward_collect_button(collect_rect, _request_continue,
-			reward_amount, "StageCoinRewardCollect", coin_content_builder)
+			base_amount, "StageCoinRewardCollect", coin_content_builder)
 	else:
 		action_button = stage_reward_action(bottom_group, action_rect, _request_continue, "StageCoinRewardContinueButton", false)
 	content = reward_content
-	prize = transition_pack
-	prize_glow = glow
-	prize_amount = amount_label
 	action = action_button
 	collect = collect_holder
+	return bottom_group
 
 var UI_DISPLAY_FONT: Font = UI_FONTS.display_font()
 

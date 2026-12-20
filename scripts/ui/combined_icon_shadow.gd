@@ -43,7 +43,7 @@ func _release() -> void:
 	material.set_shader_parameter("use_mask", false)
 
 func _sync_mask() -> void:
-	if texture == null or !is_visible_in_tree() or size.x <= 0.0 or size.y <= 0.0:
+	if texture == null or self_modulate.a <= 0.0 or modulate.a <= 0.0 or !is_visible_in_tree() or size.x <= 0.0 or size.y <= 0.0:
 		_release()
 		return
 	var transform := get_viewport().get_final_transform() * get_global_transform_with_canvas()

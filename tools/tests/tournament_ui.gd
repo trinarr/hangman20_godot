@@ -243,6 +243,10 @@ func run() -> void:
 	var before_close := GameState.get_soft_currency()
 	main._show_tournament_reward({"rank": 1, "amount": 500})
 	var interrupted: Node = main._portrait_tournament_reward
+	check(interrupted.action == null, "An instant claim can start without a prepared button")
+	await get_tree().create_timer(0.4).timeout
+	check(is_instance_valid(interrupted.action) and interrupted.action.button_disabled,
+		"Flight prepares a disabled Continue button when the popup had no time to do so")
 	main._show_leaderboard_screen(true)
 	check(interrupted._stopped, "Leaving during gift opening immediately stops its presentation")
 	await get_tree().create_timer(1.5).timeout
@@ -271,13 +275,13 @@ func run() -> void:
 func inspect_reward(main: Node, rank: int, amount: int) -> void:
 	var reward: Node = main._portrait_tournament_reward
 	check(is_instance_valid(reward) and reward._gift == (rank == 1), "Claim opens the corresponding campaign reward presentation")
-	check(reward.prize_amount.text == "x%d" % amount, "Gift and coin screens display the credited tournament amount")
 	var before := GameState.get_soft_currency()
 	check(!GameState.claim_tournament_reward().ok, "Duplicate claim during presentation is rejected")
 	var deadline: int = Time.get_ticks_msec() + 5000
-	while reward.action.button_disabled and Time.get_ticks_msec() < deadline:
+	while (reward.action == null or reward.action.button_disabled) and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
-	check(!reward.action.button_disabled, "Continue appears after the tournament coin collection")
+	check(reward.action != null and !reward.action.button_disabled, "Continue appears after the tournament coin collection")
+	check(reward.prize_amount.text == "x%d" % amount, "Gift and coin screens display the credited tournament amount")
 	var visible_prize: Control = reward._gift_payouts[0] if rank == 1 else reward.prize
 	check(visible_prize.is_visible_in_tree() and is_equal_approx(float(main.COMPOSITED_FADE.get_opacity(visible_prize)), 1.0), "Tournament prize finishes at full opacity")
 	check(visible_prize.find_child("RewardCoinSparkleLayer", true, false) != null, "The visible tournament prize gets its glints automatically")

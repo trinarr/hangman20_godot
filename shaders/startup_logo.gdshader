@@ -8,11 +8,16 @@ uniform vec4 logo_rect = vec4(87.936, 142.8, 304.128, 304.128);
 #include "res://shaders/portrait_paper.gdshaderinc"
 #include "res://shaders/home_logo_ink.gdshaderinc"
 
+void vertex() {
+	VERTEX.y = title_strip_y(UV.y, logo_rect);
+	UV.y = VERTEX.y / canvas_size.y;
+}
+
 void fragment() {
 	float opacity = COLOR.a;
 	vec2 pixel = UV * canvas_size;
 	float unit = max(0.01, logo_rect.z / 304.128);
-	vec2 edge_bases = logo_rect.y + logo_rect.w * vec2(490.0, 865.0) / 1254.0;
+	vec2 edge_bases = title_edges(logo_rect);
 	vec4 edges = home_torn_blue_edges(pixel.x, unit, edge_bases);
 	float aa = max(0.65, fwidth(pixel.y));
 	float sheet_mask = smoothstep(edges.x - aa, edges.x + aa, pixel.y)

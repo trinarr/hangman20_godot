@@ -193,8 +193,11 @@ func run() -> void:
 					await get_tree().create_timer(2.2).timeout
 					check(!toast.visible and is_instance_valid(watcher.popup), "Toast dismisses automatically while the unclaimed prize remains")
 				var source_rect: Rect2 = popup.find_child("TournamentFinishReward", true, false).get_global_rect()
+				var prepared: Node = watcher._prepared_reward
+				check(is_instance_valid(prepared) and !prepared.action.is_inside_tree(), "Continue is prepared off-tree across save retries")
 				watcher._claim()
 				watcher._claim()
+				check(main._portrait_tournament_reward == prepared, "Successful claim reuses the prepared presentation")
 				check(!toast.visible and toast._toast_tween == null, "Successful retry immediately hides the save error and cancels its animation")
 				await inspect_reward(main, rank, before, reward, source_rect, "%dx%d_%s_rank%d" % [dimensions.x, dimensions.y, language, rank])
 				await settle()
@@ -241,6 +244,9 @@ func inspect_reward(main: Node, rank: int, before: int, amount: int, source_rect
 	check(is_zero_approx(main.COMPOSITED_FADE.get_opacity(title)) and screen.action.button_disabled, "Heading fades in and Continue waits for the reward")
 	var counter: Label = get_tree().get_first_node_in_group("soft_currency_balance_label")
 	check(counter != null and counter.text == main._soft_currency_balance_text(before), "HUD starts at the balance before the durable award")
+	if rank == 1:
+		check(screen.prize_amount == null and screen.prize_glow == null and !prize.has_meta("main_reward_icon_shadow_layers"),
+			"Gift skips the unused amount, glow and shadow before flight")
 	var start_rect: Rect2 = prize.stage_rect
 	if DisplayServer.get_name() != "headless":
 		check(screen._previous_frame.size.is_equal_approx(get_viewport().get_visible_rect().size), "Popup snapshot covers the viewport")

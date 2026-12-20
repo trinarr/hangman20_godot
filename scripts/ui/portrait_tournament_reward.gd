@@ -9,6 +9,18 @@ var _coin_count_tween: Tween
 var _previous_frame: TextureRect
 var _gift_payouts: Array[Control] = []
 
+var _prepared_actions: Control
+
+func prepare_actions() -> void:
+	# Keep the disabled button off-tree until the award has been saved.
+	_prepared_actions = _build_reward_actions(false, self)
+
+func attach_to(parent: Control) -> void:
+	if _prepared_actions != null:
+		_prepared_actions.reparent(parent, false)
+		_prepared_actions = null
+	parent.add_child(self)
+
 func stop() -> void:
 	super.stop()
 	if is_instance_valid(_previous_frame):
@@ -35,18 +47,27 @@ func present(host: Node, parent: Control, award: Dictionary) -> void:
 		source_rect = Rect2((source_global.position - Vector2(PORTRAIT_STAGE_LAYOUT.horizontal_offset(viewport_size), 0)) / fit_scale,
 			source_global.size / fit_scale)
 		source_rect.position.y -= PORTRAIT_STAGE_LAYOUT.safe_top_stage(viewport_size)
-	build(parent, _amount, source_rect, false)
+	base_amount = _amount
+	if _gift:
+		prize = stage_reward_chest(source_rect, host._reward_chest_closed_texture(), host._reward_chest_open_texture())
+	else:
+		_build_reward_prize(source_rect)
 	prize.name = "TournamentGift" if _gift else "TournamentCoins"
 	FADE.set_opacity(prize, 1.0)
-	if _gift:
-		FADE.layout_parent(prize_amount).queue_free()
-		_gift_payouts = stage_chest_payout(rect.get_center() - Vector2(0.0, 24.0), _amount, 0)
-		prize_amount = _gift_payouts[0].find_child("PayoutAmount", true, false) as Label
 	claim_peak.connect(_collect_coins)
 	_crossfade_previous_frame(parent, award.get("previous_frame") as Texture2D)
 	var flight := _tween(prize)
 	flight.tween_property(prize, "stage_rect", rect, PORTRAIT_FINAL_REWARD_REPLACE_DURATION).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
-	flight.finished.connect(Callable(self, "_reveal_stage_reward").bind(prize, prize_glow, prize_amount, action, collect), CONNECT_ONE_SHOT)
+	# The owned flight cancels pending work on exit and orders it before reveal.
+	if _gift:
+		flight.parallel().tween_callback(_prepare_gift.bind(rect)).set_delay(PORTRAIT_FINAL_REWARD_REPLACE_DURATION * 0.25)
+	if action == null:
+		flight.parallel().tween_callback(_build_reward_actions.bind(false, parent)).set_delay(PORTRAIT_FINAL_REWARD_REPLACE_DURATION * 0.75)
+	flight.finished.connect(_finish_flight, CONNECT_ONE_SHOT)
+
+func _prepare_gift(rect: Rect2) -> void:
+	_gift_payouts = stage_chest_payout(rect.get_center() - Vector2(0.0, 24.0), _amount, 0)
+	prize_amount = _gift_payouts[0].find_child("PayoutAmount", true, false) as Label
 
 func _build_header(rank: int) -> void:
 	var block_rect: Rect2 = _host.PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_TOP_RECT
@@ -108,19 +129,14 @@ func _reveal_final_reward_actions(
 	if !_stopped and is_inside_tree() and is_instance_valid(button):
 		super._reveal_final_reward_actions(button, collect_button, on_collect_reveal)
 
-func _stage_main_reward_resource_transition(rect: Rect2, texture: Texture2D, outline_units: float = LARGE_REWARD_OUTLINE_UNITS) -> Control:
-	if _gift:
-		return stage_reward_chest(rect, _host._reward_chest_closed_texture(), _host._reward_chest_open_texture())
-	return super._stage_main_reward_resource_transition(rect, texture, outline_units)
-
-func _reveal_stage_reward(pack: Control, glow: Control, amount_label: Label, button: Control, collect_holder: Control) -> void:
+func _finish_flight() -> void:
 	if _stopped or !is_inside_tree():
 		return
 	if _gift:
-		await play_chest_burst(pack, _gift_payouts)
+		await play_chest_burst(prize, _gift_payouts)
 		if _stopped or !is_inside_tree() or !is_instance_valid(_gift_payouts[0]):
 			return
 		_on_claim_peak(_gift_payouts[0])
-		_reveal_final_reward_actions(button, collect_holder)
+		_reveal_final_reward_actions(action, collect)
 	else:
-		super._reveal_stage_reward(pack, glow, amount_label, button, collect_holder)
+		_reveal_stage_reward(prize, prize_glow, prize_amount, action, collect)

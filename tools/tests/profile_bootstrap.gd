@@ -114,6 +114,24 @@ func run() -> void:
 	reset_automatic_name("1234567890")
 	check(!GameState.apply_server_player_id("123456") and GameState.player_name == "1234567890", "An oversized suffix leaves the automatic name intact")
 	check(GameState.apply_server_player_id("12345"), "Automatic nickname accepts exactly fifteen characters")
+	GameState._save_write_in_progress = true
+	check(!GameState.apply_server_player_id("123456") and GameState.player_name == "123456789012345"
+		and GameState.player_name_server_id == "12345", "Failed suffix removal rolls back both fields")
+	GameState._save_write_in_progress = false
+	var replacement: Dictionary = helpers.reply(90, false)
+	replacement.body.me.player_id = "123456"
+	transport.replies = [replacement, replacement.duplicate(true)]
+	var calls_before: int = transport.calls.size()
+	transport.identity_changed.emit()
+	client._flush()
+	await settle(client, transport)
+	check(transport.calls.size() == calls_before + 2 and transport.calls.back().payload.p_nickname == "1234567890"
+		and !client._profile_pending, "Oversized replacement ID triggers exactly one corrected profile upload")
+	GameState.load_game()
+	check(GameState.player_name == "1234567890" and GameState.player_name_server_id.is_empty()
+		and !GameState.player_name_is_custom, "The base name survives reload without the old account ID")
+	check(!GameState.apply_server_player_id("123456") and GameState.apply_server_player_id("77")
+		and GameState.player_name == "123456789077", "Repeated long ID is a no-op and a shorter ID can be added later")
 	for old_name: String in ["Alex_99", "Old  Nick"]:
 		GameState.player_name_free_change_used = false
 		reset_automatic_name(old_name)

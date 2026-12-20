@@ -16,6 +16,7 @@ __pycache__/
 *.pck
 
 # Local settings and secrets
+/supabase/.temp/
 .env
 .env.*
 !.env.example

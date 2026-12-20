@@ -271,15 +271,22 @@ func check_icon_materials(stage: Control, background_only: Image) -> void:
 		holder.queue_free()
 		await frame()
 
-func frozen_visual_pair(visual: Control) -> Array:
+func frozen_visual_pair(visual: Control, face: ShaderMaterial = null) -> Array:
 	# Pause both ordinary processing and tweens explicitly set to PAUSE_PROCESS.
 	var animations: Array[Tween] = get_tree().get_processed_tweens()
 	for animation: Tween in animations:
 		animation.set_speed_scale(0.0)
 	get_tree().paused = true
-	visual.hide()
+	var strength: float = face.get_shader_parameter("flash") if face != null else 0.0
+	if face != null:
+		face.set_shader_parameter("flash", 0.0)
+	else:
+		visual.hide()
 	var empty := await frame()
-	visual.show()
+	if face != null:
+		face.set_shader_parameter("flash", strength)
+	else:
+		visual.show()
 	var shown := await frame()
 	get_tree().paused = false
 	for animation: Tween in animations:
@@ -310,13 +317,13 @@ func check_level_summary_sequence(main: Node) -> void:
 		while Time.get_ticks_msec() < deadline:
 			await RenderingServer.frame_post_draw
 			var chest: Control = main.content.find_child("LevelCompletionRewardPrize", true, false)
-			var flash: Control = main._reward_chest_flash_overlay(chest)
+			var face := chest.get_node("ChestClosedVisual").material as ShaderMaterial
 			var stars := main.content.find_child("ChestStarPayout", true, false) as Control
-			if !saw_flash and flash.is_visible_in_tree() and flash.self_modulate.a * flash.modulate.a > 0.55 and chest.get_meta("reward_chest_closed_visual").visible:
+			if !saw_flash and chest.is_visible_in_tree() and face.get_shader_parameter("flash") > 0.55 and chest.get_meta("reward_chest_closed_visual").visible:
 				saw_flash = true
-				var pair: Array = await frozen_visual_pair(flash)
+				var pair: Array = await frozen_visual_pair(chest, face)
 				var bright_pixels := 0
-				var rect: Rect2i = Rect2i(flash.get_global_rect()).intersection(Rect2i(Vector2i.ZERO, pair[1].get_size()))
+				var rect: Rect2i = Rect2i(chest.get_global_rect()).intersection(Rect2i(Vector2i.ZERO, pair[1].get_size()))
 				for y in range(rect.position.y, rect.end.y):
 					for x in range(rect.position.x, rect.end.x):
 						var before: Color = pair[0].get_pixel(x, y)
@@ -338,7 +345,7 @@ func check_level_summary_sequence(main: Node) -> void:
 		check(saw_flash, "Actual level summary reaches visible pressure flash in " + language)
 		check(saw_payout, "Actual level summary reaches visible stars in " + language)
 		var chest: Control = main.content.find_child("LevelCompletionRewardPrize", true, false)
-		check(!main._reward_chest_flash_overlay(chest).visible, "White flash disappears after opening in " + language)
+		check(is_zero_approx(chest.get_node("ChestOpenVisual").material.get_shader_parameter("flash")), "White flash disappears after opening in " + language)
 		check(!chest.visible, "Chest stays hidden after the star and coin prizes appear in " + language)
 		main._clear()
 		await get_tree().process_frame
@@ -501,9 +508,9 @@ func check_unlock_progress(main: Node, stage: Control, background_only: Image) -
 		var count_fade := FADE.wrap(count)
 		check(count.text == TranslationServer.translate("NEW_THEME_UNLOCKED"), "Completed progress shows the unlocked caption in " + language)
 		var icon := progress.get_node("UnlockThemeIcon") as Control
-		var outline_pixels := 3.0 * minf(unlocked_frame.get_width() / 480.0, unlocked_frame.get_height() / 800.0)
+		var outline_pixels := minf(unlocked_frame.get_width() / 480.0, unlocked_frame.get_height() / 800.0)
 		check(is_equal_approx(float(icon.get_node("Artwork").material.get_shader_parameter("outline_pixels")), outline_pixels),
-			"Reward category icon keeps a three-stage-unit outline after unlocking")
+			"Reward category icon keeps a one-stage-unit outline after unlocking")
 		var bar_frame := progress.get_node("UnlockBarFrame") as Control
 		check(is_equal_approx(icon.position.x + icon.size.x * 0.5, bar_frame.position.x + bar_frame.size.x - 4.0),
 			"Category icon center sits four stage units inside the right edge")
