@@ -59,7 +59,7 @@ var _word_wave_queue: Array[PackedInt32Array] = []
 var _word_wave: Tween
 var _entrance_wave: Tween
 var _victory_wave: Tween
-var _victory_shown: bool = false
+var _victory_wave_finished: bool = false
 var _tiles: Array[Panel] = []
 var _glyphs: Array[Label] = []
 var _number_labels: Array[Label] = []
@@ -443,7 +443,7 @@ func play_entrance_wave(start_delay: float, travel: float, duration: float, star
 	_entrance_wave.finished.connect(on_finished, CONNECT_ONE_SHOT)
 
 func play_victory_wave(on_finished: Callable) -> void:
-	if _victory_wave != null or _victory_shown:
+	if _victory_wave != null or _victory_wave_finished:
 		return
 	_word_wave_queue.clear()
 	# Follow the final active word in the displayed grid, including transposed boards.
@@ -457,6 +457,7 @@ func play_victory_wave(on_finished: Callable) -> void:
 			first = minf(first, position_on_axis)
 			last = maxf(last, position_on_axis)
 	var step: float = minf(_wave_step, _wave_max_travel / maxf((last - first) / PITCH, 1.0))
+	var normal := _styles[0]
 	var green := _styles[4]
 	_victory_wave = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel(true)
 	for index: int in range(_tiles.size()):
@@ -470,11 +471,16 @@ func play_victory_wave(on_finished: Callable) -> void:
 		add_letter_bounce(_victory_wave, glyph, Vector2.ONE, delay)
 		_victory_wave.tween_property(style, "bg_color", green.bg_color, _bounce_grow).set_delay(delay)
 		_victory_wave.tween_property(style, "border_color", green.border_color, _bounce_grow).set_delay(delay)
+		var settle_delay := delay + _bounce_grow
+		_victory_wave.tween_property(style, "bg_color", normal.bg_color, _bounce_settle) \
+			.from(green.bg_color).set_delay(settle_delay)
+		_victory_wave.tween_property(style, "border_color", normal.border_color, _bounce_settle) \
+			.from(green.border_color).set_delay(settle_delay)
 	_victory_wave.finished.connect(_finish_victory_wave.bind(on_finished), CONNECT_ONE_SHOT)
 
 func _finish_victory_wave(on_finished: Callable) -> void:
 	_victory_wave = null
-	_victory_shown = true
+	_victory_wave_finished = true
 	_sync_tile_styles()
 	on_finished.call()
 
@@ -613,7 +619,7 @@ func _sync_tile_styles() -> void:
 		if glyph == null:
 			continue
 		var style_index: int = 0
-		if _victory_shown or index == _tutorial_example:
+		if index == _tutorial_example:
 			style_index = 4
 		elif index == selected_cell and !_tutorial_waiting_for_cell:
 			style_index = 1

@@ -216,6 +216,7 @@ func check_hint_refill(hint_key: String, open_hint: Callable, language: String, 
 	var stock_badge: Control = stock["badge"]
 	var plus := (stock["holder"] as Control).get_node_or_null("AddHintPlus") as Control
 	check(plus != null and plus.is_visible_in_tree() and !stock["label"].visible
+		and stock_badge.get_theme_stylebox("panel").bg_color == Color("#55C5FF")
 		and is_equal_approx(stock_badge.position.x, hint_button.size.x - stock_badge.size.x * 0.82)
 		and is_equal_approx(stock_badge.position.y, -stock_badge.size.y * 0.18),
 		"Zero stock shows a plus in the top right corner for " + hint_key)

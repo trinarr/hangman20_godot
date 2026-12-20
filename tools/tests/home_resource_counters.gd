@@ -118,7 +118,9 @@ func run() -> void:
 			ConsentRegion.changed.emit()
 			await settle()
 			coin = counters.get_node("CurrencyCounterVisual")
-			check(coin.has_node("ResourceAddBadgeVisual"), "Delayed permission adds the green plus without reopening Home")
+			var background := coin.get_node_or_null("ResourceAddBadgeVisual/ResourceAddBadgeBackground") as Control
+			check(background != null and background.get("fill_color") == Color("#55C5FF"),
+				"Delayed permission adds the light blue plus badge without reopening Home")
 			var button := coin_button(counters)
 			check(button != null and !button.disabled, "Delayed permission enables the coin counter")
 			var presentation: Node = main._resource_counter_presentation

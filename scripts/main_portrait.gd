@@ -137,7 +137,6 @@ var PORTRAIT_CURRENCY_COUNTER_RELEASE_DURATION: float = PORTRAIT_GAME_DESIGN.get
 	"timings.animations.counter_release_seconds"
 )
 const PORTRAIT_CURRENCY_ADD_BADGE_SIZE = RESOURCE_COUNTER_PRESENTATION.PORTRAIT_CURRENCY_ADD_BADGE_SIZE
-const PORTRAIT_FREE_HINT_BADGE_GREEN := RESOURCE_COUNTER_STYLE.ADD_BADGE_FILL
 const PORTRAIT_THEME_NEW_BADGE_FILL := PORTRAIT_UI_PALETTE.SUCCESS
 const PORTRAIT_THEME_NEW_BADGE_FOLD := PORTRAIT_UI_PALETTE.SUCCESS_BORDER
 const PORTRAIT_MODAL_POPUP_GROUP: StringName = &"portrait_modal_popup"
@@ -9833,7 +9832,8 @@ func _set_portrait_button_badge_state(
 			rect = component.get("ad_rect", rect)
 		PORTRAIT_BUTTON_BADGE_STATE_FREE, PORTRAIT_BUTTON_BADGE_STATE_PLUS:
 			rect = component.get("free_rect", rect)
-			_apply_portrait_panel_style(badge, PORTRAIT_FREE_HINT_BADGE_GREEN, rect.size.x * 0.5)
+			var fill := RESOURCE_COUNTER_STYLE.ADD_BADGE_FILL if state == PORTRAIT_BUTTON_BADGE_STATE_PLUS else PORTRAIT_UI_PALETTE.SUCCESS_SOFT
+			_apply_portrait_panel_style(badge, fill, rect.size.x * 0.5)
 	shadow.position = rect.position + Vector2(2.0, 2.0)
 	shadow.size = rect.size
 	badge.position = rect.position

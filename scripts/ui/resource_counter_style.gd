@@ -3,7 +3,7 @@ extends RefCounted
 const PALETTE = preload("res://scripts/ui/ui_palette.gd")
 const TEXT_STYLE = preload("res://scripts/ui/button_text_style.gd")
 const ICON_SHADOW_ALPHA := PALETTE.NAV_TEXT_SHADOW.a * 0.3
-const ADD_BADGE_FILL := PALETTE.SUCCESS_SOFT
+const ADD_BADGE_FILL := Color("#55C5FF")
 const PANEL_WIDTH_SCALE := 0.84
 const PANEL_HEIGHT_SCALE := 0.80
 const TRAILING_INSET := 6.0

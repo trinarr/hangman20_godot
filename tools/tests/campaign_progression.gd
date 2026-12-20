@@ -1432,7 +1432,11 @@ func play_crossword(main: TestUI, width: int) -> void:
 	await check_victory_wave_steps(grid, wave, prefix if main.single_player_active_level_index == 3 else "")
 	check(main.game_screen_visible, "The reward waits for the last letters to settle")
 	var old_screen: Control = main.content
-	wave.custom_step(grid._bounce_grow + grid._bounce_settle)
+	wave.custom_step(grid._bounce_settle)
+	for index: int in range(grid._glyphs.size()):
+		if grid._glyphs[index] != null:
+			check(grid._tiles[index].get_theme_stylebox("panel") == grid._styles[0],
+				"Every cell uses the standard style again before the reward covers the grid")
 	if await ready_when(func(): return !main.game_screen_visible, "The reward opens as soon as the victory wave finishes"):
 		await check_live_reward_cover(main, old_screen, grid, prefix)
 	Engine.time_scale = time_scale
@@ -1470,6 +1474,16 @@ func check_victory_wave_steps(grid: Control, wave: Tween, capture_prefix: String
 		if lane == int(coordinates.size() / 2) and !capture_prefix.is_empty() and !directory.is_empty():
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(directory.path_join(capture_prefix + "_victory_wave.png"))
+
+	var halfway: float = span / grid.PITCH * step + grid._bounce_grow + grid._bounce_settle * 0.5
+	wave.custom_step(halfway - wave.get_total_elapsed_time())
+	var normal: StyleBoxFlat = grid._styles[0]
+	var green: StyleBoxFlat = grid._styles[4]
+	for index: int in lanes[coordinates.back()]:
+		var style: StyleBoxFlat = grid._tiles[index].get_theme_stylebox("panel")
+		check(style.bg_color.is_equal_approx(green.bg_color.lerp(normal.bg_color, 0.5))
+			and style.border_color.is_equal_approx(green.border_color.lerp(normal.border_color, 0.5)),
+			"Cell fill and border fade back together as the letter settles")
 
 func check_live_reward_cover(main: TestUI, old_screen: Control, source_visual: Control, capture_prefix: String, fade_quiz: bool = false) -> void:
 	var cover: Node = main.content.find_child("ScreenCoverTransition", true, false)
