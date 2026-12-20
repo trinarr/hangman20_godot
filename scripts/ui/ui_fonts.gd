@@ -1,9 +1,6 @@
 extends RefCounted
 
-const HANDWRITTEN_REGULAR_FONT: Font = preload("res://fonts/BalsamiqSans-Regular.ttf")
-
 const FALLBACK_DISPLAY_FONT: Font = preload("res://fonts/RobotoFlex-Variable.ttf")
-const ROBOTO_FLEX_PATH: String = "res://" + "fonts/RobotoFlex-Variable.ttf"
 
 # Headings.
 const ROBOTO_FLEX_DISPLAY_WEIGHT: float = 760.0
@@ -14,30 +11,22 @@ const ROBOTO_FLEX_DISPLAY_WIDTHS: Array[int] = [35, 32, 30]
 const ROBOTO_FLEX_DISPLAY_GRADE: float = -10.0
 const ROBOTO_FLEX_DISPLAY_THIN_STROKE: float = 90.0
 
-# Buttons: preserve the current tuning from the supplied ui_fonts.gd.
+# Buttons and gameplay.
 const ROBOTO_FLEX_BUTTON_WEIGHT: float = 680.0
 const ROBOTO_FLEX_BUTTON_WIDTH: float = 25.0
-const ROBOTO_FLEX_BUTTON_MIN_WIDTH: float = 25.0
 const ROBOTO_FLEX_BUTTON_GRADE: float = -30.0
 const ROBOTO_FLEX_BUTTON_THIN_STROKE: float = 80.0
+const ROBOTO_FLEX_KEYBOARD_WEIGHT: float = 600.0
+const ROBOTO_FLEX_GAMEPLAY_LETTER_WEIGHT: float = 550.0
+# Both grades keep the Cyrillic Э free of stray MSDF strokes at their weights.
+const ROBOTO_FLEX_KEYBOARD_GRADE: float = -30.0
+const ROBOTO_FLEX_GAMEPLAY_LETTER_GRADE: float = -25.0
 
-# Regular text: resource counters and other compact informational UI.
+# Default theme and popup fallback.
 const ROBOTO_FLEX_REGULAR_WEIGHT: float = 650.0
 const ROBOTO_FLEX_REGULAR_WIDTH: float = 75.0
 const ROBOTO_FLEX_REGULAR_GRADE: float = 0.0
 const ROBOTO_FLEX_REGULAR_THIN_STROKE: float = 80.0
-
-# Hangman answer letters. Keep the authored font size fixed and use only the
-# variable-font width axis to make long answers fit their narrower slots.
-const ROBOTO_FLEX_GAME_WORD_WEIGHT: float = 500.0
-const ROBOTO_FLEX_GAME_WORD_WIDTH: float = 100.0
-const ROBOTO_FLEX_GAME_WORD_MIN_WIDTH: float = 25.0
-const ROBOTO_FLEX_GAME_WORD_GRADE: float = 0.0
-const ROBOTO_FLEX_GAME_WORD_THIN_STROKE: float = 80.0
-
-# Long-form copy shared by the quiz question and word-comment popup. Keep the
-# Regular axes, but use the lighter authored weight requested for this pair.
-const ROBOTO_FLEX_QUESTION_COMMENT_WEIGHT: float = 580.0
 
 # Shared Roboto Flex axes.
 const ROBOTO_FLEX_THICK_STROKE: float = 80.0
@@ -51,9 +40,31 @@ const DISPLAY_BUTTON_FONT_SCALE: float = 1.25
 static var _variations: Dictionary = {}
 static var _variable_bitmap_font: FontFile
 static var _msdf_warning_paths: Dictionary = {}
+static var _loads = preload("res://scripts/core/threaded_resource_queue.gd").new()
+static var _prepared: Dictionary = {}
+
+static func _msdf_path(weight: float, width: float, grade: float, thin_stroke: float) -> String:
+	return "res://fonts/msdf/RobotoFlexUI_%d_%d_%d_%d_%d.ttf" % [
+		int(weight), int(width), int(grade), int(thin_stroke), int(ROBOTO_FLEX_THICK_STROKE)]
+
+static func prepare_gameplay_fonts() -> void:
+	for path: String in [
+		_msdf_path(ROBOTO_FLEX_KEYBOARD_WEIGHT, ROBOTO_FLEX_BUTTON_WIDTH, ROBOTO_FLEX_KEYBOARD_GRADE, ROBOTO_FLEX_BUTTON_THIN_STROKE),
+		_msdf_path(ROBOTO_FLEX_GAMEPLAY_LETTER_WEIGHT, ROBOTO_FLEX_BUTTON_WIDTH, ROBOTO_FLEX_GAMEPLAY_LETTER_GRADE, ROBOTO_FLEX_BUTTON_THIN_STROKE),
+	]:
+		if !ResourceLoader.has_cached(path) and ResourceLoader.exists(path):
+			_loads.request(path, "FontFile", _retain_font)
+
+static func _retain_font(path: String, resource: Resource) -> void:
+	if resource is FontFile:
+		_prepared[path] = resource
 
 static func _load_msdf_font(path: String, expected_size: int = 64) -> FontFile:
-	var font: FontFile = ResourceLoader.load(path) as FontFile if ResourceLoader.exists(path) else null
+	_loads.take(path, true)
+	var font := _prepared.get(path) as FontFile
+	_prepared.erase(path)
+	if font == null and ResourceLoader.exists(path):
+		font = ResourceLoader.load(path) as FontFile
 	if font != null and font.multichannel_signed_distance_field and font.msdf_size == expected_size and font.msdf_pixel_range == 24:
 		return font
 	if !_msdf_warning_paths.has(path):
@@ -74,17 +85,9 @@ static func _roboto_flex_font(
 	var profile := "%s:%s" % [Vector4(weight, width, grade, thin_stroke), use_msdf]
 	if _variations.has(profile):
 		return _variations[profile] as Font
-	if !ResourceLoader.exists(ROBOTO_FLEX_PATH):
-		return FALLBACK_DISPLAY_FONT
-	var loaded_resource: Resource = ResourceLoader.load(ROBOTO_FLEX_PATH)
-	var base_font: Font = loaded_resource as Font
-	if base_font == null:
-		return FALLBACK_DISPLAY_FONT
-	# Godot MSDF cannot fill Roboto Flex's intersecting contours correctly.
-	# Only headings and large button captions use baked MSDF outlines.
-	# Body copy and small UI retain the variable source and pixel hinting.
-	var msdf_path := "res://fonts/msdf/RobotoFlexUI_%d_%d_%d_%d_%d.ttf" % [
-		int(weight), int(width), int(grade), int(thin_stroke), int(ROBOTO_FLEX_THICK_STROKE)]
+	# Use baked outlines for MSDF and the hinted variable source for fallback.
+	var base_font: Font = FALLBACK_DISPLAY_FONT
+	var msdf_path := _msdf_path(weight, width, grade, thin_stroke)
 	var msdf_font: FontFile = _load_msdf_font(msdf_path, 48 if weight == ROBOTO_FLEX_HEAVY_DISPLAY_WEIGHT else 64) if use_msdf else null
 	if msdf_font != null:
 		base_font = msdf_font
@@ -137,69 +140,31 @@ static func display_font_with_width(width: float = ROBOTO_FLEX_DISPLAY_WIDTH) ->
 	)
 
 static func button_font() -> Font:
-	return button_font_with_width(ROBOTO_FLEX_BUTTON_WIDTH)
-
-static func display_font_raster(weight: float = ROBOTO_FLEX_DISPLAY_WEIGHT) -> Font:
-	return _roboto_flex_font(
-		weight, ROBOTO_FLEX_DISPLAY_WIDTH,
-		ROBOTO_FLEX_DISPLAY_GRADE, ROBOTO_FLEX_DISPLAY_THIN_STROKE
-	)
-
-static func button_font_raster() -> Font:
 	return _roboto_flex_font(
 		ROBOTO_FLEX_BUTTON_WEIGHT, ROBOTO_FLEX_BUTTON_WIDTH,
-		ROBOTO_FLEX_BUTTON_GRADE, ROBOTO_FLEX_BUTTON_THIN_STROKE
+		ROBOTO_FLEX_BUTTON_GRADE, ROBOTO_FLEX_BUTTON_THIN_STROKE, true
 	)
 
-static func button_font_with_width(width: float = ROBOTO_FLEX_BUTTON_WIDTH) -> Font:
-	var resolved_width: float = clampf(
-		roundf(width),
-		ROBOTO_FLEX_BUTTON_MIN_WIDTH,
-		ROBOTO_FLEX_BUTTON_WIDTH
-	)
+static func keyboard_font() -> Font:
 	return _roboto_flex_font(
-		ROBOTO_FLEX_BUTTON_WEIGHT,
-		resolved_width,
-		ROBOTO_FLEX_BUTTON_GRADE,
-		ROBOTO_FLEX_BUTTON_THIN_STROKE,
-		true
+		ROBOTO_FLEX_KEYBOARD_WEIGHT, ROBOTO_FLEX_BUTTON_WIDTH,
+		ROBOTO_FLEX_KEYBOARD_GRADE, ROBOTO_FLEX_BUTTON_THIN_STROKE, true
 	)
 
-static func regular_font(weight: float = ROBOTO_FLEX_REGULAR_WEIGHT) -> Font:
+static func gameplay_letter_font() -> Font:
 	return _roboto_flex_font(
-		weight,
+		ROBOTO_FLEX_GAMEPLAY_LETTER_WEIGHT, ROBOTO_FLEX_BUTTON_WIDTH,
+		ROBOTO_FLEX_GAMEPLAY_LETTER_GRADE, ROBOTO_FLEX_BUTTON_THIN_STROKE, true
+	)
+
+static func regular_font() -> Font:
+	return _roboto_flex_font(
+		ROBOTO_FLEX_REGULAR_WEIGHT,
 		ROBOTO_FLEX_REGULAR_WIDTH,
 		ROBOTO_FLEX_REGULAR_GRADE,
 		ROBOTO_FLEX_REGULAR_THIN_STROKE
 	)
 
-static func gameplay_word_font(width: float = ROBOTO_FLEX_GAME_WORD_WIDTH) -> Font:
-	# Integer width steps keep the shared FontVariation cache bounded while still
-	# making the continuous Roboto Flex axis visually smooth at gameplay sizes.
-	var resolved_width: float = clampf(
-		roundf(width),
-		ROBOTO_FLEX_GAME_WORD_MIN_WIDTH,
-		ROBOTO_FLEX_GAME_WORD_WIDTH
-	)
-	return _roboto_flex_font(
-		ROBOTO_FLEX_GAME_WORD_WEIGHT,
-		resolved_width,
-		ROBOTO_FLEX_GAME_WORD_GRADE,
-		ROBOTO_FLEX_GAME_WORD_THIN_STROKE
-	)
-
-static func question_comment_font() -> Font:
-	return _roboto_flex_font(
-		ROBOTO_FLEX_QUESTION_COMMENT_WEIGHT,
-		ROBOTO_FLEX_REGULAR_WIDTH,
-		ROBOTO_FLEX_REGULAR_GRADE,
-		ROBOTO_FLEX_REGULAR_THIN_STROKE
-	)
-
-static func word_input_caption_font() -> Font:
-	return _roboto_flex_font(
-		400.0,
-		ROBOTO_FLEX_REGULAR_WIDTH,
-		ROBOTO_FLEX_REGULAR_GRADE,
-		ROBOTO_FLEX_REGULAR_THIN_STROKE
-	)
+# Keep native LineEdit metrics independent of the visible MSDF nickname.
+static func native_input_font() -> Font:
+	return _roboto_flex_font(500.0, 100.0, 0.0, 80.0)

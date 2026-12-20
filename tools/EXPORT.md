@@ -4,12 +4,12 @@
 
 ## Подготовка среды
 
-1. Установите выбранный редактор Godot и export templates **той же версии**. Последние настольные тесты выполнены на 4.7.2 stable; RuStore Debug APK проверен на Android 14 (03.11.2026), release на этой версии пока не подтверждён. Открытые проблемы нативных SDK перечислены в [аудите](../docs/PROJECT_AUDIT.md).
-2. Установите OpenJDK 17 и Android SDK. В Editor Settings → Export → Android задайте Java SDK Path и Android SDK Path. Подготовка описана в [документации Godot 4.7](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_android.html).
-3. Через меню Project установите Android/Gradle Build Template выбранного редактора. Он создаёт `android/build/`; Gradle используется для подключённых Android-библиотек. См. [Gradle builds](https://docs.godotengine.org/en/4.7/tutorials/export/android_gradle_build.html). Перед заменой вручную изменённого шаблона сохраните нужные локальные правки.
+1. Установите Godot **4.8 stable** и export templates **той же версии**. Статус приёмки Android приведён в [аудите](../docs/PROJECT_AUDIT.md).
+2. Установите OpenJDK 17 и Android SDK. В Editor Settings → Export → Android задайте Java SDK Path и Android SDK Path. Подготовка описана в [документации Godot](https://docs.godotengine.org/en/latest/tutorials/export/exporting_for_android.html).
+3. Через меню Project установите Android/Gradle Build Template выбранного редактора. Он создаёт `android/build/`, где Gradle собирает подключённые Android-библиотеки. Перед заменой вручную изменённого шаблона сохраните нужные локальные правки. [Gradle builds](https://docs.godotengine.org/en/latest/tutorials/export/android_gradle_build.html)
 4. Установите Platform Tools, Command-line Tools, SDK Platform и Build Tools, требуемые фактическим `android/build/config.gradle`. Для NDK/CMake сверяйтесь с шаблоном и выбранным редактором. Пример из документации другой версии не задаёт параметры локальной сборки.
 
-`android/` игнорируется Git и не придёт с чистым checkout. При проверке документации локальный `android/.build_version` содержал `4.7.2.stable`, а `config.gradle` задавал compile SDK 36, Build Tools 36.1.0, Java 17 и NDK 29.0.14206865. Это снимок локального шаблона: после переустановки читайте его новый файл, а не копируйте числа из этого абзаца.
+`android/` игнорируется Git и создаётся при установке шаблона. У шаблона 4.8 `android/.build_version` содержит `4.8.stable`, а `config.gradle` задаёт compile SDK 36, Build Tools 36.1.0, Java 17 и NDK 29.0.14206865. После переустановки сверяйте параметры с установленным шаблоном.
 
 ## Облегчённый движок для release
 
@@ -20,14 +20,14 @@
 шейдеры, шрифты и SVG сохраняются; конфетти рассчитывает движение в собственном
 2D-скрипте и не требует физического движка.
 
-Для воспроизведения нужны исходники тега `4.7.2-stable`, SCons 4.4+,
+Для воспроизведения нужны исходники тега `4.8-stable`, SCons 4.4+,
 NDK версии из `platform/android/detect.py` этих исходников и официальный
 `android/build/libs/release/godot-lib.template_release.aar` той же версии.
 В исходниках предварительно выполните `python misc/scripts/install_swappy_android.py`.
 Затем из корня проекта:
 
 ```powershell
-python tools/build_godot_android_release.py --source 'C:/path/to/godot-4.7.2' --android-sdk 'C:/path/to/Android/Sdk' --jobs 6
+python tools/build_godot_android_release.py --source 'C:/path/to/godot-4.8' --android-sdk 'C:/path/to/Android/Sdk' --jobs 6
 ```
 
 Запускатель компилирует ARM32, ARM64, x86 и x86_64, затем создаёт
@@ -38,8 +38,8 @@ AAR сохраняются, все четыре пары нативных биб
 и SHA-256 библиотек. `--package-only` разрешён только при совпадении этих записей
 с текущим профилем и файлами. ELF-формат, ABI, загрузочные сегменты и выравнивание
 64-битных библиотек на 16 КиБ проверяются до упаковки. Исходники должны быть
-чистыми на закреплённом commit `4.7.2-stable`, без `custom.py`; версия Java-обёртки
-в manifest входного AAR должна совпадать.
+чистыми на закреплённом commit тега `4.8-stable`, без `custom.py`. Версия Java-обёртки
+в manifest входного AAR должна быть `4.8.0.stable`.
 После успешной сборки сохраните оригинальный AAR в `builds/` и скопируйте новый
 в `android/build/libs/release/godot-lib.template_release.aar`. Эту общую библиотеку
 используют существующие release-пресеты RuStore и Google Play; новый пресет не нужен.
@@ -88,7 +88,7 @@ Gradle property `hangman_python`. Debug/DEV не требуют облегчён
 
 Ответ поддержки «Простой монетизации» от 03.11.2026: для каждого магазина приложение добавляется отдельно. Пресеты задают ровно один custom feature: `rustore` либо `google_play`. Runtime выбирает соответствующий профиль из `data/ad_store_profiles.json`; отсутствие или конфликт меток не подставляет ID другого магазина. Редактор и debug-сборки используют demo-ID независимо от магазина.
 
-Боевые ID обоих магазинов настроены раздельно в `data/ad_store_profiles.json`. Для Google Play по письму «Простой монетизации» подключены AdMob, Pangle и Bigo; профиль содержит выданные отдельные блоки баннера/Rewarded/Interstitial, `google_ads_enabled=true` и AdMob App ID. Экспортный плагин добавляет `com.google.android.gms.ads.APPLICATION_ID` в Android manifest только выбранного магазина. RuStore сохраняет собственные блоки без Google App ID. Firebase `google-services.json` и рекламный Google Application ID — разные настройки.
+Боевые ID обоих магазинов настроены раздельно в `data/ad_store_profiles.json`. Для Google Play по письму «Простой монетизации» подключены AdMob, Pangle и Bigo; профиль содержит выданные отдельные блоки Rewarded и Interstitial, `google_ads_enabled=true` и AdMob App ID. Экспортный плагин добавляет `com.google.android.gms.ads.APPLICATION_ID` в Android manifest только выбранного магазина. RuStore сохраняет собственные блоки без Google App ID. Firebase `google-services.json` и рекламный Google Application ID — разные настройки.
 
 Корневой [app-ads.txt сайта разработчика](https://trinarr.github.io/app-ads.txt) хранится в [отдельном репозитории](https://github.com/trinarr/trinarr.github.io/blob/main/app-ads.txt). Строка Bigo DIRECT из письма добавлена туда; push в `main` публикует файл через GitHub Pages. Наличие строки проверяйте по опубликованному URL, а не только в Git.
 
@@ -101,6 +101,12 @@ python tools/export_android.py --preset 'Hangman 2.0 Google Play' --check-only
 
 Обе команды должны проходить. Debug Google Play проверяйте с `--debug --check-only`. Прямой экспорт через Godot обходит эту предварительную проверку; готовность к публикации им не подтверждается. Четыре store-пресета сохраняют общий package ID и данные: они не создают две параллельные установки. Пятый DEV-пресет имеет другой ID и собственные данные, поэтому устанавливается рядом с release; его обновления не обновляют release.
 
+### Нативный запрос оценки
+
+В экспорт с `google_play` попадает Play In-App Review, в экспорт с `rustore` — RuStore SDK «Отзывы и оценки». Пресет с `dev` собирается без обоих SDK оценки. Игра вызывает запрос на свободном главном экране после выхода с награды за 5-й уровень. Номер уровня задаёт `progression.in_app_review.after_completed_levels` в `data/game_design_config.json`. Попытка запуска сохраняется на установке отдельно для каждого магазина. Решение о фактическом показе принимает магазин с учётом доступности и квоты.
+
+Google Play проверяйте на устройстве с учётной записью, получившей приложение из внутреннего трека. Для RuStore используйте устройство с Android 8+, актуальным RuStore и авторизованной учётной записью. Проверьте опубликованный пакет с релизной подписью. [Тестирование Google Play](https://developer.android.com/guide/playcore/in-app-review/test), [условия RuStore](https://www.rustore.ru/help/guides/sdk-reviews-ratings).
+
 ## Проверки и экспорт
 
 После установки или замены Android-шаблона подготовьте единую медиацию Яндекса и Firebase:
@@ -112,9 +118,13 @@ python tools/prepare_startup_android.py
 python tools/prepare_startup_android.py --check
 ```
 
-Подготовка startup устанавливает `HomeStartupGate` и два JNI-метода в генерируемый `GodotApp.java`. Два общих MSDF-профиля экспортируются с заранее отрисованными глифами RU/EN: после изменения переводов выполните `python tools/build_ui_msdf_fonts.py --imports-only --godot <path>` и проверку `--check`. При входе через Home системный сплеш ждёт построения и двух кадров отрисовки Home без ожидания прогрева шрифтов и фоновых загрузок; вступление начинается после подтверждённого удаления сплеша. Новый профиль входит напрямую в первую викторину; обязательное согласие блокирует игру, Home не создаётся. Старые сохранённые слова сохраняют свой путь восстановления. Восстановление сохранённого слова завершает вступление под сплешем. Условие ожидания не блокирует UI-поток; аварийный предел удержания после старта движка — 30 секунд. Рекламу и сеть этот gate не ожидает. Повторяйте подготовку после замены Android-шаблона. `export_android.py` перед реальным экспортом проверяет наличие актуального gate и после сборки проверяет методы моста в DEX готового APK/AAB; `--check-only` проверяет настройки магазина и выбранного Firebase-клиента без SDK. Прямой экспорт из редактора требует заранее подготовленного шаблона. Подготовщик также подключает `dev_build_guard.gradle`: пакет с суффиксом `.dev` допускается только в Debug. Попытка release-экспорта из редактора/CLI завершается GradleException; вручную запрошенные release-задачи также запрещены. После переустановки шаблона повторите `python tools/prepare_startup_android.py`.
+`prepare_startup_android.py` устанавливает мост загрузки `HomeStartupGate` и мост нативной оценки в `android/build/dataLib/src/main/java/com/godot/game/GodotApp.java`. Модуль `dataLib` компилирует адаптер выбранного магазина, а Godot включает его SDK в пакет через `fusedDepsLib`. Повторите команду после правок мостов или замены Android-шаблона. `export_android.py` проверяет исходники перед экспортом, затем методы мостов и состав SDK оценки в DEX готового APK/AAB. Режим `--check-only` проверяет настройки магазина и выбранного Firebase-клиента без SDK. Для прямого экспорта из редактора подготовьте шаблон заранее.
 
-Подготовка Яндекса закрепляет AGP и Gradle wrapper; используемая связка указана ниже в разделе пересборки Android-мостов. Maven-зависимость `mobileads-mediation:8.6.0.0` и репозитории адаптеров подключает экспортный плагин, а не ручные изменения генерируемого Gradle-файла. Android-мост компилируется против базового API `mobileads:8.6.0`; полный набор адаптеров разрешается при экспорте приложения.
+После правок запуска проверьте на DEV APK холодный старт и возврат в приложение во время загрузки, включая выключение и включение экрана. Поиск `[Startup] phase=` в `adb logcat` показывает, на каком этапе остановился загрузчик. Проверьте снятие Android-сплеша, появление обязательного попапа на чистом профиле и восстановление существующей партии. Контракт фаз описан в [архитектуре загрузчика](../docs/ARCHITECTURE.md#контент-и-ресурсы).
+
+Подготовщик подключает `dev_build_guard.gradle`. Пакет с суффиксом `.dev` допускается только в Debug. Release-экспорт из редактора и командной строки, включая вручную запрошенные Gradle-задачи, завершается `GradleException`. Два общих MSDF-профиля экспортируются с заранее отрисованными глифами RU/EN. После изменения переводов выполните `python tools/build_ui_msdf_fonts.py --imports-only --godot <path>` и проверку `--check`.
+
+Подготовка Яндекса закрепляет AGP и Gradle wrapper; используемая связка указана ниже в разделе пересборки Android-мостов. Экспортный плагин подключает `mobileads-mediation:8.8.1.0`, Maven-репозиторий Яндекса `https://ads.maven.yandex.net/` и репозитории адаптеров. Android-мост компилируется против базового API `mobileads:8.8.1` из того же репозитория Яндекса. Полный набор адаптеров разрешается при экспорте приложения.
 
 Для выпуска в RuStore Google App ID не требуется: по подтверждению менеджера «Простой монетизации» от 03.11.2026 сеть Google в этом канале не используется. Не добавляйте тестовый Google App ID в RuStore-сборку. Если для другого канала менеджер подключит Google Ads, потребуется выданный им `com.google.android.gms.ads.APPLICATION_ID`; ID продавца из app-ads.txt его не заменяет. Инструкция: [единая медиация](https://ads.yandex.com/helpcenter/ru/easy/integration/android/integration/single-mediation).
 
@@ -127,7 +137,9 @@ python tools/prepare_firebase_android.py --preset 'Hangman 2.0 DEV Debug'
 python tools/prepare_firebase_android.py --preset 'Hangman 2.0 DEV Debug' --check
 ```
 
-Скрипт проверяет package ID выбранного `--preset` (без флага — первого release-пресета), требует ровно один соответствующий Android-клиент в JSON, копирует клиентский `config/firebase/google-services.json` в app-модуль и подключает Google Services Gradle plugin. Его повторный запуск не дублирует правки. `android/` остаётся генерируемым каталогом; исходная конфигурация и скрипт подготовки отслеживаются Git. Исходный JSON и исходники/бинарники addon исключены из игровых assets; нативные ресурсы Firebase и классы входят в APK через Gradle. Google Analytics должен быть включён для проекта в консоли Firebase. Для DEV используется тот же Firebase-проект `hangman20godot`: текущий клиентский JSON содержит и `com.trinarr.Hangman20`, и `com.trinarr.Hangman20.dev`. Новый Firebase-проект не нужен. Не подменяйте package name вручную в JSON: добавьте Android-приложение в Firebase и скачайте конфигурацию. `export_android.py --check-only` теперь проверяет магазин и Firebase-клиента без SDK; настоящий экспорт дополнительно требует актуальную копию конфигурации в Gradle-шаблоне.
+Скрипт проверяет package ID выбранного `--preset` (без флага используется первый release-пресет), требует ровно один соответствующий Android-клиент в JSON, копирует клиентский `config/firebase/google-services.json` в app-модуль и подключает Google Services Gradle plugin. Манифесты вариантов `standardDebug` и `standardRelease` выбирают `AnalyticsApplication` при слиянии с автоматически генерируемыми манифестами Godot 4.8. Этот класс отслеживает жизненный цикл Activity для отложенной инициализации SDK после согласия. Скрипт подготовки можно запускать повторно. `export_android.py --check-only` проверяет магазин и Firebase-клиента без SDK, а настоящий экспорт дополнительно проверяет подготовку Gradle-шаблона.
+
+Каталог `android/` генерируется локально. Git отслеживает исходную конфигурацию и скрипт подготовки. Правила экспорта исключают исходный JSON и файлы addon из игровых assets. Нативные ресурсы Firebase и классы входят в APK через Gradle. Google Analytics должен быть включён в консоли Firebase. Для DEV используется тот же Firebase-проект `hangman20godot`, а текущий клиентский JSON содержит `com.trinarr.Hangman20` и `com.trinarr.Hangman20.dev`. При добавлении package ID зарегистрируйте Android-приложение в Firebase и скачайте обновлённую конфигурацию.
 
 Для пересборки **обоих** Android-мостов (Firebase и Yandex ILRD), укажите Gradle 8.14.7 и Android SDK 36; JDK 17 должен быть доступен через `JAVA_HOME`/`PATH` (текущий патч — Temurin 17.0.21+9). В Godot задайте тот же JDK через Java SDK Path:
 
@@ -137,7 +149,7 @@ python tools/build_android_plugins.py --gradle 'C:/path/to/gradle-8.14.7/bin/gra
 
 Скрипт собирает debug/release и обновляет AAR в `addons/*/bin/`. Определения сборки — `tools/android_plugins/`, временные результаты — `builds/android-plugins/`. Для приложения и Android-мостов используется AGP 8.13.2. Подготовка Яндекса закрепляет также Gradle 8.14.7 и SHA-256 его дистрибутива в wrapper; `--check` проверяет оба инструмента и контрольную сумму. `export_android.py` проверяет эту подготовку перед реальным экспортом. Для мостов явно закреплены Build Tools 36.1.0, как в шаблоне приложения, чтобы AGP не запрашивал дополнительную установку версии 35. После замены шаблона повторяйте подготовку Яндекса и Firebase.
 
-Подробная рекламная диагностика выключена по умолчанию. Для её проверки добавьте `logging_enabled=true` в секцию `[yandex_ads]` перед debug-экспортом, затем верните настройку. Один флаг управляет BannerDiag, подробными сообщениями Java-моста и `YandexAds.enableLogging`; release принудительно выключает их. Ошибки загрузки баннера сохраняют код без описания SDK, описание доступно только при включённой диагностике. Флаг не гарантирует отключение собственных логов всех сторонних SDK.
+Подробная рекламная диагностика выключена по умолчанию. Для её проверки добавьте `logging_enabled=true` в секцию `[yandex_ads]` перед debug-экспортом, затем верните настройку. Один флаг управляет AdsDiag, подробными сообщениями Java-моста и `YandexAds.enableLogging`; release принудительно выключает их. Ошибки загрузки рекламы сохраняют код без описания SDK, описание доступно только при включённой диагностике. Флаг не гарантирует отключение собственных логов всех сторонних SDK.
 
 Для проверки Firebase на Android явно разрешите тестовый сбор настройкой `firebase_analytics/debug_enabled=true` перед debug-экспортом (секция `[firebase_analytics]`, строка `debug_enabled=true` в `project.godot`). Примите новую редакцию документов в тестовой установке и включите DebugView:
 
@@ -147,7 +159,7 @@ adb shell setprop debug.firebase.analytics.app com.trinarr.Hangman20
 adb shell setprop debug.firebase.analytics.app .none.
 ```
 
-Отмечайте тестовый трафик фильтром разработчика в Google Analytics; настройку `firebase_analytics/debug_enabled` удаляйте после проверки. Без неё Android debug не отправляет события. Проверьте отсутствие Firebase до принятия документов, события прогресса, поздние/повторные рекламные callback, реальные ILRD value/currency и баннерный refresh. Политики из `docs/` должны быть опубликованы по адресам приложения до выпуска версии с новой редакцией. Локальное изменение HTML не публикует GitHub Pages.
+Отмечайте тестовый трафик фильтром разработчика в Google Analytics; настройку `firebase_analytics/debug_enabled` удаляйте после проверки. Без неё Android debug не отправляет события. Проверьте отсутствие Firebase до принятия документов, события прогресса, поздние/повторные рекламные callback, реальные ILRD value/currency для обоих форматов. Политики из `docs/` должны быть опубликованы по адресам приложения до выпуска версии с новой редакцией. Локальное изменение HTML не публикует GitHub Pages.
 
 Для отчётов GA4 зарегистрируйте нужные параметры `placement`, `ad_format`, `stage_type`, `hint_type`, `game_mode`, `content_language`, `ui_language`, `outcome`, `source`, `purpose`, `currency`, `level_number` как event-scoped custom dimensions; `wait_ms`, `amount`, `completed`, `perfect`, `won_stages`, `total_stages` — как custom metrics по потребности отчёта. `amount` суммируйте отдельно по `currency`; суммирование монет с жизнями или подсказками не имеет смысла. В DebugView параметры доступны для первичной проверки до настройки отчётов. Не используйте отдельные имена событий для каждого уровня или рекламного запроса. Настройки консоли не создаются изменением клиентского кода.
 
@@ -166,7 +178,7 @@ python tools/export_android.py --godot $godotExe --preset 'Hangman 2.0 RuStore D
 if ($LASTEXITCODE -ne 0) { throw 'Android debug export failed' }
 ```
 
-После каждого вызова проверяйте журнал и `$LASTEXITCODE`; при ошибке остановитесь. Для release сначала настройте собственный keystore и подпись в диалоге экспорта либо через поддерживаемые [переменные окружения](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_android.html#environment-variables). Ключи и пароли храните вне Git и журналов; `export_credentials.cfg` и локальные `.env` игнорируются.
+После каждого вызова проверяйте журнал и `$LASTEXITCODE`; при ошибке остановитесь. Скрипт проверяет наличие импортированных текстур билетов внутри APK/AAB. Если Android-запуск из открытого редактора пропустил новые ресурсы, дождитесь импорта в редакторе или пересоберите через команды выше. Для release сначала настройте собственный keystore и подпись в диалоге экспорта либо через поддерживаемые [переменные окружения](https://docs.godotengine.org/en/4.7/tutorials/export/exporting_for_android.html#environment-variables). Ключи и пароли храните вне Git и журналов; `export_credentials.cfg` и локальные `.env` игнорируются.
 
 ```powershell
 python tools/export_android.py --godot $godotExe --preset 'Hangman 2.0 RuStore' --output 'builds/Hangman20_rustore.aab'
@@ -228,7 +240,7 @@ Release-пресет исключает `addons/dev-console/*` и `scripts/debug
 
 На устройстве проверьте установку и запуск, оба языка, портретную адаптацию, сохранение/продолжение после перезапуска и выдачу наград. После изменения ресурсов проверьте шрифты, логотипы, сундук и иконки из экспортированной сборки.
 
-Отдельно проверьте баннер, interstitial и rewarded-рекламу через нативный SDK, согласие и повторные/поздние сигналы награды. `yandex_ads.gd` выбирает боевые ID по placement в release, demo-ID — только в debug/editor; устаревшие demo-настройки из `project.godot` в release удаляются. Backend выбирает production RPC и обычный порог статистики, турнир использует release-длительность. Настольные mocks и проверка архива не подтверждают SDK на телефоне.
+Отдельно проверьте interstitial и rewarded-рекламу через нативный SDK, согласие и повторные/поздние сигналы награды. `yandex_ads.gd` выбирает боевые ID по placement в release, demo-ID — только в debug/editor; устаревшие demo-настройки из `project.godot` в release удаляются. Backend выбирает production RPC и обычный порог статистики, турнир использует release-длительность. Настольные mocks и проверка архива не подтверждают SDK на телефоне.
 
 Для проверенной сборки фиксируйте commit, версию Godot, параметры шаблона/SDK, debug/release, устройство и результат. Пока такого отчёта нет, Android-экспорт на текущей версии остаётся непроверенным. Лицензии и уведомления перечислены в [THIRD_PARTY_NOTICES.md](../THIRD_PARTY_NOTICES.md).
 
@@ -238,6 +250,6 @@ Release-пресет исключает `addons/dev-console/*` и `scripts/debug
 
 Проверьте декларации данных в используемых магазинах по фактическому составу адаптеров в итоговом APK/AAB: идентификаторы устройства, IP/приблизительный регион, взаимодействия с рекламой, назначение обработки и передача рекламным партнёрам. Описание только Yandex больше не покрывает всю медиацию. Для Google Ads сверяйте требования к форме согласия с менеджером и правилами выбранного магазина; наличие `setUserConsent` само по себе не подтверждает выполнение требований каждого партнёра. Не заявляйте отсутствие сбора данных всеми сторонними SDK на основании настроек Firebase: его рекламный ID и персонализация отключены отдельно.
 
-На чистой тестовой установке подтвердите по Android Logcat отсутствие рекламной инициализации/запросов до принятия текущих документов и игрового разрешения рекламы. Экспортный плагин задаёт `com.yandex.mobile.ads.AUTOMATIC_SDK_INITIALIZATION=false` и удаляет startup providers Yandex/AppLovin/StartApp, сохраняя SDK и адаптеры. У Yandex 8.6.0 debug-проверка интеграции запускает статическую подготовку Pangle даже при этом флаге; используется ручной публичный initialize после игрового gate. Для myTarget добавляется `com.my.target.autoInitMode` с целым значением `0`, не boolean false. В готовом APK проверьте отсутствие этих трёх providers и числовой тип metadata. Перед инициализацией должны передаваться выбранные `true`/`false`; повторите запуск и отзыв через настройки. При принятии новой редакции документов уже разблокированная реклама должна запуститься без перезапуска приложения даже с кешированным регионом/явным отказом от персонализации. Desktop fake bridge не подтверждает отсутствие ранней активности нативных SDK. На устройстве проверьте закрытие без награды, полный просмотр, поздние/повторные callback и Firebase `ad_impression` с фактическими `network.name`, доходом и валютой ILRD. Значение за показ не делите на 1000 и не заменяйте отсутствующие доход/сеть вымышленными значениями.
+На чистой тестовой установке подтвердите по Android Logcat отсутствие рекламной инициализации/запросов до принятия текущих документов и игрового разрешения рекламы. Экспортный плагин задаёт `com.yandex.mobile.ads.AUTOMATIC_SDK_INITIALIZATION=false` и удаляет startup providers Yandex/AppLovin/BidMachine/StartApp, сохраняя SDK и адаптеры. У Yandex 8.6.0 debug-проверка интеграции запускает статическую подготовку Pangle даже при этом флаге; используется ручной публичный initialize после игрового gate. Для myTarget добавляется `com.my.target.autoInitMode` с целым значением `0`, не boolean false. В готовом APK проверьте отсутствие этих четырёх providers и числовой тип metadata. Перед инициализацией должны передаваться выбранные `true`/`false`; повторите запуск и отзыв через настройки. При принятии новой редакции документов уже разблокированная реклама должна запуститься без перезапуска приложения даже с кешированным регионом/явным отказом от персонализации. Desktop fake bridge не подтверждает отсутствие ранней активности нативных SDK. На устройстве проверьте закрытие без награды, полный просмотр, поздние/повторные callback и Firebase `ad_impression` с фактическими `network.name`, доходом и валютой ILRD. Значение за показ не делите на 1000 и не заменяйте отсутствующие доход/сеть вымышленными значениями.
 
 Обычный запуск через `Startup.tscn` рисует загрузочный экран со шкалой и процентами с первого кадра, затем отпускает `HomeStartupGate` и запускает фоновую загрузку Main и базы. При смене `HomeStartupGate.java` обновите шаблон через `python tools/prepare_startup_android.py` и пересоберите пакет. Нативное окно удаляется сразу в callback выхода. На Android 12 и новее холодный запуск начинается с системного окна с однотонным фоном и иконкой. На устройстве проверяйте переход от системного окна сразу к загрузочному экрану и дальше к первому слову или Home. Прямой запуск `Main.tscn` в редакторе обходит этот маршрут.

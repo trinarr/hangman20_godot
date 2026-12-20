@@ -1,4 +1,6 @@
-[gd_scene load_steps=2 format=3]
-[ext_resource type="Script" path="res://tools/tests/home_resource_counters.gd" id="1"]
-[node name="HomeResourceCountersTests" type="Node"]
+[gd_scene format=3 uid="uid://yw1ldpb6qrqr"]
+
+[ext_resource type="Script" uid="uid://bk2k72by016qk" path="res://tools/tests/home_resource_counters.gd" id="1"]
+
+[node name="HomeResourceCountersTests" type="Node" unique_id=1035459558]
 script = ExtResource("1")

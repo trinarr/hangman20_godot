@@ -80,6 +80,16 @@
         256
       ],
       "sha256": "a1de2fef6f445d4a40009e984b2d9d2028e19f2a2f661cbb48f70f0e41ab72a3"
+    },
+    {
+      "path": "flash_assets/tutorial_skip_icon.png",
+      "generation_id": "ef37e877-04c5-449f-8477-d6ac37818460",
+      "normalization": "Proportional bicubic fit to 248 pixels on a transparent 256x256 canvas.",
+      "size": [
+        256,
+        256
+      ],
+      "sha256": "8fabd7e9340b7fcb58d6c8ab3e26430e54c7b366f985e6332ae8c49405d2edf2"
     }
   ]
 }

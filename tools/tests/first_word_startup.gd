@@ -1,23 +1,12 @@
 extends Node
 
+const MATRIX = preload("res://tools/tests/test_matrix.gd")
+
 const STARTUP = preload("res://scripts/ui/startup_preparation.gd")
-const HERO = preload("res://scripts/ui/flash_stage_symbol.gd")
 var checks: int = 0
 var failures: Array[String] = []
 var baseline: String
 var main: Node
-
-class HeldPoseLoader extends RefCounted:
-	var held_path: String
-	var released: bool = false
-	func load_threaded_request(path: String, hint: String, sub_threads: bool) -> Error:
-		return ResourceLoader.load_threaded_request(path, hint, sub_threads)
-	func load_threaded_get_status(path: String) -> int:
-		if path == held_path and !released:
-			return ResourceLoader.THREAD_LOAD_IN_PROGRESS
-		return ResourceLoader.load_threaded_get_status(path)
-	func load_threaded_get(path: String) -> Resource:
-		return ResourceLoader.load_threaded_get(path)
 
 class TestUI extends "res://scripts/main_portrait.gd":
 	var home_builds: int = 0
@@ -26,9 +15,9 @@ class TestUI extends "res://scripts/main_portrait.gd":
 		return false
 	func _initialize_yandex_ads_from_saved_consent() -> bool:
 		return false
-	func _show_menu_screen() -> void:
+	func _show_menu_screen(completed_level_index: int = -1) -> void:
 		home_builds += 1
-		super._show_menu_screen()
+		super._show_menu_screen(completed_level_index)
 	func _resume_saved_single_player_level() -> void:
 		resumes += 1
 		super._resume_saved_single_player_level()
@@ -82,7 +71,7 @@ func start_main(hold_splash: bool = false) -> NativeSplash:
 func settle() -> void:
 	var deadline: int = Time.get_ticks_msec() + 10000
 	var startup: Node = main.get_node("StartupPreparation")
-	while (startup.preparing or startup.entrance_pending or main._portrait_game_entrance_active) and Time.get_ticks_msec() < deadline:
+	while (startup.preparing or startup.entrance_pending or (main._portrait_game_entrance_active and !get_tree().has_group(main.PORTRAIT_LEGAL_POPUP_GROUP))) and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
 	check(!startup.preparing and !startup.entrance_pending, "Startup reaches a drawn and interactive screen")
 	await get_tree().process_frame
@@ -92,28 +81,43 @@ func close_main() -> void:
 	await get_tree().process_frame
 
 func run() -> void:
+	check(GameState.starting_reward_pending and GameState.get_soft_currency() == 0 and GameState.get_stars() == 0,
+		"A new profile holds the starting balance until the tutorial chest")
+	check(GameState.get_hint_count(GameState.HINT_OPEN_LETTER) == 3, "A fresh profile starts with three crossword letter hints")
+	check(GameState.get_hint_count(GameState.HINT_QUIZ_FIFTY_FIFTY) == 2
+		and GameState.get_hint_count(GameState.HINT_QUIZ_REPLACE_QUESTION) == 2, "The quiz keeps its own starting hint count")
 	# Direct-Main fixtures start from the profile already prepared by Startup.
 	GameState.ensure_initial_player_profile()
 	GameState.save_game()
 	baseline = FileAccess.get_file_as_string(GameState.SAVE_PATH)
-	for language: String in ["ru", "en"]:
-		for size: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
+	for language: String in MATRIX.languages():
+		for size: Vector2i in MATRIX.sizes():
 			get_window().min_size = Vector2i.ONE
 			get_window().size = size
 			reset_profile(language)
 			var native := start_main(true)
 			check(main.home_builds == 0 and !is_instance_valid(main._home_logo_reveal), "Fresh profile never builds Home")
-			check(main._quiz_screen_active and !GameSession.is_active, "Fresh profile starts the first quiz")
-			check(!native.released, "Splash stays until the initial quiz frame has drawn")
-			check(get_tree().get_nodes_in_group(main.PORTRAIT_LEGAL_POPUP_GROUP).size() == 1, "Mandatory legal modal blocks the first quiz")
+			check(main.game_screen_visible and GameSession.is_active, "Fresh profile starts the first crossword")
+			check(!native.released, "Splash stays until the initial crossword frame has drawn")
+			check(get_tree().get_nodes_in_group(main.PORTRAIT_LEGAL_POPUP_GROUP).size() == 1, "Mandatory legal modal blocks the first crossword")
 			var deadline: int = Time.get_ticks_msec() + 10000
 			while !native.released and Time.get_ticks_msec() < deadline:
 				await get_tree().process_frame
-			check(native.released, "Native splash releases after the quiz is prepared")
+			check(native.released, "Native splash releases after the crossword is prepared")
 			check(main.get_node("StartupPreparation").preparing, "Startup waits for native dismissal confirmation")
 			native.dismissed = true
 			await settle()
-			check(main._quiz_screen_active and native.released, "Quiz remains active after splash dismissal")
+			check(main.game_screen_visible and native.released, "Crossword remains active after splash dismissal")
+			var background := main.content.get_node("PortraitGameBackground") as Control
+			check(background.get_global_rect().is_equal_approx(get_viewport().get_visible_rect()) and !is_instance_valid(main._portrait_header_fill), "Crossword background extends behind the bare top bar")
+			var title := main._portrait_top_bar_content.find_child("GameLevelTitle", true, false) as Label
+			var expected_title: String = "ОБУЧЕНИЕ" if language == "ru" else "TUTORIAL"
+			check(is_instance_valid(title) and title.text == expected_title, "First crossword shows the localized level title")
+			if is_instance_valid(title):
+				check(is_equal_approx(title.get_global_rect().get_center().x, get_viewport().get_visible_rect().get_center().x), "First crossword title is centered in the top bar")
+				check(title.get_theme_font("font") == main.UI_FONTS.keyboard_font() and title.get_theme_font_size("font_size") == 20, "Crossword uses the keyboard font")
+			check(!is_instance_valid(main._portrait_attempt_indicators), "The first crossword hides attempt markers")
+			check(!is_instance_valid(main._portrait_currency_counter_visual) and !is_instance_valid(main._portrait_star_counter_visual), "First crossword has no resource counters")
 			if native.image != null:
 				var color: Color = native.image.get_pixel(native.image.get_width()/2, native.image.get_height()/2)
 				check(color.r + color.g + color.b > 0.1, "Native splash reveals rendered pixels rather than black")
@@ -121,29 +125,67 @@ func run() -> void:
 				if !consent_dir.is_empty():
 					native.image.save_png(consent_dir.path_join("first_consent_%s_%d.png" % [language, size.x]))
 			var saved: Dictionary = GameState.get_active_single_player_session()
-			check(saved.get("kind") == "quiz" and int(saved.get("level_index", -1)) == 0 and int(saved.get("word_slot", -1)) == 0, "Normal save pipeline persists the first quiz")
-			check(int(saved.get("theme_id", -1)) == 9 and Database.get_theme_id(main._quiz_selected_theme_index) == 9, "Fresh first quiz uses General in both the session and save")
+			check(saved.get("kind") == "word" and int(saved.get("level_index", -1)) == 0 and int(saved.get("word_slot", -1)) == 0, "Normal save pipeline persists the first crossword")
+			check(int(saved.get("theme_id", -1)) == 9 and Database.get_theme_id(GameSession.theme_id) == 9, "Fresh first crossword uses General in both the session and save")
+			check(!main._tutorial.visible and main._portrait_crossword._entrance_wave == null,
+				"Consent does not cover the tutorial entrance")
+			check(!main._tutorial.skip_button.is_visible_in_tree(), "Skip stays hidden before tutorial input")
 			main._accept_legal_documents()
 			main._accept_legal_documents()
+			while !main._tutorial.visible and main._portrait_game_entrance_active and Time.get_ticks_msec() < deadline:
+				check(!main._tutorial.skip_button.is_visible_in_tree(), "No premature skip during grid entrance")
+				await get_tree().process_frame
+			await settle()
+			check(main._portrait_crossword._entrance_wave != null and main._tutorial.visible, "First launch plays the grid wave before the tutorial")
 			await get_tree().create_timer(.5).timeout
 			check(GameState.has_accepted_legal_documents() and main.resumes == 0, "Repeated acceptance never starts or restores another round")
-			check(GameState.get_active_single_player_session() == saved, "Acceptance preserves the prepared quiz")
-			main._on_quiz_fifty_fifty_pressed()
-			var round_saved: Dictionary = GameState.get_active_single_player_session().data.duplicate(true)
-			var disk_save: Dictionary = JSON.parse_string(FileAccess.get_file_as_string(GameState.SAVE_PATH))
-			check(int(disk_save.active_single_player_session.data.question.id) == int(round_saved.question.id) and disk_save.active_single_player_session.data.question.answers == round_saved.question.answers and !bool(disk_save.active_single_player_session.data.fifty_fifty_used) and main._quiz_hint_buttons[0].get("button_disabled"), "First quiz persists its question with 50/50 locked")
+			check(GameState.get_active_single_player_session() == saved, "Acceptance preserves the prepared crossword")
+			var round_saved: Dictionary = GameSession.to_save_data()
+			check(saved.data.get("crossword") == round_saved.crossword and saved.data.get("revealed") == round_saved.revealed, "The opening crossword is saved before input")
+			var opening_grid: Control = main._portrait_crossword
+			check(opening_grid._selected_word == 0 and opening_grid.selected_cell == GameSession.revealed.find(false), "The opening crossword starts at the first hidden letter of its primary word")
 			var capture_dir: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 			if !capture_dir.is_empty():
 				await RenderingServer.frame_post_draw
-				get_viewport().get_texture().get_image().save_png(capture_dir.path_join("first_quiz_%s_%d.png" % [language, size.x]))
+				get_viewport().get_texture().get_image().save_png(capture_dir.path_join("first_crossword_%s_%d.png" % [language, size.x]))
 			await close_main()
 			GameState.load_game()
 			GameState.interface_language = language
 			start_main()
 			await settle()
-			check(main.home_builds == 0 and main.resumes == 1, "Restart restores the first quiz directly exactly once")
-			check(main._quiz_screen_active and main._quiz_current_question == round_saved.question and !main._quiz_fifty_fifty_used and main._quiz_hint_buttons[0].get("button_disabled"), "Restart preserves the quiz and 50/50 lock")
+			check(main.home_builds == 0 and main.resumes == 1, "Restart restores the first crossword directly exactly once")
+			check(main.game_screen_visible and GameSession.to_save_data() == round_saved, "Restart preserves the first crossword")
+			var reopened_title := main._portrait_top_bar_content.find_child("GameLevelTitle", true, false) as Label
+			check(is_instance_valid(reopened_title) and reopened_title.text == expected_title, "First crossword restores the same level title on restart")
 			check(get_tree().get_nodes_in_group(main.PORTRAIT_LEGAL_POPUP_GROUP).is_empty(), "Restart keeps accepted consent")
+			if size.x == 960:
+				await check_tutorial_resume(language)
+			else:
+				var balance := Vector2i(GameState.get_soft_currency(), GameState.get_stars())
+				var progress := GameState.single_player.duplicate(true)
+				var stats := GameState.profile_statistics.duplicate(true)
+				var before := FileAccess.get_file_as_string(GameState.SAVE_PATH)
+				main._request_skip_tutorial()
+				GameState._save_write_in_progress = true
+				for retry in range(2):
+					main._confirm_skip_tutorial()
+					check(GameSession.is_active and !main.game_finished and main._tutorial.visible
+						and get_tree().has_group("exit_game_popup") and is_instance_valid(main._portrait_ad_toast),
+						"Failed skip keeps confirmation and tutorial available")
+					check(GameState.single_player == progress and GameState.profile_statistics == stats
+						and GameState.get_active_single_player_session() == saved
+						and GameState.starting_reward_pending and GameState.get_pending_single_player_reward().is_empty()
+						and FileAccess.get_file_as_string(GameState.SAVE_PATH) == before, "Failed skip rolls back without writing")
+				GameState._save_write_in_progress = false
+				main._confirm_skip_tutorial()
+				check(main.last_result_data.get("tutorial_completed", false) and !GameSession.is_active,
+					"Skipping the welcome commits completion before the fade")
+				await close_main()
+				GameState.load_game()
+				GameState.interface_language = language
+				start_main()
+				await settle()
+				await check_restored_tutorial_reward(balance)
 			main.show_menu()
 			await get_tree().create_timer(2.0).timeout
 			check(main.home_builds == 1 and !main.get_node("StartupPreparation").preparing, "Later navigation builds Home without repeating the startup hold")
@@ -154,12 +196,11 @@ func run() -> void:
 			await get_tree().process_frame
 			check(!main.get_node("StartupPreparation").preparing, "Leaving the word during preparation cancels startup callbacks")
 			await close_main()
-		await check_legacy_resume(language)
-		for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
+		await check_first_word_other_theme_resume(language)
+		for dimensions: Vector2i in MATRIX.sizes():
 			await check_guided_stage_resume(language, dimensions)
-		for size: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
-			for character: int in [1, 2]:
-				await check_cold_damaged_resume(language, size, character)
+		for size: Vector2i in MATRIX.sizes():
+			await check_cold_damaged_resume(language, size)
 	await check_quiz_ad_consent()
 	await check_first_quiz_retry()
 	reset_profile("ru")
@@ -172,7 +213,103 @@ func run() -> void:
 	print("FIRST_WORD_STARTUP " + JSON.stringify({"checks": checks, "failures": failures}))
 	get_tree().quit(0 if failures.is_empty() else 1)
 
-func check_legacy_resume(language: String) -> void:
+func advance_tutorial() -> void:
+	var deadline := Time.get_ticks_msec() + 5000
+	while main._tutorial._action.disabled and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	main._tutorial._action.pressed.emit()
+
+func check_tutorial_resume(language: String) -> void:
+	var balance := Vector2i(GameState.get_soft_currency(), GameState.get_stars())
+	var opening := GameSession.to_save_data()
+	for i: int in range(4):
+		await advance_tutorial()
+	check(GameState.get_active_single_player_session().data.revealed.count(false) == 3,
+		"First tutorial guess is saved before closing")
+	await close_main()
+	GameState.load_game()
+	GameState.interface_language = language
+	start_main()
+	await settle()
+	check(main._tutorial.visible and main._tutorial.step == main.CROSSWORD_TUTORIAL.Step.WELCOME
+		and !main._portrait_game_input_group.visible, "Interrupted tutorial restarts at the welcome without the keyboard")
+	check(GameSession.to_save_data() == opening and GameState.get_active_single_player_session().data.revealed == opening.revealed,
+		"Restart restores the original tutorial cells and clears guesses before saving")
+	for i: int in range(6):
+		await advance_tutorial()
+	await get_tree().create_timer(0.8).timeout
+	var stock := GameState.get_hint_count(GameState.HINT_OPEN_LETTER)
+	main._use_open_hint()
+	main._use_open_hint()
+	check(GameSession.revealed.count(false) == 2 and GameSession.tutorial_hints_remaining == 2
+		and GameState.get_hint_count(GameState.HINT_OPEN_LETTER) == stock, "Hint roll ignores repeated taps without spending stock")
+	await close_main()
+	GameState.load_game()
+	start_main()
+	await settle()
+	check(GameSession.revealed.count(false) == 4 and !GameSession.open_hint_used and GameSession.tutorial_hints_remaining == 3
+		and GameState.get_hint_count(GameState.HINT_OPEN_LETTER) == stock, "Restart resets only demonstration progress")
+	for i: int in range(6):
+		await advance_tutorial()
+	await get_tree().create_timer(0.8).timeout
+	for remaining in range(3, 0, -1):
+		var ready_by := Time.get_ticks_msec() + 4000
+		while (main._portrait_hint_counter_animation_active or !main._can_open_portrait_letter()) and Time.get_ticks_msec() < ready_by:
+			await get_tree().process_frame
+		var hint: StageRoundButton = main._portrait_game_hint_buttons[0]
+		var counter: Label = hint.get_meta("portrait_hint_counter_label", null)
+		check(hint.visible and !hint.disabled and is_instance_valid(counter) and counter.text == str(remaining),
+			"Tutorial displays its remaining free hints")
+		if remaining == 1 and language == "ru":
+			GameState._save_write_in_progress = true
+		hint.pressed.emit()
+		check(GameSession.tutorial_hints_remaining == remaining - 1 and GameSession.revealed.count(false) == remaining - 1,
+			"One tutorial hint opens one cell")
+	var exhausted: StageRoundButton = main._portrait_game_hint_buttons[0]
+	main._use_open_hint()
+	check(exhausted.visible and exhausted.disabled and !exhausted.has_meta("portrait_hint_counter_badge")
+		and GameState.get_hint_count(GameState.HINT_OPEN_LETTER) == stock, "Empty tutorial stock disables the hint without refill")
+	if language == "ru":
+		check(GameState._save_retry_pending and !main._portrait_crossword_victory_pending
+			and is_instance_valid(main._portrait_ad_toast), "Solved tutorial waits for a successful write")
+		GameState._save_write_in_progress = false
+		GameState._on_heart_tick()
+		check(!GameState._save_retry_pending, "Automatic retry saves the solved grid")
+	check(main.last_result_data.get("tutorial_completed", false), "Tutorial completion is committed before animation")
+	await close_main()
+	GameState.load_game()
+	GameState.interface_language = language
+	start_main()
+	await settle()
+	await check_restored_tutorial_reward(balance)
+
+func check_restored_tutorial_reward(balance: Vector2i) -> void:
+	var pending := GameState.get_pending_single_player_reward()
+	check(pending.get("tutorial_reward", false) and pending.get("amount") == 600 and pending.get("stars_amount") == 50
+		and !GameState.starting_reward_pending, "Restart restores the one-time tutorial chest and both amounts")
+	var prize := main.find_child("LevelCompletionRewardPrize", true, false) as Control
+	check(is_instance_valid(prize) and prize.has_node("ChestClosedVisual"), "The tutorial opens the chest presentation")
+	var deadline := Time.get_ticks_msec() + 10000
+	while (!is_instance_valid(main._portrait_final_reward_continue_button)
+		or main._portrait_final_reward_continue_button.get("button_disabled")) and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	var action: Control = main._portrait_final_reward_continue_button
+	check(is_instance_valid(action) and !action.get("button_disabled") and !is_instance_valid(main._portrait_final_reward_double_button)
+		and Vector2i(GameState.get_soft_currency(), GameState.get_stars()) == balance + Vector2i(600, 50),
+		"The tutorial chest credits both currencies and offers Continue")
+	check(GameState.claim_pending_single_player_reward() == 0 and GameState.claim_pending_single_player_level_stars() == 0,
+		"The same chest cannot pay twice")
+	var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
+	if !directory.is_empty():
+		await RenderingServer.frame_post_draw
+		var filename := "tutorial_chest_%s_%d.png" % [Database.current_language, get_window().size.x]
+		get_viewport().get_texture().get_image().save_png(directory.path_join(filename))
+	if is_instance_valid(action):
+		action.emit_signal("pressed")
+		check(GameState.get_pending_single_player_reward().is_empty() and !GameState.starting_reward_pending,
+			"Continuing settles the chest and consumes the starting grant")
+
+func check_first_word_other_theme_resume(language: String) -> void:
 	reset_profile(language)
 	GameState.accepted_legal_documents_version = GameState.LEGAL_DOCUMENTS_VERSION
 	var theme_index: int = Database.get_theme_index_by_id(1)
@@ -182,7 +319,7 @@ func check_legacy_resume(language: String) -> void:
 	check(GameState.set_active_single_player_session({
 		"kind": "word", "language": language, "level_index": 0,
 		"word_slot": 0, "theme_id": 1, "data": saved_round,
-	}), "Persist a first word started in another theme by an older build")
+	}), "Persist a first word started in another theme")
 	GameSession.discard_current_round()
 	start_main()
 	await settle()
@@ -196,6 +333,7 @@ func check_guided_stage_resume(language: String, dimensions: Vector2i) -> void:
 		{"kind": "word", "level": 1, "slot": 0},
 		{"kind": "quiz", "level": 1, "slot": 0},
 		{"kind": "theme", "level": 2, "slot": 0},
+		{"kind": "word", "level": 2, "slot": 0},
 		{"kind": "reward", "level": 0, "slot": 0},
 	]:
 		reset_profile(language)
@@ -230,6 +368,9 @@ func check_guided_stage_resume(language: String, dimensions: Vector2i) -> void:
 			check(main.game_screen_visible and GameSession.to_save_data() == data, "Later guided word keeps its identity and guessed letters")
 		elif stage.kind == "quiz":
 			check(main._quiz_screen_active and main._quiz_current_question == data.question, "Guided quiz resumes its saved question directly")
+			var title := main._portrait_top_bar_content.find_child("GameLevelTitle", true, false) as Label
+			var expected_title: String = ("УР %d · ОБЩИЕ ЗНАНИЯ" if language == "ru" else "LV %d · GENERAL") % int(stage.level)
+			check(is_instance_valid(title) and title.text == expected_title, "Later quiz displays its own level number and saved theme")
 			main._on_quiz_answer_selected((main._quiz_correct_answer_index() + 1) % 4)
 			check(!main.game_finished and GameState.get_active_single_player_session().kind == "quiz", "A legacy second-level quiz also retries mistakes instead of losing")
 		elif stage.kind == "theme":
@@ -243,74 +384,50 @@ func check_guided_stage_resume(language: String, dimensions: Vector2i) -> void:
 			get_viewport().get_texture().get_image().save_png(directory.path_join("guided_resume_%s_%d_%s_%d_%d.png" % [language, dimensions.x, stage.kind, stage.level, stage.slot]))
 		await close_main()
 
-func check_cold_damaged_resume(language: String, dimensions: Vector2i, character: int) -> void:
+func check_cold_damaged_resume(language: String, dimensions: Vector2i) -> void:
 	reset_profile(language)
 	get_window().size = dimensions
 	await get_tree().process_frame
-	GameState.settings[5] = character
 	GameState.accepted_legal_documents_version = GameState.LEGAL_DOCUMENTS_VERSION
 	var theme: int = Database.get_theme_index_by_id(9)
 	var source: Dictionary = Database.get_words_by_index(theme, 0)[0]
 	GameSession.start_round(WordData.new(str(source.text), float(source.difficulty), theme, int(source.index), str(source.id)))
-	var alphabet: String = "АБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ" if language == "ru" else "ABCDEFGHIJKLMNOPQRSTUVWXYZ"
-	for letter: String in alphabet:
-		if !GameSession.word_data.text.to_upper().contains(letter):
+	for letter: String in Database.get_alphabet():
+		if !GameSession.letters.has(letter):
 			GameSession.guess(letter, true)
-		if GameSession.mistakes == 4:
+		if GameSession.mistakes == 2:
 			break
 	var saved_round: Dictionary = GameSession.to_save_data()
-	check(GameSession.mistakes == 4 and GameState.set_active_single_player_session({
+	check(GameSession.mistakes == 2 and GameState.set_active_single_player_session({
 		"kind": "word", "language": language, "level_index": 0,
 		"word_slot": 0, "theme_id": 9, "data": saved_round,
-	}), "Persist a first word with four mistakes before restarting")
+	}), "Persist a first word with two mistakes before restarting")
 	GameSession.discard_current_round()
 	GameState.load_game()
 	GameState.interface_language = language
 	Database.load_languages(language, language)
-	# Simulate a cold process with the restored pose still streaming after intro.
-	HERO._hero_loads.finish()
-	HERO._hero_pose_cache.clear()
-	HERO._hero_pose_preloads.clear()
-	HERO._hero_pose_requests.clear()
-	var held := HeldPoseLoader.new()
-	held.held_path = (HERO.HERO_TYPE_2_STATES if character == 2 else HERO.HERO_TYPE_1_STATES)[4]
-	HERO._hero_loads.loader = held
-	var native := start_main()
-	var hero: FlashStageSymbol = main.hero_static_symbol
-	check(hero._pending_symbol_path == held.held_path, "Cold restart requests the restored damaged pose")
-	check(HERO._hero_pose_keep_paths.has(held.held_path), "Startup prewarm preserves the live hero's cache window")
-	if character == 2:
-		var deadline: int = Time.get_ticks_msec() + 10000
-		while main._portrait_game_entrance_active and Time.get_ticks_msec() < deadline:
-			await get_tree().process_frame
-		await get_tree().process_frame
-		await get_tree().process_frame
-		check(!main._portrait_game_entrance_active, "Word entrance completes while the restored hero is still loading")
-		check(main.get_node("StartupPreparation").preparing and !native.released, "Startup cannot reveal an empty streamed hero after the entrance")
-	held.released = true
-	# Deliver the background completion before the displayed symbol polls it.
-	# With the old prewarm this result was discarded by the wrong cache window.
-	HERO._hero_loads.take(held.held_path, true)
-	hero._process(0.0)
+	start_main()
 	await settle()
-	check(hero._symbol_instance != null and hero._loaded_symbol_path == held.held_path, "Restored damaged pose becomes visible when its resource completes")
-	check(hero.visible and is_equal_approx(hero.modulate.a, 1.0) and !hero.find_children("*", "Sprite2D", true, false).is_empty(), "Restored hero has visible opaque textured art")
-	check(GameSession.to_save_data() == saved_round and GameSession.get_remaining_attempts() == 2, "Hero recovery preserves the word, guesses and remaining attempts")
+	check(is_instance_valid(main._portrait_crossword), "Restart shows the crossword without a character")
+	check(GameSession.to_save_data() == saved_round and GameSession.get_remaining_attempts() == 1, "Current-format resume preserves the numbered grid and attempts")
+	check(!is_instance_valid(main._portrait_attempt_indicators) and GameSession.unlimited_attempts, "The restored first crossword hides attempt markers")
+	var title := main._portrait_top_bar_content.find_child("GameLevelTitle", true, false) as Label
+	check(is_instance_valid(title) and title.text == ("УР 1 · ОБЩИЕ ЗНАНИЯ" if language == "ru" else "LV 1 · GENERAL"), "Word resume restores the current level and theme title")
 	var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 	if !directory.is_empty():
 		await RenderingServer.frame_post_draw
-		get_viewport().get_texture().get_image().save_png(directory.path_join("first_resume_hero_%s_%d_%d.png" % [language, dimensions.x, character]))
+		get_viewport().get_texture().get_image().save_png(directory.path_join("first_resume_crossword_%s_%d.png" % [language, dimensions.x]))
 	await close_main()
-	HERO._hero_loads.finish()
-	HERO._hero_loads.loader = ResourceLoader
+
 
 func check_first_quiz_retry() -> void:
-	for language: String in ["ru", "en"]:
-		for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
+	for language: String in MATRIX.languages():
+		for dimensions: Vector2i in MATRIX.sizes():
 			get_window().min_size = Vector2i.ONE
 			get_window().size = dimensions
 			reset_profile(language)
 			GameState.accepted_legal_documents_version = GameState.LEGAL_DOCUMENTS_VERSION
+			GameState.set_single_level_question_slots(language, 0, [0])
 			start_main()
 			await settle()
 			var correct: int = main._quiz_correct_answer_index()
@@ -390,8 +507,8 @@ func check_first_quiz_retry() -> void:
 			await close_main()
 
 func check_quiz_ad_consent() -> void:
-	for language: String in ["ru", "en"]:
-		for dimensions: Vector2i in [Vector2i(960,1600),Vector2i(690,1536)]:
+	for language: String in MATRIX.languages():
+		for dimensions: Vector2i in MATRIX.sizes():
 			reset_profile(language)
 			get_window().min_size = dimensions
 			get_window().size = dimensions
@@ -399,15 +516,15 @@ func check_quiz_ad_consent() -> void:
 			GameState.accepted_legal_documents_version = GameState.LEGAL_DOCUMENTS_VERSION
 			GameState.ad_personalization_choice = GameState.AdPersonalizationChoice.UNKNOWN
 			GameState.ad_region_rule = "required"
-			GameState._single_player_bucket(language)["unlocked_level"] = 2
+			GameState._single_player_bucket(language)["unlocked_level"] = 4
 			start_main()
 			await settle()
-			var options: Array = main._single_player_level_theme_options(2)
-			main._confirm_single_player_theme_selection(2,int(options[0]))
+			var options: Array = main._single_player_level_theme_options(4)
+			main._confirm_single_player_theme_selection(4,int(options[0]))
 			var deadline: int = Time.get_ticks_msec()+10000
 			while get_tree().get_nodes_in_group(main.PORTRAIT_USER_CONSENT_POPUP_GROUP).is_empty() and Time.get_ticks_msec()<deadline:
 				await get_tree().process_frame
-			check(main._quiz_screen_active and !GameSession.is_active, "Ad consent opens on the first quiz stage of level three")
+			check(main._quiz_screen_active and !GameSession.is_active, "Ad consent opens on the first quiz question of level five")
 			check(get_tree().get_nodes_in_group(main.PORTRAIT_USER_CONSENT_POPUP_GROUP).size()==1 and main._quiz_consent_pause_at_msec>0, "Exactly one consent modal pauses the quiz speed clock")
 			main._show_user_consent_on_single_player_stage_if_needed()
 			check(get_tree().get_nodes_in_group(main.PORTRAIT_USER_CONSENT_POPUP_GROUP).size()==1, "Late region callbacks do not duplicate quiz consent")

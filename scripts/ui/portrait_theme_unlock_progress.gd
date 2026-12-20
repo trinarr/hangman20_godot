@@ -5,7 +5,6 @@ const PORTRAIT_ICON_EXTRUSION = preload("res://scripts/ui/portrait_icon_extrusio
 const BUTTON_TEXT_STYLE_SCRIPT: GDScript = preload("res://scripts/ui/button_text_style.gd")
 const UI_FONTS: GDScript = preload("res://scripts/ui/ui_fonts.gd")
 var UI_DISPLAY_FONT: Font = UI_FONTS.display_font()
-var UI_REGULAR_FONT: Font = UI_FONTS.regular_font()
 const RESOURCE_COUNTER_STYLE = preload("res://scripts/ui/resource_counter_style.gd")
 const COMPOSITED_FADE = preload("res://scripts/ui/composited_fade.gd")
 const PORTRAIT_GAME_DESIGN: GDScript = preload("res://scripts/core/game_design_config.gd")
@@ -21,7 +20,11 @@ var PORTRAIT_FINAL_REWARD_GLOW_ROTATION_DURATION: float = PORTRAIT_GAME_DESIGN.g
 	"timings.animations.final_reward.glow_rotation_seconds"
 )
 const PORTRAIT_DARK_BLUE := PORTRAIT_UI_PALETTE.UI_BLUE_DARK
-func _create_theme_unlock_progress(parent: Control, rect: Rect2, progress: Dictionary, theme_icon_texture: Texture2D) -> Control:
+
+static var _track_style: StyleBoxFlat
+static var _bar_style: StyleBoxFlat
+
+func _create_theme_unlock_progress(parent: Control, rect: Rect2, progress: Dictionary, theme_icon_texture: Texture2D, hidden: bool = false) -> Control:
 	if progress.is_empty():
 		return null
 	var holder := Control.new()
@@ -30,6 +33,32 @@ func _create_theme_unlock_progress(parent: Control, rect: Rect2, progress: Dicti
 	holder.position = rect.position
 	holder.size = rect.size
 	parent.add_child(holder)
+	holder.set_meta(&"unlock_progress", progress)
+	var bar := ProgressBar.new()
+	bar.name = "UnlockBar"
+	bar.min_value = 0.0
+	bar.max_value = float(progress["total"])
+	bar.value = float(progress["from"])
+	bar.show_percentage = false
+	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	bar.z_index = 2
+	holder.add_child(bar)
+	if hidden:
+		holder.hide()
+		_prepare_hidden_track(holder, bar, theme_icon_texture)
+	else:
+		_build_track(holder, bar, theme_icon_texture)
+	return holder
+
+func _prepare_hidden_track(holder: Control, bar: ProgressBar, texture: Texture2D) -> void:
+	# Keep the progress snapshot available immediately. Shape the labels and
+	# configure the shader during the intro, then add the icon at first reveal.
+	await get_tree().process_frame
+	if is_instance_valid(holder) and holder.is_inside_tree():
+		_build_track(holder, bar, texture)
+
+func _build_track(holder: Control, bar: ProgressBar, theme_icon_texture: Texture2D) -> void:
+	var rect := Rect2(Vector2.ZERO, holder.size)
 	# Keep this reward as a lightweight progress element without an extra card
 	# surface. On the merged reward screen it occupies the dedicated top slot.
 	var bar_width: float = (rect.size.x - 102.0) * 0.70 * 1.15
@@ -43,7 +72,7 @@ func _create_theme_unlock_progress(parent: Control, rect: Rect2, progress: Dicti
 	title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	var title_text: String = tr("NEXT_THEME_UNLOCK").to_lower()
 	title.text = title_text.left(1).to_upper() + title_text.substr(1)
-	title.add_theme_font_override("font", UI_REGULAR_FONT)
+	title.add_theme_font_override("font", UI_FONTS.keyboard_font())
 	title.add_theme_font_size_override("font_size", 20)
 	title.add_theme_color_override("font_color", Color.WHITE)
 	BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(title)
@@ -57,32 +86,19 @@ func _create_theme_unlock_progress(parent: Control, rect: Rect2, progress: Dicti
 	bar_frame.size = Vector2(bar_width, 36.5)
 	bar_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	bar_frame.clip_contents = true
-	var track := StyleBoxFlat.new()
-	track.bg_color = Color.TRANSPARENT
-	track.set_corner_radius_all(18)
-	bar_frame.add_theme_stylebox_override("panel", track)
+	if _track_style == null:
+		_track_style = StyleBoxFlat.new()
+		_track_style.bg_color = Color.TRANSPARENT
+		_track_style.set_corner_radius_all(18)
+		_bar_style = StyleBoxFlat.new()
+		_bar_style.bg_color = Color.TRANSPARENT
+		_bar_style.set_corner_radius_all(15)
+	bar_frame.add_theme_stylebox_override("panel", _track_style)
 	bar_frame.z_index = 2
 	holder.add_child(bar_frame)
 
-	var bar := ProgressBar.new()
-	bar.name = "UnlockBar"
-	bar.position = bar_frame.position
-	bar.size = bar_frame.size
-	bar.min_value = 0.0
-	bar.max_value = float(progress["total"])
-	bar.value = float(progress["from"])
-	bar.show_percentage = false
-	bar.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var inner_track := StyleBoxFlat.new()
-	inner_track.bg_color = Color.TRANSPARENT
-	inner_track.set_corner_radius_all(15)
-	var transparent_fill := StyleBoxFlat.new()
-	transparent_fill.bg_color = Color.TRANSPARENT
-	transparent_fill.set_corner_radius_all(15)
-	bar.add_theme_stylebox_override("background", inner_track)
-	bar.add_theme_stylebox_override("fill", transparent_fill)
-	bar.z_index = 2
-	holder.add_child(bar)
+	bar.add_theme_stylebox_override("background", _bar_style)
+	bar.add_theme_stylebox_override("fill", _bar_style)
 	# The shader clips the fixed-size pill at its progress front.
 	var fill_panel := ColorRect.new()
 	fill_panel.name = "UnlockBarFill"
@@ -112,6 +128,13 @@ func _create_theme_unlock_progress(parent: Control, rect: Rect2, progress: Dicti
 	BUTTON_TEXT_STYLE_SCRIPT.apply_display(count)
 	count.z_index = 3
 	holder.add_child(count)
+	_set_theme_unlock_bar_value(bar.value, holder)
+	if holder.visible:
+		_build_theme_icon(holder, bar_frame, theme_icon_texture)
+	else:
+		holder.visibility_changed.connect(_build_theme_icon.bind(holder, bar_frame, theme_icon_texture), CONNECT_ONE_SHOT)
+
+func _build_theme_icon(holder: Control, bar_frame: Control, theme_icon_texture: Texture2D) -> void:
 	var icon := Control.new()
 	icon.name = "UnlockThemeIcon"
 	# Keep the icon four stage units left of the endpoint and two above the bar center.
@@ -146,18 +169,14 @@ func _create_theme_unlock_progress(parent: Control, rect: Rect2, progress: Dicti
 	var icon_material := ShaderMaterial.new()
 	icon_material.shader = THEME_UNLOCK_ICON_GRAYSCALE_SHADER
 	icon_material.set_shader_parameter("colored_outline", true)
-	icon_material.set_shader_parameter("outline_pixels", UI_MATERIALS.OUTLINE.THEME_PIXELS)
 	icon_material.set_shader_parameter("outline_color", PORTRAIT_UI_PALETTE.TEXT_DARK)
 	icon_material.set_shader_parameter("saturation", 0.0)
 	icon_material.set_shader_parameter("shadow_tint", PORTRAIT_UI_PALETTE.BUTTON_BLUE_SELECTED)
 	icon_material.set_shader_parameter("highlight_tint", PORTRAIT_UI_PALETTE.BUTTON_BLUE.lightened(0.10))
 	artwork.material = icon_material
 	icon.add_child(artwork)
+	UI_MATERIALS.OUTLINE.bind_stage_width(artwork, UI_MATERIALS.OUTLINE.THEME_UNLOCK_PROGRESS_UNITS, [icon_material])
 	artwork.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	# Keep the count centered across the complete frame, including the icon end.
-	holder.set_meta(&"unlock_progress", progress)
-	_set_theme_unlock_bar_value(float(progress["from"]), holder)
-	return holder
 
 func _set_theme_unlock_bar_value(value: float, holder: Control) -> void:
 	if !is_instance_valid(holder):

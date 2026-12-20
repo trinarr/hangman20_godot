@@ -1,19 +1,34 @@
 extends Button
-## Shared portrait, frame and paper styling for Home and Profile.
+## Shared portrait and frame styling for Home, Profile and rankings.
 const PALETTE = preload("res://scripts/ui/ui_palette.gd")
 const MASK = preload("res://scripts/ui/rounded_rect_texture_mask.gdshader")
-const PAPER = preload("res://shaders/profile_avatar_paper.gdshader")
-const PAPER_STYLE = preload("res://scripts/ui/portrait_paper_background.gd")
-const CHARACTER = preload("res://scripts/ui/profile_character_preview.gd")
 const PROFILE = preload("res://scripts/core/player_profile.gd")
-const LUCKY = preload("res://img/_______192______1_0_SHAPE_0_BOUNDS_-0.96_-0.96_SIZE_329_709.png")
-const EL_TIGRE = preload("res://img/_______405______1_0_SHAPE_0_BOUNDS_-0.96_-0.96_SIZE_366_322.png")
+const CATS = preload("res://assets/profile/cats.png")
+const TUTORIAL_CAT = preload("res://assets/tutorial_cat.png")
+static var _portraits: Dictionary = {}
+static var _silhouette: ImageTexture
+
+static func portrait(id: int) -> AtlasTexture:
+	id = clampi(id, 1, PROFILE.AVATARS.size())
+	if !_portraits.has(id):
+		var tile := AtlasTexture.new()
+		var region: Rect2 = PROFILE.AVATARS[id].region
+		if !region.has_area():
+			tile.atlas = TUTORIAL_CAT
+			var side := TUTORIAL_CAT.get_height()
+			tile.region = Rect2(0, 0, side, side)
+		else:
+			tile.atlas = CATS
+			tile.region = region
+		tile.filter_clip = true
+		_portraits[id] = tile
+	return _portraits[id]
+
 const PROFILE_SIZE := 117.0
 const SMALL_OUTLINE_WIDTH := 1
 const LARGE_OUTLINE_WIDTH := SMALL_OUTLINE_WIDTH
 var _appearance_scale := 1.0
 var outer_outline_width := SMALL_OUTLINE_WIDTH
-var paper_background := false
 var portrait_enabled := true
 var frame_shadow_enabled := true
 var solid_background_color := Color.TRANSPARENT
@@ -28,21 +43,20 @@ var frame_color: Color = PALETTE.BUTTON_BLUE_OUTLINE
 var frame_width: int = 2
 var corner_radius: int = 12
 var image_inset: float = 4.0
-var avatar_texture: Texture2D = preload("res://img/_______405______1_0_SHAPE_0_BOUNDS_-0.96_-0.96_SIZE_366_322.png"):
+var avatar_texture: Texture2D:
 	set(value):
 		avatar_texture = value
-		if is_instance_valid(_image) and !is_instance_valid(_portrait_viewport):
+		if is_instance_valid(_image):
 			_image.texture = value
+			_sync_silhouette()
 var _press_tween: Tween
 var _image: TextureRect
-var _portrait_viewport: SubViewport
-var _character: Node2D
 var _outer_frame_style: StyleBoxFlat
 
 func configure_profile_appearance(side: float) -> void:
 	_appearance_scale = side / PROFILE_SIZE
 	outer_outline_width = LARGE_OUTLINE_WIDTH if side >= PROFILE_SIZE else SMALL_OUTLINE_WIDTH
-	paper_background = true
+	solid_background_color = Color.WHITE
 	frame_color = PROFILE.FRAME_COLORS[GameState.player_frame_id - 1]
 	frame_width = maxi(1, roundi(6 * _appearance_scale)) + 1
 	corner_radius = maxi(1, roundi(14 * _appearance_scale))
@@ -50,24 +64,24 @@ func configure_profile_appearance(side: float) -> void:
 	refresh_character()
 
 func refresh_character() -> void:
-	if portrait_enabled and paper_background:
-		frame_color = PROFILE.FRAME_COLORS[GameState.player_frame_id - 1]
-		for state in ["normal", "hover", "pressed", "disabled", "focus"]:
-			if has_theme_stylebox_override(state):
-				(get_theme_stylebox(state) as StyleBoxFlat).border_color = frame_color
-	if !portrait_enabled:
-		avatar_texture = null
-		return
-	if GameState.settings.size() > 5 and int(GameState.settings[5]) == 2:
-		avatar_texture = EL_TIGRE
-	else:
-		var portrait := AtlasTexture.new()
-		portrait.atlas = LUCKY
-		portrait.region = Rect2(28, 0, 470, 470)
-		avatar_texture = portrait
-	if is_instance_valid(_character):
-		_character.show_character(2 if GameState.settings.size() > 5 and int(GameState.settings[5]) == 2 else 1)
-		_sync_portrait()
+	if portrait_enabled:
+		set_portrait(int(GameState.settings[5]), GameState.player_frame_id)
+
+func set_portrait(id: int, frame_id: int) -> void:
+	frame_color = PROFILE.FRAME_COLORS[frame_id - 1]
+	set_cat(id)
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		if has_theme_stylebox_override(state):
+			(get_theme_stylebox(state) as StyleBoxFlat).border_color = frame_color
+	set_meta("frame_id", frame_id)
+
+func set_cat(id: int) -> void:
+	avatar_texture = portrait(id)
+	solid_background_color = PROFILE.AVATARS[id].background
+	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+		if has_theme_stylebox_override(state):
+			(get_theme_stylebox(state) as StyleBoxFlat).bg_color = solid_background_color
+	set_meta("character_id", id)
 
 func _ready() -> void:
 	if portrait_enabled:
@@ -88,7 +102,7 @@ func _ready() -> void:
 	queue_redraw()
 	for state in ["normal", "hover", "pressed", "disabled", "focus"]:
 		var style := StyleBoxFlat.new()
-		style.bg_color = Color.TRANSPARENT if paper_background else (PALETTE.BUTTON_BLUE_PRESSED if state == "pressed" else PALETTE.BUTTON_BLUE)
+		style.bg_color = PALETTE.BUTTON_BLUE_PRESSED if state == "pressed" else PALETTE.BUTTON_BLUE
 		if solid_background_color.a > 0.0:
 			style.bg_color = solid_background_color
 		style.border_color = frame_color
@@ -99,20 +113,8 @@ func _ready() -> void:
 			style.shadow_size = 1
 			style.shadow_offset = Vector2(0, 2 if state != "pressed" else 1)
 		add_theme_stylebox_override(state, style)
-	if paper_background:
-		var paper := ColorRect.new()
-		paper.name = "AvatarPaperBackground"
-		paper.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		paper.position = Vector2.ONE * frame_width
-		paper.size = size - Vector2.ONE * frame_width * 2
-		var paper_material := ShaderMaterial.new()
-		paper_material.shader = PAPER
-		PAPER_STYLE.configure_material(paper_material, paper.size)
-		paper_material.set_shader_parameter("paper_unit", _appearance_scale)
-		paper_material.set_shader_parameter("corner_radius", maxf(0, corner_radius - frame_width))
-		paper.material = paper_material
-		add_child(paper)
 	_image = TextureRect.new()
+	_image.texture_filter = CanvasItem.TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_image.name = "AvatarTexture"
 	_image.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_image.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_COVERED
@@ -125,47 +127,34 @@ func _ready() -> void:
 	_image.offset_bottom = -image_inset
 	var mask := ShaderMaterial.new()
 	mask.shader = MASK
+	mask.set_shader_parameter("local_coordinates", true)
 	_image.material = mask
+	_sync_silhouette()
 	add_child(_image)
 	# Keep previously attached decorations above the portrait.
-	move_child(_image, 1 if paper_background else 0)
+	move_child(_image, 0)
 	_image.resized.connect(_sync_mask)
 	_sync_mask()
-	if paper_background and portrait_enabled:
-		_portrait_viewport = SubViewport.new()
-		_portrait_viewport.name = "CroppedCharacterViewport"
-		_portrait_viewport.transparent_bg = true
-		_portrait_viewport.world_2d = World2D.new()
-		_portrait_viewport.size_2d_override_stretch = true
-		add_child(_portrait_viewport)
-		_character = CHARACTER.new()
-		_portrait_viewport.add_child(_character)
-		refresh_character()
-		_image.texture = _portrait_viewport.get_texture()
 
 func _draw() -> void:
 	if _outer_frame_style != null:
 		draw_style_box(_outer_frame_style, Rect2(Vector2.ZERO, size).grow(outer_outline_width))
 
-func _sync_portrait() -> void:
-	if !is_instance_valid(_portrait_viewport):
-		return
-	var logical := _image.size.max(Vector2.ONE)
-	var pixel_scale := get_global_transform_with_canvas().get_scale().abs() * get_viewport().get_stretch_transform().get_scale().abs()
-	_portrait_viewport.size = Vector2i((logical * pixel_scale).ceil()).max(Vector2i(2, 2))
-	_portrait_viewport.size_2d_override = Vector2i(logical.round())
-	_character.fit_portrait(Rect2(Vector2.ZERO, logical), _appearance_scale)
-	_portrait_viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
-
 func _has_point(point: Vector2) -> bool:
 	return Rect2(Vector2.ZERO, size).has_point(point) or extra_hit_rect.has_point(point)
+
+func _sync_silhouette() -> void:
+	var tile := avatar_texture as AtlasTexture
+	var costumed := tile != null and tile.atlas == CATS
+	if costumed and _silhouette == null:
+		_silhouette = ImageTexture.create_from_image(preload("res://assets/profile/cats_mask.res"))
+	(_image.material as ShaderMaterial).set_shader_parameter("silhouette", _silhouette if costumed else null)
 
 func _sync_mask() -> void:
 	var mask := _image.material as ShaderMaterial
 	mask.set_shader_parameter("source_size", _image.size)
 	mask.set_shader_parameter("mask_rect", Vector4(0, 0, _image.size.x, _image.size.y))
 	mask.set_shader_parameter("corner_radius", maxf(0, corner_radius - image_inset))
-	_sync_portrait()
 
 func _sync_press_pivot() -> void:
 	pivot_offset = size * 0.5

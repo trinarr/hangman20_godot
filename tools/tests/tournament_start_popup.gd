@@ -1,4 +1,6 @@
 extends Node
+
+const MATRIX = preload("res://tools/tests/test_matrix.gd")
 const INTRO = preload("res://scripts/ui/tournament_start_popup.gd")
 const MODEL = preload("res://scripts/core/tournament_model.gd")
 class TestUI extends "res://scripts/main_portrait.gd":
@@ -62,15 +64,18 @@ func run() -> void:
 	GameState.accepted_legal_documents_version = GameState.LEGAL_DOCUMENTS_VERSION
 	GameState.guided_onboarding_completed = true
 	GameState.single_player = {}
-	GameState._single_player_bucket("ru")["theme_unlock_completed_levels"] = 5
+	var unlock_level: int = GameState.GAME_DESIGN.get_int("tournament.unlock_completed_levels")
+	var campaign := GameState._single_player_bucket(Database.current_language)
+	campaign["theme_unlock_completed_levels"] = unlock_level
+	campaign["unlocked_level"] = unlock_level
 	var main := TestUI.new()
 	add_child(main)
 	var duration: int = GameState.TOURNAMENT_MODEL.duration_seconds(GameState.GAME_DESIGN.get_value("tournament"), OS.is_debug_build())
 	var fixture_duration: int = GameState.GAME_DESIGN.get_int("tournament.duration_seconds")
-	for dimensions: Vector2i in [Vector2i(960,1600), Vector2i(690,1536)]:
+	for dimensions: Vector2i in MATRIX.sizes():
 		get_window().min_size = dimensions
 		get_window().size = dimensions
-		for language: String in ["ru", "en"]:
+		for language: String in MATRIX.languages():
 			Database.interface_language = language
 			TranslationServer.set_locale(language)
 			GameState.tournament_state = {}
@@ -89,6 +94,13 @@ func run() -> void:
 			check(prompt.popup.find_child("TournamentFinishTrophy", true, false) == null, "Introduction has no trophy or halo above its heading")
 			var art: Control = prompt.popup.find_child("TournamentStartArtwork", true, false)
 			var description: RichTextLabel = prompt.popup.find_child("TournamentStartDescription", true, false)
+			check(description.get_theme_font("normal_font") == INTRO.FONTS.keyboard_font(), "Tournament instructions use the popup description font")
+			var timer_font := prompt.countdown.get_theme_font("font") as FontVariation
+			var font_file := timer_font.base_font as FontFile if timer_font != null else null
+			check(timer_font == main._resource_counters().counter_font and font_file != null
+				and font_file.multichannel_signed_distance_field, "Tournament countdown uses the HUD currency counters' MSDF font")
+			var timer_effect := prompt.countdown.get_node("DisplayTextShaderEffect") as DisplayTextEffect
+			check(is_equal_approx(timer_effect._outline_scale, 1.0), "Tournament countdown uses the currency counters' outline")
 			check(main.content != prompt.popup.stage and is_instance_valid(prompt.action), "Introduction construction restores Home content and creates its action")
 			check(description.get_parent().find_children("LegalConsentTextShadow*", "RichTextLabel", false, false).size() == 4, "Introduction instructions retain all four regular text shadow layers")
 			check(description.text.contains(tr("TOURNAMENT_START_DESCRIPTION").get_slice("{star}", 0)) and description.text.contains("[img=24x24]res://flash_assets/star_currency_icon.png[/img]"), "Localized instructions contain the game star inline")
@@ -156,13 +168,14 @@ func run() -> void:
 			INTRO.present(main)
 			prompt = main.content.get_node("TournamentStartPrompt")
 			check(prompt.countdown.text == clock_text(duration - 1), "Reopening keeps the existing countdown")
+			await get_tree().create_timer(0.4).timeout
 			prompt.action.pressed.emit()
-			prompt._go()
 			await settle()
 			check(is_instance_valid(main.single_player_popup_stage_content), "Play dismisses the tournament introduction and opens theme selection")
 			for item: Node in main.single_player_popup_stage_content.find_children("*", "Control", true, false):
 				if item is FlashStageTexture and item.texture != null and item.texture.resource_path.begins_with("res://flash_assets/theme_icons/"):
-					check(item.material.get_shader_parameter("outline_pixels") == 5.0, "Theme selection uses five-pixel outline")
+					var outline_pixels: float = 2.0 * main.UI_MATERIALS.OUTLINE.STAGE_LAYOUT.pixel_scale(item.get_viewport())
+					check(is_equal_approx(item.material.get_shader_parameter("outline_pixels"), outline_pixels), "Theme selection uses a two-stage-unit outline")
 			if !directory.is_empty() and DisplayServer.get_name() != "headless":
 				await get_tree().create_timer(0.8).timeout
 				await RenderingServer.frame_post_draw
@@ -179,18 +192,19 @@ func run() -> void:
 					break
 			var saved_round: Dictionary = GameSession.to_save_data()
 			check(GameState.set_active_single_player_session({"kind":"word", "language":Database.current_language,
-				"level_index":5, "word_slot":0, "theme_id":Database.get_theme_id(0), "data":saved_round}), "Persist unfinished level before tournament Play")
+				"level_index":unlock_level, "word_slot":0, "theme_id":Database.get_theme_id(0), "data":saved_round}), "Persist unfinished level before tournament Play")
 			main.show_menu()
 			await settle()
 			INTRO.present(main)
 			prompt = main.content.get_node("TournamentStartPrompt")
 			var before_play_coins: int = GameState.get_soft_currency()
 			var before_play_hearts: int = GameState.get_hearts()
+			await get_tree().create_timer(0.4).timeout
 			prompt.action.pressed.emit()
 			prompt.action.pressed.emit()
 			await get_tree().create_timer(1.1).timeout
 			await settle()
-			check(main.game_screen_visible and main.single_player_active_level_index == 5, "Tournament Play resumes the unfinished level instead of selecting a new theme")
+			check(main.game_screen_visible and main.single_player_active_level_index == unlock_level, "Tournament Play resumes the unfinished level instead of selecting a new theme")
 			check(!is_instance_valid(main.single_player_popup_stage_content) and get_tree().get_nodes_in_group(INTRO.GROUP).is_empty(), "Resume closes the tournament introduction without opening theme selection")
 			check(GameSession.to_save_data() == saved_round, "Tournament Play preserves the saved word, guessed letters, attempts and hints")
 			check(GameState.get_soft_currency() == before_play_coins and GameState.get_hearts() == before_play_hearts, "Repeated tournament Play does not charge coins or hearts")
@@ -244,13 +258,13 @@ func run() -> void:
 	var balance := GameState.get_soft_currency()
 	finish._claim()
 	await get_tree().create_timer(1.5).timeout
-	check(GameState.get_soft_currency() == balance + 200, "Previous tournament prize is paid once")
+	check(GameState.get_soft_currency() == balance + 500, "Previous tournament prize is paid once")
 	var reward: Node = main._portrait_tournament_reward
 	reward._request_continue()
 	reward._request_continue()
 	await settle()
 	check(GameState.tournament_state.id != previous_id and GameState.get_tournament_snapshot().phase == "active" and get_tree().get_nodes_in_group(INTRO.GROUP).size() == 1, "Leaving the prize screen immediately opens and starts one next tournament")
-	check(GameState.get_soft_currency() == balance + 200, "Repeated reward continuation cannot pay again")
+	check(GameState.get_soft_currency() == balance + 500, "Repeated reward continuation cannot pay again")
 	main.show_menu()
 	await settle()
 	check(get_tree().get_nodes_in_group(INTRO.GROUP).is_empty(), "Leaving an introduction releases its popup and sparkle tweens")

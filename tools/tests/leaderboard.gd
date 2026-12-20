@@ -362,7 +362,17 @@ func run() -> void:
 	appearance_row["character_id"] = 2
 	appearance_row["frame_id"] = 5
 	check(client._valid_row(appearance_row, true), "Valid public appearance IDs accepted")
-	appearance_row.frame_id = 6
+	appearance_row.avatar_id = 7
+	check(!client._valid_row(appearance_row, true), "Unknown cat ID rejected")
+	appearance_row.avatar_id = 6
+	appearance_row.avatar_frame_id = 7
+	check(!client._valid_row(appearance_row, true), "Unknown modern frame rejected")
+	appearance_row.avatar_frame_id = 6
+	check(client._valid_row(appearance_row, true), "Modern portrait accepted alongside legacy ID")
+	client.PROFILE.normalize_public_appearance(appearance_row)
+	check(appearance_row.character_id == 6 and !appearance_row.has("avatar_id"), "Modern cat ID takes priority")
+	check(appearance_row.frame_id == 6 and !appearance_row.has("avatar_frame_id"), "Yellow frame takes priority")
+	appearance_row.frame_id = 7
 	check(!client._valid_row(appearance_row, true), "Invalid public appearance ID rejected")
 	# Tournament candidates use public real rows from cache, excluding every own row.
 	var saved_boards: Dictionary = client._boards.duplicate(true)

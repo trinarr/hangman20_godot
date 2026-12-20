@@ -1,14 +1,13 @@
 extends Node
-## Real source/destination frames: retain the reward chain until the backdrop covers it.
+
+const MATRIX = preload("res://tools/tests/test_matrix.gd")
+## Compare the outgoing gameplay frame with the incoming prize or next level.
 class TestUI extends "res://scripts/main_portrait.gd":
-	var quiz_stage := false
 	func _ready() -> void:
 		_build_root()
 		_clear()
 	func _portrait_ads_enabled() -> bool:
 		return false
-	func _single_player_stage_is_quiz(_level: int, _slot: int) -> bool:
-		return quiz_stage
 
 var main: TestUI
 var checks := 0
@@ -51,42 +50,74 @@ func mix_error(actual: Image, source: Image, destination: Image, amount: float) 
 			maximum = maxf(maximum, maxf(absf(value.r - expected.r), maxf(absf(value.g - expected.g), absf(value.b - expected.b))))
 	return maximum
 
-func chain_fixture(completed: bool, large_stage: bool = false) -> void:
-	main.quiz_stage = large_stage
+func open_quiz(restored: bool) -> void:
+	main._quiz_mode_active = true
+	main._quiz_single_player_embedded = true
+	main._quiz_selected_theme_index = 0
+	main._quiz_current_question = main.QUIZ_SELECTION.shuffled(Database.get_quiz_questions_by_theme_index(0)[0])
+	main._quiz_answer_locked = false
+	main._quiz_selected_answer_index = -1
+	main._quiz_fifty_fifty_used = restored
+	main._quiz_replace_question_used = false
+	main._quiz_question_replacing = false
+	main._quiz_question_ready_at_msec = 0
+	main._show_quiz_game_screen()
+	check((main._quiz_question_ready_at_msec > 0) == restored, "Only a restored question skips the entrance")
+	var deadline := Time.get_ticks_msec() + 5000
+	while main._quiz_question_ready_at_msec == 0 and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	check(main._quiz_question_ready_at_msec > 0, "Visible question starts the speed timer")
+	await frame()
+
+func show_prize(language: String, stage: bool) -> void:
+	main._clear()
+	GameSession.discard_current_round()
 	GameState.current_mode = GameState.GameMode.SINGLE_PLAYER
-	var language: String = Database.current_language
-	GameState.reset_single_level_attempt(language, 4, true, true, false)
+	GameState.single_player = {}
+	GameState.clear_pending_single_player_reward(false)
+	GameState.clear_active_single_player_session(false)
+	main._invalidate_single_player_level_cache()
 	GameState._single_player_bucket(language)["unlocked_level"] = 4
-	GameState.select_single_level_theme(language, 4, 0, 3)
-	var statuses: Array = GameState.ensure_single_level_progress(language, 4, 3)
-	statuses[0] = 1
-	statuses[1] = 1
-	statuses[2] = 1 if completed else 0
-	GameState.pending_single_player_reward = GameState._normalize_pending_single_player_reward({
-		"language": language, "level_index": 4, "word_count": 3, "amount": 35, "stars_amount": 10}) if completed else {}
-	var result: Dictionary = {"single_player_level_index": 4, "single_player_word_slot": 2 if completed else 1,
-		"single_player_total_count": 3, "single_player_level_completed": completed, "single_player_resume_chain_checkpoint": true}
-	GameState.set_active_single_player_session({"kind": "next", "language": language, "level_index": 4,
-		"word_slot": result.single_player_word_slot, "theme_id": Database.get_theme_id(0),
-		"data": {"result": result, "reward_currency": GameState.STAGE_REWARD_COINS if large_stage else GameState.STAGE_REWARD_STARS,
-		"reward_amount": 25 if large_stage else 5, "reward_claimed": !large_stage, "reward_double_resolved": !large_stage}}, true)
-	main.last_result_data = result
-	main.last_result_is_win = true
-	main.single_player_active_level_index = 4
-	main.single_player_active_word_slot = int(result.single_player_word_slot)
-	main._portrait_single_reward_resume_without_intro = !large_stage
-	main._show_single_player_reward_chain_screen()
+	if stage:
+		main._confirm_single_player_theme_selection(1, Database.get_theme_index_by_id(9))
+		var entrance_deadline := Time.get_ticks_msec() + 5000
+		while main._portrait_game_entrance_active and Time.get_ticks_msec() < entrance_deadline:
+			await get_tree().process_frame
+		check(!main._portrait_game_entrance_active and GameSession.is_active, "Crossword is playable before completion")
+		await frame()
+		for letter: String in GameSession.letters:
+			GameSession.guess(letter, true)
+		main.game_finished = true
+		main.last_result_is_win = true
+		main.last_result_data = main._single_player_mark_current_word_finished({}, true, true, true, true, GameSession.get_reward_attempts())
+		await frame()
+	else:
+		main.single_player_active_level_index = 4
+		main.single_player_active_word_slot = 2
+		GameState.select_single_level_theme(language, 4, 0, 3)
+		var statuses: Array = GameState.ensure_single_level_progress(language, 4, 3)
+		statuses.fill(1)
+		await open_quiz(false)
+		GameState.pending_single_player_reward = GameState._normalize_pending_single_player_reward({
+			"language": language, "level_index": 4, "word_count": 3, "amount": 35, "stars_amount": 10})
+		main.last_result_data = {"single_player_level_index": 4, "single_player_word_slot": 2,
+			"single_player_total_count": 3, "single_player_level_completed": true}
+		main.last_result_is_win = true
+	main._show_single_player_reward_chain_screen(main.content)
 
 func await_cover() -> Node:
 	var deadline := Time.get_ticks_msec() + 5000
 	while Time.get_ticks_msec() < deadline:
-		var cover: Node = main.ui.find_child("ScreenCoverTransition", true, false)
-		if is_instance_valid(cover) and cover._animation != null:
-			return cover
+		for cover: Node in main.ui.find_children("ScreenCoverTransition", "", true, false):
+			if !cover.complete and (cover._animation != null or cover.uses_live_source()):
+				return cover
 		await get_tree().process_frame
 	return null
 
 func verify_prize_flight(prize: Control) -> void:
+	check(is_instance_valid(prize), "Prize exists at the start of the flight")
+	if !is_instance_valid(prize):
+		return
 	var animations: Array[Tween] = get_tree().get_processed_tweens()
 	for animation: Tween in animations:
 		animation.pause()
@@ -115,18 +146,22 @@ func verify_prize_flight(prize: Control) -> void:
 
 func verify_pixels(cover: Node) -> void:
 	check(cover.has_source and (is_instance_valid(cover._snapshot) or cover.uses_live_source()), "Transition retains its real source")
-	if tag.ends_with("_stage"):
-		check(cover.uses_live_source() and cover._snapshot == null, "Stage reward keeps the live hierarchy without a screenshot")
-		await verify_prize_flight(main.content.find_child("StageCoinLargeReward", true, false))
+	if !tag.ends_with("_word"):
+		check(cover.uses_live_source() and cover._snapshot == null, "Gameplay stays live beneath the prize")
 	check(is_instance_valid(cover._blocker) and cover._blocker.mouse_filter == Control.MOUSE_FILTER_STOP, "Cover blocks repeat input")
+	# Let the destination create its deferred pattern tween before freezing the
+	# other animations. Keep the cover itself at the same point during setup.
+	if cover._animation != null:
+		cover._animation.pause()
+	await frame()
 	var animations: Array[Tween] = get_tree().get_processed_tweens()
 	for animation: Tween in animations:
 		animation.pause()
-	cover._animation.custom_step(0.05)
-	var early: float = cover.coverage
-	cover._animation.custom_step(0.05)
-	var late: float = cover.coverage
-	check(early > 0.0 and late > early and late < 1.0, "Real tween advances through two distinct intermediate coverage values")
+	if cover._animation != null:
+		cover._animation.custom_step(0.05)
+		var early: float = cover.coverage
+		cover._animation.custom_step(0.05)
+		check(early > 0.0 and cover.coverage > early and cover.coverage < 1.0, "Page tween advances through intermediate values")
 	cover.coverage = 0.0
 	var source := await frame()
 	save_frame(source, "source")
@@ -241,82 +276,76 @@ func run() -> void:
 	GameState.guided_onboarding_completed = true
 	main = TestUI.new()
 	add_child(main)
-	for language: String in ["ru", "en"]:
+	for language: String in MATRIX.languages():
 		GameState.set_word_language(language)
 		GameState.interface_language = language
 		Database.load_languages(language, language)
-		for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536), Vector2i(1080, 1920)]:
-			get_window().min_size = dimensions
+		for dimensions: Vector2i in MATRIX.sizes(Vector2i(1080, 1920)):
+			# A minimized desktop window can be clamped to the monitor height.
+			# Render the requested pixels before scaling to the window.
+			get_window().content_scale_mode = Window.CONTENT_SCALE_MODE_VIEWPORT
+			get_window().content_scale_aspect = Window.CONTENT_SCALE_ASPECT_KEEP
+			get_window().content_scale_size = dimensions
 			get_window().size = dimensions
 			var resize_deadline := Time.get_ticks_msec() + 2000
 			var resized_image := await frame()
 			while resized_image.get_size() != dimensions and Time.get_ticks_msec() < resize_deadline:
 				resized_image = await frame()
 			check(resized_image.get_size() == dimensions, "GPU frame has requested pixel dimensions: %s / %s" % [resized_image.get_size(), dimensions])
-			for target: String in ["summary", "stage", "quiz", "restored_quiz"]:
+			tag = "%s_%dx%d_restored_quiz" % [language, dimensions.x, dimensions.y]
+			main.single_player_active_level_index = 4
+			await open_quiz(true)
+			for target: String in ["summary", "stage"]:
 				tag = "%s_%dx%d_%s" % [language, dimensions.x, dimensions.y, target]
-				chain_fixture(target == "summary", target == "stage")
-				if target != "stage":
-					await frame()
-					await get_tree().create_timer(0.15).timeout
-					await frame()
-					var hero: Control = main.content.find_child("SinglePlayerRewardHeroTexture", true, false)
-					check(is_instance_valid(hero) and hero.is_visible_in_tree(), "Source has a visible hero")
-					if target == "summary":
-						main._show_completed_single_player_level_summary()
-					else:
-						main._quiz_mode_active = true
-						main._quiz_single_player_embedded = true
-						main._quiz_selected_theme_index = 0
-						main._quiz_current_question = main.QUIZ_SELECTION.shuffled(Database.get_quiz_questions_by_theme_index(0)[0])
-						main._quiz_answer_locked = false
-						main._quiz_selected_answer_index = -1
-						main._quiz_fifty_fifty_used = target == "restored_quiz"
-						main._quiz_replace_question_used = false
-						main._quiz_question_replacing = false
-						main._quiz_question_ready_at_msec = 0
-						main._show_quiz_game_screen()
+				await show_prize(language, target == "stage")
 				var cover := await await_cover()
-				check(is_instance_valid(cover), "Destination starts the shared cover")
+				check(is_instance_valid(cover), "Gameplay starts the shared cover")
 				if !is_instance_valid(cover):
 					continue
-				if target.contains("quiz"):
-					check(main._quiz_question_ready_at_msec == 0, "Speed timer waits for the visible question")
 				var generation: int = main.result_transition_generation
-				main._continue_from_single_player_reward_chain()
-				check(main.result_transition_generation == generation, "Repeat Continue cannot replace a pending transition")
+				# The previous quiz still owns its completed cover. Exercise the
+				# real input blocker instead of calling an internal action directly.
+				for down: bool in [true, false]:
+					var tap := InputEventMouseButton.new()
+					tap.button_index = MOUSE_BUTTON_LEFT
+					tap.position = get_viewport().get_visible_rect().size * Vector2(0.5, 0.85)
+					tap.pressed = down
+					get_viewport().push_input(tap, true)
+				check(main.result_transition_generation == generation, "Repeat tap cannot replace a pending transition")
 				await verify_pixels(cover)
-				# The same tween is reused; a second request cannot restart the cover.
-				check(cover.reveal(5.0) == cover._animation, "Repeated reveal reuses the running transition")
+				# The title movement owns coverage for live gameplay.
 				await cover.finished
 				check(cover.complete and is_equal_approx(cover.coverage, 1.0) and cover._snapshot == null and cover._blocker == null, "Full coverage releases snapshot and input blocker")
-				if target == "summary":
-					# The cover signal precedes the deferred flight continuation.
-					await get_tree().process_frame
-					await verify_prize_flight(main.content.find_child("LevelCompletionRewardPrize", true, false))
-				await get_tree().create_timer(1.6).timeout
-				if target in ["stage", "summary"]:
-					var prize: Control = main.content.find_child("StageCoinLargeReward" if target == "stage" else "LevelCompletionRewardPrize", true, false)
-					for shadow: TextureRect in prize.get_meta("main_reward_icon_shadow_layers"):
-						check(is_equal_approx(main.COMPOSITED_FADE.get_opacity(shadow), 1.0), "Prize shadow appears after the landing animation")
-				if target.contains("quiz"):
-					check(main._quiz_question_ready_at_msec > 0, "Speed timer starts after the entrance")
-				# Cancel another instance mid-fade, then allow its old deadline to pass.
-				chain_fixture(false)
-				await frame()
-				main._quiz_mode_active = true
-				main._quiz_selected_theme_index = 0
-				main._quiz_current_question = main.QUIZ_SELECTION.shuffled(Database.get_quiz_questions_by_theme_index(0)[0])
-				main._quiz_fifty_fifty_used = false
-				main._show_quiz_game_screen()
+				await get_tree().process_frame
+				var prize: Control = main.content.find_child("StageCoinLargeReward" if target == "stage" else "LevelCompletionRewardPrize", true, false)
+				check(is_instance_valid(prize), "Prize remains after landing")
+				if is_instance_valid(prize):
+					var flight_deadline := Time.get_ticks_msec() + 3000
+					while main.COMPOSITED_FADE.get_opacity(prize) <= 0.0 and Time.get_ticks_msec() < flight_deadline:
+						await get_tree().process_frame
+					await verify_prize_flight(prize)
+					if target == "summary":
+						var burst_deadline := Time.get_ticks_msec() + 5000
+						while prize.visible and Time.get_ticks_msec() < burst_deadline:
+							await get_tree().process_frame
+						check(!prize.visible, "Opened chest gives way to its payouts")
+						for payout_name: String in ["ChestCoinPayout", "ChestStarPayout"]:
+							var payout: Control = main.content.find_child(payout_name, true, false)
+							check(is_instance_valid(payout) and payout.is_visible_in_tree(), payout_name + " appears after the burst")
+					else:
+						await get_tree().create_timer(1.6).timeout
+						for shadow: TextureRect in prize.get_meta("main_reward_icon_shadow_layers"):
+							check(is_equal_approx(main.COMPOSITED_FADE.get_opacity(shadow), 1.0), "Prize shadow appears after landing")
+				await show_prize(language, target == "stage")
 				var cancelled := await await_cover()
-				var snapshot: Control = cancelled._snapshot
-				var blocker: Control = cancelled._blocker
-				main._clear()
-				var cleared_generation: int = main.result_transition_generation
-				await get_tree().create_timer(0.6).timeout
-				check(!is_instance_valid(cancelled) and !is_instance_valid(snapshot) and !is_instance_valid(blocker), "Leaving mid-cover releases all owned visuals")
-				check(main.result_transition_generation == cleared_generation and !main._quiz_screen_active, "Cancelled transition cannot revive the destination")
+				check(is_instance_valid(cancelled), "Second cover starts before cancellation")
+				if is_instance_valid(cancelled):
+					var blocker: Control = cancelled._blocker
+					main._clear()
+					var cleared_generation: int = main.result_transition_generation
+					await get_tree().create_timer(0.6).timeout
+					check(!is_instance_valid(cancelled) and !is_instance_valid(blocker), "Leaving mid-cover releases every owned visual")
+					check(main.result_transition_generation == cleared_generation, "Cancelled transition cannot revive the destination")
 			await check_first_prize_to_word(language, dimensions)
 			await check_first_prize_to_word(language, dimensions, true)
 	main.queue_free()

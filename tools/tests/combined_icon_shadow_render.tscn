@@ -1,4 +1,6 @@
-[gd_scene load_steps=2 format=3]
-[ext_resource type="Script" path="res://tools/tests/combined_icon_shadow_render.gd" id="1"]
-[node name="CombinedIconShadowRender" type="Node"]
+[gd_scene format=3 uid="uid://cv7ah3xfvb7u0"]
+
+[ext_resource type="Script" uid="uid://bqimnibe3d3ga" path="res://tools/tests/combined_icon_shadow_render.gd" id="1"]
+
+[node name="CombinedIconShadowRender" type="Node" unique_id=962017139]
 script = ExtResource("1")

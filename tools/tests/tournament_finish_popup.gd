@@ -1,4 +1,6 @@
 extends Node
+
+const MATRIX = preload("res://tools/tests/test_matrix.gd")
 const MODEL = preload("res://scripts/core/tournament_model.gd")
 const PROMPT = preload("res://scripts/ui/tournament_finish_popup.gd")
 class TestUI extends "res://scripts/main_portrait.gd":
@@ -80,10 +82,10 @@ func run() -> void:
 	main.show_menu()
 	await settle()
 	check(get_tree().get_nodes_in_group(PROMPT.GROUP).is_empty(), "No prize means no blocking popup")
-	for dimensions: Vector2i in [Vector2i(960,1600), Vector2i(690,1536), Vector2i(1080,1920)]:
+	for dimensions: Vector2i in MATRIX.sizes(Vector2i(1080,1920)):
 		get_window().min_size = dimensions
 		get_window().size = dimensions
-		for language: String in ["ru", "en"]:
+		for language: String in MATRIX.languages():
 			Database.interface_language = language
 			TranslationServer.set_locale(language)
 			for rank in [1, 2, 3]:
@@ -132,10 +134,16 @@ func run() -> void:
 					check(face.get_theme_stylebox("panel").bg_color == PROMPT.ROW.CARD.face_style(expected_color).bg_color, "Only the player's card uses the shared leaderboard highlight")
 					var expected: Dictionary = snapshot.rows[place - 1]
 					check(card.find_child("PlayerScore", true, false).value == main._grouped_counter_text(int(expected.stars)), "Each card shows its final score")
+					var score: Label = face.get_node("PlayerScore/ScoreValue")
+					check(score.get_theme_font("font") == main.UI_FONTS.keyboard_font(), "Each final score uses the popup description font")
 				var amount: Label = popup.find_child("TournamentFinishAmount", true, false)
 				check((amount == null) == (rank == 1), "Only coin rewards show an amount below the art")
 				if amount != null:
 					check(amount.text == "x%d" % int(GameState.get_tournament_snapshot().reward), "Coin amount matches the earned prize")
+					check(amount.get_theme_font("font") == main.UI_FONTS.heavy_display_font(), "Coin amount uses the heavy MSDF font")
+					var effect := amount.get_node_or_null("DisplayTextShaderEffect") as DisplayTextEffect
+					check(effect != null and effect._outline_scale == 1.0 and effect._shadow_offset_scale == 1.0,
+						"Coin amount uses the large reward outline and shadow")
 					var coin: Control = popup.find_child("TournamentFinishReward", true, false)
 					var amount_rect: Rect2 = amount.get_parent().stage_rect
 					var panel: Control = popup.find_child("TournamentFinishDescriptionPanel", true, false)
@@ -144,8 +152,11 @@ func run() -> void:
 				else:
 					check(popup.find_child("TournamentFinishReward", true, false).stage_rect.size.is_equal_approx(Vector2.ONE * 115.2 * 0.95), "Gift retains its additional five-percent reduction")
 				var description: Label = popup.find_child("TournamentFinishDescription", true, false)
-				check(popup.find_child("TournamentFinishReward", true, false).material.get_shader_parameter("outline_pixels") == 5.0, "Popup prize uses five-pixel outline")
+				var prize_art := popup.find_child("TournamentFinishReward", true, false) as Control
+				var outline_pixels: float = 3.0 * main.UI_MATERIALS.OUTLINE.STAGE_LAYOUT.pixel_scale(prize_art.get_viewport())
+				check(is_equal_approx(prize_art.material.get_shader_parameter("outline_pixels"), outline_pixels), "Popup prize uses a three-stage-unit outline")
 				check(description.text == tr("TOURNAMENT_FINISH_PROMPT"), "Description is localized")
+				check(description.get_theme_font("font") == main.UI_FONTS.keyboard_font(), "Final instructions use the popup description font")
 				check(result.get_global_rect().position.y > description.get_global_rect().end.y, "Result row follows description")
 				check(watcher.claim_button.get_global_rect().position.y > result.get_global_rect().end.y, "Only claim action follows the result row")
 				var last_card: Control = result if rank == 3 else popup.find_child("TournamentFinishPlace3", true, false)
@@ -162,8 +173,16 @@ func run() -> void:
 				check(popup.find_child("TournamentFinishError", true, false) == null, "System errors do not add text inside the popup")
 				var toast: Control = main._portrait_ad_toast
 				check(is_instance_valid(toast) and toast.visible and toast._message_label.text == tr("TOURNAMENT_SAVE_ERROR").to_upper(), "Failed claim uses the standard localized toast")
-				await get_tree().create_timer(0.2).timeout
-				check(toast.get_global_rect().position.y >= 0.0 and toast.get_global_rect().end.y < get_viewport().get_visible_rect().size.y * 0.2, "System toast stays at the top of the viewport")
+				await get_tree().create_timer(StageToast.TOAST_ENTER_DURATION + 0.05).timeout
+				var screen_rect := get_viewport().get_visible_rect()
+				var toast_rect := toast.get_global_rect()
+				var fit: float = main.PORTRAIT_STAGE_LAYOUT.fit_scale(screen_rect.size)
+				var inset: float = main.PORTRAIT_STAGE_LAYOUT.safe_top_inset_pixels(screen_rect.size)
+				var header_bottom: float = main.PORTRAIT_STAGE_LAYOUT.SAFE_TOP_EXTRA_MARGIN + main.PORTRAIT_HEADER_HEIGHT
+				# A wrapped translation grows downwards without moving the top edge.
+				var gap: float = (toast_rect.position.y - inset) / fit - header_bottom
+				check(screen_rect.encloses(toast_rect) and absf(gap - StageToast.TOAST_PARENT_GAP) <= 1.0,
+					"System toast fits below the header, rect=%s gap=%.2f" % [toast_rect, gap])
 				check(toast.get_parent().get_parent().get_parent().layer > popup.layer and toast.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Toast appears above the modal without blocking input")
 				await capture("tournament_finish_error_%dx%d_%s_rank%d" % [dimensions.x,dimensions.y,language,rank])
 				if language == "ru" and rank == 2:
@@ -257,15 +276,21 @@ func inspect_reward_collection(main: Node, screen: Node, rank: int, before: int,
 	var prize: Control = screen.prize
 	var title: Label = main.content.find_child("TournamentRewardTitle", true, false)
 	var counter: Label = get_tree().get_first_node_in_group("soft_currency_balance_label")
-	await get_tree().create_timer(0.9).timeout
+	var deadline: int = Time.get_ticks_msec() + 4000
+	while !screen._collection_started and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	await get_tree().create_timer(0.18).timeout
 	check(screen._collection_started and screen._claim_emitted, "Prize peak starts the HUD collection")
 	check(main.find_child("SinglePlayerRewardResourceCanvas", true, false) != null, "Standard coins fly into the HUD counter")
 	check(counter.text != main._soft_currency_balance_text(before), "HUD amount rolls while coins are collecting")
+	check(counter.text != main._soft_currency_balance_text(before + amount) and screen.action.button_disabled,
+		"Continue waits while coins are flying and the balance is still counting")
 	if rank == 1:
 		check(prize.get_node("ChestOpenVisual").visible and !prize.get_node("ChestClosedVisual").visible, "First-place gift opens with the level reward animation")
 		check(prize.has_meta("reward_confetti_started") and main.content.find_child("LevelRewardConfetti", true, false) != null, "Opening the gift emits existing level confetti")
-		var amount_parent: Control = main.COMPOSITED_FADE.layout_parent(screen.prize_amount)
-		check(amount_parent.stage_rect.is_equal_approx(main._portrait_level_completion_amount_rect(prize.stage_rect)), "Gift amount uses the same layout and gap as the main level reward")
+		var payout: Control = main.content.find_child("ChestCoinPayout", true, false)
+		check(!prize.visible and payout != null and payout.is_visible_in_tree(), "The campaign coin payout replaces the gift before collection")
+		check(payout != null and payout.stage_rect.get_center().y < prize.stage_rect.get_center().y, "Coins fly upward out of the chest")
 	await capture("tournament_reward_collection_" + suffix)
 	await finish_reward_check(main, screen, title, counter, before, amount, suffix)
 
@@ -276,7 +301,8 @@ func finish_reward_check(main: Node, screen: Node, title: Label, counter: Label,
 	check(screen.prize.get_global_rect().get_center().distance_to(get_viewport().get_visible_rect().get_center()) < 1.0, "Reward finishes at the screen center")
 	check(!is_instance_valid(screen._previous_frame), "Previous popup snapshot is removed after crossfade")
 	if screen._gift:
-		check(screen.prize_amount.get_global_rect().position.y > screen.prize.get_global_rect().end.y, "Fully revealed amount stays below the gift instead of overlapping it")
+		var payout: Control = main.content.find_child("ChestCoinPayout", true, false)
+		check(payout != null and screen.prize_amount.get_global_rect().position.y > payout.get_global_rect().end.y, "The amount stays below the coin payout")
 	check(!main._portrait_ad_toast.visible, "Resolved save error stays hidden throughout the reward")
 	check(GameState.get_soft_currency() == before + amount, "Visual collection never grants a second payment")
 	await capture("tournament_reward_" + suffix)

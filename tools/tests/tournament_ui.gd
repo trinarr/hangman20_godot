@@ -1,26 +1,12 @@
 extends Node
+
+const MATRIX = preload("res://tools/tests/test_matrix.gd")
 const SCREEN = preload("res://scripts/ui/portrait_leaderboard.gd")
 const MODEL = preload("res://scripts/core/tournament_model.gd")
-class BannerProbe extends Node:
-	var shown := false
-	func show_banner() -> void:
-		shown = true
-	func hide_banner() -> void:
-		shown = false
-	func is_native_available() -> bool:
-		return true
 class TestUI extends "res://scripts/main_portrait.gd":
-	var banner_enabled := false
-	var banner_probe := BannerProbe.new()
-	func _portrait_ads_service() -> Node:
-		return banner_probe
-	func _exit_tree() -> void:
-		banner_probe.free()
 	func _ready() -> void:
 		_build_root()
 		_clear()
-	func _portrait_ads_enabled() -> bool:
-		return banner_enabled
 	func _should_auto_resume_guided_single_player() -> bool:
 		return false
 var checks := 0
@@ -47,11 +33,12 @@ func inspect_rows(main: Node, view: Control, page: Control) -> void:
 		await settle()
 	var previous_size := get_window().size
 	var previous_language: String = Database.interface_language
-	for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536), Vector2i(1080, 1920)]:
+	for dimensions: Vector2i in MATRIX.sizes(Vector2i(1080, 1920)):
 		get_window().min_size = dimensions
 		get_window().size = dimensions
 		await settle()
-		for language: String in ["ru", "en"]:
+		check(is_equal_approx(page.get_global_rect().end.y, (view.size.y - 12.0) * view.scale.y), "Tournament fills the available height to the bottom margin")
+		for language: String in MATRIX.languages():
 			Database.interface_language = language
 			TranslationServer.set_locale(language)
 			# The fixture keeps one live screen while switching languages. Refresh its static captions too.
@@ -71,6 +58,7 @@ func inspect_rows(main: Node, view: Control, page: Control) -> void:
 				var face: Control = card.get_node("CardFace")
 				var avatar: Button = face.get_node("PlayerAvatar")
 				var counter: Control = face.get_node("PlayerScore")
+				check(counter.get_node("ScoreValue").get_theme_font("font") == page.FONTS.keyboard_font(), "Tournament score uses the popup description font")
 				var prize: TextureRect = face.get_node("TournamentRowReward")
 				var nickname: Label = face.get_node("PlayerName")
 				check(card.get_meta("rank") == rank and avatar.size.is_equal_approx(Vector2.ONE * SCREEN.ROW.AVATAR_SIZE) and card.custom_minimum_size.y == SCREEN.ROW.ROW_HEIGHT, "Prize ranks use ordinary list rows in 1-2-3 order")
@@ -80,6 +68,10 @@ func inspect_rows(main: Node, view: Control, page: Control) -> void:
 				check(face.get_node("TournamentRewardShadowExtrusion01").material.get_shader_parameter("shadow_color") == counter.get_node("ScoreStarShadowExtrusion01").material.get_shader_parameter("shadow_color") and prize.z_index == 1, "Reward and star share the exact shadow colour and artwork depth")
 				if rank != 1:
 					var amount: Label = face.get_node("TournamentRowRewardAmount")
+					check(amount.get_theme_font("font") == page.FONTS.heavy_display_font(), "Tournament coin amount uses the heavy MSDF font")
+					var effect := amount.get_node_or_null("DisplayTextShaderEffect") as DisplayTextEffect
+					check(effect != null and effect._outline_scale == 1.0 and effect._shadow_offset_scale == 1.0,
+						"Tournament coin amount uses the large reward outline and shadow")
 					check(is_equal_approx(amount.position.y, prize.get_rect().end.y - 18) and amount.get_theme_font_size("font_size") == roundi(16 * 1.15), "Larger coin amount overlaps its reward icon")
 					check(face.get_node("TournamentRowRewardAmount").text == "x%d" % int(page._snapshot.rewards[rank - 1]), "Coin row displays its configured reward")
 				var expected: Dictionary = page._snapshot.rows[rank - 1]
@@ -94,7 +86,8 @@ func inspect_rows(main: Node, view: Control, page: Control) -> void:
 			var profile: Dictionary = GameState.get_player_profile()
 			check(avatar.get_meta("character_id") == profile.character_id and avatar.get_meta("frame_id") == profile.frame_id, "Own tournament avatar uses the selected profile")
 			check(face.get_node("PlayerScore").size == view.pinned.get_node("CardFace/PlayerScore").size, "Both lists use the same score plate")
-			check(page.portraits == view._portraits and page.portraits.get_child_count() == 2, "Tournament reuses the global portrait textures")
+			var shared_portrait: AtlasTexture = view._portraits.AVATAR.portrait(profile.character_id)
+			check(page.portraits == view._portraits and avatar.get_node("AvatarTexture").texture == shared_portrait, "Tournament reuses the global portrait textures")
 			var frozen_appearances_match := true
 			for index in range(3, page._snapshot.rows.size()):
 				var entry: Dictionary = page._snapshot.rows[index]
@@ -135,8 +128,9 @@ func run() -> void:
 	check(page.visible and !view.scroll.visible and !view._status.visible and !view._retry.visible, "Tournament tab replaces all global content")
 	check(GameState.tournament_state.is_empty() and !page.scroll.visible, "Viewing an empty tab never starts a tournament or builds a preview")
 	check(page.rows.get_child_count() == 0 and page.find_child("TournamentAction", true, false) == null, "Empty standings contain no placeholder avatars or legacy start button")
-	GameState._single_player_bucket("ru")["theme_unlock_completed_levels"] = 5
-	GameState._single_player_bucket(Database.current_language)["unlocked_level"] = 5
+	var unlock_level: int = GameState.GAME_DESIGN.get_int("tournament.unlock_completed_levels")
+	GameState._single_player_bucket("ru")["theme_unlock_completed_levels"] = unlock_level
+	GameState._single_player_bucket(Database.current_language)["unlocked_level"] = unlock_level
 	main.show_menu()
 	main.show_tournament()
 	check(GameState.get_tournament_snapshot().phase == "active", "Home starts a durable tournament before the standings open")
@@ -152,21 +146,17 @@ func run() -> void:
 	var own_avatar: Button = page.own_row.find_child("PlayerAvatar", true, false)
 	check(own_avatar.get_meta("character_id") == GameState.get_player_profile().character_id and own_avatar.get_meta("frame_id") == GameState.player_frame_id, "Player's first-place avatar uses the selected profile")
 	check(page.rows.get_child_count() == page._snapshot.rows.size(), "All ranks belong to the same scroll list")
-	GameState.current_mode = GameState.GameMode.TWO_PLAYER
-	main._grant_remaining_attempt_star_reward({}, true)
-	check(int(GameState.tournament_state.player_stars) == 0, "Actual two-player result does not score tournament stars")
 	GameState.current_mode = GameState.GameMode.SINGLE_PLAYER
 	var attempt_stars := GameSession.get_remaining_attempts()
 	main._grant_remaining_attempt_star_reward({}, true)
 	check(int(GameState.tournament_state.player_stars) == attempt_stars, "Actual single-player remaining-attempt reward scores")
-	main.single_player_active_level_index = 5
+	main.single_player_active_level_index = unlock_level
 	main.single_player_active_word_slot = 0
-	var word_count: int = main._single_player_level_word_count(5)
-	var word_stars: int = main._single_player_stage_reward_amount(5, 0, word_count)
+	var result: Dictionary = main._single_player_mark_current_word_finished({}, true, true, true)
+	check(result.get("single_player_stage_reward_currency") == GameState.STAGE_REWARD_COINS, "Normal level result offers a coin prize")
+	check(int(GameState.tournament_state.player_stars) == attempt_stars, "A coin prize does not score tournament stars")
 	main._single_player_mark_current_word_finished({}, true, true, true)
-	check(int(GameState.tournament_state.player_stars) == attempt_stars + word_stars, "Actual word-result transaction records stage stars")
-	main._single_player_mark_current_word_finished({}, true, true, true)
-	check(int(GameState.tournament_state.player_stars) == attempt_stars + word_stars, "Duplicate actual word result cannot add tournament stars")
+	check(int(GameState.tournament_state.player_stars) == attempt_stars, "Duplicate actual word result cannot add tournament stars")
 	GameState.clear_active_single_player_session(false)
 	main.single_player_active_level_index = -1
 	main.single_player_active_word_slot = -1
@@ -212,7 +202,7 @@ func run() -> void:
 	now = int(GameState.tournament_state.ends_at)
 	page.refresh()
 	check(page._snapshot.phase == "finished" and page.find_child("TournamentAction", true, false) == null, "Deadline freezes the standings without exposing a claim button")
-	check(int(page._snapshot.reward) == 200, "Winner retains the configured prize until Home handles the claim")
+	check(int(page._snapshot.reward) == 500, "Winner retains the configured prize until Home handles the claim")
 	var coins_before := GameState.get_soft_currency()
 	view._check_tournament_expiry()
 	await settle()
@@ -220,9 +210,9 @@ func run() -> void:
 	check(is_instance_valid(finish.popup) and GameState.get_soft_currency() == coins_before, "Expiry opens the Home reward popup without granting coins")
 	finish._claim()
 	await settle()
-	check(GameState.get_tournament_snapshot().phase == "claimed" and GameState.get_soft_currency() == coins_before + 200, "Claim persists tournament coins before presentation")
+	check(GameState.get_tournament_snapshot().phase == "claimed" and GameState.get_soft_currency() == coins_before + 500, "Claim persists tournament coins before presentation")
 	check(GameState.tournament_state.id == id, "Claim never auto-starts next tournament")
-	await inspect_reward(main, 1, 200)
+	await inspect_reward(main, 1, 500)
 	# Exercise all podium destinations using the same frozen tournament schedule.
 	for rank in [2, 3]:
 		Database.interface_language = "en" if rank == 2 else "ru"
@@ -251,11 +241,7 @@ func run() -> void:
 		await inspect_reward(main, rank, amount)
 	# Closing during gift pressure/flash must cancel its callbacks safely.
 	var before_close := GameState.get_soft_currency()
-	main.banner_enabled = true
-	main._stage_portrait_ad_banner("test_reward_departure")
-	main._show_tournament_reward({"rank": 1, "amount": 200})
-	check(main.banner_probe.shown and !get_tree().get_nodes_in_group(&"ad_banner_slot").is_empty(), "Tournament reward restores the native banner and its reserved slot after clearing the previous screen")
-	main.banner_enabled = false
+	main._show_tournament_reward({"rank": 1, "amount": 500})
 	var interrupted: Node = main._portrait_tournament_reward
 	main._show_leaderboard_screen(true)
 	check(interrupted._stopped, "Leaving during gift opening immediately stops its presentation")
@@ -267,14 +253,11 @@ func run() -> void:
 	view = main._portrait_leaderboard
 	page = view._tournament
 	# Inspect both localizations using the existing CSV translations.
-	for language: String in ["ru", "en"]:
+	for language: String in MATRIX.languages():
 		Database.interface_language = language
 		TranslationServer.set_locale(language)
 		page.refresh()
 		check(page.countdown.digits.text.count(":") == 2 and page.find_child("TournamentAction", true, false) == null, "Localized active standings have a timer without a next-tournament action")
-	view.set_bottom_inset(50)
-	await settle()
-	check(page.get_global_rect().end.y <= (view.size.y - 62) * view.scale.y + 1, "Tournament respects banner inset")
 	main.show_menu()
 	check(!page._live and page._timer.is_stopped(), "Close stops tournament timer immediately")
 	check(!GameState.tournament_changed.is_connected(page.refresh), "Close removes tournament subscription")
@@ -291,14 +274,19 @@ func inspect_reward(main: Node, rank: int, amount: int) -> void:
 	check(reward.prize_amount.text == "x%d" % amount, "Gift and coin screens display the credited tournament amount")
 	var before := GameState.get_soft_currency()
 	check(!GameState.claim_tournament_reward().ok, "Duplicate claim during presentation is rejected")
-	await get_tree().create_timer(1.5).timeout
-	check(!reward.action.button_disabled, "Campaign animation reveals Continue")
-	check(reward.prize.self_modulate.a > 0.99 and is_equal_approx(float(main.COMPOSITED_FADE.get_opacity(reward.prize)), 1.0), "Tournament prize restores visible opacity after construction")
+	var deadline: int = Time.get_ticks_msec() + 5000
+	while reward.action.button_disabled and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	check(!reward.action.button_disabled, "Continue appears after the tournament coin collection")
+	var visible_prize: Control = reward._gift_payouts[0] if rank == 1 else reward.prize
+	check(visible_prize.is_visible_in_tree() and is_equal_approx(float(main.COMPOSITED_FADE.get_opacity(visible_prize)), 1.0), "Tournament prize finishes at full opacity")
+	check(visible_prize.find_child("RewardCoinSparkleLayer", true, false) != null, "The visible tournament prize gets its glints automatically")
 	check(is_equal_approx(float(main.COMPOSITED_FADE.wrap(reward.prize_amount).get("opacity")), 1.0), "Gift and coin amounts finish their composite reveal")
 	var title: Control = main.content.find_child("TournamentRewardTitle", true, false)
 	check(is_instance_valid(title) and title.is_visible_in_tree() and title.get_global_rect().position.y >= 0, "Each prize screen retains its navigation title")
 	if rank == 1:
 		check(reward.prize.get_meta("reward_chest_open_visual").visible, "First-place gift opens using the campaign chest")
+		check(!reward.prize.has_node("RewardCoinSparkleLayer"), "The tournament chest does not glint")
 	var capture_dir := OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 	if !capture_dir.is_empty() and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw

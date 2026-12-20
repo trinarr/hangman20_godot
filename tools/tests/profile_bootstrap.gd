@@ -35,11 +35,11 @@ func run() -> void:
 	check(GameState.player_name.is_empty() and !FileAccess.file_exists(GameState.SAVE_PATH), "Fresh autoload defers nickname creation and the first disk write")
 	check(GameState.ensure_initial_player_profile(), "The loading-screen phase creates and persists the initial profile")
 	var profile = GameState.PLAYER_PROFILE
-	for sample: Array in [["A@B", "AB"], ["A !  B", "A B"], ["  Ёж  ", "Ёж"], ["é😀\t\n", ""], ["12345678901234567890", "123456789012345678"], ["   123456789012345678", "123456789012345678"], ["12345678901234567 X", "12345678901234567"]]:
+	for sample: Array in [["A@B", "AB"], ["A !  B", "A B"], ["  Ёж  ", "Ёж"], ["é😀\t\n", ""], ["12345678901234567890", "123456789012345"], ["   123456789012345678", "123456789012345"], ["12345678901234 X", "12345678901234"]]:
 		check(profile.filter_name_input(sample[0]) == sample[1], "Nickname input keeps only allowed characters and single spaces within the length limit")
-	for sample: String in ["Ан", "Ёж ёж", "Az09 Яё", "12", "123456789012345678"]:
+	for sample: String in ["Ан", "Ёж ёж", "Az09 Яё", "12", "123456789012345"]:
 		check(profile.valid_custom_name(sample), "Supported nickname is valid: " + sample)
-	for sample: String in ["", " ", "А", " А", "А ", "A  B", "1234567890123456789", "A_B", "A-B", "A.B", "A😀", "éA", "ΑB", "A\tB", "A\nB", "A\u00a0B", "A\u200bB", "A\u202eB", "１２"]:
+	for sample: String in ["", " ", "А", " А", "А ", "A  B", "1234567890123456", "1234567890123456789", "A_B", "A-B", "A.B", "A😀", "éA", "ΑB", "A\tB", "A\nB", "A\u00a0B", "A\u200bB", "A\u202eB", "１２"]:
 		check(!profile.valid_custom_name(sample), "Unsupported nickname is rejected: " + sample.c_escape())
 	check(profile.valid_name("Old_Name"), "Legacy profile names remain readable")
 	var old_profile: Dictionary = GameState.get_player_profile()
@@ -47,7 +47,7 @@ func run() -> void:
 		check(!GameState.update_player_profile(sample, 1, 3) and GameState.get_player_profile() == old_profile, "Invalid profile update cannot change saved identity")
 	var initial_name := GameState.player_name
 	check(GameState.PLAYER_PROFILE.valid_name(initial_name) and GameState.player_name_base == initial_name and !GameState.player_name_is_custom, "First startup generates an automatic valid nickname")
-	check(GameState.settings[5] == 1 and GameState.player_frame_id == 3, "New player starts with Lucky and blue frame")
+	check(GameState.settings[5] == 6 and GameState.player_frame_id == 3, "New player starts with calm cat and blue frame")
 	check(!GameState.ensure_initial_player_profile() and GameState.player_name == initial_name, "Repeated initialization never rerolls the nickname")
 	GameState.load_game()
 	check(GameState.player_name == initial_name and GameState.player_name_base == initial_name and !GameState.player_name_is_custom, "Generated nickname and ownership survive reload")
@@ -111,6 +111,30 @@ func run() -> void:
 	GameState._save_write_in_progress = false
 	check(GameState.apply_server_player_id("77") and GameState.player_name == "МойЁж77", "Suffix save can be retried")
 	check(GameState.apply_server_player_id("88") and GameState.player_name == "МойЁж88", "A replacement account ID replaces the old automatic suffix")
+	reset_automatic_name("1234567890")
+	check(!GameState.apply_server_player_id("123456") and GameState.player_name == "1234567890", "An oversized suffix leaves the automatic name intact")
+	check(GameState.apply_server_player_id("12345"), "Automatic nickname accepts exactly fifteen characters")
+	for old_name: String in ["Alex_99", "Old  Nick"]:
+		GameState.player_name_free_change_used = false
+		reset_automatic_name(old_name)
+		var balance := GameState.get_soft_currency()
+		check(GameState.update_player_profile(old_name, 6, 6, false), "Appearance accepts existing name: " + old_name)
+		GameState.load_game()
+		check(GameState.player_name == old_name and GameState.settings[5] == 6 and GameState.player_frame_id == 6 and !GameState.player_name_free_change_used and GameState.get_soft_currency() == balance, "Legacy name and free rename survive reload")
+		check(!GameState.update_player_profile(old_name + "X", 6, 6, false), "Changed names always require strict validation")
+	var legacy := "Ш".repeat(18)
+	GameState.player_name_free_change_used = false
+	reset_automatic_name(legacy)
+	GameState.load_game()
+	check(GameState.player_name == legacy and GameState.update_player_profile(legacy, 2, 5, false), "Appearance edits retain the full legacy nickname")
+	GameState.load_game()
+	check(GameState.player_name == legacy and !GameState.player_name_free_change_used, "Appearance edits preserve the free rename")
+	check(!GameState.update_player_profile("A".repeat(16), 2, 5), "A legacy profile cannot switch to another overlong name")
+	check(GameState.update_player_profile("A".repeat(15), 2, 5), "A legacy profile can switch to a fifteen-character name")
+	check(GameState.update_player_profile(GameState.player_name, 6, 6, false), "Calm cat and yellow frame are selectable")
+	GameState.load_game()
+	check(GameState.settings[5] == 6 and GameState.player_frame_id == 6, "Calm cat and yellow frame survive reload")
+	check(!GameState.update_player_profile(GameState.player_name, 7, 5, false), "Unknown cat is rejected")
 	helpers.free()
 	client.queue_free()
 	transport.queue_free()

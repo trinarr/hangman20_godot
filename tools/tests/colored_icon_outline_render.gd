@@ -205,13 +205,21 @@ func check_refill_popups() -> void:
 			main.process_mode = Node.PROCESS_MODE_PAUSABLE
 			add_child(main)
 			main.show_menu()
+			var ticket_texture: Texture2D = main.LIFE_TICKET_ICON_TEXTURE
+			var counter_ticket := main._portrait_heart_icon_visual.get_node("TopBarHeartIcon") as TextureRect
+			check(counter_ticket.texture == ticket_texture, "Home counter uses ticket art")
+			var stage_pixel_scale: float = OUTLINE.STAGE_LAYOUT.pixel_scale(get_viewport())
+			check(is_equal_approx(counter_ticket.material.get_shader_parameter("outline_pixels"), 1.2 * stage_pixel_scale),
+				"Home ticket uses a logical outline")
+			var popup_outline: float = 3.0 * stage_pixel_scale
 			main._show_coin_refill_popup()
 			await get_tree().create_timer(1.6).timeout
 			var coin_popup: Node = get_tree().get_first_node_in_group("coin_refill_popup")
 			var coins: Control = coin_popup.find_child("CoinRefillIcon", true, false)
-			check(coins.get_node("CoinPackVisual").material.get_shader_parameter("outline_pixels") == 5.0, "Coin refill popup uses five pixels")
+			check(is_equal_approx(coins.get_node("CoinPackVisual").material.get_shader_parameter("outline_pixels"), popup_outline), "Coin refill popup uses three stage units")
 			var coin_shadows: Array = coins.get_meta("main_reward_icon_shadow_layers")
 			var shadow_material: Material = coin_shadows[0].material
+			check(is_equal_approx(shadow_material.get_shader_parameter("outline_pixels"), popup_outline), "Coin refill shadow matches the logical outline")
 			main._close_coin_store()
 			await get_tree().create_timer(0.3).timeout
 			GameState.hearts = 2
@@ -223,10 +231,24 @@ func check_refill_popups() -> void:
 			var heart: Control = popup.find_child("HeartRefillIcon", true, false)
 			var compact_bottom: float = popup.stage.get("popup_bottom")
 			var compact_purchase_y: float = popup.find_child("HeartRefillPurchaseButton", true, false).get("stage_rect").position.y
-			check(is_equal_approx(compact_bottom, 503.0 + main._portrait_popup_extra_bottom_space()), "Heart popup without ads uses the single-button height")
-			check(!get_tree().get_first_node_in_group("heart_refill_ad_button").visible, "Compact popup hides the unavailable ad row")
+			var compact_button := popup.find_child("HeartRefillPurchaseButton", true, false) as Control
+			check(is_equal_approx(compact_button.get_global_rect().get_center().x, main.get_viewport_rect().size.x * 0.5),
+				"Without ads the purchase is centered")
+			check(get_tree().get_first_node_in_group("heart_refill_ad_button") == null, "No unavailable ad offer")
 			var shadows: Array = heart.get_meta("main_reward_icon_shadow_layers")
-			check(heart.get_node("HeartRefillVisual").material.get_shader_parameter("outline_pixels") == 5.0, "Heart popup uses five pixels")
+			var refill_ticket := heart.get_node("HeartRefillVisual") as TextureRect
+			var refill_count := popup.find_child("HeartRefillCount", true, false) as Label
+			var count_font := refill_count.get_theme_font("font") as FontFile
+			check(count_font == main.UI_SECONDARY_BOLD_FONT and count_font.multichannel_signed_distance_field
+				and count_font.msdf_size == 64 and count_font.msdf_pixel_range == 24
+				and refill_count.get_theme_font_size("font_size") == 54,
+				"Ticket refill count uses the shared Balsamiq MSDF at size 54")
+			var count_effect := refill_count.get_node("DisplayTextShaderEffect") as DisplayTextEffect
+			check(is_equal_approx(count_effect._outline_scale, 1.0)
+				and is_equal_approx(count_effect._shadow_offset_scale, 1.0), "Ticket refill count uses the original outline and shadow")
+			check(refill_ticket.texture == ticket_texture, "Refill popup and counter use the same ticket")
+			check(is_equal_approx(refill_ticket.material.get_shader_parameter("outline_pixels"), popup_outline), "Ticket refill popup uses three stage units")
+			check(is_equal_approx(shadows[0].material.get_shader_parameter("outline_pixels"), popup_outline), "Ticket refill shadow matches the logical outline")
 			check(shadows.size() == 1 and shadows[0].material != shadow_material and shadows[0].material.get_shader_parameter("shadow_color") == shadow_material.get_shader_parameter("shadow_color"), "Heart retains coin shadow colour with its own combined material")
 			var animations: Array[Tween] = get_tree().get_processed_tweens()
 			for animation: Tween in animations:
@@ -248,7 +270,7 @@ func check_refill_popups() -> void:
 					var b := empty.get_pixel(x, y)
 					if absf(a.r - b.r) + absf(a.g - b.g) + absf(a.b - b.b) > 0.025:
 						changed += 1
-			check(changed > 20, "Heart shadow has visible GPU pixels beneath the five-pixel outline: %s %s, pixels=%d" % [dimensions, language, changed])
+			check(changed > 20, "Ticket shadow has visible GPU pixels beneath the logical outline: %s %s, pixels=%d" % [dimensions, language, changed])
 			var directory := OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 			if !directory.is_empty():
 				shown.save_png(directory.path_join("heart_shadow_%dx%d_%s.png" % [dimensions.x, dimensions.y, language]))
@@ -271,112 +293,47 @@ func check_refill_popups() -> void:
 			var full_popup: Node = get_tree().get_first_node_in_group("heart_refill_popup")
 			var full_bottom: float = full_popup.stage.get("popup_bottom")
 			var full_purchase_y: float = full_popup.find_child("HeartRefillPurchaseButton", true, false).get("stage_rect").position.y
-			check(is_equal_approx(full_bottom - compact_bottom, 79.0) and is_equal_approx(full_purchase_y - compact_purchase_y, 79.0), "Only the hidden ad row is removed from shell, centering and purchase layout")
-			check(get_tree().get_first_node_in_group("heart_refill_ad_button").visible, "Ads-enabled popup retains both buttons")
+			var ad := get_tree().get_first_node_in_group("heart_refill_ad_button") as Control
+			var purchase := full_popup.find_child("HeartRefillPurchaseButton", true, false) as FlashStageTextureButton
+			check(is_equal_approx(full_bottom, compact_bottom) and is_equal_approx(full_purchase_y, compact_purchase_y),
+				"Ad availability preserves popup height and purchase position vertically")
+			check(ad.size == purchase.size and is_equal_approx(ad.global_position.y, purchase.global_position.y)
+				and ad.get_global_rect().end.x < purchase.global_position.x, "Ticket offers share a row")
+			for offer: Control in [ad, purchase]:
+				var caption := full_popup.find_child("HeartRefillAdCaption" if offer == ad else "HeartRefillPurchaseCaption", true, false) as Label
+				var icon := full_popup.find_child(str(caption.name) + "Icon", true, false) as TextureRect
+				var expected_text: String = (main.tr("REFILL_BUY_AMOUNT") % 1) if offer == ad else main.tr("TICKET_REFILL_ALL")
+				check(caption.text == expected_text and caption.get_line_count() == 1
+					and caption.get_global_rect().end.y < offer.global_position.y, "Ticket caption fits above its offer")
+				check(icon == null, "Ticket offer caption has no ticket icon")
+				check(caption.get_theme_font_size("font_size") == 22
+					and caption.get_theme_color("font_color") == preload("res://scripts/ui/application_version.gd").FONT_COLOR
+					and caption.get_theme_color("font_shadow_color").a == 0.0
+					and caption.get_theme_constant("outline_size") == 0
+					and !caption.has_node("DisplayTextShaderEffect"), "Ticket offers use the plain version text color")
+			check(ad.get("button_text") == main.tr("COMMON_AD").to_upper()
+				and purchase.get_node("Price").text == str(main.HEART_REFILL_COST), "Ad and coin offers")
 			if !directory.is_empty():
 				get_viewport().get_texture().get_image().save_png(directory.path_join("heart_two_buttons_%dx%d_%s.png" % [dimensions.x, dimensions.y, language]))
-			main._close_heart_refill_popup()
+			GameState.soft_currency = 2 * main.HEART_REFILL_COST
+			purchase.pressed.emit()
+			check(GameState.get_hearts() == GameState.MAX_HEARTS
+				and GameState.get_soft_currency() == main.HEART_REFILL_COST
+				and GameState.get_heart_recovery_seconds() == 0,
+				"Purchase fills two remaining tickets to the limit and stops recovery")
+			check(!GameState.purchase_heart_refill(main.HEART_REFILL_COST)
+				and GameState.get_soft_currency() == main.HEART_REFILL_COST,
+				"Repeating the purchase at the limit does not charge again")
 			await get_tree().create_timer(0.3).timeout
 			main.test_ads_enabled = false
-			GameSession.is_active = true
-			GameSession.theme_id = 0
-			GameSession.comment_hint_unlocked = true
-			GameSession.word_hint_text = "Comment outline preview"
-			main._show_word_comment_popup()
-			await get_tree().create_timer(1.6).timeout
-			var comment_icons := 0
-			for candidate: Control in main.find_children("*", "FlashStageTexture", true, false):
-				if candidate.material is ShaderMaterial and candidate.material.shader == main.UI_MATERIALS.GRAYSCALE_SHADER:
-					comment_icons += 1
-					check(candidate.material.get_shader_parameter("outline_pixels") == 5.0, "Comment popup grayscale icon uses five pixels")
-			check(comment_icons == 1, "Comment popup has one grayscale theme icon")
-			if !directory.is_empty():
-				get_viewport().get_texture().get_image().save_png(directory.path_join("comment_outline_%dx%d_%s.png" % [dimensions.x, dimensions.y, language]))
-			main._remove_word_comment_popup()
-			await get_tree().create_timer(0.3).timeout
 			GameState.current_mode = GameState.GameMode.SINGLE_PLAYER
 			main.game_finished = false
 			main._show_exit_game_popup()
 			await get_tree().create_timer(0.8).timeout
-			var broken_heart := main.find_child("BrokenHeartBase", true, false) as TextureRect
-			check(broken_heart != null and broken_heart.material.get_shader_parameter("outline_pixels") == 5.0, "Exit popup broken heart uses five pixels")
+			var torn_ticket := main.find_child("TornTicketVisual", true, false) as TextureRect
+			check(torn_ticket != null and torn_ticket.texture == main.TORN_TICKET_ICON_TEXTURE and is_equal_approx(torn_ticket.material.get_shader_parameter("outline_pixels"), popup_outline), "Exit popup uses the torn ticket with a three-stage-unit outline")
 			if !directory.is_empty():
 				get_viewport().get_texture().get_image().save_png(directory.path_join("exit_heart_outline_%dx%d_%s.png" % [dimensions.x, dimensions.y, language]))
 			main._remove_exit_game_popup()
-			await check_status_icons(main, dimensions, language)
 			main.queue_free()
 			await frame()
-
-func navy_pixels(image: Image) -> int:
-	var count: int = 0
-	for y: int in range(image.get_height()):
-		for x: int in range(image.get_width()):
-			var pixel: Color = image.get_pixel(x, y)
-			if pixel.a > 0.5 and pixel.b > pixel.r * 1.5 and pixel.b > pixel.g * 1.5:
-				count += 1
-	return count
-
-func check_status_icons(main: Node, dimensions: Vector2i, language: String) -> void:
-	var viewport := SubViewport.new()
-	viewport.size = Vector2i(256, 256)
-	viewport.transparent_bg = true
-	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
-	add_child(viewport)
-	var holder := Control.new()
-	viewport.add_child(holder)
-	for success: bool in [true, false]:
-		var marker: Control = main._stage_single_player_reward_status_icon(holder, Rect2(80, 80, 96, 96), false, success)
-		var art := marker.find_child("StatusTexture", true, false) as TextureRect
-		var material: Material = art.material
-		check(material is ShaderMaterial and material.get_shader_parameter("outline_pixels") == 6.0, "Chain status uses a six-pixel outline")
-		var shadows: Array = marker.get_meta("main_reward_icon_shadow_layers")
-		check(shadows.size() == 1, "Status uses the standard combined shadow")
-		for shadow: TextureRect in shadows:
-			check(shadow.material.get_shader_parameter("outline_pixels") == 6.0 and shadow.z_index == 0 and shadow.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Status shadow includes the outline, stays in the fade group and ignores input")
-			shadow.hide()
-		art.material = null
-		await frame()
-		check(navy_pixels(viewport.get_texture().get_image()) == 0, "Raw status PNG has no baked navy outline")
-		art.material = material
-		await frame()
-		var without_shadow: Image = viewport.get_texture().get_image()
-		for shadow: TextureRect in shadows:
-			shadow.show()
-		await frame()
-		var with_shadow: Image = viewport.get_texture().get_image()
-		var shadow_pixels: int = 0
-		for y: int in range(256):
-			for x: int in range(256):
-				if with_shadow.get_pixel(x, y).a > without_shadow.get_pixel(x, y).a + 0.05:
-					shadow_pixels += 1
-		check(shadow_pixels > 10, "Status shadow adds visible pixels beyond the outline")
-		for scale_value: float in [0.5, 1.0, 1.4]:
-			marker.scale = Vector2.ONE * scale_value
-			await frame()
-			check(navy_pixels(viewport.get_texture().get_image()) > 40, "Shader supplies visible status outline at rest and bounce scales")
-		marker.scale = Vector2.ONE
-		await frame()
-		var full: Image = viewport.get_texture().get_image()
-		FADE.set_opacity(marker, 0.5)
-		await frame()
-		var half: Image = viewport.get_texture().get_image()
-		var mismatch: int = 0
-		for y: int in range(256):
-			for x: int in range(256):
-				if absf(half.get_pixel(x, y).a - full.get_pixel(x, y).a * 0.5) > 0.035:
-					mismatch += 1
-		check(mismatch < 8, "Status fill and outline fade together at half opacity")
-		FADE.set_opacity(marker, 0.0)
-		await frame()
-		check(!viewport.get_texture().get_image().get_used_rect().has_area(), "Zero opacity hides the whole status outline")
-		main._animate_single_player_failed_reward_marker(marker)
-		await get_tree().create_timer(0.7).timeout
-		await frame()
-		check(FADE.get_opacity(marker) > 0.99 and navy_pixels(viewport.get_texture().get_image()) > 40, "Status outline restores after reveal animation")
-		var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
-		if !directory.is_empty():
-			viewport.get_texture().get_image().save_png(directory.path_join("status_%s_%dx%d_%s.png" % ["check" if success else "cross", dimensions.x, dimensions.y, language]))
-		marker.free()
-		await frame()
-	viewport.queue_free()
-	await frame()

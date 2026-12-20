@@ -101,6 +101,11 @@ var attention_bounce_enabled: bool = false:
 		else:
 			_stop_attention_bounce(true)
 
+var corner_radius_ratio: float = 0.5:
+	set(value):
+		corner_radius_ratio = clampf(value, 0.0, 0.5)
+		queue_redraw()
+
 var button_text: String = "":
 	set(value):
 		button_text = value.to_upper()
@@ -116,6 +121,11 @@ var caption_font: Font:
 		return _button_text_font
 	set(value):
 		_button_text_font = value if value != null else UI_FONTS.button_font()
+		_sync_label()
+
+var caption_regular_display: bool = false:
+	set(value):
+		caption_regular_display = value
 		_sync_label()
 
 var button_disabled: bool = false:
@@ -377,7 +387,7 @@ func _sync_procedural_background() -> void:
 		if !_is_down and visual_scale.y > 1.0:
 			var lift := clampf((visual_scale.y - 1.0) / maxf(_attention_bounce_scale_value - 1.0, 0.0001), 0.0, 1.0)
 			shadow.a *= 1.0 - lift
-	_background.configure(size, visual_scale, false, tint, pressed_relief, shadow, offset)
+	_background.configure(size, visual_scale, false, tint, pressed_relief, shadow, offset, corner_radius_ratio)
 
 func set_color_preset(preset: int) -> void:
 	match preset:
@@ -511,7 +521,10 @@ func _sync_label() -> void:
 	if button_disabled:
 		label_color = Color(label_color.r, label_color.g, label_color.b, label_color.a * DISABLED_OPACITY)
 	_label.add_theme_color_override("font_color", label_color)
-	BUTTON_TEXT_STYLE_SCRIPT.apply_display(_label)
+	if caption_regular_display:
+		BUTTON_TEXT_STYLE_SCRIPT.apply_regular_display(_label)
+	else:
+		BUTTON_TEXT_STYLE_SCRIPT.apply_display(_label)
 	_sync_content_layout()
 
 func _sync_icon() -> void:

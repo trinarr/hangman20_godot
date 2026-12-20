@@ -14,6 +14,7 @@ var _tween: Tween
 var _outgoing_page: Control
 var _handoff_complete: bool = false
 var _snapshot: TextureRect
+var _home_frame: TextureRect
 var _destination: Control
 var _destination_parent: Control
 
@@ -58,6 +59,19 @@ func preserved_home() -> Control:
 	return _outgoing_page if opening and committing else null
 
 func prepare_destination(destination: Control) -> void:
+	# The outgoing Home is already paused. Composite its last frame once,
+	# without a CPU readback, instead of drawing both UI trees during the fade.
+	var viewport := get_viewport()
+	if DisplayServer.get_name() != "headless":
+		var frame := preload("res://scripts/ui/screen_cover_transition.gd").copy_gpu_frame(viewport.get_texture())
+		if frame != null:
+			_home_frame = TextureRect.new()
+			_home_frame.texture = frame
+			_home_frame.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+			_home_frame.size = viewport.get_visible_rect().size
+			_home_frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
+			_outgoing_page.add_sibling(_home_frame)
+			_outgoing_page.hide()
 	_page_surface = PageSurface.new()
 	_page_surface.name = "OpeningTabbedPage"
 	_page_surface.modulate.a = 0.0
@@ -74,6 +88,11 @@ func _input(event: InputEvent) -> void:
 		get_viewport().set_input_as_handled()
 
 func _sync_layout() -> void:
+	# A resized viewport needs live layout, not a scaled copy of the old frame.
+	if is_instance_valid(_home_frame):
+		_home_frame.queue_free()
+		_home_frame = null
+		_outgoing_page.show()
 	_blocker.size = get_viewport().get_visible_rect().size
 	if is_instance_valid(_snapshot):
 		_snapshot.size = _blocker.size
@@ -90,6 +109,8 @@ func _finish() -> void:
 	queue_free()
 
 func _exit_tree() -> void:
+	if is_instance_valid(_home_frame):
+		_home_frame.queue_free()
 	if _tween != null and _tween.is_valid():
 		_tween.kill()
 	if opening and !_handoff_complete:

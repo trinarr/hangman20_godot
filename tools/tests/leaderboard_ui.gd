@@ -1,4 +1,6 @@
 extends Node
+
+const MATRIX = preload("res://tools/tests/test_matrix.gd")
 const SCREEN = preload("res://scripts/ui/portrait_leaderboard.gd")
 var checks := 0
 var failures := 0
@@ -36,6 +38,11 @@ func check(value: bool, message: String) -> void:
 		push_error(message)
 
 func settle() -> void:
+	for frame in 40:
+		var view := find_child("LeaderboardScreen", true, false)
+		if view == null or !view.is_processing():
+			break
+		await get_tree().process_frame
 	for _i in range(4):
 		await get_tree().process_frame
 
@@ -99,6 +106,7 @@ func _ready() -> void:
 			"character_id": 1 + index % 2, "frame_id": 1 + index % 5})
 	var data := {"top": top, "me": top[49], "language": "en", "total_players": 100}
 	view.set_snapshot(data)
+	check(view._pool.is_empty() and view.is_processing(), "Cold card construction is deferred beyond the response callback")
 	await settle()
 	check(view._pin_side == "bottom", "Own row below viewport pins to bottom")
 	await check_player_press(view)
@@ -114,6 +122,8 @@ func _ready() -> void:
 	var lower_shadow_depth := edge_shadow.size.y
 	check(edge_shadow.position.y < 0 and !edge_shadow.material.get_shader_parameter("upper_piece"), "Bottom strip casts its faint shadow upward into the list")
 	check(view._players.get_node("TabGradient").visible and !view._weekly.get_node("TabGradient").visible, "Gradient follows the active tab")
+	var initial_pool: Array = view._pool.duplicate()
+	check(initial_pool.size() < 25 and view.rows.size.y >= 100 * SCREEN.ROW_HEIGHT, "Bounded card pool retains full list height")
 	var first_row: Control = view.rows.get_child(1)
 	check(is_equal_approx(first_row.position.y, SCREEN.LIST_TOP_PADDING), "First card has no extra top inset when switching from Tournament")
 	view.scroll.scroll_vertical = 0
@@ -133,6 +143,7 @@ func _ready() -> void:
 	check(is_zero_approx(view.scroll._overscroll_offset_y), "Bottom release returns list to rest")
 	view.scroll.scroll_vertical = 0
 	await settle()
+	first_row = view._row_by_id["1"]
 	var icon: TextureRect = first_row.find_child("LeaderboardStarIcon", true, false)
 	check(icon.size.is_equal_approx(Vector2.ONE * view.SCORE_PLATE.STYLE.ICON_SIZE), "Score uses the bounded HUD currency icon size")
 	check(first_row.get_node("CardFace").get_global_rect().encloses(icon.get_global_rect()), "Star icon stays inside its card")
@@ -149,6 +160,7 @@ func _ready() -> void:
 	var pinned_icon: TextureRect = view.pinned.find_child("LeaderboardStarIcon", true, false)
 	check(pinned_icon.size == icon.size, "Pinned row uses the same bounded star icon")
 	var avatar: Button = first_row.find_child("PlayerAvatar", true, false)
+	check(avatar.get_theme_stylebox("disabled").bg_color == avatar.PROFILE.AVATARS[avatar.get_meta("character_id")].background, "Leaderboard portraits keep cat backgrounds")
 	var player_name: Label = first_row.find_child("PlayerName", true, false)
 	var score_plate: Control = first_row.find_child("PlayerScore", true, false)
 	check(is_equal_approx(avatar.position.x, 59.5 * 0.85) and is_equal_approx(player_name.position.x, avatar.get_rect().end.x + 13.5), "Avatar inset is fifteen percent smaller and nickname follows the avatar")
@@ -157,7 +169,7 @@ func _ready() -> void:
 	check(rank_medal.get_rect().end.x <= avatar.position.x and avatar.get_rect().end.x < player_name.position.x and player_name.get_rect().end.x < score_plate.position.x, "Rows order rank, framed avatar, name and currency-style score without overlap")
 	check(avatar.get_meta("character_id") == 1 and avatar.get_meta("frame_id") == 1 and avatar.frame_color == avatar.PROFILE.FRAME_COLORS[0], "Row avatar displays the player's character and frame")
 	check(avatar.disabled and avatar.mouse_filter == Control.MOUSE_FILTER_IGNORE, "Decorative avatar never intercepts leaderboard scrolling")
-	check(view._portraits.get_child_count() == 2 and first_row.find_children("*", "SubViewport", true, false).is_empty(), "A hundred rows share two portrait viewports")
+	check(view._portraits.get_child_count() == 0 and first_row.find_children("*", "SubViewport", true, false).is_empty(), "A hundred rows use the shared atlas without portrait viewports")
 	var third_avatar: Button = view.rows.get_child(3).find_child("PlayerAvatar", true, false)
 	check(is_equal_approx(score_plate.size.x, SCREEN.SCORE_PLATE.width_for_value("9\u202f999\u202f999", 38.64) * 0.90 * 0.85), "List score counters are fifteen percent narrower")
 	check(is_equal_approx(rank_medal.get_rect().get_center().x, (avatar.position.x - avatar.outer_outline_width) * 0.5), "Rank medal centers in the left inset before the avatar")
@@ -166,6 +178,18 @@ func _ready() -> void:
 	check(background.bg_color == SCREEN.PALETTE.UI_BLUE_DARK, "Leaderboard score plate has an opaque dark blue background")
 	check(view.pinned.z_index > 2, "Pinned strip covers the outlined score labels of scrolling rows")
 	var score_value: Label = score_plate.get_node("ScoreValue")
+	var displayed_score_font := score_value.get_theme_font("font")
+	var measure_height := score_plate.size.y
+	var base_score_size: int = roundi(24.0 * (measure_height / 48.0) * SCREEN.SCORE_PLATE.STYLE.FONT_SCALE)
+	var wide_score := "9\u202f999\u202f999"
+	var wide_advance := displayed_score_font.get_string_size(wide_score, HORIZONTAL_ALIGNMENT_LEFT, -1, base_score_size).x
+	var narrow_advance := displayed_score_font.get_string_size("9", HORIZONTAL_ALIGNMENT_LEFT, -1, base_score_size).x
+	var expected_growth := wide_advance - narrow_advance
+	var measured_growth: float = (
+		SCREEN.SCORE_PLATE.width_for_value(wide_score, measure_height)
+		- SCREEN.SCORE_PLATE.width_for_value("9", measure_height)
+	)
+	check(absf(measured_growth - expected_growth) < 1.0, "Counter width follows the displayed font metrics")
 	check(score_ink_rect(score_value).position.x > icon.get_rect().end.x and score_value.clip_contents, "Score text and its outline stay clear of the star icon")
 	var list_star_material: ShaderMaterial = score_plate.get_node("ScoreStarShadowExtrusion01").material
 	var list_star_texture: Texture2D = icon.texture
@@ -193,7 +217,7 @@ func _ready() -> void:
 	check(view._pin_side == "top", "Own row above viewport pins to top")
 	check(edge_shadow.position.y == SCREEN.PINNED_HEIGHT and edge_shadow.size.y > lower_shadow_depth and edge_shadow.material.get_shader_parameter("upper_piece"), "Top strip casts a deeper shadow down into the list")
 	check(is_equal_approx(view.pinned.position.y, view.scroll.position.y), "Top pinned strip sits flush at scroll edge")
-	check(view.own_row.modulate.a == 0, "Pinned original cannot appear twice")
+	check(view.own_row == null, "Pinned original cannot appear twice")
 	data.me = {"player_id": "101", "rank": null, "top_percent": 18, "stars": 400}
 	view.set_snapshot(data)
 	await settle()
@@ -202,12 +226,11 @@ func _ready() -> void:
 	check(outside_rank.text == "100+" and outside_rank.get_theme_color("font_color") == SCREEN.PALETTE.TEXT_DARK, "Outside top100 uses the dark language-independent 100+ marker")
 	view.scroll.scroll_vertical = 100000
 	await settle()
-	var last: Control = view.rows.get_child(100)
+	var last: Control = view._row_by_id["100"]
+	check(initial_pool == view._pool, "Scrolling reuses the original card pool")
 	check(last.get_global_rect().end.y <= view.pinned.get_global_rect().position.y + 1, "Last leaderboard row can scroll above pinned row")
 	check(!view._weekly.disabled, "Tournament tab is available")
-	view.set_bottom_inset(50)
-	await settle()
-	check(view.scroll.position.y + view.scroll.size.y <= view.size.y - 62 + 1, "List respects ad banner inset")
+	check(is_equal_approx(view.scroll.position.y + view.scroll.size.y, view.size.y - 12.0), "List fills the available height to the bottom margin")
 	view.set_snapshot({"top": [], "me": null})
 	await settle()
 	check(!is_instance_valid(view.pinned) and view._status.visible, "Empty leaderboard shows empty state")
@@ -225,6 +248,7 @@ func _ready() -> void:
 	check(mock.requested and mock.forced and mock.manual and connected_view._status.visible and connected_view._waiting_for_fresh, "Opening the screen requests fresh data without treating a cache callback as completion")
 	check(mock.leaderboard_ready.get_connections().size() == 1, "Screen subscribes once")
 	connected_view.set_snapshot(data)
+	await settle()
 	var preserved_rows: Array = connected_view.rows.get_children()
 	var preserved_pin: Control = connected_view.pinned
 	connected_view._load(true)
@@ -334,24 +358,7 @@ func _ready() -> void:
 	check(!screen._live, "Leaving screen disconnects service immediately")
 	await settle()
 	check(main.content.find_child("HomeLeaderboardButton", true, false) == null and main.content.find_child("HomeTournamentButton", true, false) != null, "Home uses trophy entry instead of old leaderboard button")
-	main.show_custom_word()
-	await settle()
-	var two_player_title: Label = main.content.find_child("TwoPlayerTitle", true, false)
-	check(two_player_title != null and two_player_title.text == ("2 ИГРОКА" if Database.interface_language == "ru" else "2 PLAYERS"), "Two-player screen uses localized uppercase header")
-	var header_has_counter := false
-	for counter in get_tree().get_nodes_in_group("soft_currency_balance_label"):
-		if main.content.is_ancestor_of(counter):
-			header_has_counter = true
-	check(!header_has_counter, "Two-player header omits currency counters")
-	check(is_instance_valid(main.custom_word_start_button), "Two-player word entry remains available")
-	var caption: Label = main.content.find_child("CustomWordTitleLabel", true, false)
-	var input: Control = main._portrait_custom_word_input
-	check(caption.get_parent() == input and is_equal_approx(caption.position.y, -55), "Caption belongs to input and keeps authored 55-unit offset")
-	var old_caption_y := caption.get_global_rect().position.y
-	var old_input_y := input.get_global_rect().position.y
-	input.position.y -= 100
-	check(is_equal_approx(caption.get_global_rect().position.y - old_caption_y, input.get_global_rect().position.y - old_input_y), "Caption follows keyboard field lift without changing gap")
-	check(caption.get_theme_font_size("font_size") == 28, "Caption retains font size 28")
+	check(main.content.find_child("HomeTwoPlayerButton", true, false) == null and main.content.find_child("HomeSinglePlayerButton", true, false) != null, "Home exposes campaign play without a retired menu button")
 	await inspect_error_ui(main, data)
 	main.queue_free()
 	await settle()
@@ -395,7 +402,7 @@ func check_rendered_rank_gap(image: Image, label: Label, promoted: bool) -> void
 		var gap := float(spans[1].x - spans[0].y - 1) / scale
 		# Control translations snap in stage units before viewport scaling;
 		# at 1080px one such rounding step spans more than two screen pixels.
-		check(absf(gap - 4.0) <= 1.0, "Rendered rank gap is four logical units within stage-pixel rounding: %.3f" % gap)
+		check(absf(gap - 4.0) <= 1.0, "Rendered %s rank gap is four logical units within stage-pixel rounding: %.3f" % ["promotion" if promoted else "demotion", gap])
 
 func check_arrow_shadow_pixels(with_shadow: Image, without_shadow: Image, arrow: Control) -> void:
 	var pixels := Vector2(with_shadow.get_size()) / get_viewport().get_visible_rect().size
@@ -452,10 +459,10 @@ func inspect_rank_progress() -> void:
 	acknowledged.me.rank = 1
 	progress.begin(acknowledged, "ru")
 	check(progress.change({"player_id": "6", "rank": 4}, "ru") == 2, "Own cached row rank wins over a newer background score acknowledgement")
-	for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536), Vector2i(1080, 1920)]:
+	for dimensions: Vector2i in MATRIX.sizes(Vector2i(1080, 1920)):
 		get_window().min_size = dimensions
 		get_window().size = dimensions
-		for language: String in ["ru", "en"]:
+		for language: String in MATRIX.languages():
 			Database.interface_language = language
 			TranslationServer.set_locale(language)
 			var mock := MockService.new()
@@ -487,7 +494,8 @@ func inspect_rank_progress() -> void:
 					check(arrow.position.y > label.size.y * 0.5 if id == "6" else arrow.get_rect().end.y < label.size.y * 0.5, "Promotion sits below the number and demotion sits above it")
 					check(arrow.size.is_equal_approx(Vector2.ONE * 16.1), "Rank arrow grows fifteen percent without changing its proportions")
 					check(arrow.mouse_filter == Control.MOUSE_FILTER_IGNORE and arrow.position.y >= 0 and arrow.get_rect().end.y <= 68, "Direction stays inside the card without intercepting input")
-					check(visual.material.get_shader_parameter("outline_color") == reference_outline.get_shader_parameter("outline_color") and visual.material.get_shader_parameter("outline_pixels") == reference_outline.get_shader_parameter("outline_pixels"), "Arrow uses the standard icon contour without scaling its screen-pixel thickness with the UI")
+					var outline_pixels: float = 1.2 * icon_style.OUTLINE.STAGE_LAYOUT.pixel_scale(visual.get_viewport())
+					check(visual.material.get_shader_parameter("outline_color") == reference_outline.get_shader_parameter("outline_color") and is_equal_approx(visual.material.get_shader_parameter("outline_pixels"), outline_pixels), "Arrow uses the standard logical outline")
 					check(shadow.material.get_shader_parameter("shadow_color") == reference_shadow.material.get_shader_parameter("shadow_color") and shadow.offset_step.is_equal_approx(reference_shadow.offset_step), "Arrow reuses the current navigation icon shadow color, opacity and offset")
 					check(shadow.material.get_shader_parameter("colored_outline") == true and shadow.material.get_shader_parameter("outline_pixels") == visual.material.get_shader_parameter("outline_pixels"), "Arrow shadow includes the same outlined silhouette as its front")
 			check(view.pinned.get_node("CardFace/PlayerRank").get_theme_color("font_color") == SCREEN.PALETTE.TEXT_DARK and view.pinned.get_node("CardFace/PlayerRankDirection").color == SCREEN.PALETTE.SUCCESS, "Pinned own rank stays dark while its arrow shows the same improvement as its list row")
@@ -530,18 +538,21 @@ func inspect_rank_progress() -> void:
 				await settle()
 			view.scroll.scroll_vertical = 0
 			await settle()
-			mock.snapshot = progress_snapshot(later, language)
-			mock.leaderboard_ready.emit(mock.snapshot, false)
-			check(view._row_by_id["6"].get_node("CardFace/PlayerRankDirection").color == SCREEN.PALETTE.SUCCESS, "Second response still compares with entry rank 6, not previous response rank 4")
-			view._select_tab(true)
-			view._select_tab(false)
-			check(view._row_by_id["6"].get_node("CardFace/PlayerRankDirection").color == SCREEN.PALETTE.SUCCESS and mock.cache_reads == 1, "Tab switching preserves the fixed comparison point")
-			mock.sync_failed.emit()
-			view._retry.pressed.emit()
-			check(view._row_by_id["6"].get_node("CardFace/PlayerRankDirection").color == SCREEN.PALETTE.SUCCESS, "Error and retry preserve the entry comparison point")
-			mock.snapshot = progress_snapshot(original, language)
-			mock.leaderboard_ready.emit(mock.snapshot, false)
-			check(view._row_by_id["6"].get_node("CardFace/PlayerRank").get_theme_color("font_color") == SCREEN.PALETTE.TEXT_DARK and !view._row_by_id["6"].has_node("CardFace/PlayerRankDirection"), "Returning to entry rank removes its arrow while keeping the rank dark")
+			var check_behavior := MATRIX.is_first(language, dimensions)
+			if check_behavior:
+				mock.snapshot = progress_snapshot(later, language)
+				mock.leaderboard_ready.emit(mock.snapshot, false)
+				check(view._row_by_id["6"].get_node("CardFace/PlayerRankDirection").color == SCREEN.PALETTE.SUCCESS, "Second response still compares with entry rank 6, not previous response rank 4")
+				view._select_tab(true)
+				view._select_tab(false)
+				check(view._row_by_id["6"].get_node("CardFace/PlayerRankDirection").color == SCREEN.PALETTE.SUCCESS and mock.cache_reads == 1, "Tab switching preserves the fixed comparison point")
+				mock.sync_failed.emit()
+				view._retry.pressed.emit()
+				await settle()
+				check(view._row_by_id["6"].get_node("CardFace/PlayerRankDirection").color == SCREEN.PALETTE.SUCCESS, "Error and retry preserve the entry comparison point")
+				mock.snapshot = progress_snapshot(original, language)
+				mock.leaderboard_ready.emit(mock.snapshot, false)
+				check(view._row_by_id["6"].get_node("CardFace/PlayerRank").get_theme_color("font_color") == SCREEN.PALETTE.TEXT_DARK and !view._row_by_id["6"].has_node("CardFace/PlayerRankDirection"), "Returning to entry rank removes its arrow while keeping the rank dark")
 			var medal_order := [2, 6, 1, 4, 5, 3, 7, 8, 9, 10]
 			for id in range(11, 31):
 				medal_order.append(id)
@@ -574,6 +585,11 @@ func inspect_rank_progress() -> void:
 			view.dispose()
 			view.queue_free()
 			await settle()
+			# Navigation and snapshot history do not depend on the viewport.
+			# Keep the extended visual fixtures for every requested capture.
+			if !check_behavior and directory.is_empty():
+				mock.queue_free()
+				continue
 			var reopened := SCREEN.new()
 			reopened.initial_tournament = true
 			reopened.service = mock
@@ -583,8 +599,9 @@ func inspect_rank_progress() -> void:
 			check(mock.request_count == requests, "Reopening on Tournament never adds a global request")
 			mock.snapshot = progress_snapshot(original, language)
 			reopened._select_tab(false)
+			await settle()
 			check(reopened._row_by_id["6"].get_node("CardFace/PlayerRankDirection").color == SCREEN.PALETTE.ERROR, "New visit compares with entry rank 2 even when the first Global request occurs later")
-			if dimensions == Vector2i(960, 1600) and language == "ru":
+			if check_behavior:
 				mock.snapshot = progress_snapshot(original, language)
 				mock.snapshot.top = mock.snapshot.top.filter(func(row: Dictionary): return row.player_id != "6")
 				mock.snapshot.me.rank = null
@@ -599,6 +616,7 @@ func inspect_rank_progress() -> void:
 				add_child(returning)
 				mock.snapshot = progress_snapshot(original, language)
 				mock.leaderboard_ready.emit(mock.snapshot, false)
+				await settle()
 				check(returning._row_by_id["6"].get_node("CardFace/PlayerRankDirection").color == SCREEN.PALETTE.SUCCESS and returning.pinned.get_node("CardFace/PlayerRankDirection").color == SCREEN.PALETTE.SUCCESS, "Entering top from confirmed outside position shows up arrows on both own cards")
 				returning.dispose()
 				returning.queue_free()
@@ -671,8 +689,13 @@ func inspect_rank_progress() -> void:
 			mock.snapshot = merger._merge_board(board, language)
 			mock.leaderboard_ready.emit(mock.snapshot, false)
 			await settle()
+			filler_view.scroll.scroll_vertical = int(filler_view._own_index * SCREEN.ROW_HEIGHT)
+			await settle()
 			check(filler_view._row_by_id["me"].get_meta("rank_change") == 1 and filler_view.pinned.get_meta("rank_change") == 1, "Entering mixed top from 100+ gives green arrows on both own cards")
-			check(filler_view._row_by_id["filler:cis:000"].get_meta("rank_change") == 0 and filler_view._row_by_id["filler:us_europe:080"].get_meta("rank_change") == -1, "Passing fillers leaves stronger fillers unchanged and gives overtaken fillers red arrows")
+			check(filler_view._row_by_id["filler:us_europe:080"].get_meta("rank_change") == -1, "Overtaken fillers show red arrows")
+			filler_view.scroll.scroll_vertical = 0
+			await settle()
+			check(filler_view._row_by_id["filler:cis:000"].get_meta("rank_change") == 0, "Stronger fillers stay unchanged")
 			if !directory.is_empty() and DisplayServer.get_name() != "headless":
 				await RenderingServer.frame_post_draw
 				check(get_viewport().get_texture().get_image().save_png(directory.path_join("rank_progress_entry_%dx%d_%s.png" % [dimensions.x, dimensions.y, language])) == OK, "Save own entry from 100+ with pinned green arrow GPU preview")
@@ -754,6 +777,8 @@ func inspect_background_rank_ack() -> void:
 	view.scroll.scroll_vertical = 100000
 	await settle()
 	check(client._busy and view.pinned.visible, "Delayed standings reply exposes the cached pinned card while waiting")
+	view.scroll.scroll_vertical = 0
+	await settle()
 	check(view._row_by_id["123"].get_meta("leaderboard_entry").rank == 6 and view.pinned.get_meta("leaderboard_entry").rank == 6, "Pending reply keeps ordinary and pinned own rank coherent")
 	check(!view.pinned.has_node("CardFace/PlayerRankDirection") and !view._row_by_id["123"].has_node("CardFace/PlayerRankDirection"), "Background acknowledgement cannot create a false promotion while waiting")
 	await settle_transport(client, transport)
@@ -774,10 +799,10 @@ func inspect_error_ui(main: Node, data: Dictionary) -> void:
 	var old_size := get_window().size
 	var old_min := get_window().min_size
 	var old_language: String = Database.interface_language
-	for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536), Vector2i(1080, 1920)]:
+	for dimensions: Vector2i in MATRIX.sizes(Vector2i(1080, 1920)):
 		get_window().min_size = dimensions
 		get_window().size = dimensions
-		for language: String in ["ru", "en"]:
+		for language: String in MATRIX.languages():
 			Database.interface_language = language
 			TranslationServer.set_locale(language)
 			main._show_leaderboard_screen()
@@ -793,7 +818,7 @@ func inspect_error_ui(main: Node, data: Dictionary) -> void:
 			check(block.get_center().distance_to(get_viewport().get_visible_rect().get_center()) < 1.0, "Error text and Retry form a centered block at every aspect ratio")
 			check(text_rect.end.y < button_rect.position.y and text_rect.position.x >= 0 and button_rect.end.x <= get_viewport().get_visible_rect().size.x, "Error text stays above the button without clipping")
 			check(view._retry is StageLongButton and !view._retry.use_stage_layout and view._retry.color_preset == SCREEN.LONG_BUTTON.ColorPreset.ORANGE, "Retry uses the standard orange button without double viewport scaling")
-			check(view._status.get_theme_font("font") == SCREEN.FONTS.question_comment_font() and view._status.has_node("DisplayTextShaderEffect"), "Error text uses the word-comment font and regular display treatment")
+			check(view._status.get_theme_font("font") == SCREEN.FONTS.keyboard_font() and view._status.has_node("DisplayTextShaderEffect"), "Error text uses the popup description font and regular display treatment")
 			check(!view.scroll.visible and view.rows.get_child_count() == 0 and !is_instance_valid(view.pinned), "Error has no cached list or pinned player")
 			var directory := OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 			if !directory.is_empty() and DisplayServer.get_name() != "headless":
@@ -806,18 +831,19 @@ func inspect_error_ui(main: Node, data: Dictionary) -> void:
 			view._retry.pressed.emit()
 			check(view._loading and !view._has_error and view._status.visible and !view._retry.visible and view._status.text == tr("LEADERBOARD_LOADING"), "Retry immediately enters Loading without a visible button")
 			check(view._status.get_global_rect().get_center().distance_to(get_viewport().get_visible_rect().get_center()) < 1.0, "Loading text is centered at every viewport size")
-			check(view._status.get_theme_font("font") == SCREEN.FONTS.question_comment_font() and view._status.has_node("DisplayTextShaderEffect"), "Loading uses the same text styling as the error")
-			view._retry.pressed.emit()
-			check(view._loading and !view._retry.visible, "Repeated Retry does not reset or cancel the active loading state")
+			check(view._status.get_theme_font("font") == SCREEN.FONTS.keyboard_font() and view._status.has_node("DisplayTextShaderEffect"), "Loading uses the same text styling as the error")
 			if !directory.is_empty() and DisplayServer.get_name() != "headless":
 				await RenderingServer.frame_post_draw
 				check(get_viewport().get_texture().get_image().save_png(directory.path_join("leaderboard_loading_%dx%d_%s.png" % [dimensions.x, dimensions.y, language])) == OK, "Save centered-loading GPU preview")
-			view._select_tab(true)
-			check(!view._status.visible and !view._retry.visible and view._tournament.visible, "Global loading controls never overlap the tournament tab")
-			view._select_tab(false)
-			check(view._loading and view._status.visible and !view._retry.visible and view.rows.get_child_count() == 0, "Returning to Global retains the pending Loading state")
-			view._failed()
-			check(!view._loading and view._retry.visible, "A real failed attempt leaves Loading and restores Retry")
+			if MATRIX.is_first(language, dimensions):
+				view._retry.pressed.emit()
+				check(view._loading and !view._retry.visible, "Repeated Retry does not reset or cancel the active loading state")
+				view._select_tab(true)
+				check(!view._status.visible and !view._retry.visible and view._tournament.visible, "Global loading controls never overlap the tournament tab")
+				view._select_tab(false)
+				check(view._loading and view._status.visible and !view._retry.visible and view.rows.get_child_count() == 0, "Returning to Global retains the pending Loading state")
+				view._failed()
+				check(!view._loading and view._retry.visible, "A real failed attempt leaves Loading and restores Retry")
 			view.service = previous_service
 			pending.queue_free()
 			main.show_menu()
@@ -973,7 +999,7 @@ func check_player_press(view: Control) -> void:
 	get_viewport().push_input(wheel, true)
 	await settle()
 	check(view.scroll.scroll_vertical > 0, "Wheel over pinned own card still scrolls the underlying list")
-	view.scroll.scroll_vertical = int(view.own_row.position.y) - 200
+	view.scroll.scroll_vertical = int(view._own_index * SCREEN.ROW_HEIGHT) - 200
 	await settle()
 	press = view.own_row.get_node("PlayerPress")
 	point = press.get_global_rect().get_center()
@@ -1009,6 +1035,7 @@ func check_player_press(view: Control) -> void:
 		motion.button_mask = MOUSE_BUTTON_MASK_LEFT
 		get_viewport().push_input(motion, true)
 		await get_tree().process_frame
+	var released_at: int = view.scroll.scroll_vertical
 	touch.pressed = false
 	touch.position = motion.position
 	get_viewport().push_input(touch, true)
@@ -1016,6 +1043,7 @@ func check_player_press(view: Control) -> void:
 	get_viewport().push_input(up, true)
 	await get_tree().create_timer(0.12).timeout
 	Input.emulate_touch_from_mouse = previous_emulation
+	check(view.scroll.scroll_vertical > released_at, "Native inertia survives recycling after touch release")
 	check(view.scroll.scroll_vertical > before and activations[0] == 2 and !press._is_down, "Touch drag from own row scrolls natively without opening profile")
 	view.scroll.scroll_vertical = 0
 	await settle()

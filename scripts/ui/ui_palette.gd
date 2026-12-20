@@ -10,6 +10,11 @@ const UI_BLUE := Color("#454F9B")
 const UI_BLUE_DARK := Color("#3B4384")
 const UI_BLUE_RULE := Color(0.3157, 0.3765, 0.6902, 0.95)
 const UI_BLUE_LIGHT_BORDER := Color("#B8C4E8")
+const WHATMAN_PAPER_FILL := Color("#F0EFF6")
+const CROSSWORD_PAPER_PATTERN := Color(0.337255, 0.611765, 0.858824, 0.08)
+const CROSSWORD_ACTIVE_WORD_FILL := Color("#FFF2E7")
+const CROSSWORD_SPACE_FILL := Color("#D0D0D0")
+const CROSSWORD_SPACE_BORDER := Color("#B0B0B0")
 const TEXT_DARK := Color("#121A52")
 const TEXT_SHADOW_DARK := Color(0.02, 0.04, 0.16, 0.30)
 const TEXT_PALE_BLUE := Color(0.78, 0.82, 0.96, 0.88)
@@ -62,20 +67,13 @@ const PRESS_HIGHLIGHT := Color("#B8C4FA")
 # Reward screen and result markers.
 const REWARD_HEADER := Color("#6371CB")
 const TOURNAMENT_GLOW := Color(1.0, 0.82, 0.22, 1.0)
-const TOURNAMENT_PLACE_COLORS := [Color("#FFCC33"), Color("#D3E1FF"), Color("#D79259")]
+const YELLOW := Color("#FFCC33")
+const TOURNAMENT_PLACE_COLORS := [YELLOW, Color("#D3E1FF"), Color("#D79259")]
 const REWARD_CHAIN := Color("#2E73C9")
 const MARKER_SUCCESS := Color("#86DE8A")
 const MARKER_ERROR := Color("#FF99A2")
+const MARKER_ORANGE_TEXT := Color("#A34A0B")
 const MARKER_INFO := BUTTON_BLUE
-
-# Profile / neutral surfaces.
-const NEUTRAL_SURFACE := Color("#F7F7FA")
-const NEUTRAL_BORDER := Color("#B8BFD1")
-const NEUTRAL_TEXT := Color("#6E758A")
-
-# Decorative paper accents.
-const PAPER_CRACK_DARK := Color("#1C2661")
-const PAPER_CRACK_LIGHT := Color("#FFF2C7")
 
 # Small status surfaces.
 const TOAST_BACKGROUND := Color(0.2314, 0.2627, 0.5176, 0.96)

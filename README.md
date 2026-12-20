@@ -1,10 +1,10 @@
-# Hangman 2.0 / Виселица 2.0
+# Word Trials
 
 Игра на Godot для **Android** с русским и английским интерфейсом и игровым контентом. Текущая среда разработки — Windows. Настольные тесты проверяют логику; работу на Android проверяют отдельной сборкой и запуском на устройстве.
 
 ## Среда и первый запуск
 
-- `project.godot` объявляет Godot **4.7**, renderer **Mobile**. Последний локальный прогон выполнен на **4.7.2 stable**; другие версии отдельно не проверялись. Для воспроизводимости используйте эту версию редактора и соответствующие ей export templates. RuStore Debug APK с медиацией проверен на Android 14 (03.11.2026); release и боевые рекламные показы отдельно не подтверждены. Открытые проблемы — в [аудите](docs/PROJECT_AUDIT.md).
+- `project.godot` объявляет Godot **4.8**, renderer **Mobile**. Для воспроизводимости используйте Godot **4.8 stable** и соответствующие export templates. Настольные проверки перехода и статус приёмки Android приведены в [аудите](docs/PROJECT_AUDIT.md).
 - Импортируйте `project.godot` в Godot, дождитесь импорта ресурсов и запустите проект через F5. Стартовая сцена — `scenes/Startup.tscn`: она показывает экран загрузки, готовит выбранную базу слов/подсказок и загружает игровой интерфейс `scenes/Main.tscn` в фоне. Попап документов появляется после готовности базы.
 - Для инструментов используйте Python 3.10+; последний прогон выполнен на Python 3.12. Валидаторы контента используют стандартную библиотеку. Для проверки манифеста графики нужны `Pillow` и `numpy`; при отсутствии установите их в локальное виртуальное окружение.
 - Android SDK, JDK, Gradle-шаблон и подпись нужны для [сборки Android](tools/EXPORT.md). Для контентных Python-проверок Android toolchain не требуется.
@@ -36,7 +36,7 @@ python tools/curate_word_database.py --check
 ## Источники актуальных значений
 
 - Баланс, цены, награды и таймеры: `data/game_design_config.json`; доступ из кода — `scripts/core/game_design_config.gd`.
-- Слова/подсказки: редакторские `data/word_catalog_*.json`; `tools/curate_word_database.py --check` проверяет runtime-экспорт, запуск без `--check` записывает его.
+- Слова и подсказки хранятся в `data/word_catalog_*.json`. Ответ содержит от 3 до 20 букв без учёта разделителей. `tools/curate_word_database.py --check` проверяет игровые словари, запуск без `--check` пересобирает их.
 - Викторина: `data/quiz_catalog.json`; `tools/verify_quiz_catalog.py` проверяет runtime, `--write` пересоздаёт его.
 - Переводы UI: `localization/translations.csv`; палитра и шрифты: `scripts/ui/ui_palette.gd`, `scripts/ui/ui_fonts.gd`.
 - Приложение и autoload: `project.godot`; Android-пресет: `export_presets.cfg`; список тестовых сценариев: `--help` соответствующего запускателя.

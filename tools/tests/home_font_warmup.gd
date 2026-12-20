@@ -117,6 +117,17 @@ func check_imported_glyphs() -> void:
 	# Run before any warmup or Home creation: Continue must be ready even when
 	# the player taps immediately, without relying on idle frames first.
 	var text_server: TextServer = TextServerManager.get_primary_interface()
+	for font: FontVariation in [FONTS.gameplay_letter_font(), FONTS.keyboard_font()]:
+		var rid: RID = font.get_rids()[0]
+		var size := Vector2i(font.base_font.msdf_size, 0)
+		var cached := text_server.font_get_glyph_list(rid, size)
+		var letters := "0123456789ABCDEFGHIJKLMNOPQRSTUVWXYZАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ"
+		if font == FONTS.keyboard_font():
+			letters += letters.to_lower()
+		for character: String in letters:
+			var glyph := text_server.font_get_glyph_index(rid, WARMUP.FONT_SIZE, character.unicode_at(0), 0)
+			check(cached.has(glyph) and text_server.font_get_glyph_texture_idx(rid, size, glyph) >= 0,
+				"Crossword glyph ready before first entry: " + character)
 	for language: String in ["ru", "en"]:
 		Database.load_languages(language, language)
 		var warmup := CountingWarmup.new()
@@ -144,6 +155,8 @@ func check_home_lifecycle() -> void:
 			var main := TestUI.new()
 			add_child(main)
 			main.show_menu()
+			check(main._home_logo_reveal.logo_texture == preload("res://flash_assets/main_menu_logo_word_trials.png"),
+				"Real Home uses the shared Word Trials wordmark in %s" % language)
 			var controller: Node = main.content.find_child("HomeFontWarmup",true,false)
 			check(controller._language.is_empty() and !controller.is_processing(), "Real Home leaves glyphs untouched during entrance")
 			var completed: Array[bool] = [false]
@@ -155,9 +168,14 @@ func check_home_lifecycle() -> void:
 			await get_tree().process_frame
 			await get_tree().process_frame
 			check(main.content.find_child("HomeFontWarmup",true,false) == null, "Already warmed Home releases the idle controller")
+			var capture_dir: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
+			if !capture_dir.is_empty() and DisplayServer.get_name() != "headless":
+				await RenderingServer.frame_post_draw
+				var capture_path: String = capture_dir.path_join("home_word_trials_%s_%d.png" % [language, size.x])
+				check(get_viewport().get_texture().get_image().save_png(capture_path) == OK, "Capture settled Home in %s" % language)
 			main.show_menu()
 			var pending: WeakRef = weakref(main.content.find_child("HomeFontWarmup",true,false))
-			main._leave_home(Callable(main,"show_custom_word"))
+			main._leave_home(Callable(main,"show_game_screen"))
 			main.show_menu()
 			await get_tree().process_frame
 			check(pending.get_ref() == null and !is_instance_valid(main._home_transition), "Quick navigation cancels warmup without a late callback")
@@ -233,7 +251,8 @@ func check_startup_lifecycle() -> void:
 	var native := NativeSplash.new()
 	startup._native = native
 	main.show_menu()
-	main.show_custom_word()
+	GameSession.start_round(WordData.new("TEST", 0.2, -1, -1))
+	main.show_game_screen()
 	await get_tree().process_frame
 	check(!startup.preparing and native.released and !is_instance_valid(startup._cover), "Leaving during startup releases the splash and cancels callbacks")
 	main.queue_free()

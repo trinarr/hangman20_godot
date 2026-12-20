@@ -69,6 +69,10 @@ func run() -> void:
 		var destination: Control = main.content
 		var destination_parent: Control = opening.get("_destination_parent")
 		var old_home: Control = opening.get("_outgoing_page")
+		var home_frame: TextureRect = opening.get("_home_frame")
+		if is_instance_valid(home_frame):
+			check(!old_home.visible and home_frame.texture is Texture2DRD,
+				page + ": GPU snapshot replaces the paused Home during opening")
 		var open_tween: Tween = opening.get("_tween")
 		open_tween.pause()
 		await rendered_frame()
@@ -84,6 +88,8 @@ func run() -> void:
 		get_window().size = Vector2i(Vector2(previous_size) * Vector2(0.8, 0.9))
 		for _frame in range(4):
 			await rendered_frame()
+		check(!is_instance_valid(home_frame) and old_home.visible,
+			page + ": resize restores live Home without retaining a stale frame")
 		check(surface.page_viewport.get_texture().get_size() == Vector2(get_window().size),
 			page + ": temporary page texture follows a live window resize")
 		get_window().size = previous_size
@@ -110,7 +116,9 @@ func run() -> void:
 			var profile: Control = main._portrait_profile
 			check(get_viewport().size_changed.is_connected(profile._layout), "Profile layout is subscribed to its native viewport after handoff")
 			var previous_profile_height: float = profile.player_profile.size.y
-			get_window().size = Vector2i(Vector2(previous_size) * Vector2(0.8, 0.9))
+			# A desktop may clamp the initial window height. Cross the 480:800
+			# aspect threshold so the logical stage actually grows in height.
+			get_window().size = Vector2i(mini(int(previous_size.x * 0.8), int(previous_size.y * 0.45)), int(previous_size.y * 0.9))
 			for _frame in range(4):
 				await rendered_frame()
 			var resized_native: Image = await rendered_frame()
@@ -138,6 +146,8 @@ func run() -> void:
 			check(main._portrait_leaderboard.get("_live"), "Live leaderboard survives opening")
 			check(get_viewport().size_changed.is_connected(main._portrait_leaderboard._layout), "Leaderboard layout is subscribed to the native viewport after handoff")
 		var before: Image = await rendered_frame()
+		var old_page: Control = main.content
+		var memory_before := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)
 		if page == "leaderboard":
 			main._close_leaderboard_screen()
 		else:
@@ -148,11 +158,16 @@ func run() -> void:
 		else:
 			main._close_profile_screen()
 		check(main._home_transition == transition, page + ": repeated close retains one transition")
-		check(is_instance_valid(transition), page + ": frame readback creates a transition")
+		check(is_instance_valid(transition), page + ": frame capture creates a transition")
 		if !is_instance_valid(transition):
 			continue
 		var snapshot: TextureRect = transition.get_node("ClosingPageSnapshot")
+		var frame_ref: WeakRef = weakref(snapshot.texture)
+		if RenderingServer.get_rendering_device() != null and ProjectSettings.get_setting("rendering/driver/threads/thread_model", 1) != 2:
+			check(snapshot.texture is Texture2DRD, page + ": snapshot remains on the GPU")
 		var captured: Image = snapshot.texture.get_image()
+		# The native window exposes RGB8, its rendering-device texture RGBA8.
+		captured.convert(before.get_format())
 		check(captured.get_data() == before.get_data(), page + ": capture includes the entire last rendered frame")
 		var tween: Tween = transition.get("_tween")
 		tween.pause()
@@ -164,13 +179,22 @@ func run() -> void:
 		await rendered_frame()
 		for active_tween: Tween in get_tree().get_processed_tweens():
 			active_tween.pause()
+		var memory_during := RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED)
 		snapshot.hide()
 		var home: Image = await rendered_frame()
 		snapshot.show()
 		var blended: Image = await rendered_frame()
 		check_blend(home, captured, blended, opacity, page + ": complete page fades out uniformly")
+		var prior_size := get_window().size
+		get_window().size = prior_size - Vector2i(16, 32)
+		await rendered_frame()
+		check(snapshot.size == get_viewport().get_visible_rect().size and transition._blocker.size == snapshot.size, page + ": resize keeps snapshot and input blocker aligned")
+		get_window().size = prior_size
+		await rendered_frame()
 		tween.custom_step(transition.CLOSE_SECONDS)
 		await rendered_frame()
+		check(!is_instance_valid(old_page) and frame_ref.get_ref() == null, page + ": outgoing page and texture released")
+		print("PAGE_MEMORY ",page," ",before.get_size()," before/during/after ",memory_before," ",memory_during," ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED))
 		check(!is_instance_valid(transition), page + ": overlay is released after fading")
 		check(!main._tabbed_closing, page + ": input gate is released after closing")
 	main.queue_free()

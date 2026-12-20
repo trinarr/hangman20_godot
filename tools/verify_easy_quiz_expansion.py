@@ -7,7 +7,14 @@ from pathlib import Path
 
 ROOT = Path(__file__).resolve().parents[1]
 FIRST_ID, LAST_ID = 1329, 1928
-BASELINE = {'records': '064466e52a64329c02e5bb5ce8ea328304f92b9b1dc85c20edf0ec2ba2b878db', 'retired_ids': '4120a69787da24fd5958d838d32f0c6a6c02bb3b0f1bdad0bafad3cd7e71d1d4', 'ru_questions': 'f69f2b3556a9e9f7360bfb4fa0101a0e65e3c76b85da7ae5dc7d5b68a89a7bd5', 'en_questions': '5ec6ac9107175d8e1fd432efc3c7ffb6c24474532c8fef98d295f8aac9363100'}
+# Pre-expansion catalog after withdrawing duplicate IDs 262, 492 and 647.
+ORIGINAL_COUNT = 1297
+BASELINE = {
+    "records": "f9d6452336f1cef971c84051fd1dab6f50b3e8ef73bcec68e40ebd47f0a02f32",
+    "retired_ids": "3441ce093eaa890d75e763682a9c80cf4c9cc8ef0ced32005866fab6145cee92",
+    "ru_questions": "e5d64a46237f9c2b8f6f4817b00d5aeaa5e37a3a24cc28fe77f1a912fb5f0e01",
+    "en_questions": "931813031db18136c251552cfa747ce9b5f0a4b9562f0bc6ade1d49d2c1f0459",
+}
 
 
 def digest(value):
@@ -31,7 +38,7 @@ def main():
         payload = json.loads((ROOT / f"data/quiz_questions_{language}.json").read_text(encoding="utf-8"))
         questions = payload["questions"]
         original = [q for q in questions if q["id"] < FIRST_ID]
-        require(len(original) == 1300 and questions[:1300] == original,
+        require(len(original) == ORIGINAL_COUNT and questions[:ORIGINAL_COUNT] == original,
                 f"Existing runtime order changed: {language}")
         require(digest(original) == BASELINE[language + "_questions"],
                 f"Existing question/answer/difficulty/ID changed: {language}")

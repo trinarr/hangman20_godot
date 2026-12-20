@@ -6,14 +6,14 @@ call Supabase and needs no database migration.
 
 ## Rules and interface
 
-- Explicit Join after completing level 5 starts an eight-hour personal tournament.
+- Completing level 10 unlocks the personal tournament and shows its introduction after the level reward. Players can finish a tournament already in progress and collect its prize after an update.
 - Ten participants: the player and nine opponents. Starting player score is zero.
 - Top three have large podium cards in 2 / 1 / 3 order. Other positions scroll
   below; the player's card pins to the list edge when its actual card is outside
   the visible area. The UI uses the existing stars/coin textures and card styles.
 - New single-player word-stage stars, remaining-attempt stars, quiz speed bonuses
   and level-completion stars count. Existing balance, arbitrary `add_stars`, coins,
-  spending and two-player games do not count.
+  spending does not count.
 - Word/level stars are recorded with the result in
   `mark_single_level_word_played`, before delayed reward presentation or claims.
   Its existing `was_unplayed` guard also guards tournament scoring. Later claims
@@ -58,7 +58,7 @@ or after the deadline. Return after expiry computes all final scores immediately
 As with other local saves, this does not provide server-side clock/cheat protection.
 
 `portrait_tournament.gd` renders inside the existing tabbed-page surface, preserving
-whole-screen opening/closing transitions and the banner inset. A one-second timer
+whole-screen opening/closing transitions and viewport sizing. A one-second timer
 updates the countdown only while visible; rows rebuild only when their contents
 change, retaining scroll position. Disposal stops its timer and disconnects the
 GameState signal. Late global leaderboard replies remain hidden on this tab.
@@ -78,7 +78,7 @@ python3 tools/run_content_tests.py --godot /path/to/godot --suite leaderboard_ui
 The model suite covers nickname selection, frozen schedules, JSON reload, backward
 clock, exact deadline, delayed reward claims, duplicate results, manual restart,
 all prize amounts and save-failure rollback. UI tests cover podium order, join/
-finish/claim states, localization, pinning, scroll retention, banner geometry,
+finish/claim states, localization, pinning, scroll retention, viewport geometry,
 late global replies, tab switching and disposal.
 
 ## Home shortcut

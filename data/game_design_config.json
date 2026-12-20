@@ -1,24 +1,23 @@
 {
   "gameplay": {
     "max_mistakes": 6,
-    "word_difficulty_split": 0.5,
-    "random_custom_word": {
-      "max_length": 7,
-      "difficulty_filter": 2
+    "crossword_max_mistakes": 3,
+    "crossword_max_answer_cells": 18,
+    "crossword_starters": {
+      "max_known_fraction": 0.6,
+      "anchor_cells_by_length": [1, 1, 1, 1, 2, 2, 3],
+      "extra_cells_by_word_count": [0, 1, 1, 2]
     },
+    "word_difficulty_split": 0.5,
     "vibration": {
       "settings_toggle_ms": 35,
-      "custom_word_not_found_ms": 35,
       "wrong_letter_ms": 35
     }
   },
   "progression": {
     "theme_options_per_level": 3,
-    "hints": {"all_unlocked_from_level": 4, "quiz_fifty_fifty_unlocked_from_level": 3},
-    "theme_intro": {
-      "catch_up_rate": 0.25,
-      "completion_tolerance": 0.04
-    },
+    "in_app_review": {"after_completed_levels": 5},
+    "hints": {"open_letter_unlocked_from_level": 1, "all_unlocked_from_level": 4, "quiz_fifty_fifty_unlocked_from_level": 3},
     "theme_unlocks": {
       "initial_theme_ids": [1, 9, 2],
       "milestones": [
@@ -33,85 +32,41 @@
     },
     "guided_onboarding": {
       "required_start_level": 3,
-      "first_word_theme_id": 9
+      "first_word_theme_id": 9,
+      "tutorial_letter_hints": 3
+    },
+    "opening_crosswords": {
+      "ru": {
+        "1": {"9": ["ПОТОЛОК", "СТОЛ"]},
+        "2": {"9": ["КНОПКА", "ПАПКА"]},
+        "3": {"1": ["СКАКАЛКА", "РАКЕТКА"], "2": ["КАНАДА", "КАМЧАТКА"], "9": ["ШАПКА", "КЕПКА"]}
+      },
+      "en": {
+        "1": {"9": ["TOOLBOX", "BELT"]},
+        "2": {"9": ["PAPER", "PENCIL"]},
+        "3": {"1": ["FOOTBALL", "BASEBALL"], "2": ["CANADA", "DALLAS"], "9": ["BACKPACK", "BOOK"]}
+      }
     },
     "level_stage_counts": [
-      {"from_level": 1, "to_level": 1, "count": 1},
-      {"from_level": 2, "to_level": 2, "count": 1},
-      {"from_level": 3, "to_level": 3, "count": 2},
-      {"from_level": 4, "to_level": 10, "count": 3},
-      {"from_level": 11, "to_level": 20, "count": 4},
-      {"from_level": 21, "to_level": 0, "count": 5}
+      {"from_level": 1, "to_level": 3, "crossword_words": 2},
+      {"from_level": 4, "to_level": 10, "crossword_words": 3},
+      {"from_level": 11, "to_level": 20, "crossword_words": 4},
+      {"from_level": 21, "to_level": 0, "crossword_words": 5}
     ],
     "bonus_level": {
       "every_levels": 10,
-      "extra_stages": 2
+      "extra_crossword_words": 2
     },
     "quiz": {
-      "onboarding_from_level": 2,
-      "onboarding_to_level": 4,
-      "onboarding_stage_count": 2,
-      "second_level_slot": 0,
-      "onboarding_slot": 1,
-      "regular_min_stage_count": 3,
-      "first_slot_ratio": 0.5,
-      "last_slot_end_offset": 2
+      "level_interval": 5,
+      "questions_per_level": 3
     }
   },
   "difficulty": {
+    "word_wave_order": [0, 2, 4, 1, 5, 3, 7, 8, 6],
     "default": 0.18,
     "minimum": 0.08,
     "maximum": 0.86,
-    "bonus_level_offset": 0.01,
-    "win_steps": [
-      {"below_difficulty": 0.3, "increase": 0.01},
-      {"below_difficulty": 0.5, "increase": 0.006},
-      {"below_difficulty": 0.7, "increase": 0.0036},
-      {"below_difficulty": 1.01, "increase": 0.002}
-    ],
-    "win_streak_multipliers": [
-      {"below_difficulty": 0.26, "streaks": [
-        {"from_wins": 1, "to_wins": 0, "multiplier": 1.0}
-      ]},
-      {"below_difficulty": 0.5, "streaks": [
-        {"from_wins": 1, "to_wins": 4, "multiplier": 1.0},
-        {"from_wins": 5, "to_wins": 9, "multiplier": 1.05},
-        {"from_wins": 10, "to_wins": 0, "multiplier": 1.1}
-      ]},
-      {"below_difficulty": 0.7, "streaks": [
-        {"from_wins": 1, "to_wins": 4, "multiplier": 1.0},
-        {"from_wins": 5, "to_wins": 9, "multiplier": 1.05},
-        {"from_wins": 10, "to_wins": 0, "multiplier": 1.1}
-      ]},
-      {"below_difficulty": 1.01, "streaks": [
-        {"from_wins": 1, "to_wins": 4, "multiplier": 1.0},
-        {"from_wins": 5, "to_wins": 9, "multiplier": 1.05},
-        {"from_wins": 10, "to_wins": 0, "multiplier": 1.1}
-      ]}
-    ],
-    "loss_steps": [
-      {"below_difficulty": 0.3, "streaks": [
-        {"from_losses": 1, "to_losses": 1, "decrease": 0.012},
-        {"from_losses": 2, "to_losses": 2, "decrease": 0.02},
-        {"from_losses": 3, "to_losses": 0, "decrease": 0.03}
-      ]},
-      {"below_difficulty": 0.5, "streaks": [
-        {"from_losses": 1, "to_losses": 1, "decrease": 0.009},
-        {"from_losses": 2, "to_losses": 2, "decrease": 0.015},
-        {"from_losses": 3, "to_losses": 0, "decrease": 0.0225}
-      ]},
-      {"below_difficulty": 0.7, "streaks": [
-        {"from_losses": 1, "to_losses": 1, "decrease": 0.0072},
-        {"from_losses": 2, "to_losses": 2, "decrease": 0.012},
-        {"from_losses": 3, "to_losses": 0, "decrease": 0.018}
-      ]},
-      {"below_difficulty": 1.01, "streaks": [
-        {"from_losses": 1, "to_losses": 1, "decrease": 0.006},
-        {"from_losses": 2, "to_losses": 2, "decrease": 0.01},
-        {"from_losses": 3, "to_losses": 0, "decrease": 0.015}
-      ]}
-    ],
-    "chain_spread": 0.06,
     "content_selection": {
       "initial_window": 0.04,
       "easier_step": 0.04,
@@ -121,30 +76,32 @@
     }
   },
   "economy": {
-    "starting_coins": 250,
-    "starting_stars": 0,
+    "starting_coins": 600,
+    "starting_stars": 50,
     "maximum_balance": 2000000000,
     "maximum_single_reward": 1000000000,
     "hearts": {
       "maximum": 5,
       "recovery_seconds": 900,
-      "refill_cost": 200
+      "refill_cost": 500
     },
     "hints": {
       "starting_count": 2,
+      "starting_open_letter_count": 3,
+      "refill_purchase_count": 5,
+      "refill_ad_count": 1,
       "costs": {
-        "open_letter": 35,
-        "remove_wrong": 25,
+        "open_letter": 100,
         "comment": 35,
-        "quiz_fifty_fifty": 35,
-        "quiz_replace_question": 30
+        "quiz_fifty_fifty": 100,
+        "quiz_replace_question": 100
       }
     },
-    "theme_reroll_cost": 20,
-    "profile_name_change_cost": 100,
+    "theme_reroll_cost": 50,
+    "profile_name_change_cost": 400,
     "extra_attempts": {
-      "base_cost": 40,
-      "cost_step": 10,
+      "base_cost": 100,
+      "cost_step": 50,
       "base_count": 2,
       "count_step": 1,
       "count_step_interval": 1
@@ -152,7 +109,10 @@
     "rewards": {
       "word_coins": 15,
       "single_stage_level": {"stage_count": 1, "currency": "coins", "amount": 20},
+      "crossword_win": {"base_coins": 30, "coins_per_attempt": 10, "base_stars": 10, "stars_per_attempt": 4},
+      "bonus_crossword_win": {"base_coins": 60, "coins_per_attempt": 20, "base_stars": 20, "stars_per_attempt": 8},
       "quiz_stage_coin_multiplier": 1.0,
+      "quiz_coins_by_correct_answers": [10, 25, 55, 100],
       "completion_coin_curve_strength": 1.0,
       "level_completion_base_coins": 10,
       "level_completion_per_win_coins": 10,
@@ -164,15 +124,19 @@
       "challenge_level_completion_per_win_stars": 10,
       "quick_quiz_answer_stars": 2,
       "lightning_quiz_answer_stars": 5,
-      "coin_refill_ad_coins": 40,
+      "coin_refill_ad_coins": 100,
       "stage_ad_multipliers_from_level": 5,
-      "stage_ad_multipliers": [1.5, 2.0, 3.0]
+      "stage_ad_multipliers": [2.0, 2.5, 3.0]
     },
     "coin_refill_ad": {
       "maximum_views": 5,
       "cooldown_seconds": 7200
     },
     "heart_refill_ad": {
+      "maximum_views": 5,
+      "cooldown_seconds": 7200
+    },
+    "hint_refill_ad": {
       "maximum_views": 5,
       "cooldown_seconds": 7200
     },
@@ -195,15 +159,6 @@
       "retry_maximum_seconds": 30.0,
       "maximum_recovery_attempts": 3
     },
-    "banner_recovery": {
-      "load_timeout_seconds": 120.0,
-      "sdk_refresh_grace_seconds": 75.0,
-      "refresh_after_background_seconds": 60.0,
-      "retry_base_seconds": 5.0,
-      "retry_maximum_seconds": 60.0,
-      "maximum_recovery_attempts": 3,
-      "probe_cooldown_seconds": 300.0
-    },
     "interstitial_recovery": {
       "load_timeout_seconds": 45.0,
       "retry_base_seconds": 5.0,
@@ -222,8 +177,6 @@
     "heart_state_poll_seconds": 1.0,
     "coin_refill_poll_seconds": 1.0,
     "heart_popup_poll_seconds": 1.0,
-    "custom_word_result_color_seconds": 1.81,
-    "custom_word_check_dots_seconds": 0.4,
     "quiz_lightning_answer_window_ms": 3500,
     "quiz_fast_answer_window_ms": 5000,
     "menu_logo_shine_duration_seconds": 0.72,
@@ -275,31 +228,19 @@
         "key_fade_seconds": 0.22,
         "key_wave_seconds": 0.48,
         "key_scale": 1.28,
-        "paper_flip_seconds": 0.5,
-        "attempts_fade_seconds": 0.2,
         "hints_fade_seconds": 0.18,
         "hint_badges_fade_seconds": 0.06
-      },
-      "attempts_warning": {
-        "threshold": 2,
-        "bounce_scale": 1.18,
-        "grow_seconds": 0.48,
-        "settle_seconds": 0.55,
-        "pause_seconds": 0.12,
-        "counter_roll_seconds": 0.2
       },
       "game_entrance": {
         "start_delay_seconds": 0.05,
         "speed_multiplier": 1.3,
         "paper_reveal_seconds": 0.92,
-        "hero_fade_seconds": 0.26,
-        "continue_grow_seconds": 0.12
+        "hero_fade_seconds": 0.26
       },
       "reward_chain": {
         "current_node_scale": 1.2,
         "side_node_scale": 0.9,
         "chain_icon_scale": 0.612,
-        "status_icon_scale": 0.574,
         "coin_dim_alpha": 0.45,
         "check_start_scale": 0.42,
         "check_peak_scale": 1.16,
@@ -318,6 +259,8 @@
         "title_grow_seconds": 0.16,
         "title_settle_seconds": 0.2,
         "title_move_seconds": 0.28,
+        "crossword_title_duration_multiplier": 1.3,
+        "crossword_title_hold_seconds": 0.2,
         "body_fade_seconds": 0.16
       },
       "final_reward": {
@@ -350,19 +293,6 @@
         "entrance_grow_seconds": 0.13,
         "entrance_settle_seconds": 0.16
       },
-      "result_letters": {
-        "grow_seconds": 0.068,
-        "settle_seconds": 0.072,
-        "gap_seconds": 0.0094,
-        "reference_length": 5.0,
-        "maximum_speed_multiplier": 2.2,
-        "search_appear_seconds": 0.18
-      },
-      "attempt_reward": {
-        "bounce_scale": 1.32,
-        "grow_seconds": 0.18,
-        "settle_seconds": 0.24
-      },
       "theme_reels": {
         "base_spins": 7,
         "spins_per_reel": 2,
@@ -382,7 +312,14 @@
         "start_scale": 0.58,
         "peak_scale": 1.24,
         "grow_seconds": 0.18,
-        "settle_seconds": 0.24
+        "settle_seconds": 0.24,
+        "count_badge_bounce_seconds": 0.22,
+        "wrong_shake_step_seconds": 0.065,
+        "wave_step_seconds": 0.065,
+        "wave_max_travel_seconds": 0.54
+      },
+      "crossword": {
+        "comment_fade_seconds": 0.12
       },
       "quiz": {
         "entrance_background_fade_seconds": 0.272,
@@ -395,11 +332,10 @@
         "feedback_grow_seconds": 0.16,
         "feedback_settle_seconds": 0.22,
         "fast_reward_fade_seconds": 0.18,
-        "feedback_hold_seconds": 0.7,
+        "feedback_hold_seconds": 1.0,
         "feedback_exit_peak_scale": 1.08,
         "feedback_exit_grow_seconds": 0.1,
-        "feedback_exit_hide_seconds": 0.16,
-        "question_restore_fade_seconds": 0.2
+        "feedback_exit_hide_seconds": 0.16
       },
       "attempts_popup": {
         "counter_peak_scale": 1.12,
@@ -424,11 +360,11 @@
     "debug_duration_seconds": 300,
     "opponent_start_delay_seconds": 30,
     "debug_opponent_stars": [40, 20, 0, 0, 0, 0, 0, 0, 0],
-    "unlock_completed_levels": 5,
+    "unlock_completed_levels": 10,
     "rewards_coins": [
-      200,
-      120,
-      70
+      500,
+      300,
+      150
     ],
     "opponent_star_ranges": [
       [

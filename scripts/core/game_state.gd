@@ -23,7 +23,17 @@ const SAVE_PATH := "user://save_hangman.json"
 const SAVE_TMP_PATH := "user://save_hangman.tmp"
 const SAVE_BACKUP_PATH := "user://save_hangman.bak"
 const WORD_CONTENT: GDScript = preload("res://scripts/core/word_content_migration.gd")
-const SAVE_FORMAT_VERSION: int = 9
+const LEVEL_HISTORY_FIELDS := [
+	"levels",
+	"stage_coin_rewards",
+	"selected_themes",
+	"level_seeds",
+	"theme_reroll_states",
+	"level_question_slots",
+	"level_question_ids",
+	"level_word_assignments",
+]
+const SAVE_FORMAT_VERSION: int = 11
 const PLAYER_PROFILE = preload("res://scripts/core/player_profile.gd")
 const PROFILE_NICKNAMES = preload("res://scripts/core/profile_nicknames.gd")
 const SAVE_MIGRATION_BASE_VERSION: int = 2
@@ -31,13 +41,12 @@ const LEGAL_DOCUMENTS_VERSION: int = 3
 const SINGLE_PLAYER_LEVEL_HISTORY_LIMIT: int = 64
 const SINGLE_PLAYER_MAX_SAVED_LEVEL_SLOTS: int = 16
 const HINT_OPEN_LETTER: String = "open_letter"
-const HINT_REMOVE_WRONG: String = "remove_wrong"
 const HINT_COMMENT: String = "comment"
 const HINT_QUIZ_FIFTY_FIFTY: String = "quiz_fifty_fifty"
 const HINT_QUIZ_REPLACE_QUESTION: String = "quiz_replace_question"
 var DEFAULT_HINT_COUNT: int = GAME_DESIGN.get_int("economy.hints.starting_count")
-var DEFAULT_SOFT_CURRENCY: int = GAME_DESIGN.get_int("economy.starting_coins")
-var DEFAULT_STARS: int = GAME_DESIGN.get_int("economy.starting_stars")
+var STARTING_COINS: int = GAME_DESIGN.get_int_range("economy.starting_coins", 1, GAME_DESIGN.get_int("economy.maximum_single_reward"))
+var STARTING_STARS: int = GAME_DESIGN.get_int("economy.starting_stars")
 var MAX_CURRENCY_BALANCE: int = GAME_DESIGN.get_int_range(
 	"economy.maximum_balance",
 	1,
@@ -145,15 +154,20 @@ const SINGLE_LEVEL_THEME_REROLL_COIN_USED: int = 1
 const SINGLE_LEVEL_THEME_REROLL_AD_USED: int = 2
 var HINT_COSTS: Dictionary = {
 	HINT_OPEN_LETTER: GAME_DESIGN.get_int("economy.hints.costs.open_letter"),
-	HINT_REMOVE_WRONG: GAME_DESIGN.get_int("economy.hints.costs.remove_wrong"),
 	HINT_COMMENT: GAME_DESIGN.get_int("economy.hints.costs.comment"),
 	HINT_QUIZ_FIFTY_FIFTY: GAME_DESIGN.get_int("economy.hints.costs.quiz_fifty_fifty"),
 	HINT_QUIZ_REPLACE_QUESTION: GAME_DESIGN.get_int("economy.hints.costs.quiz_replace_question"),
 }
+var HINT_REFILL_PURCHASE_COUNT: int = GAME_DESIGN.get_int_range("economy.hints.refill_purchase_count", 1, 100)
+var HINT_REFILL_AD_COUNT: int = GAME_DESIGN.get_int_range("economy.hints.refill_ad_count", 1, 100)
+var HINT_REFILL_AD_MAX_VIEWS: int = GAME_DESIGN.get_int_range("economy.hint_refill_ad.maximum_views", 1, 100)
+var HINT_REFILL_AD_COOLDOWN_SECONDS: int = GAME_DESIGN.get_int("economy.hint_refill_ad.cooldown_seconds")
+var hint_refill_ad_views_remaining: int = HINT_REFILL_AD_MAX_VIEWS
+var hint_refill_ad_cooldown_until: int = 0
 
 # Keep published numeric values stable for saved references.
 enum GameMode {
-	TWO_PLAYER = 1,
+	# Value 1 belongs to the retired mode.
 	SINGLE_PLAYER = 2,
 }
 
@@ -180,8 +194,9 @@ var player_name_free_change_used := false
 var _pending_profile_update: Dictionary = {}
 var player_name_base := ""
 var player_name_server_id := ""
-var soft_currency: int = DEFAULT_SOFT_CURRENCY
-var stars: int = DEFAULT_STARS
+var soft_currency: int = 0
+var stars: int = 0
+var starting_reward_pending: bool = true
 var hearts: int = MAX_HEARTS
 var heart_recovery_at: int = 0
 var coin_refill_ad_views_remaining: int = COIN_REFILL_AD_MAX_VIEWS
@@ -214,12 +229,12 @@ var _fullscreen_ad_active: bool = false
 # 2 - reserved; retained for released-save compatibility
 # 3 - sound/music: 1 off, 2 on
 # 4 - vibration: 1 off, 2 on
-# 5 - hero: 1 Lucky, 2 El Tigre
-var settings: Array = [1, 1, 2, 1, 2, 1]
+# 5 - profile avatar ID (1..6)
+var settings: Array = [1, 1, 2, 1, 2, PLAYER_PROFILE.DEFAULT_AVATAR_ID]
 
 # Records:
 # 0 - archived counters; retained for released-save compatibility
-# 1 two-player: wins, defeats
+# 1 archived local match records: wins, defeats
 var records: Array = [[0, 0, 0, 0], [0, 0]]
 
 # Archived word flags are carried through save/load only.
@@ -241,13 +256,15 @@ var rewarded_action_requests: Dictionary = {}
 var _save_batch_depth: int = 0
 var _save_retry_pending: bool = false
 var hint_counts: Dictionary = {
-	HINT_OPEN_LETTER: DEFAULT_HINT_COUNT,
-	HINT_REMOVE_WRONG: DEFAULT_HINT_COUNT,
+	HINT_OPEN_LETTER: GAME_DESIGN.get_int("economy.hints.starting_open_letter_count"),
 	HINT_COMMENT: DEFAULT_HINT_COUNT,
 	HINT_QUIZ_FIFTY_FIFTY: DEFAULT_HINT_COUNT,
 	HINT_QUIZ_REPLACE_QUESTION: DEFAULT_HINT_COUNT,
 }
 var current_mode: int = GameMode.SINGLE_PLAYER
+# Only ordinary letter checkpoints are asynchronous. A later write or read
+# joins the sole writer first, so no older snapshot can replace a newer save.
+var _checkpoint_writer: Thread
 var _save_write_in_progress: bool = false
 var _save_blocked_by_future_version: bool = false
 
@@ -360,6 +377,9 @@ func set_fullscreen_ad_active(active: bool) -> void:
 	_fullscreen_ad_active = active
 	_sync_interstitial_process_state()
 
+func is_fullscreen_ad_active() -> bool:
+	return _fullscreen_ad_active
+
 func _normalize_game_design_values() -> void:
 	SINGLE_PLAYER_DIFFICULTY_MAX = maxf(
 		SINGLE_PLAYER_DIFFICULTY_MAX,
@@ -372,7 +392,7 @@ func _normalize_game_design_values() -> void:
 	)
 	soft_currency = clampi(soft_currency, 0, MAX_CURRENCY_BALANCE)
 	stars = clampi(stars, 0, MAX_CURRENCY_BALANCE)
-	hearts = clampi(hearts, 0, MAX_HEARTS)
+	hearts = maxi(hearts, 0)
 	coin_refill_ad_views_remaining = clampi(
 		coin_refill_ad_views_remaining,
 		0,
@@ -390,12 +410,15 @@ func _normalize_game_design_values() -> void:
 	)
 
 func _on_heart_tick() -> void:
+	if _checkpoint_writer != null and !_checkpoint_writer.is_alive():
+		_finish_checkpoint()
 	if _save_retry_pending and _save_batch_depth == 0:
 		save_game()
 	_apply_elapsed_heart_recovery(true)
 	_emit_heart_status_if_changed()
 
 func load_game() -> void:
+	_finish_checkpoint()
 	save_loaded.emit()
 	_set_interface_language_from_locale()
 	word_language = interface_language
@@ -451,7 +474,7 @@ func load_game() -> void:
 
 	# Every section is normalized independently. One malformed optional field must
 	# never discard an otherwise valid profile or restore economy defaults.
-	player_name = str(parsed.get("player_name", "")).strip_edges().left(PLAYER_PROFILE.NAME_MAX_LENGTH)
+	player_name = str(parsed.get("player_name", "")).strip_edges().left(PLAYER_PROFILE.STORED_NAME_MAX_LENGTH)
 	player_frame_id = clampi(int(parsed.get("player_frame_id", PLAYER_PROFILE.DEFAULT_FRAME_ID)), 1, PLAYER_PROFILE.FRAME_COLORS.size())
 	player_name_is_custom = bool(parsed.get("player_name_is_custom", !player_name.is_empty()))
 	player_name_free_change_used = bool(parsed.get("player_name_free_change_used", false))
@@ -460,8 +483,9 @@ func load_game() -> void:
 	profile_statistics = PROFILE_STATISTICS.normalize(parsed["profile_statistics"]) if parsed.get("profile_statistics") is Dictionary else {}
 	tournament_state = TOURNAMENT_MODEL.normalize(parsed.get("tournament", {}))
 	_tournament_clock_utc = 0
-	soft_currency = clampi(int(parsed.get("soft_currency", DEFAULT_SOFT_CURRENCY)), 0, MAX_CURRENCY_BALANCE)
-	stars = clampi(int(parsed.get("stars", DEFAULT_STARS)), 0, MAX_CURRENCY_BALANCE)
+	starting_reward_pending = bool(parsed.get("starting_reward_pending", false))
+	soft_currency = clampi(int(parsed.get("soft_currency", 0 if starting_reward_pending else STARTING_COINS)), 0, MAX_CURRENCY_BALANCE)
+	stars = clampi(int(parsed.get("stars", 0)), 0, MAX_CURRENCY_BALANCE)
 	settings = _normalize_settings(parsed.get("settings", settings))
 	records = _normalize_records(parsed.get("records", records))
 	progress = (
@@ -493,12 +517,18 @@ func load_game() -> void:
 			var request: Variant = action_requests[request_id]
 			if request is Dictionary and request.get("context") is Dictionary:
 				# Preserve identity across reload; only an earned receipt is replayed.
-				if str(request.get("action", "")) in ["coin_refill", "heart_refill", "hint_open", "hint_remove", "extra_attempt", "theme_reroll"]:
+				if str(request.get("action", "")) in ["coin_refill", "heart_refill", "hint_refill", "hint_open", "extra_attempt", "theme_reroll"]:
 					rewarded_action_requests[str(request_id)] = request.duplicate(true)
 	_load_hint_counts_from_save(parsed)
 	_load_hearts_from_save(parsed)
 	_load_coin_refill_ad_state_from_save(parsed)
 	_load_heart_refill_ad_state_from_save(parsed)
+	hint_refill_ad_views_remaining = clampi(
+		int(parsed.get("hint_refill_ad_views_remaining", HINT_REFILL_AD_MAX_VIEWS)),
+		0, HINT_REFILL_AD_MAX_VIEWS
+	)
+	hint_refill_ad_cooldown_until = maxi(int(parsed.get("hint_refill_ad_cooldown_until", 0)), 0)
+	_refresh_hint_refill_ad_cooldown(false)
 	_load_extra_attempt_ad_state_from_save(parsed)
 	ads_unlocked = bool(parsed.get("ads_unlocked", false))
 	var guided_state_was_missing: bool = !parsed.has("guided_onboarding_completed")
@@ -518,7 +548,7 @@ func load_game() -> void:
 	if loaded_from_recovery or save_needs_rewrite or guided_state_was_missing:
 		save_game()
 
-func _save_payload_version(payload: Dictionary) -> int:
+static func _save_payload_version(payload: Dictionary) -> int:
 	if payload.is_empty():
 		return -1
 	var raw_version: Variant = payload.get("save_version", -1)
@@ -557,7 +587,7 @@ func _apply_save_migration_step(_payload: Dictionary, from_version: int) -> bool
 			return WORD_CONTENT.migrate_v2_to_v3(_payload)
 		3:
 			_payload["player_frame_id"] = PLAYER_PROFILE.DEFAULT_FRAME_ID
-			_payload["player_name"] = str(_payload.get("player_name", "")).strip_edges().left(PLAYER_PROFILE.NAME_MAX_LENGTH)
+			_payload["player_name"] = str(_payload.get("player_name", "")).strip_edges().left(PLAYER_PROFILE.STORED_NAME_MAX_LENGTH)
 			_payload["save_version"] = 4
 			return true
 		4:
@@ -587,11 +617,65 @@ func _apply_save_migration_step(_payload: Dictionary, from_version: int) -> bool
 			_payload["pending_profile_update"] = {}
 			_payload["save_version"] = 9
 			return true
+		9:
+			_reset_legacy_campaign_attempts(_payload)
+			if _payload.get("hint_counts") is Dictionary:
+				_payload["hint_counts"].erase("remove_wrong")
+			_payload["hint_refill_ad_views_remaining"] = HINT_REFILL_AD_MAX_VIEWS
+			_payload["hint_refill_ad_cooldown_until"] = 0
+			_payload["starting_reward_pending"] = false
+			_payload["save_version"] = 10
+			return true
+		10:
+			# IDs 1 and 2 keep their slots. Older clients cannot read avatars 3–6.
+			_payload["save_version"] = 11
+			return true
 		_:
 			push_error("Missing save migration step from version %d" % from_version)
 			return false
 
+func _reset_legacy_campaign_attempts(payload: Dictionary) -> void:
+	var campaigns: Variant = payload.get("single_player")
+	var resumes: Variant = payload.get("single_player_resume_states")
+	var global_session := _normalize_active_single_player_session(payload.get("active_single_player_session"))
+	payload["active_single_player_session"] = {}
+	for language: String in ["ru", "en"]:
+		var bucket: Variant = campaigns.get(language) if campaigns is Dictionary else null
+		var unlocked := 0
+		if bucket is Dictionary:
+			unlocked = maxi(int(bucket.get("unlocked_level", 0)), 0)
+			for field: String in LEVEL_HISTORY_FIELDS:
+				if bucket.get(field) is Dictionary:
+					bucket[field].erase(str(unlocked))
+
+		# The global slot mirrors the selected language. Settle each stage only once.
+		var resume: Variant = resumes.get(language) if resumes is Dictionary else null
+		var session := _normalize_active_single_player_session(resume.get("active_session")) if resume is Dictionary else {}
+		if resume is Dictionary:
+			resume["active_session"] = {}
+		if session.get("language") != language:
+			session = global_session if global_session.get("language") == language else {}
+		if session.get("kind") != "next":
+			continue
+		if session.level_index < unlocked:
+			# Completed levels keep their normal prize screen and pending level reward.
+			if resume is Dictionary:
+				resume["active_session"] = session
+			if global_session.get("language") == language:
+				payload["active_single_player_session"] = session
+			continue
+		var reward := _stage_reward_from_session(session)
+		if reward.is_empty() or reward.claimed:
+			continue
+		var field := "stars" if reward.currency == STAGE_REWARD_STARS else "soft_currency"
+		var balance := int(payload.get(field, 0 if field == "stars" else STARTING_COINS))
+		payload[field] = clampi(balance + int(reward.amount), 0, MAX_CURRENCY_BALANCE)
+
 func _read_save_dictionary(path: String) -> Dictionary:
+	_finish_checkpoint()
+	return _read_save_file(path)
+
+static func _read_save_file(path: String) -> Dictionary:
 	if !FileAccess.file_exists(path):
 		return {}
 	var file := FileAccess.open(path, FileAccess.READ)
@@ -607,11 +691,13 @@ func _read_save_dictionary(path: String) -> Dictionary:
 	return parsed
 
 func _normalize_settings(source: Variant) -> Array:
-	var result: Array = [1, 1, 2, 2, 2, 1]
+	var result: Array = [1, 1, 2, 2, 2, PLAYER_PROFILE.DEFAULT_AVATAR_ID]
 	if source is Array:
 		for index: int in range(mini((source as Array).size(), result.size())):
 			var value: int = int((source as Array)[index])
-			result[index] = value if value == 1 or value == 2 else result[index]
+			var maximum := PLAYER_PROFILE.AVATARS.size() if index == 5 else 2
+			if value >= 1 and value <= maximum:
+				result[index] = value
 	return result
 
 func _normalize_records(source: Variant) -> Array:
@@ -632,18 +718,18 @@ func _load_hint_counts_from_save(parsed: Dictionary) -> void:
 	var stored_counts = parsed.get("hint_counts")
 	if !(stored_counts is Dictionary):
 		# A malformed save must not refill a spent inventory. A genuinely new player
-		# keeps DEFAULT_HINT_COUNT because load_game() returns when no save exists.
-		for hint_key in HINT_COSTS.keys():
+		# keeps the configured starting inventory when no save exists.
+		for hint_key in hint_counts.keys():
 			hint_counts[hint_key] = 0
 		return
 
-	for hint_key in HINT_COSTS.keys():
+	for hint_key in hint_counts.keys():
 		hint_counts[hint_key] = maxi(int(stored_counts.get(hint_key, 0)), 0)
 
 func _load_hearts_from_save(parsed: Dictionary) -> void:
 	# Restore the absolute recovery deadline so regeneration continues while the
 	# app is closed.
-	hearts = clampi(int(parsed.get("hearts", MAX_HEARTS)), 0, MAX_HEARTS)
+	hearts = maxi(int(parsed.get("hearts", MAX_HEARTS)), 0)
 	heart_recovery_at = maxi(int(parsed.get("heart_recovery_at", 0)), 0)
 	_apply_elapsed_heart_recovery(false)
 
@@ -719,22 +805,57 @@ func cancel_rewarded_action_request(request_id: String) -> void:
 func save_game() -> bool:
 	if _save_batch_depth > 0:
 		return true
+	_finish_checkpoint()
 	var profile_result: bool = _home_profile_save_game()
 	_save_retry_pending = !profile_result
 	if profile_result:
 		save_committed.emit()
 	return profile_result
 
+func _exit_tree() -> void:
+	_finish_checkpoint()
+
+func _finish_checkpoint() -> void:
+	if _checkpoint_writer == null:
+		return
+	var success: bool = _checkpoint_writer.wait_to_finish()
+	_checkpoint_writer = null
+	# No economy receipt belongs to a plain letter. Only a synchronous
+	# commit may acknowledge purchases/rewards made after this snapshot.
+	if !success:
+		_save_retry_pending = true
+
+func save_letter_checkpoint() -> void:
+	if _save_batch_depth > 0:
+		return
+	_finish_checkpoint()
+	if _save_blocked_by_future_version or _save_write_in_progress or _save_retry_pending:
+		save_game()
+		return
+	# Transfer exclusive ownership of the deep copy. Never let a worker
+	# traverse live dictionaries or touch gameplay nodes and signals.
+	var snapshot := _save_payload().duplicate(true)
+	var writer := Thread.new()
+	if writer.start(_write_save_file.bind(snapshot)) == OK:
+		_checkpoint_writer = writer
+	else:
+		save_game()
+
 func _home_profile_save_game() -> bool:
 	if _save_blocked_by_future_version or _save_write_in_progress:
 		return false
 	_save_write_in_progress = true
+	var success := _write_save_file(_save_payload())
+	_save_write_in_progress = false
+	return success
+
+func _save_payload() -> Dictionary:
 	_ensure_profile_statistics()
 	_compact_single_player_history()
 	_store_current_single_player_resume_state()
 	if !tournament_state.is_empty():
 		TOURNAMENT_MODEL.advance(tournament_state, _tournament_now())
-	var payload: Dictionary = {
+	return {
 		"save_version": SAVE_FORMAT_VERSION,
 		"word_content_version": WORD_CONTENT.CONTENT_VERSION,
 		"word_language": word_language,
@@ -758,6 +879,7 @@ func _home_profile_save_game() -> bool:
 		"hint_counts": hint_counts,
 		"soft_currency": soft_currency,
 		"stars": stars,
+		"starting_reward_pending": starting_reward_pending,
 		"tournament": tournament_state,
 		"hearts": hearts,
 		"heart_recovery_at": heart_recovery_at,
@@ -765,6 +887,8 @@ func _home_profile_save_game() -> bool:
 		"coin_refill_ad_cooldown_until": coin_refill_ad_cooldown_until,
 		"heart_refill_ad_views_remaining": heart_refill_ad_views_remaining,
 		"heart_refill_ad_cooldown_until": heart_refill_ad_cooldown_until,
+		"hint_refill_ad_views_remaining": hint_refill_ad_views_remaining,
+		"hint_refill_ad_cooldown_until": hint_refill_ad_cooldown_until,
 		"extra_attempt_ad_views_remaining": extra_attempt_ad_views_remaining,
 		"extra_attempt_ad_cooldown_until": extra_attempt_ad_cooldown_until,
 		"ads_unlocked": ads_unlocked,
@@ -781,29 +905,30 @@ func _home_profile_save_game() -> bool:
 			"checked_at": ad_region_checked_at,
 		},
 	}
+
+static func _write_save_file(payload: Dictionary) -> bool:
 	var file := FileAccess.open(SAVE_TMP_PATH, FileAccess.WRITE)
 	if file == null:
-		_save_write_in_progress = false
 		push_error("Can not write temporary save: " + SAVE_TMP_PATH)
 		return false
 	file.store_string(JSON.stringify(payload))
 	file.flush()
 	var write_error: Error = file.get_error()
 	file.close()
-	if write_error != OK or _read_save_dictionary(SAVE_TMP_PATH).is_empty():
-		_save_write_in_progress = false
+	if write_error != OK or _read_save_file(SAVE_TMP_PATH).is_empty():
 		push_error("Temporary save validation failed")
 		return false
 
 	var save_absolute: String = ProjectSettings.globalize_path(SAVE_PATH)
 	var temp_absolute: String = ProjectSettings.globalize_path(SAVE_TMP_PATH)
 	var backup_absolute: String = ProjectSettings.globalize_path(SAVE_BACKUP_PATH)
-	var existing_primary: Dictionary = _read_save_dictionary(SAVE_PATH)
+	var existing_primary: Dictionary = _read_save_file(SAVE_PATH)
 	var existing_version: int = _save_payload_version(existing_primary)
-	if existing_version >= SAVE_MIGRATION_BASE_VERSION and existing_version <= SAVE_FORMAT_VERSION:
+	if existing_version > SAVE_FORMAT_VERSION:
+		return false
+	if existing_version >= SAVE_MIGRATION_BASE_VERSION:
 		var backup_error: Error = DirAccess.copy_absolute(save_absolute, backup_absolute)
 		if backup_error != OK:
-			_save_write_in_progress = false
 			push_error("Can not create save backup")
 			return false
 
@@ -817,11 +942,9 @@ func _home_profile_save_game() -> bool:
 	if replace_error != OK:
 		if !FileAccess.file_exists(SAVE_PATH) and FileAccess.file_exists(SAVE_BACKUP_PATH):
 			DirAccess.copy_absolute(backup_absolute, save_absolute)
-		_save_write_in_progress = false
 		push_error("Can not replace primary save")
 		return false
 
-	_save_write_in_progress = false
 	return true
 
 func ensure_initial_player_profile() -> bool:
@@ -831,7 +954,7 @@ func ensure_initial_player_profile() -> bool:
 	player_name_base = player_name
 	player_name_server_id = ""
 	player_name_is_custom = false
-	settings[5] = 1
+	settings[5] = PLAYER_PROFILE.DEFAULT_AVATAR_ID
 	player_frame_id = 3
 	return save_game()
 
@@ -843,7 +966,7 @@ func apply_server_player_id(identifier: String) -> bool:
 	if player_name != player_name_base + player_name_server_id:
 		return false
 	var candidate := player_name_base + identifier
-	if !PLAYER_PROFILE.valid_name(candidate) or _save_batch_depth > 0:
+	if candidate.length() > PLAYER_PROFILE.NAME_MAX_LENGTH or !PLAYER_PROFILE.valid_name(candidate) or _save_batch_depth > 0:
 		return false
 	var previous_name := player_name
 	var previous_id := player_name_server_id
@@ -859,7 +982,7 @@ func apply_server_player_id(identifier: String) -> bool:
 func get_player_profile() -> Dictionary:
 	return {
 		"nickname": player_name if PLAYER_PROFILE.valid_name(player_name) else tr("PROFILE_DEFAULT_NAME"),
-		"character_id": clampi(int(settings[5]), 1, 2),
+		"character_id": clampi(int(settings[5]), 1, PLAYER_PROFILE.AVATARS.size()),
 		"frame_id": player_frame_id,
 	}
 
@@ -957,8 +1080,8 @@ func _recover_pending_profile_update(payload: Dictionary) -> bool:
 	if !_profile_checkpoint_integer(refund, 0, MAX_CURRENCY_BALANCE):
 		return true
 	# This is a rollback snapshot, not new nickname input: retain legacy/empty names.
-	if !(previous.get("nickname") is String) or str(previous.nickname).length() > PLAYER_PROFILE.NAME_MAX_LENGTH \
-		or !_profile_checkpoint_integer(previous.get("character_id"), 1, 2) \
+	if !(previous.get("nickname") is String) or str(previous.nickname).length() > PLAYER_PROFILE.STORED_NAME_MAX_LENGTH \
+		or !_profile_checkpoint_integer(previous.get("character_id"), 1, PLAYER_PROFILE.AVATARS.size()) \
 		or !_profile_checkpoint_integer(previous.get("frame_id"), 1, PLAYER_PROFILE.FRAME_COLORS.size()) \
 		or !(previous.get("custom") is bool) or !(previous.get("free_change_used") is bool):
 		return true
@@ -971,7 +1094,8 @@ func _recover_pending_profile_update(payload: Dictionary) -> bool:
 	var recovered_settings: Array = _normalize_settings(payload.get("settings", settings))
 	recovered_settings[5] = int(previous.character_id)
 	payload["settings"] = recovered_settings
-	payload["soft_currency"] = clampi(int(payload.get("soft_currency", DEFAULT_SOFT_CURRENCY)) + int(refund), 0, MAX_CURRENCY_BALANCE)
+	var fallback_coins: int = 0 if bool(payload.get("starting_reward_pending", false)) else STARTING_COINS
+	payload["soft_currency"] = clampi(int(payload.get("soft_currency", fallback_coins)) + int(refund), 0, MAX_CURRENCY_BALANCE)
 	return true
 
 func _profile_checkpoint_integer(value: Variant, minimum: int, maximum: int) -> bool:
@@ -985,7 +1109,8 @@ func update_player_profile(nickname: String, character_id: int, frame_id: int, n
 
 func _commit_player_profile(nickname: String, character_id: int, frame_id: int, nickname_changed: bool = true) -> bool:
 	nickname = PLAYER_PROFILE.trim_name_spaces(nickname)
-	if !PLAYER_PROFILE.valid_custom_name(nickname) or character_id < 1 or character_id > 2 or frame_id < 1 or frame_id > PLAYER_PROFILE.FRAME_COLORS.size() or _save_batch_depth > 0:
+	var name_valid := PLAYER_PROFILE.valid_name(nickname) if nickname == player_name else PLAYER_PROFILE.valid_custom_name(nickname)
+	if !name_valid or character_id < 1 or character_id > PLAYER_PROFILE.AVATARS.size() or frame_id < 1 or frame_id > PLAYER_PROFILE.FRAME_COLORS.size() or _save_batch_depth > 0:
 		return false
 	var cost := get_player_name_change_cost(nickname)
 	if get_soft_currency() < cost:
@@ -1248,6 +1373,7 @@ func _normalize_pending_single_player_reward(source: Variant) -> Dictionary:
 		"double_resolved": bool(pending.get("double_resolved", false)),
 		"double_claimed": bool(pending.get("double_claimed", false)),
 		"presentation_started": bool(pending.get("presentation_started", false)),
+		"tutorial_reward": level_index == 0 and bool(pending.get("tutorial_reward", false)),
 	}
 
 func set_active_single_player_session(session: Dictionary, persist: bool = true) -> bool:
@@ -1285,6 +1411,7 @@ func repair_legacy_single_stage_loss_reward() -> bool:
 		or !bool(result.get("single_player_level_completed", false))
 		or bool(result.get("single_player_stage_won", true))
 		or int(data.get("reward_amount", 0)) > 0
+		or int(result.get("single_player_deferred_reward_amount", 0)) > 0
 	):
 		return true
 	var language: String = str(session.get("language", word_language))
@@ -1319,9 +1446,12 @@ func repair_legacy_single_stage_loss_reward() -> bool:
 	return false
 
 func get_active_single_player_stage_reward() -> Dictionary:
-	if str(active_single_player_session.get("kind", "")) != "next":
+	return _stage_reward_from_session(active_single_player_session)
+
+func _stage_reward_from_session(session: Dictionary) -> Dictionary:
+	if str(session.get("kind", "")) != "next":
 		return {}
-	var data_variant: Variant = active_single_player_session.get("data", {})
+	var data_variant: Variant = session.get("data", {})
 	if !(data_variant is Dictionary):
 		return {}
 	var data: Dictionary = data_variant
@@ -1358,77 +1488,83 @@ func mark_active_single_player_stage_reward_presented(persist: bool = true) -> b
 	return true
 
 func settle_presented_active_single_player_stage_reward(persist: bool = true) -> Dictionary:
-	var reward: Dictionary = get_active_single_player_stage_reward()
-	if reward.is_empty() or !bool(reward.get("presentation_started", false)):
+	var reward := get_active_single_player_stage_reward()
+	if !bool(reward.get("presentation_started", false)):
 		return {}
-	var session: Dictionary = active_single_player_session.duplicate(true)
-	var data: Dictionary = Dictionary(session.get("data", {})).duplicate(true)
-	var currency: String = str(reward.get("currency", ""))
-	var credited_amount: int = 0
-	if !bool(reward.get("claimed", false)):
-		data["reward_claimed"] = true
-		var requested_amount: int = int(reward.get("amount", 0))
-		var previous_balance: int = (
-			get_stars() if currency == STAGE_REWARD_STARS else get_soft_currency()
-		)
-		var final_balance: int = (
-			add_stars(requested_amount, false, "gameplay", "stage_reward")
-			if currency == STAGE_REWARD_STARS
-			else add_soft_currency(requested_amount, false, "gameplay", "stage_reward")
-		)
-		credited_amount = maxi(final_balance - previous_balance, 0)
-	# Reopening after the large reward was already presented must not resurrect
-	# its optional x2 offer. Preserve a bonus that was already granted before the
-	# interruption; otherwise treat the choice as skipped.
-	if currency == STAGE_REWARD_COINS and !bool(reward.get("double_resolved", false)):
-		data["reward_double_resolved"] = true
-		data["reward_double_claimed"] = false
-	session["data"] = data
-	active_single_player_session = session
-	if currency == STAGE_REWARD_COINS and !bool(reward.get("claimed", false)):
-		_record_stage_coin_credit(active_single_player_session, credited_amount)
-	if persist:
-		save_game()
-	return {
-		"currency": currency,
-		"amount": credited_amount,
-		"double_resolved": bool(data.get("reward_double_resolved", true)),
-		"double_claimed": bool(data.get("reward_double_claimed", false)),
-	}
+	return _commit_active_stage_reward(reward, true, persist)
 
-func claim_active_single_player_stage_reward(persist: bool = true) -> Dictionary:
-	var reward: Dictionary = get_active_single_player_stage_reward()
+func settle_presented_completed_single_stage_reward() -> Dictionary:
+	var reward := get_active_single_player_stage_reward()
+	if !bool(reward.get("presentation_started", false)) or !pending_single_player_reward.is_empty():
+		return {}
+	var result: Variant = active_single_player_session["data"].get("result")
+	if !(result is Dictionary) or !bool(result.get("single_player_level_completed", false)) \
+		or int(result.get("single_player_total_count", 0)) != 1:
+		return {}
+	return _commit_active_stage_reward(reward, true, true, true)
+
+func settle_active_single_player_stage_reward() -> Dictionary:
+	var reward := get_active_single_player_stage_reward()
 	if reward.is_empty():
 		return {}
-	var currency: String = str(reward.get("currency", ""))
+	return _commit_active_stage_reward(reward, true, true)
+
+func claim_active_single_player_stage_reward(persist: bool = true) -> Dictionary:
+	var reward := get_active_single_player_stage_reward()
+	if reward.is_empty():
+		return {}
 	if bool(reward.get("claimed", false)):
-		return {
-			"currency": currency,
-			"amount": 0,
-			"already_claimed": true,
-		}
-	var session: Dictionary = active_single_player_session.duplicate(true)
-	var data: Dictionary = Dictionary(session.get("data", {})).duplicate(true)
-	data["reward_claimed"] = true
-	session["data"] = data
-	active_single_player_session = session
-	var requested_amount: int = int(reward.get("amount", 0))
-	var previous_balance: int = (
-		get_stars() if currency == STAGE_REWARD_STARS else get_soft_currency()
-	)
-	var final_balance: int = (
-		add_stars(requested_amount, false, "gameplay", "stage_reward")
-		if currency == STAGE_REWARD_STARS
-		else add_soft_currency(requested_amount, false, "gameplay", "stage_reward")
-	)
-	if currency == STAGE_REWARD_COINS:
-		_record_stage_coin_credit(active_single_player_session, maxi(final_balance - previous_balance, 0))
-	if persist:
-		save_game()
+		return {"currency": reward.currency, "amount": 0, "already_claimed": true}
+	return _commit_active_stage_reward(reward, false, persist)
+
+func _commit_active_stage_reward(reward: Dictionary, settle: bool, persist: bool,
+	finish_level: bool = false) -> Dictionary:
+	var previous_session := active_single_player_session
+	var session := previous_session.duplicate(true)
+	var data: Dictionary = session["data"]
+	var currency: String = reward.currency
+	var already_claimed: bool = reward.claimed
+	var before := Vector2i(soft_currency, stars)
+	var credited_amount: int = 0
+	var coin_history: Dictionary
+	var previous_level_receipts: Variant
+	var level_key := str(session.get("level_index", -1))
+	if !already_claimed:
+		data["reward_claimed"] = true
+		var requested_amount: int = reward.amount
+		if currency == STAGE_REWARD_STARS:
+			stars = mini(stars + requested_amount, MAX_CURRENCY_BALANCE)
+			credited_amount = stars - before.y
+		else:
+			soft_currency = mini(soft_currency + requested_amount, MAX_CURRENCY_BALANCE)
+			credited_amount = soft_currency - before.x
+			var bucket := _single_player_bucket(str(session.get("language", word_language)))
+			coin_history = bucket["stage_coin_rewards"]
+			previous_level_receipts = coin_history.get(level_key)
+			if previous_level_receipts is Dictionary:
+				previous_level_receipts = previous_level_receipts.duplicate()
+			_record_stage_coin_credit(session, credited_amount)
+	# Resuming a prize that already appeared skips the remaining ad offer.
+	if settle and currency == STAGE_REWARD_COINS and !bool(reward.double_resolved):
+		data["reward_double_resolved"] = true
+		data["reward_double_claimed"] = false
+	active_single_player_session = {} if finish_level else session
+	if !_save_campaign_reward_balances(before, "stage_reward", persist):
+		active_single_player_session = previous_session
+		if currency == STAGE_REWARD_COINS and !already_claimed:
+			if previous_level_receipts == null:
+				coin_history.erase(level_key)
+			else:
+				coin_history[level_key] = previous_level_receipts
+		_store_current_single_player_resume_state()
+		return {"ok": false}
 	return {
+		"ok": true,
 		"currency": currency,
-		"amount": maxi(final_balance - previous_balance, 0),
-		"already_claimed": false,
+		"amount": credited_amount,
+		"already_claimed": already_claimed,
+		"double_resolved": bool(data.get("reward_double_resolved", true)),
+		"double_claimed": bool(data.get("reward_double_claimed", false)),
 	}
 
 func resolve_active_single_player_stage_reward_double(
@@ -1527,6 +1663,14 @@ func _add_stage_coin_bonus(target: String, amount: int) -> void:
 func get_pending_single_player_reward() -> Dictionary:
 	return pending_single_player_reward.duplicate(true)
 
+func prepare_tutorial_starting_reward(language: String, theme_id: int) -> int:
+	if !starting_reward_pending:
+		return 0
+	_create_pending_single_player_reward(language, 0, 0, 1, theme_id, STARTING_COINS, STARTING_STARS)
+	pending_single_player_reward["tutorial_reward"] = true
+	starting_reward_pending = false
+	return STARTING_COINS
+
 func clear_pending_single_player_reward(persist: bool = true) -> void:
 	if pending_single_player_reward.is_empty():
 		return
@@ -1553,40 +1697,35 @@ func is_pending_single_player_reward_presented() -> bool:
 func settle_presented_pending_single_player_reward(persist: bool = true) -> Dictionary:
 	if !is_pending_single_player_reward_presented():
 		return {}
-	var credited_coins: int = 0
-	var credited_stars: int = 0
-	if !bool(pending_single_player_reward.get("claimed", false)):
-		pending_single_player_reward["claimed"] = true
-		var previous_coins: int = get_soft_currency()
-		credited_coins = (
-			add_soft_currency(int(pending_single_player_reward.get("amount", 0)), false, "gameplay", "level_reward")
-			- previous_coins
-		)
-	if !bool(pending_single_player_reward.get("stars_claimed", false)):
-		pending_single_player_reward["stars_claimed"] = true
-		var previous_stars: int = get_stars()
-		credited_stars = (
-			add_stars(int(pending_single_player_reward.get("stars_amount", 0)), false, "gameplay", "level_reward")
-			- previous_stars
-		)
-	# Leaving the main-reward presentation means the optional x2 offer was skipped.
-	# Mark it resolved before dropping the snapshot so a resumed/late UI cannot
-	# resurrect the offer or create a Home Continue state for this completed level.
-	pending_single_player_reward["double_resolved"] = true
-	pending_single_player_reward["double_claimed"] = false
-	var settled_level_index: int = int(pending_single_player_reward.get("level_index", -1))
+	return settle_pending_single_player_reward(persist)
+
+func settle_pending_single_player_reward(persist: bool = true) -> Dictionary:
+	if pending_single_player_reward.is_empty():
+		return {}
+	var reward := pending_single_player_reward.duplicate(true)
+	var session := active_single_player_session
+	var before := Vector2i(soft_currency, stars)
+	_credit_pending_reward_coins()
+	_credit_pending_reward_stars()
+	var credited := Vector2i(soft_currency, stars) - before
 	pending_single_player_reward = {}
 	active_single_player_session = {}
-	if persist:
-		save_game()
-	return {
-		"level_index": settled_level_index,
-		"coins": credited_coins,
-		"stars": credited_stars,
-	}
+	if !_save_campaign_reward_balances(before, "level_reward", persist):
+		pending_single_player_reward = reward
+		active_single_player_session = session
+		_store_current_single_player_resume_state()
+		return {"ok": false}
+	return {"ok": true, "level_index": int(reward.get("level_index", -1)), "coins": credited.x, "stars": credited.y}
 
 func has_resumable_single_player_level() -> bool:
 	return !pending_single_player_reward.is_empty() or !active_single_player_session.is_empty()
+
+func has_saved_crossword_retry() -> bool:
+	if str(active_single_player_session.get("kind", "")) != "next":
+		return false
+	var data: Dictionary = active_single_player_session.get("data", {})
+	var result: Variant = data.get("result")
+	return result is Dictionary and bool(result.get("single_player_retry_crossword", false))
 
 func get_resumable_single_player_level_index() -> int:
 	if !pending_single_player_reward.is_empty():
@@ -1615,17 +1754,12 @@ func _create_pending_single_player_reward(
 	word_slot: int,
 	word_count: int,
 	theme_id: int,
-	amount: int
+	amount: int,
+	stars_amount: int = 0
 ) -> void:
 	if level_index < 0 or word_count <= 0 or amount <= 0:
 		return
 	var language: String = _normalize_language(lang)
-	var guessed_count: int = get_single_level_guessed_count(language, level_index, word_count)
-	var stars_amount: int = (
-		_single_player_level_completion_stars(level_index, guessed_count)
-		if word_count > 1
-		else 0
-	)
 	pending_single_player_reward = {
 		"claim_id": "%s:%d:%d" % [language, level_index, word_slot],
 		"language": language,
@@ -1640,57 +1774,71 @@ func _create_pending_single_player_reward(
 	}
 	active_single_player_session = {}
 
+# Returns the credited amount, or -1 if the reward could not be saved.
 func claim_pending_single_player_reward(multiplier: int = 1) -> int:
 	if pending_single_player_reward.is_empty():
 		return 0
-	var credited_amount: int = 0
+	var before := Vector2i(soft_currency, stars)
+	var reward := pending_single_player_reward.duplicate(true)
+	_credit_pending_reward_coins()
+	var bonus: int = 0
+	if multiplier >= 2 and !bool(reward.get("double_resolved", false)):
+		pending_single_player_reward["double_resolved"] = true
+		pending_single_player_reward["double_claimed"] = true
+		bonus = mini(int(reward["amount"]), MAX_CURRENCY_BALANCE - soft_currency)
+		soft_currency += bonus
+	if pending_single_player_reward == reward:
+		return 0
+	if !_save_campaign_reward_balances(before, "level_reward", true, bonus):
+		pending_single_player_reward = reward
+		_store_current_single_player_resume_state()
+		return -1
+	return soft_currency - before.x
+
+# Returns the credited amount, or -1 if the reward could not be saved.
+func claim_pending_single_player_level_stars(persist: bool = true) -> int:
+	if pending_single_player_reward.is_empty() or bool(pending_single_player_reward.get("stars_claimed", false)):
+		return 0
+	var before := Vector2i(soft_currency, stars)
+	var reward := pending_single_player_reward.duplicate(true)
+	_credit_pending_reward_stars()
+	if !_save_campaign_reward_balances(before, "level_reward", persist):
+		pending_single_player_reward = reward
+		_store_current_single_player_resume_state()
+		return -1
+	return stars - before.y
+
+func _credit_pending_reward_coins() -> void:
 	if !bool(pending_single_player_reward.get("claimed", false)):
 		pending_single_player_reward["claimed"] = true
-		var previous_balance: int = get_soft_currency()
-		credited_amount = add_soft_currency(int(pending_single_player_reward["amount"]), false, "gameplay", "level_reward") - previous_balance
-	if multiplier >= 2:
-		credited_amount += resolve_pending_single_player_reward_double(true, false)
-	# Keep the completion snapshot through the x2 offer. It also owns the durable
-	# level-star claim used by the merged reward presentation.
-	save_game()
-	return credited_amount
+		soft_currency = mini(soft_currency + int(pending_single_player_reward["amount"]), MAX_CURRENCY_BALANCE)
 
-func claim_pending_single_player_level_stars(persist: bool = true) -> int:
-	if pending_single_player_reward.is_empty():
-		return 0
-	if bool(pending_single_player_reward.get("stars_claimed", false)):
-		return 0
-	pending_single_player_reward["stars_claimed"] = true
-	var requested_amount: int = clampi(
-		int(pending_single_player_reward.get("stars_amount", 0)),
-		0,
-		MAX_SINGLE_REWARD
-	)
-	var previous_balance: int = get_stars()
-	var final_balance: int = add_stars(requested_amount, false, "gameplay", "level_reward")
-	if persist:
-		save_game()
-	return maxi(final_balance - previous_balance, 0)
+func _credit_pending_reward_stars() -> void:
+	if !bool(pending_single_player_reward.get("stars_claimed", false)):
+		pending_single_player_reward["stars_claimed"] = true
+		var amount := clampi(int(pending_single_player_reward.get("stars_amount", 0)), 0, MAX_SINGLE_REWARD)
+		stars = mini(stars + amount, MAX_CURRENCY_BALANCE)
 
-func resolve_pending_single_player_reward_double(grant_bonus: bool, persist: bool = true) -> int:
-	if (
-		pending_single_player_reward.is_empty()
-		or !bool(pending_single_player_reward.get("claimed", false))
-		or bool(pending_single_player_reward.get("double_resolved", false))
-	):
-		return 0
-	pending_single_player_reward["double_resolved"] = true
-	pending_single_player_reward["double_claimed"] = grant_bonus
-	var credited_amount: int = 0
-	if grant_bonus:
-		var previous_balance: int = get_soft_currency()
-		credited_amount = add_soft_currency(int(pending_single_player_reward["amount"]), false, "rewarded", "final") - previous_balance
-	if persist:
-		save_game()
-	return credited_amount
+func _save_campaign_reward_balances(before: Vector2i, purpose: String, persist: bool, bonus: int = 0) -> bool:
+	if persist and (_save_batch_depth > 0 or !save_game()):
+		soft_currency = before.x
+		stars = before.y
+		return false
+	if soft_currency != before.x:
+		var base_amount: int = soft_currency - before.x - bonus
+		if base_amount > 0:
+			_analytics_economy(base_amount, "coins", "gameplay", purpose, !persist)
+		if bonus > 0:
+			_analytics_economy(bonus, "coins", "rewarded", "final", !persist)
+		soft_currency_changed.emit(soft_currency)
+	if stars != before.y:
+		_analytics_economy(stars - before.y, "stars", "gameplay", purpose, !persist)
+		stars_changed.emit(stars)
+	return true
 
 # Each native show carries a durable request id. The receipt captures the amount
 # and target before showing, so a delayed callback cannot credit the next level.
+
 func _rewarded_double_target(context: String) -> Dictionary:
 	return _rewarded_double_target_from_snapshots(
 		context, active_single_player_session, pending_single_player_reward
@@ -1893,16 +2041,7 @@ func _home_profile_compact_single_player_history() -> void:
 		var bucket: Dictionary = single_player[language_variant]
 		var unlocked_level: int = maxi(int(bucket.get("unlocked_level", 0)), 0)
 		var oldest_kept_level: int = maxi(unlocked_level - SINGLE_PLAYER_LEVEL_HISTORY_LIMIT, 0)
-		for field_name: String in [
-			"levels",
-			"stage_coin_rewards",
-			"selected_themes",
-			"level_seeds",
-			"theme_reroll_states",
-			"level_question_slots",
-			"level_question_ids",
-			"level_word_assignments",
-		]:
+		for field_name: String in LEVEL_HISTORY_FIELDS:
 			var values_variant: Variant = bucket.get(field_name, {})
 			if !(values_variant is Dictionary):
 				continue
@@ -1924,6 +2063,40 @@ func _home_profile_compact_single_player_history() -> void:
 
 func get_hint_count(hint_key: String) -> int:
 	return maxi(int(hint_counts.get(hint_key, 0)), 0)
+
+func get_hint_refill_ad_views_remaining() -> int:
+	_refresh_hint_refill_ad_cooldown(true)
+	return hint_refill_ad_views_remaining
+
+func get_hint_refill_ad_cooldown_seconds() -> int:
+	_refresh_hint_refill_ad_cooldown(true)
+	return maxi(hint_refill_ad_cooldown_until - _coin_refill_ad_now(), 0)
+
+func _refresh_hint_refill_ad_cooldown(persist: bool) -> void:
+	if hint_refill_ad_views_remaining > 0:
+		hint_refill_ad_cooldown_until = 0
+		return
+	var now: int = _coin_refill_ad_now()
+	if hint_refill_ad_cooldown_until <= 0:
+		hint_refill_ad_cooldown_until = now + HINT_REFILL_AD_COOLDOWN_SECONDS
+	elif now >= hint_refill_ad_cooldown_until:
+		hint_refill_ad_views_remaining = HINT_REFILL_AD_MAX_VIEWS
+		hint_refill_ad_cooldown_until = 0
+	else:
+		return
+	if persist:
+		save_game()
+
+# Called inside the earned receipt's save batch, alongside receipt removal.
+func grant_hint_refill_ad_reward(hint_key: String) -> void:
+	if !is_refillable_hint(hint_key):
+		return
+	_refresh_hint_refill_ad_cooldown(false)
+	if hint_refill_ad_views_remaining > 0:
+		hint_refill_ad_views_remaining -= 1
+		if hint_refill_ad_views_remaining == 0:
+			hint_refill_ad_cooldown_until = _coin_refill_ad_now() + HINT_REFILL_AD_COOLDOWN_SECONDS
+	hint_counts[hint_key] = get_hint_count(hint_key) + HINT_REFILL_AD_COUNT
 
 func get_coin_refill_ad_views_remaining() -> int:
 	_refresh_coin_refill_ad_cooldown(true)
@@ -2120,7 +2293,7 @@ func get_stars() -> int:
 
 func get_hearts() -> int:
 	_apply_elapsed_heart_recovery(true)
-	return clampi(hearts, 0, MAX_HEARTS)
+	return hearts
 
 func get_heart_recovery_seconds() -> int:
 	_apply_elapsed_heart_recovery(true)
@@ -2136,7 +2309,7 @@ func lose_heart(persist: bool = true) -> bool:
 	var was_full: bool = hearts >= MAX_HEARTS
 	hearts = maxi(hearts - 1, 0)
 	_analytics_economy(-1, "hearts", "gameplay", "stage_failure")
-	if was_full or heart_recovery_at <= 0:
+	if hearts < MAX_HEARTS and (was_full or heart_recovery_at <= 0):
 		heart_recovery_at = _heart_now() + HEART_RECOVERY_SECONDS
 	if persist:
 		save_game()
@@ -2144,11 +2317,9 @@ func lose_heart(persist: bool = true) -> bool:
 	return true
 
 func refill_hearts(persist: bool = true) -> int:
-	# A paid refill always restores the global inventory to exactly five lives.
-	# Reset the recovery deadline as well: a full inventory must not keep a stale
-	# countdown that could grant an extra life after the next one is spent.
+	# Refill up to the recovery limit while preserving any reward tickets above it.
 	var before: int = hearts
-	hearts = MAX_HEARTS
+	hearts = maxi(hearts, MAX_HEARTS)
 	_analytics_economy(hearts - before, "hearts", "coins", "heart_refill")
 	heart_recovery_at = 0
 	if persist:
@@ -2183,7 +2354,7 @@ func _heart_now() -> int:
 func _apply_elapsed_heart_recovery(persist: bool) -> bool:
 	var now: int = _heart_now()
 	var changed: bool = false
-	hearts = clampi(hearts, 0, MAX_HEARTS)
+	hearts = maxi(hearts, 0)
 	if hearts >= MAX_HEARTS:
 		if heart_recovery_at != 0:
 			heart_recovery_at = 0
@@ -2268,9 +2439,13 @@ func spend_stars(amount: int, persist: bool = true, purpose: String = "purchase"
 	return true
 
 func is_single_player_hint_unlocked(lang: String, hint_key: String) -> bool:
+	if !HINT_COSTS.has(hint_key):
+		return false
 	if hint_key == HINT_QUIZ_FIFTY_FIFTY:
 		return get_single_player_unlocked_level(lang) + 1 >= GAME_DESIGN.get_int_range("progression.hints.quiz_fifty_fifty_unlocked_from_level", 1, 1000000)
-	if hint_key not in [HINT_OPEN_LETTER, HINT_REMOVE_WRONG, HINT_QUIZ_REPLACE_QUESTION]:
+	if hint_key == HINT_OPEN_LETTER:
+		return get_single_player_unlocked_level(lang) + 1 >= GAME_DESIGN.get_int_range("progression.hints.open_letter_unlocked_from_level", 1, 1000000)
+	if hint_key != HINT_QUIZ_REPLACE_QUESTION:
 		return true
 	var unlock_level: int = GAME_DESIGN.get_int_range("progression.hints.all_unlocked_from_level", 1, 1000000)
 	return get_single_player_unlocked_level(lang) + 1 >= unlock_level
@@ -2278,13 +2453,43 @@ func is_single_player_hint_unlocked(lang: String, hint_key: String) -> bool:
 func get_hint_cost(hint_key: String) -> int:
 	return maxi(int(HINT_COSTS.get(hint_key, 0)), 0)
 
+func is_refillable_hint(hint_key: String) -> bool:
+	return hint_key in [HINT_OPEN_LETTER, HINT_QUIZ_FIFTY_FIFTY, HINT_QUIZ_REPLACE_QUESTION]
+
+func get_hint_refill_cost(hint_key: String) -> int:
+	return get_hint_cost(hint_key) * HINT_REFILL_PURCHASE_COUNT
+
+func purchase_hint_refill(hint_key: String) -> bool:
+	if !is_refillable_hint(hint_key) or get_hint_count(hint_key) > 0:
+		return false
+	var cost: int = get_hint_refill_cost(hint_key)
+	var previous_balance: int = get_soft_currency()
+	if cost <= 0 or previous_balance < cost:
+		return false
+	soft_currency = previous_balance - cost
+	hint_counts[hint_key] = HINT_REFILL_PURCHASE_COUNT
+	if !save_game():
+		soft_currency = previous_balance
+		hint_counts[hint_key] = 0
+		return false
+	soft_currency_changed.emit(soft_currency)
+	_analytics_economy(-cost, "coins", "coins", "hint_refill", false)
+	_analytics_economy(HINT_REFILL_PURCHASE_COUNT, hint_key, "coins", "hint_refill", false)
+	return true
+
 func can_pay_for_hint(hint_key: String) -> bool:
+	if !HINT_COSTS.has(hint_key):
+		return false
 	if get_hint_count(hint_key) > 0:
 		return true
+	if is_refillable_hint(hint_key):
+		return false
 	var cost: int = get_hint_cost(hint_key)
 	return cost > 0 and get_soft_currency() >= cost
 
 func pay_for_hint(hint_key: String, persist: bool = true) -> int:
+	if !HINT_COSTS.has(hint_key):
+		return HintPayment.FAILED
 	var free_count: int = get_hint_count(hint_key)
 	if free_count > 0:
 		hint_counts[hint_key] = free_count - 1
@@ -2293,6 +2498,8 @@ func pay_for_hint(hint_key: String, persist: bool = true) -> int:
 			return HintPayment.FAILED
 		_analytics_economy(-1, hint_key, "inventory", hint_key, !persist or _save_batch_depth > 0)
 		return HintPayment.FREE_HINT
+	if is_refillable_hint(hint_key):
+		return HintPayment.FAILED
 
 	var cost: int = get_hint_cost(hint_key)
 	if cost <= 0 or !spend_soft_currency(cost, persist, hint_key):
@@ -2356,19 +2563,15 @@ func _prune_word_flag_dictionary(source: Variant, theme_index: int) -> Dictionar
 func _new_single_player_bucket() -> Dictionary:
 	return {
 		"unlocked_level": 0,
-		"adaptive_difficulty": SINGLE_PLAYER_DIFFICULTY_DEFAULT,
 		"completed_attempts": 0,
 		"failed_attempts": 0,
 		"forfeited_attempts": 0,
-		"win_streak": 0,
-		"loss_streak": 0,
 		"levels": {},
 		"stage_coin_rewards": {},
 		"selected_themes": {},
 		"level_seeds": {},
 		"theme_reroll_states": {},
 		"word_stats": {},
-		"theme_intro": {},
 		"level_question_slots": {},
 		"level_question_ids": {},
 		"level_word_assignments": {},
@@ -2387,7 +2590,6 @@ func _single_player_bucket(lang: String) -> Dictionary:
 		"level_seeds",
 		"theme_reroll_states",
 		"word_stats",
-		"theme_intro",
 		"level_question_slots",
 		"level_question_ids",
 		"level_word_assignments",
@@ -2402,17 +2604,10 @@ func _single_player_bucket(lang: String) -> Dictionary:
 		maxi(int(bucket.get("theme_unlock_completed_levels", 0)), 0),
 		maxi(int(bucket.get("unlocked_level", 0)), 0)
 	)
-	bucket["adaptive_difficulty"] = clampf(
-		float(bucket.get("adaptive_difficulty", SINGLE_PLAYER_DIFFICULTY_DEFAULT)),
-		SINGLE_PLAYER_DIFFICULTY_MIN,
-		SINGLE_PLAYER_DIFFICULTY_MAX
-	)
 	for counter_key in [
 		"completed_attempts",
 		"failed_attempts",
 		"forfeited_attempts",
-		"win_streak",
-		"loss_streak",
 	]:
 		bucket[counter_key] = maxi(int(bucket.get(counter_key, 0)), 0)
 	single_player[lang_key] = bucket
@@ -2460,66 +2655,22 @@ func ensure_single_player_theme_progress(lang: String, theme_index: int, _word_c
 	single_player[lang_key] = bucket
 	return item
 
-# Intro state is keyed by stable theme ID inside each language bucket. Unlike
-# word history, it survives row edits, chain resets and repeat-penalty cleanup.
-func _single_player_theme_intro(lang: String, theme_index: int) -> Dictionary:
-	var theme_key := _theme_progress_key(theme_index)
-	if theme_key.is_empty():
-		return {"completed": true}
-	var intros: Dictionary = _single_player_bucket(lang)["theme_intro"]
-	if !intros.has(theme_key) or !(intros[theme_key] is Dictionary):
-		# Existing saves: do not restart onboarding for a previously played theme.
-		var history := ensure_single_player_theme_progress(lang, theme_index, 0)
-		var question_history := get_single_player_question_history(lang, theme_index)
-		var global_difficulty: float = get_single_player_adaptive_difficulty(lang)
-		intros[theme_key] = {
-			"difficulty": minf(SINGLE_PLAYER_DIFFICULTY_DEFAULT, global_difficulty),
-			"completed": !Dictionary(history.get("played", {})).is_empty()
-				or !Dictionary(history.get("guessed", {})).is_empty()
-				or !Dictionary(question_history.get("seen_count", {})).is_empty(),
-		}
-	var intro: Dictionary = intros[theme_key]
-	# Starter themes share global progression from the beginning. Also retire
-	# any intro state created for them by an earlier build.
-	for value: Variant in GAME_DESIGN.get_array("progression.theme_unlocks.initial_theme_ids"):
-		if int(value) == int(theme_key):
-			intro["completed"] = true
-			break
-	var difficulty: float = clampf(
-		float(intro.get("difficulty", SINGLE_PLAYER_DIFFICULTY_MIN)),
-		SINGLE_PLAYER_DIFFICULTY_MIN, SINGLE_PLAYER_DIFFICULTY_MAX
-	)
-	if !is_finite(difficulty):
-		difficulty = SINGLE_PLAYER_DIFFICULTY_MIN
-	intro["difficulty"] = difficulty
-	if !bool(intro.get("completed", false)):
-		# If defeats have pushed global difficulty below an existing intro target,
-		# retire the intro so it can never force a harder target than the player.
-		if get_single_player_adaptive_difficulty(lang) < difficulty:
-			intro["completed"] = true
-	return intro
+func get_campaign_seen_words(lang: String) -> Dictionary:
+	var seen: Dictionary = {}
+	for theme_history: Variant in _single_player_bucket(lang)["word_stats"].values():
+		if !(theme_history is Dictionary):
+			continue
+		for field: String in ["seen_count", "played", "guessed"]:
+			var entries: Variant = theme_history.get(field, {})
+			if entries is Dictionary:
+				for key: String in entries:
+					seen[Database.normalize_loaded_word(key.split("::", true, 1)[0])] = true
+	return seen
 
-func get_single_player_theme_target_difficulty(lang: String, theme_index: int, global_slot_target: float) -> float:
-	var intro := _single_player_theme_intro(lang, theme_index)
-	if bool(intro.get("completed", false)):
-		return global_slot_target
-	# No chain spread or bonus offset during the intro: a new theme starts at
-	# the lower of default and global difficulty, independent of its chain slot.
-	return float(intro["difficulty"])
-
-func _advance_single_player_theme_intro(lang: String, theme_index: int) -> void:
-	var intro := _single_player_theme_intro(lang, theme_index)
-	if bool(intro.get("completed", false)):
-		return
-	var global_difficulty := get_single_player_adaptive_difficulty(lang)
-	var rate: float = GAME_DESIGN.get_float("progression.theme_intro.catch_up_rate")
-	intro["difficulty"] = lerpf(float(intro["difficulty"]), global_difficulty, rate)
-	# Completion by tolerance is evaluated only after a real successful result.
-	# This keeps a freshly opened weak-player theme at min(default, global) for
-	# its introductory target instead of immediately restoring chain spread.
-	var tolerance: float = GAME_DESIGN.get_float("progression.theme_intro.completion_tolerance")
-	if global_difficulty - float(intro["difficulty"]) <= tolerance:
-		intro["completed"] = true
+func prepare_crossword_retry(lang: String, level_index: int) -> void:
+	# Preserve the selected theme, fixed assignments and reward credit history.
+	_single_player_bucket(lang)["levels"].erase(str(level_index))
+	single_level_attempt_reset.emit(_normalize_language(lang), level_index)
 
 func mark_single_player_word_shown(lang: String, theme_index: int, word_index: int, word_count: int, word_text: String = "", persist: bool = true) -> void:
 	if theme_index < 0 or (word_index < 0 and word_text.is_empty()):
@@ -2532,8 +2683,6 @@ func mark_single_player_word_shown(lang: String, theme_index: int, word_index: i
 	var key := _word_progress_key(theme_index, word_index, word_text)
 	if key.is_empty():
 		return
-	# Initialize before recording the first display, so it is not legacy history.
-	_single_player_theme_intro(lang, theme_index)
 	var item := ensure_single_player_theme_progress(lang, theme_index, word_count)
 	var sequence: int = int(item["seen_sequence"]) + 1
 	item["seen_sequence"] = sequence
@@ -2576,9 +2725,10 @@ func get_single_level_question_slots(lang: String, level_index: int) -> Array:
 	var slots: Array = _single_player_bucket(lang)["level_question_slots"].get(str(level_index), [])
 	return slots.map(func(slot: Variant) -> int: return int(slot))
 
-func set_single_level_question_slots(lang: String, level_index: int, slots: Array) -> void:
+func set_single_level_question_slots(lang: String, level_index: int, slots: Array, persist: bool = true) -> void:
 	_single_player_bucket(lang)["level_question_slots"][str(level_index)] = slots.duplicate()
-	save_game()
+	if persist:
+		save_game()
 
 func convert_single_level_question_slot_to_word(
 	lang: String,
@@ -2636,17 +2786,17 @@ func convert_single_level_question_slot_to_word(
 		save_game()
 	return true
 
-# Only the completed prefix and the currently offered stage are committed.
-# Later stages are selected again using the latest shared adaptive difficulty.
+# Word assignments are indexed by stage; quiz positions can be null.
 func get_single_level_word_assignments(lang: String, level_index: int) -> Array:
 	var bucket := _single_player_bucket(lang)
 	var source: Variant = bucket["level_word_assignments"].get(str(level_index), [])
 	return Array(source).duplicate(true) if source is Array else []
 
-func set_single_level_word_assignments(lang: String, level_index: int, words: Array) -> void:
+func set_single_level_word_assignments(lang: String, level_index: int, words: Array, persist: bool = true) -> void:
 	var bucket := _single_player_bucket(lang)
 	bucket["level_word_assignments"][str(level_index)] = words.duplicate(true)
-	save_game()
+	if persist:
+		save_game()
 
 func get_single_level_question_id(lang: String, level_index: int, word_slot: int = -1) -> int:
 	if level_index < 0:
@@ -2696,8 +2846,6 @@ func get_single_player_question_history(lang: String, theme_index: int) -> Dicti
 func mark_single_player_question_seen(lang: String, theme_index: int, question_id: int, persist: bool = true) -> void:
 	if theme_index < 0 or question_id < 0:
 		return
-	# Initialize before the first presentation becomes historical progress.
-	_single_player_theme_intro(lang, theme_index)
 	var lang_key := _normalize_language(lang)
 	var theme_key := _theme_progress_key(theme_index)
 	var theme_stats: Dictionary = _single_player_question_theme_stats(lang_key, theme_index)
@@ -2754,6 +2902,9 @@ func get_or_create_single_level_seed(lang: String, level_index: int, _difficulty
 		single_player[lang_key] = bucket
 		save_game()
 	return seed
+
+func is_single_player_quiz_chain(lang: String, level_index: int, count: int) -> bool:
+	return GAME_DESIGN.is_quiz_level(level_index + 1) and get_single_level_question_slots(lang, level_index).size() == count
 
 func get_started_single_level_stage_count(lang: String, level_index: int) -> int:
 	# Selected themes and progress already persist the shape of a started attempt.
@@ -2864,7 +3015,18 @@ func get_single_level_guessed_count(lang: String, level_index: int, word_count: 
 func is_single_level_completed(lang: String, level_index: int, word_count: int, difficulty: int = -1) -> bool:
 	if word_count <= 0:
 		return false
+	# Older completed levels retain their published unlocks and receipts.
+	if _uses_current_campaign_shape(level_index, word_count) and level_index >= get_single_player_unlocked_level(lang, difficulty):
+		var statuses: Array = ensure_single_level_progress(lang, level_index, word_count, difficulty)
+		var quiz_slots: Array = get_single_level_question_slots(lang, level_index)
+		for slot: int in range(statuses.size()):
+			if _single_level_status(statuses[slot]) == 2 and !quiz_slots.has(slot):
+				return false
 	return get_single_level_played_count(lang, level_index, word_count, difficulty) >= word_count
+
+func _uses_current_campaign_shape(level_index: int, stage_count: int) -> bool:
+	# In-progress multi-stage levels from earlier releases keep their result rules.
+	return stage_count == 1 or stage_count == GAME_DESIGN.level_stage_count(level_index + 1)
 
 func is_single_level_perfect(lang: String, level_index: int, word_count: int, difficulty: int = -1) -> bool:
 	if word_count <= 0:
@@ -2957,14 +3119,6 @@ func relock_single_player_level_if_latest(
 		save_game()
 	return true
 
-func get_single_player_adaptive_difficulty(lang: String) -> float:
-	var bucket := _single_player_bucket(lang)
-	return clampf(
-		float(bucket.get("adaptive_difficulty", SINGLE_PLAYER_DIFFICULTY_DEFAULT)),
-		SINGLE_PLAYER_DIFFICULTY_MIN,
-		SINGLE_PLAYER_DIFFICULTY_MAX
-	)
-
 func _single_player_level_completion_bonus(level_index: int, guessed_count: int, word_count: int) -> int:
 	var count: int = maxi(word_count, 1)
 	var wins: int = clampi(guessed_count, 0, count)
@@ -3001,73 +3155,55 @@ func mark_single_level_word_played(
 	word_slot: int,
 	word_count: int,
 	is_win: bool,
-	failure_affects_difficulty: bool = true,
+	counts_as_loss: bool = true,
 	difficulty: int = -1,
 	award_completion_bonus: bool = true,
 	persist: bool = true,
-	stage_theme_index: int = -1,
+	_stage_theme_index: int = -1,
 	stage_stars: int = 0,
-	outcome: String = ""
+	outcome: String = "",
+	notify_completion: bool = true,
+	crossword_completion_reward: Vector2i = Vector2i.ZERO
 ) -> Dictionary:
 	_ensure_profile_statistics()
 	var statuses := ensure_single_level_progress(lang, level_index, word_count, difficulty)
 	var was_unplayed: bool = word_slot >= 0 and word_slot < statuses.size() and _single_level_status(statuses[word_slot]) == 0
 	if was_unplayed:
 		statuses[word_slot] = 1 if is_win else 2
-	var completed: bool = is_single_level_completed(lang, level_index, word_count, difficulty)
+	var is_quiz: bool = get_single_level_question_slots(lang, level_index).has(word_slot)
+	var retry_crossword: bool = !is_win and !is_quiz and _uses_current_campaign_shape(level_index, word_count)
+	var completed: bool = !retry_crossword and is_single_level_completed(lang, level_index, word_count, difficulty)
 	var perfect: bool = is_single_level_perfect(lang, level_index, word_count, difficulty)
 	var failed: bool = is_single_level_failed(lang, level_index, word_count, difficulty)
 	var unlocked_next: bool = false
 	var completion_bonus: int = 0
+	var completion_stars: int = 0
 	var lang_key := _normalize_language(lang)
 	var bucket := _single_player_bucket(lang_key)
 	var unlocked_level: int = int(bucket.get("unlocked_level", 0))
 	var theme_unlock_before: int = int(bucket.get("theme_unlock_completed_levels", 0))
-	var difficulty_before: float = get_single_player_adaptive_difficulty(lang_key)
-	var difficulty_after: float = difficulty_before
-	var difficulty_delta: float = 0.0
 	if was_unplayed and is_win:
-		var win_streak: int = int(bucket.get("win_streak", 0)) + 1
-		difficulty_delta = GAME_DESIGN.difficulty_win_increase(difficulty_before, win_streak)
-		difficulty_after = clampf(
-			difficulty_before + difficulty_delta,
-			SINGLE_PLAYER_DIFFICULTY_MIN,
-			SINGLE_PLAYER_DIFFICULTY_MAX
-		)
-		bucket["adaptive_difficulty"] = difficulty_after
 		bucket["completed_attempts"] = int(bucket.get("completed_attempts", 0)) + 1
-		bucket["win_streak"] = win_streak
-		bucket["loss_streak"] = 0
-	elif was_unplayed and !is_win:
-		if failure_affects_difficulty:
-			var loss_streak: int = int(bucket.get("loss_streak", 0)) + 1
-			difficulty_delta = -GAME_DESIGN.difficulty_loss_decrease(loss_streak, difficulty_before)
-			difficulty_after = clampf(
-				difficulty_before + difficulty_delta,
-				SINGLE_PLAYER_DIFFICULTY_MIN,
-				SINGLE_PLAYER_DIFFICULTY_MAX
-			)
-			bucket["adaptive_difficulty"] = difficulty_after
-			bucket["failed_attempts"] = int(bucket.get("failed_attempts", 0)) + 1
-			bucket["win_streak"] = 0
-			bucket["loss_streak"] = loss_streak
+	elif was_unplayed and counts_as_loss:
+		bucket["failed_attempts"] = int(bucket.get("failed_attempts", 0)) + 1
+	elif was_unplayed:
+		bucket["forfeited_attempts"] = int(bucket.get("forfeited_attempts", 0)) + 1
+	var quiz_chain: bool = is_single_player_quiz_chain(lang_key, level_index, word_count)
+	if was_unplayed and completed and (word_count > 1 or quiz_chain or GAME_DESIGN.is_bonus_level(level_index + 1)):
+		if crossword_completion_reward != Vector2i.ZERO:
+			completion_bonus = crossword_completion_reward.x
+			completion_stars = crossword_completion_reward.y
 		else:
-			bucket["forfeited_attempts"] = int(bucket.get("forfeited_attempts", 0)) + 1
-	if was_unplayed and is_win and stage_theme_index >= 0:
-		# Words and quizzes share one intro and the result duplicate guard.
-		# Global difficulty has already been updated.
-		_advance_single_player_theme_intro(lang_key, stage_theme_index)
-	if was_unplayed and completed and word_count > 1:
-		var guessed_count: int = get_single_level_guessed_count(
-			lang,
-			level_index,
-			word_count,
-			difficulty
-		)
-		completion_bonus = _single_player_level_completion_bonus(level_index, guessed_count, word_count)
+			var guessed_count: int = get_single_level_guessed_count(lang, level_index, word_count, difficulty)
+			if quiz_chain and word_count == GAME_DESIGN.get_int("progression.quiz.questions_per_level"):
+				completion_bonus = int(GAME_DESIGN.get_array("economy.rewards.quiz_coins_by_correct_answers")[guessed_count])
+			else:
+				# Preserve the curve for legacy and mixed stages.
+				completion_bonus = _single_player_level_completion_bonus(level_index, guessed_count, word_count)
+			completion_stars = _single_player_level_completion_stars(level_index, guessed_count)
 		if award_completion_bonus:
 			add_soft_currency(completion_bonus, false, "gameplay", "level_reward")
-	difficulty_delta = difficulty_after - difficulty_before
+			add_stars(completion_stars, false, "gameplay", "level_reward")
 	if was_unplayed and completed and level_index >= unlocked_level:
 		bucket["unlocked_level"] = level_index + 1
 		unlocked_next = true
@@ -3077,9 +3213,7 @@ func mark_single_level_word_played(
 	# Score the committed result, before reward/HUD animations or later claims.
 	if was_unplayed:
 		var earned_stars: int = maxi(stage_stars, 0) if is_win else 0
-		if completed and word_count > 1:
-			earned_stars += _single_player_level_completion_stars(
-				level_index, get_single_level_guessed_count(lang, level_index, word_count, difficulty))
+		earned_stars += completion_stars
 		PROFILE_STATISTICS.record(profile_statistics, is_win, get_single_level_question_slots(lang, level_index).has(word_slot), completed, GAME_DESIGN.is_bonus_level(level_index + 1), earned_stars)
 		record_tournament_stars(earned_stars)
 	if was_unplayed and completed and !award_completion_bonus and completion_bonus > 0:
@@ -3092,11 +3226,12 @@ func mark_single_level_word_played(
 			word_slot,
 			word_count,
 			selected_theme_id,
-			completion_bonus
+			completion_bonus,
+			completion_stars
 		)
 	if persist:
 		save_game()
-	if was_unplayed:
+	if was_unplayed and notify_completion:
 		stage_completed.emit(lang_key, level_index, word_slot, is_win, completed, get_single_level_question_slots(lang_key, level_index).has(word_slot), perfect, outcome if !outcome.is_empty() else ("win" if is_win else "loss"))
 	return {
 		"completed": completed,
@@ -3104,18 +3239,13 @@ func mark_single_level_word_played(
 		"theme_unlock_after": int(bucket.get("theme_unlock_completed_levels", 0)),
 		"perfect": perfect,
 		"failed": failed,
-		# A failed stage only withholds its reward; it no longer ends the chain.
-		"chain_ended": completed,
+		"chain_ended": completed or retry_crossword,
+		"retry_crossword": retry_crossword,
 		"played_count": get_single_level_played_count(lang, level_index, word_count, difficulty),
 		"guessed_count": get_single_level_guessed_count(lang, level_index, word_count, difficulty),
 		"unlocked_next": unlocked_next,
 		"unlocked_level": get_single_player_unlocked_level(lang, difficulty),
 		"completion_bonus": completion_bonus,
-		"difficulty_before": difficulty_before,
-		"difficulty_after": difficulty_after,
-		"difficulty_delta": difficulty_delta,
-		"win_streak": int(bucket.get("win_streak", 0)),
-		"loss_streak": int(bucket.get("loss_streak", 0)),
 	}
 
 func record_single_player_forfeit(lang: String, persist: bool = true) -> void:
@@ -3190,8 +3320,9 @@ func get_tournament_snapshot() -> Dictionary:
 		save_game()
 		_tournament_log("finished")
 	var snapshot: Dictionary = TOURNAMENT_MODEL.snapshot(tournament_state, now)
-	snapshot["unlocked"] = is_tournament_unlocked()
-	snapshot["unlock_level"] = GAME_DESIGN.get_int("tournament.unlock_completed_levels")
+	snapshot["unlocked"] = (is_tournament_unlocked() or snapshot.phase == "active"
+		or (snapshot.phase == "finished" and int(snapshot.reward) > 0))
+	snapshot["unlock_level"] = GAME_DESIGN.display_level_number(GAME_DESIGN.get_int("tournament.unlock_completed_levels") - 1)
 	snapshot["duration"] = (int(tournament_state.ends_at) - int(tournament_state.started_at)
 		if !tournament_state.is_empty() else TOURNAMENT_MODEL.duration_seconds(GAME_DESIGN.get_value("tournament"), OS.is_debug_build()))
 	return snapshot

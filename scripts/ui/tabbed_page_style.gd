@@ -8,6 +8,7 @@ const TAB_Y := 88.0
 const TAB_HEIGHT := 65.0
 const CONTENT_Y := TAB_Y + TAB_HEIGHT
 const BAND_HEIGHT := CONTENT_Y - 80.0
+const PRESS_SCALE := 0.94
 
 static func configure(button: Button, title: String, selected: bool, unavailable: bool = false) -> void:
 	button.text = ""
@@ -45,6 +46,15 @@ static func configure(button: Button, title: String, selected: bool, unavailable
 	button.tree_exiting.connect(_reset_press.bind(button))
 	select(button, selected)
 
+static func enable_caption_press(button: Button) -> void:
+	button.button_down.connect(_press_caption.bind(button, true))
+	button.button_up.connect(_press_caption.bind(button, false))
+
+static func _press_caption(button: Button, down: bool) -> void:
+	var caption: Label = button.get_node("TabCaption")
+	caption.pivot_offset = caption.size * 0.5
+	caption.scale = Vector2.ONE * PRESS_SCALE if down and !button.disabled else Vector2.ONE
+
 static func _reset_press(button: Button) -> void:
 	var tween: Tween = button.get_meta("tab_release_tween") if button.has_meta("tab_release_tween") else null
 	if tween != null and tween.is_valid():
@@ -53,6 +63,7 @@ static func _reset_press(button: Button) -> void:
 
 static func select(button: Button, selected: bool, animate: bool = false) -> void:
 	_reset_press(button)
+	_press_caption(button, false)
 	var unavailable: bool = button.get_meta("tab_unavailable", false)
 	button.disabled = unavailable or selected
 	button.mouse_filter = Control.MOUSE_FILTER_IGNORE if button.disabled else Control.MOUSE_FILTER_STOP
@@ -61,7 +72,7 @@ static func select(button: Button, selected: bool, animate: bool = false) -> voi
 		background.visible = selected and !unavailable
 	if selected and animate and !unavailable:
 		button.pivot_offset = button.size * 0.5
-		button.scale = Vector2.ONE * 0.94
+		button.scale = Vector2.ONE * PRESS_SCALE
 		var tween := button.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 		tween.tween_property(button, "scale", Vector2.ONE, CONFIG.get_float("timings.animations.counter_release_seconds")).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		button.set_meta("tab_release_tween", tween)

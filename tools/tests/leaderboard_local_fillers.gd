@@ -62,7 +62,7 @@ func run() -> void:
 	var initial: Dictionary = {}
 	for row: Dictionary in fillers(client):
 		initial[row.player_id] = row.stars
-		check(row.character_id in [1, 2] and row.frame_id >= 1 and row.frame_id <= 5, "Legacy fillers receive stable valid appearance without reseeding")
+		check(row.character_id >= 1 and row.character_id <= 6 and row.frame_id >= 1 and row.frame_id <= 6, "Legacy fillers receive stable valid appearance without reseeding")
 	await load_reply(client, transport, reply(1))
 	check(!transport.calls.back().payload.p_seed_fillers, "Later reads request only real leaders")
 	check(fillers(client).size() == 100, "A low-scoring real participant cannot displace a stronger filler")
@@ -149,8 +149,13 @@ func inspect_legacy_cache(transport: Node) -> void:
 	var legacy := CLIENT.new()
 	legacy.transport = transport
 	var boards: Dictionary = {}
+	var upgraded := {}
 	for language: String in ["ru", "en"]:
 		var body: Dictionary = reply(40, true, 10, language).body
+		if language == "ru":
+			for row: Dictionary in body.fillers:
+				row.character_id = 2
+				row.frame_id = 4
 		boards[language] = {"initialized":true, "real_top":body.top, "fillers":body.fillers.slice(0, 60), "me":body.me, "total_players":40}
 	var file := FileAccess.open(legacy.save_file, FileAccess.WRITE)
 	file.store_string(JSON.stringify({"version":1,"owner_id":"local-owner","boards":boards,"confirmed_stars":90,"synced_profile":legacy.profile}))
@@ -160,6 +165,13 @@ func inspect_legacy_cache(transport: Node) -> void:
 	for language: String in ["ru", "en"]:
 		legacy.language = language
 		var cached: Dictionary = legacy.cached_snapshot()
+		upgraded[language] = fillers(legacy)
+		var cats := {}
+		var frames := {}
+		for row: Dictionary in fillers(legacy):
+			cats[row.character_id] = true
+			frames[row.frame_id] = true
+		check(cats.size() == 6 and frames.size() == 6, "Both old cache formats use every cat and frame: " + language)
 		check(cached.top.size() == 100 and fillers(legacy).size() == 60 and cached.me.rank == 100, "Upgrade reads old shortened roster offline without restoring retired fillers: " + language)
 		check(legacy._confirmed_stars == 90 and legacy._synced_profile == legacy.profile, "Upgrade preserves score and profile acknowledgements: " + language)
 	for language: String in ["ru", "en"]:
@@ -179,6 +191,7 @@ func inspect_legacy_cache(transport: Node) -> void:
 	add_child(reloaded)
 	for language: String in ["ru", "en"]:
 		reloaded.language = language
+		check(fillers(reloaded) == upgraded[language], "All upgraded filler rows survive restart: " + language)
 		check(fillers(reloaded).size() == 60 and reloaded.cached_snapshot().me.rank == 100, "Restart preserves upgraded cache in each language: " + language)
 	reloaded.queue_free()
 	await get_tree().process_frame

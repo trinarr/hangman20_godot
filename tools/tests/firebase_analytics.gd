@@ -14,8 +14,6 @@ class TestUI extends "res://scripts/main_portrait.gd":
 	var rerolls: int = 0
 	func _ready() -> void:
 		pass
-	func show_custom_word() -> void:
-		pass
 	func _open_coin_store(_return_action: Callable = Callable()) -> void:
 		pass
 	func _portrait_ads_enabled() -> bool:
@@ -38,8 +36,6 @@ class LegalAcceptanceUI extends "res://scripts/main_portrait.gd":
 		return true
 	func _check_startup_guided_resume() -> void:
 		pass
-	func _refresh_portrait_ad_banner_after_permission() -> void:
-		calls.append("banner")
 
 var checks: int = 0
 var failures: Array[String] = []
@@ -106,22 +102,22 @@ func run() -> void:
 	service.ad_impression('{"revenueUSD":"0.015","currency":"RUB","revenue":"1.5","ad_unit_id":"unit","network":{"name":"Yandex"}}', "rewarded", "hint_open")
 	params = native.events.back().parameters
 	check(params.value == 0.015 and params.currency == "USD" and params.placement == "hint_open", "ILRD uses per-impression revenueUSD with matching currency and original placement")
-	service.ad_impression('{"revenue":"2.5","currency":"RUB"}', "interstitial", "word_success")
+	service.ad_impression('{"revenue":"2.5","currency":"RUB"}', "interstitial", "quiz_correct")
 	params = native.events.back().parameters
 	check(params.value == 2.5 and params.currency == "RUB", "ILRD falls back to original currency without CPM conversion")
 	service.ad_impression('{"revenueUSD":"0.0012","revenue":"900","currency":"RUB","network":{"name":"AppLovin"}}', "rewarded", "heart_refill")
 	params = native.events.back().parameters
 	check(params.ad_source == "AppLovin" and params.ad_platform == "Yandex" and params.value == 0.0012 and params.currency == "USD" and params.placement == "heart_refill", "mediation keeps actual network and per-impression revenue")
-	service.ad_impression('{"revenue":"0","currency":"eur"}', "banner", "banner")
+	service.ad_impression('{"revenue":"0","currency":"eur"}', "interstitial", "quiz_correct")
 	params = native.events.back().parameters
 	check(params.value == 0.0 and params.currency == "EUR" and !params.has("ad_source"), "zero revenue is valid and an unknown network is not guessed")
-	service.ad_impression('{"revenue":"2.5","currency":"123","network":null}', "banner", "banner")
+	service.ad_impression('{"revenue":"2.5","currency":"123","network":null}', "interstitial", "quiz_correct")
 	params = native.events.back().parameters
 	check(!params.has("value") and !params.has("currency") and !params.has("ad_source"), "invalid currency and network do not fabricate attribution")
-	service.ad_impression('{"revenueUSD":"NaN"}', "banner", "banner")
+	service.ad_impression('{"revenueUSD":"NaN"}', "interstitial", "quiz_correct")
 	check(!native.events.back().parameters.has("value"), "missing or invalid revenue is never fabricated")
 	var count: int = native.events.size()
-	service.ad_impression("invalid", "banner", "banner")
+	service.ad_impression("invalid", "interstitial", "quiz_correct")
 	check(native.events.size() == count, "malformed ILRD is ignored without logging its raw content")
 	service.screen("home")
 	service.screen("home")
@@ -154,17 +150,6 @@ func run() -> void:
 	service.screen("word")
 	check(native.events.size() == count + 1 and native.events.back().event == "screen_view", "cancelled navigation never delivers an obsolete stage start")
 	service.screen("home")
-	var previous_mode: int = GameSession.mode
-	GameSession.mode = GameState.GameMode.TWO_PLAYER
-	GameSession.round_id = "two-player-fixture"
-	GameState.guided_onboarding_completed = true
-	count = native.events.size()
-	service._on_round_started()
-	check(native.events.size() == count, "two-player start waits for gameplay screen")
-	service.screen("word")
-	check(native.events.size() == count + 2 and native.events[count].event == "screen_view" and native.events.back().event == "stage_start", "two-player screen also precedes stage start")
-	check(native.events.back().parameters.get("game_mode") == "two_player", "two-player start remains distinct from campaign starts")
-	service.screen("home")
 	count = native.events.size()
 	service.resume_stage(7, 1, "word")
 	check(native.events.size() == count, "resume waits for gameplay screen")
@@ -178,7 +163,6 @@ func run() -> void:
 	count = native.events.size()
 	service.screen("quiz")
 	check(native.events.size() == count + 2 and native.events.back().event == "stage_resumed" and native.events.back().parameters.stage_type == "quiz", "quiz restore uses the same resume contract")
-	GameSession.mode = previous_mode
 	GameState.stage_completed.connect(service._on_stage_completed)
 	GameState.reset_single_level_attempt("ru", 4)
 	count = native.events.size()
@@ -190,8 +174,10 @@ func run() -> void:
 	check(native.events.back().parameters.success == 1 and native.events.back().parameters.completed == 1 and native.events.back().parameters.perfect == 0 and native.events.back().parameters.won_stages == 1 and native.events.back().parameters.total_stages == 2, "completed mixed-result level is completed but not perfect")
 	check(native.events.back().parameters.game_mode == "single_player" and native.events.back().parameters.outcome == "completed", "campaign completion has a stable mode and level outcome")
 	GameState.reset_single_level_attempt("ru", 5, false)
+	count = native.events.size()
 	GameState.mark_single_level_word_played("ru", 5, 0, 1, false, false, -1, false, false, -1, 0, "forfeit")
-	check(native.events[native.events.size() - 2].parameters.outcome == "forfeit", "campaign voluntary exit is distinct from a natural loss")
+	check(native.events.size() > count and native.events[count].event == "stage_complete"
+		and native.events[count].parameters.outcome == "forfeit", "campaign voluntary exit is distinct from a natural loss")
 	await _check_quiz_hints_and_coin_reroll()
 	count = native.events.size()
 	GameState.accepted_legal_documents_version = 0
@@ -214,7 +200,7 @@ func _check_legal_acceptance_restarts_ads() -> void:
 	check(ui.calls.is_empty() and !GameState.has_accepted_legal_documents(), "failed legal save cannot start ads or dismiss the gate")
 	GameState._save_blocked_by_future_version = false
 	ui._accept_legal_documents()
-	check(ui.calls == ["popup_removed", "initialize", "banner"] and ui.legal_saved_before_init, "legal acceptance restarts ads and banner without waiting for a cached region change")
+	check(ui.calls == ["popup_removed", "initialize"] and ui.legal_saved_before_init, "legal acceptance restarts fullscreen ads without waiting for a cached region change")
 	GameState.load_game()
 	check(GameState.has_accepted_legal_documents() and GameState.ad_personalization_choice == GameState.AdPersonalizationChoice.DENIED, "restarted ads use durably accepted documents and preserve refusal")
 	ui.free()
@@ -229,16 +215,14 @@ func _check_quiz_hints_and_coin_reroll() -> void:
 	var ui := TestUI.new()
 	add_child(ui)
 	for hint: String in [GameState.HINT_QUIZ_FIFTY_FIFTY, GameState.HINT_QUIZ_REPLACE_QUESTION]:
-		for inventory: bool in [true, false]:
-			native.events.clear()
-			GameState.hint_counts[hint] = 1 if inventory else 0
-			GameState.soft_currency = GameState.get_hint_cost(hint)
-			check(ui._pay_for_quiz_hint(hint, null), "quiz hint payment succeeds")
-			check(native.events.size() == 1 and native.events[0].event == "hint_used" and native.events[0].parameters.hint_type == hint and native.events[0].parameters.source == ("inventory" if inventory else "coins"), "each quiz hint logs its inventory/coin use once")
-		GameState.hint_counts[hint] = 0
-		GameState.soft_currency = 0
 		native.events.clear()
-		check(!ui._pay_for_quiz_hint(hint, null) and native.events.is_empty(), "unaffordable quiz hint never logs use")
+		GameState.hint_counts[hint] = 1
+		GameState.soft_currency = GameState.get_hint_refill_cost(hint)
+		check(ui._pay_for_quiz_hint(hint, null), "quiz hint inventory payment succeeds")
+		check(native.events.size() == 1 and native.events[0].event == "hint_used" and native.events[0].parameters.hint_type == hint and native.events[0].parameters.source == "inventory", "each quiz hint logs its inventory use once")
+		native.events.clear()
+		check(!GameState.can_pay_for_hint(hint) and GameState.pay_for_hint(hint) == GameState.HintPayment.FAILED
+			and native.events.is_empty(), "empty quiz hint inventory never logs use or charges coins directly")
 	ui.single_player_popup_level_index = 4
 	GameState.soft_currency = 0
 	native.events.clear()
@@ -253,7 +237,7 @@ func _check_quiz_hints_and_coin_reroll() -> void:
 	_check_rewarded_rerolls(ui, native)
 	ui.free()
 	_check_word_hints(native)
-	_check_two_player_results(native)
+	_check_word_result_events(native)
 	_check_economy(native)
 	await _check_ad_offers(native)
 	Analytics._native = previous_native
@@ -267,19 +251,19 @@ func _check_word_hints(native: Native) -> void:
 	var candidates: Array = Database.get_words_by_index(0).filter(func(item: Dictionary) -> bool: return str(item.text).length() >= 6)
 	var entry: Dictionary = candidates[0]
 	var word := WordData.new(str(entry.text), float(entry.difficulty), 0, int(entry.index), str(entry.id))
-	for hint: String in [GameState.HINT_OPEN_LETTER, GameState.HINT_REMOVE_WRONG, GameState.HINT_COMMENT]:
+	for hint: String in [GameState.HINT_OPEN_LETTER, GameState.HINT_COMMENT]:
 		var activate: Callable = GameSession.use_open_letter_hint
 		var repeat_ad: Callable = GameSession.use_open_letter_hint_ad
-		if hint == GameState.HINT_REMOVE_WRONG:
-			activate = GameSession.use_remove_wrong_hint
-			repeat_ad = GameSession.use_remove_wrong_hint_ad
-		elif hint == GameState.HINT_COMMENT:
+		if hint == GameState.HINT_COMMENT:
 			activate = GameSession.unlock_comment_hint
 		for inventory: bool in [true, false]:
 			GameSession.start_round(word)
 			GameState.hint_counts[hint] = 1 if inventory else 0
 			GameState.soft_currency = GameState.get_hint_cost(hint)
 			native.events.clear()
+			if hint == GameState.HINT_OPEN_LETTER and !inventory:
+				check(!activate.call() and native.count("hint_used") == 0, "empty reveal inventory cannot charge coins directly")
+				continue
 			check(activate.call(), "word hint activates after payment: " + hint)
 			var events: Array = native.events.filter(func(item: Dictionary) -> bool: return item.event == "hint_used")
 			check(events.size() == 1 and events[0].parameters.hint_type == hint and events[0].parameters.source == ("inventory" if inventory else "coins") and events[0].parameters.stage_type == "word", "word hint logs its actual source once: " + hint)
@@ -335,44 +319,20 @@ func _check_rewarded_rerolls(ui: TestUI, native: Native) -> void:
 	ui._deliver_action_request(request)
 	check(GameState.get_soft_currency() == coins + int(context.cost) and native.count("reward_granted") == 1 and native.count("theme_rerolled") == 0, "duplicate late reroll cannot repeat compensation or events")
 
-func _check_two_player_results(native: Native) -> void:
-	for outcome: String in ["win", "loss", "forfeit"]:
-		native.events.clear()
-		GameState.current_mode = GameState.GameMode.TWO_PLAYER
-		GameSession.start_custom_round("A")
-		Analytics.screen("word")
-		if outcome == "win":
-			GameSession.guess("A")
-		elif outcome == "loss":
-			GameSession.mistakes = GameSession.MAX_MISTAKES - 1
-			GameSession.guess("B")
-		var before_records: Array = GameState.records[1].duplicate()
-		if outcome == "forfeit":
-			var ui := TestUI.new()
-			add_child(ui)
-			ui._confirm_exit_game()
-			ui.free()
-			check(GameState.records[1] == before_records, "two-player exit analytics does not change existing record behavior")
-		else:
-			GameSession.finish_result(outcome == "win", outcome)
-		check(native.count("stage_start") == 1 and native.count("stage_complete") == 1, "two-player %s has one start and completion" % outcome)
-		var result: Dictionary = native.events.back().parameters
-		check(result.game_mode == "two_player" and result.success == int(outcome == "win") and result.outcome == outcome and !result.has("answer_text") and !result.has("round_id"), "two-player completion reports outcome without custom word or round ID")
-		GameSession.finish_result(outcome == "win")
-		check(native.count("stage_complete") == 1, "repeated two-player result is deduplicated")
+func _check_word_result_events(native: Native) -> void:
 	native.events.clear()
 	GameSession.discard_current_round()
 	GameSession.finish_result(false)
 	check(native.events.is_empty(), "discarded round has no completion")
-	GameSession.start_round(WordData.new("A", 0.0, -1, -1), GameState.GameMode.SINGLE_PLAYER)
+	GameSession.start_round(WordData.new("A", 0.0, -1, -1))
 	GameSession.finish_result(true)
 	check(native.count("stage_complete") == 0, "word result does not duplicate campaign completion")
 	GameState.accepted_legal_documents_version = 0
 	Analytics.sync_collection()
 	native.events.clear()
-	GameSession.start_custom_round("A")
+	GameSession.start_round(WordData.new("A", 0.0, -1, -1))
 	GameSession.finish_result(true)
-	check(native.events.is_empty(), "two-player completion respects collection gate")
+	check(native.events.is_empty(), "Word completion respects collection gate")
 	GameState.accepted_legal_documents_version = GameState.LEGAL_DOCUMENTS_VERSION
 	Analytics.sync_collection()
 

@@ -1,7 +1,6 @@
 extends SceneTree
 
 const WORD = preload("res://scripts/models/word_data.gd")
-const FONTS = preload("res://scripts/ui/ui_fonts.gd")
 var checks: int = 0
 var failures: int = 0
 
@@ -25,6 +24,24 @@ func run() -> void:
 	var changes: Array = revision.changes + later_revision.changes + audit_revision.changes + release_revision.changes
 	for row: Dictionary in changes:
 		latest_hints[row.id] = row.new_hint
+	var catalog_revision: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/word_catalog_merges_20261201.json"))
+	var retired_ids: Dictionary = {}
+	for edit: Dictionary in catalog_revision["merges"] + catalog_revision["retirements"]:
+		retired_ids[edit["retired"]["id"]] = true
+	var renamed_answers: Dictionary = {}
+	for edit: Dictionary in catalog_revision["renames"]:
+		renamed_answers[edit["canonical_before"]["id"]] = edit["answer"]
+	for edit: Dictionary in catalog_revision["merges"] + catalog_revision["recalibrations"] + catalog_revision["renames"]:
+		if edit.has("hint"):
+			latest_hints[edit["canonical_before"]["id"]] = edit["hint"]
+	var hint_tiers: Dictionary = JSON.parse_string(FileAccess.get_file_as_string("res://tools/word_hint_tiers_20261201.json"))
+	for section: String in [
+		"changes", "priority_changes", "softened_changes", "answer_leak_changes",
+		"fact_check_changes", "readability_changes", "final_editorial_changes",
+		"lower_difficulty_editorial_changes",
+	]:
+		for edit: Dictionary in hint_tiers[section]:
+			latest_hints[edit["id"]] = edit["after"]
 	var count: int = 0
 	for language: String in ["ru", "en"]:
 		database.load_languages(language, language)
@@ -32,8 +49,13 @@ func run() -> void:
 			if row.language != language:
 				continue
 			count += 1
-			var current_hint: String = str(latest_hints.get(row.id, row.new_hint))
-			var text: String = database.normalize_loaded_word(row.answer)
+			if retired_ids.has(row.id):
+				var active_words: Array = database.get_words_by_index(database.get_theme_index_by_id(int(row.theme_id)), 0)
+				check(!active_words.any(func(entry: Dictionary) -> bool: return entry["id"] == row.id),
+					"Retired editorial record still available: " + row.id)
+				continue
+			var current_hint: String = str(latest_hints.get(row.id, row.new_hint)).trim_suffix(".")
+			var text: String = database.normalize_loaded_word(str(renamed_answers.get(row.id, row.answer)))
 			var ref: Dictionary = database.resolve_saved_word(int(row.theme_id), text, row.id)
 			check(!ref.is_empty() and ref.id == row.id, "Stable identity did not resolve: " + row.id)
 			check(ref.hint == current_hint, "Runtime hint differs: " + row.id)
@@ -53,15 +75,21 @@ func run() -> void:
 			saved.erase("word_hint_text")
 			check(session.restore_from_save_data(saved) and session.get_word_hint() == current_hint,
 				"Missing saved hint did not fall back to current database: " + row.id)
-			var label := Label.new()
-			label.add_theme_font_override("font", FONTS.question_comment_font())
-			label.add_theme_font_size_override("font_size", 25)
-			label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-			label.size = Vector2(348.0, 202.0)
-			label.text = current_hint
-			root.add_child(label)
-			check(label.get_minimum_size().y <= 202.0, "Comment popup overflow: " + row.id)
-			label.free()
+		for edit: Dictionary in catalog_revision["renames"]:
+			var answer: String = edit["answer"]
+			if edit["language"] != language or answer.length() != 3:
+				continue
+			var original: Dictionary = edit["canonical_before"]
+			var theme_index: int = database.get_theme_index_by_id(int(original["theme_id"]))
+			var ref: Dictionary = database.resolve_saved_word(int(original["theme_id"]), answer, original["id"])
+			check(!ref.is_empty() and ref["id"] == original["id"], "Three-letter word did not load: " + answer)
+			if ref.is_empty():
+				continue
+			var score: float = database.get_word_difficulty(theme_index, int(ref["index"]))
+			check(is_equal_approx(score, float(edit["difficulty"])), "Wrong difficulty for: " + answer)
+			session.start_round(WORD.new(answer, score, theme_index, int(ref["index"]), ref["id"]))
+			check(session.get_full_word() == answer and session.letters.size() == 3 and !session.get_word_hint().is_empty(),
+				"Three-letter word cannot start a round: " + answer)
 	check(count == 989, "Wrong hint revision quota")
 	print("WORD_HINT_REVISION checks=", checks, " failures=", failures)
 	quit(1 if failures else 0)

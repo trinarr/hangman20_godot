@@ -29,6 +29,26 @@ var _fill: ColorRect
 var _active_zone: int = -1
 var _label_tween: Tween
 
+# Keep only the most recent dimensions. Resizing never modifies another offer.
+static var _track_material: ShaderMaterial
+static var _track_size: Vector2
+static var _track_style: StyleBoxFlat
+
+static func _material_for_size(dimensions: Vector2) -> ShaderMaterial:
+	if _track_material != null and _track_size == dimensions:
+		return _track_material
+	_track_size = dimensions
+	_track_material = ShaderMaterial.new()
+	_track_material.shader = FILL
+	_track_material.set_shader_parameter("fill_size", dimensions)
+	_track_material.set_shader_parameter("inset", TRACK_INSET_UNITS)
+	_track_material.set_shader_parameter("bottom_inset", TRACK_BOTTOM_INSET_UNITS)
+	_track_material.set_shader_parameter("track_color", PALETTE.UI_BLUE_DARK)
+	_track_material.set_shader_parameter("base_color", PALETTE.ERROR)
+	_track_material.set_shader_parameter("middle_color", PALETTE.BUTTON_ORANGE)
+	_track_material.set_shader_parameter("center_color", PALETTE.SUCCESS)
+	return _track_material
+
 func build(button: Control) -> void:
 	action = button
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -40,27 +60,18 @@ func build(button: Control) -> void:
 	frame.size = Vector2(size.x, BAR_HEIGHT)
 	frame.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_frame = frame
-	var track := StyleBoxFlat.new()
-	# The shader draws the track and its fill on one shared rectangle.
-	track.bg_color = Color.TRANSPARENT
-	track.set_corner_radius_all(26)
-	frame.add_theme_stylebox_override("panel", track)
+	if _track_style == null:
+		_track_style = StyleBoxFlat.new()
+		_track_style.bg_color = Color.TRANSPARENT
+		_track_style.set_corner_radius_all(26)
+	frame.add_theme_stylebox_override("panel", _track_style)
 	add_child(frame)
 	var fill := ColorRect.new()
 	fill.position = Vector2.ZERO
 	fill.size = frame.size
 	fill.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_fill = fill
-	var material_instance := ShaderMaterial.new()
-	material_instance.shader = FILL
-	material_instance.set_shader_parameter("fill_size", fill.size)
-	material_instance.set_shader_parameter("inset", TRACK_INSET_UNITS)
-	material_instance.set_shader_parameter("bottom_inset", TRACK_BOTTOM_INSET_UNITS)
-	material_instance.set_shader_parameter("track_color", PALETTE.UI_BLUE_DARK)
-	material_instance.set_shader_parameter("base_color", PALETTE.ERROR)
-	material_instance.set_shader_parameter("middle_color", PALETTE.BUTTON_ORANGE)
-	material_instance.set_shader_parameter("center_color", PALETTE.SUCCESS)
-	fill.material = material_instance
+	fill.material = _material_for_size(fill.size)
 	frame.add_child(fill)
 	var content_width: float = frame.size.x - TRACK_INSET_UNITS.x * 2.0
 	for index in range(5):
@@ -91,7 +102,7 @@ func build(button: Control) -> void:
 		if image.load_svg_from_string(svg, 4.0) == OK:
 			_pointer_texture = ImageTexture.create_from_image(image)
 	_pointer.texture = _pointer_texture
-	_pointer.material = ICON_OUTLINE.material(ICON_OUTLINE.CHAIN_PIXELS)
+	_pointer.material = ICON_OUTLINE.stage_material(_pointer, ICON_OUTLINE.CHAIN_UNITS)
 	add_child(_pointer)
 	resized.connect(_sync_layout)
 	_sync_layout()
@@ -103,7 +114,7 @@ func _sync_layout() -> void:
 	_frame.size = Vector2(size.x, BAR_HEIGHT)
 	_fill.position = Vector2.ZERO
 	_fill.size = _frame.size
-	_fill.material.set_shader_parameter("fill_size", _fill.size)
+	_fill.material = _material_for_size(_fill.size)
 	var content_width: float = _frame.size.x - TRACK_INSET_UNITS.x * 2.0
 	for index in range(_labels.size()):
 		_labels[index].position.x = TRACK_INSET_UNITS.x + content_width * float(index) / 5.0

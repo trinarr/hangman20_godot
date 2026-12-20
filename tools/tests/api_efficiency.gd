@@ -87,11 +87,13 @@ func run() -> void:
 		check(node._state.pending.size() == 2 and node._cache.is_empty(), "Failure or malformed batch cannot clear queue or partially publish statistics")
 		node.queue_free()
 	node = service()
-	node._state.pending = entries(2)
+	node._state.pending = JSON.parse_string(JSON.stringify(entries(2)))
 	node.replies = [{"status":404,"body":{"code":"PGRST202"}},snapshot(),snapshot()]
 	node._flush()
 	await settle(node)
 	check(node.calls.size() == 3 and node._state.pending.is_empty() and !node._batch_supported, "Server without batch RPC falls back to published single-answer API")
+	check(node.calls.size() == 3 and node.calls[1].payload.p_answer is int and node.calls[2].payload.p_answer is int,
+		"Restored votes use integer RPC arguments after batch fallback")
 	node.queue_free()
 	# A queued read becomes a real vote while the batch is in flight.
 	node = service()

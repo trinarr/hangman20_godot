@@ -5,6 +5,7 @@ import re
 from collections import Counter
 from curate_word_database import ROOT, difficulty
 from verify_easy_word_expansion import BATCH
+from word_catalog_merges import catalog_before_edits
 
 
 def main():
@@ -14,6 +15,9 @@ def main():
     norm = lambda text: re.sub(r'[^A-ZА-Я]', '', text.upper().replace('Ё', 'Е'))
     for language in ('ru', 'en'):
         catalog = json.loads((ROOT / f'data/word_catalog_{language}.json').read_text(encoding="utf-8"))
+        normalized = [norm(e['answer']) for e in catalog['entries']]
+        assert len(normalized) == len(set(normalized))
+        catalog = catalog_before_edits(catalog, language)
         # The migration replaces release records one for one. Later additions
         # have independent IDs and do not belong to its released quota.
         entries = {e['id']: e for e in catalog['entries'] if e.get('assessment') != BATCH}
@@ -26,8 +30,6 @@ def main():
         assert set(entries) == old_ids - retired_ids | new_ids
         for theme, ids in manifest['released_ids'][language].items():
             assert sum(e['theme_id'] == int(theme) for e in entries.values()) == len(ids)
-        normalized = [norm(e['answer']) for e in catalog['entries']]
-        assert len(normalized) == len(set(normalized))
         for merge in merges:
             old = merge['retired']
             keep = entries[merge['canonical_id']]

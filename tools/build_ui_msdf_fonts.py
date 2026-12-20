@@ -37,14 +37,24 @@ def preload_characters():
 def preload_config(path):
     values = settings()
     shared = {(values['ROBOTO_FLEX_DISPLAY_WEIGHT'], values['ROBOTO_FLEX_DISPLAY_WIDTH']),
-              (values['ROBOTO_FLEX_BUTTON_WEIGHT'], values['ROBOTO_FLEX_BUTTON_WIDTH'])}
+              (values['ROBOTO_FLEX_BUTTON_WEIGHT'], values['ROBOTO_FLEX_BUTTON_WIDTH']),
+              (values['ROBOTO_FLEX_KEYBOARD_WEIGHT'], values['ROBOTO_FLEX_BUTTON_WIDTH']),
+              (values['ROBOTO_FLEX_GAMEPLAY_LETTER_WEIGHT'], values['ROBOTO_FLEX_BUTTON_WIDTH'])}
     for profile in profiles():
         if filename(profile) == path.name and profile[:2] in shared:
             # Match FontVariation's exact axes, even for the static generated TTF.
             axes = ', '.join(f'{int.from_bytes(tag.encode(), "big")}: {float(value)}'
                              for tag, value in zip(('wght', 'wdth', 'GRAD', 'YOPQ', 'XOPQ'), profile))
+            chars = preload_characters()
+            if profile[0] in (values['ROBOTO_FLEX_KEYBOARD_WEIGHT'], values['ROBOTO_FLEX_GAMEPLAY_LETTER_WEIGHT']):
+                # A word language may differ from the UI language.
+                alphabet = 'ABCDEFGHIJKLMNOPQRSTUVWXYZАБВГДЕЁЖЗИЙКЛМНОПРСТУФХЦЧШЩЪЫЬЭЮЯ'
+                if profile[0] == values['ROBOTO_FLEX_GAMEPLAY_LETTER_WEIGHT']:
+                    chars = sorted(map(ord, alphabet + '0123456789'))
+                else:
+                    chars = sorted(set(chars).union(map(ord, alphabet + alphabet.lower())))
             return ('[{"name": "Shared UI RU EN", "size": Vector2i(64, 0), '
-                    f'"chars": {preload_characters()}, "glyphs": [], '
+                    f'"chars": {chars}, "glyphs": [], '
                     f'"variation_opentype": {{{axes}}}}}]')
     return '[]'
 
@@ -146,13 +156,17 @@ def profiles():
     result = []
     for kind in ['DISPLAY', 'BUTTON']:
         prefix = 'ROBOTO_FLEX_' + kind + '_'
-        widths = display_widths() if kind == 'DISPLAY' else range(int(values[prefix+'MIN_WIDTH']), int(values[prefix+'WIDTH'])+1)
+        widths = display_widths() if kind == 'DISPLAY' else [values[prefix+'WIDTH']]
         for width in widths:
             result.append((values[prefix+'WEIGHT'], width, values[prefix+'GRADE'],
                            values[prefix+'THIN_STROKE'], thick))
     result.append((values['ROBOTO_FLEX_HEAVY_DISPLAY_WEIGHT'],
                    values['ROBOTO_FLEX_DISPLAY_WIDTH'], values['ROBOTO_FLEX_DISPLAY_GRADE'],
                    values['ROBOTO_FLEX_DISPLAY_THIN_STROKE'], thick))
+    for kind in ('KEYBOARD', 'GAMEPLAY_LETTER'):
+        prefix = f'ROBOTO_FLEX_{kind}_'
+        result.append((values[prefix+'WEIGHT'], values['ROBOTO_FLEX_BUTTON_WIDTH'],
+                       values[prefix+'GRADE'], values['ROBOTO_FLEX_BUTTON_THIN_STROKE'], thick))
     return result
 
 def filename(profile):
@@ -181,6 +195,10 @@ def build():
             cleaned = pathops.simplify(path, fix_winding=True,
                                       keep_starting_points=True, clockwise=True)
             glyph = ttfGlyphFromSkPath(cleaned)
+            if profile == (600, 25, -30, 80, 80) and name in ('uni0063', 'uni0441'):
+                # A one-unit slant at the upper terminal creates a stray MSDF stroke.
+                terminal = list(glyph.coordinates).index((860, 690))
+                glyph.coordinates[terminal] = (859, 690)
             font['glyf'][name] = glyph
             if glyph.numberOfContours > 0:
                 width, _lsb = font['hmtx'].metrics[name]

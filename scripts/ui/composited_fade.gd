@@ -3,13 +3,37 @@ extends Control
 var opacity: float = 1.0:
 	set(value):
 		opacity = clampf(value, 0.0, 1.0)
-		_group.self_modulate.a = opacity * _parent_opacity
+		_sync_opacity()
 
 var _parent_opacity := 1.0
+var _bypass_opaque := false
+var _compositing := true
 
 func set_parent_opacity(value: float) -> void:
 	_parent_opacity = value
-	_group.self_modulate.a = opacity * _parent_opacity
+	_sync_opacity()
+
+func enable_opaque_bypass() -> void:
+	_bypass_opaque = true
+	_sync_opacity()
+
+func _sync_opacity() -> void:
+	var alpha := opacity * _parent_opacity
+	_group.self_modulate.a = alpha
+	var needs_compositing := !_bypass_opaque or alpha != 1.0
+	if _compositing == needs_compositing:
+		return
+	_compositing = needs_compositing
+	# Keep the same CanvasItem ancestry, draw order and Control geometry.
+	var canvas_item := _group.get_canvas_item()
+	RenderingServer.canvas_item_set_canvas_group_mode(
+		canvas_item,
+		RenderingServer.CANVAS_GROUP_MODE_TRANSPARENT if _compositing else RenderingServer.CANVAS_GROUP_MODE_DISABLED,
+		_group.clear_margin, true, _group.fit_margin, _group.use_mipmaps
+	)
+	if !_compositing:
+		# Godot leaves the previous group-fit rectangle in the draw commands.
+		RenderingServer.canvas_item_clear(canvas_item)
 
 func get_parent_opacity() -> float:
 	return _parent_opacity
@@ -38,6 +62,7 @@ class Branch extends Node:
 	var _root: WeakRef
 	var _collecting := false
 	var _refresh_pending := false
+	var bypass_opaque := false
 
 	func _apply(value: float) -> void:
 		for entry: Dictionary in _items:
@@ -110,6 +135,8 @@ class Branch extends Node:
 		_collecting = false
 
 	func _group_entry(controller: Node, visual: Node, inherited_alpha: float) -> void:
+		if bypass_opaque and controller.has_method(&"enable_opaque_bypass"):
+			controller.enable_opaque_bypass()
 		_items.append({"reference":weakref(controller), "visual":weakref(visual), "alpha":inherited_alpha, "grouped":true})
 
 	func _collect(node: Node, inherited_alpha: float, is_root: bool = false) -> void:
@@ -170,16 +197,24 @@ static func _release_from_ancestor(visual: Control) -> Node:
 		ancestor = ancestor.get_parent()
 	return null
 
-static func branch(visual: Control) -> Node:
+static func branch(visual: Control, bypass_opaque: bool = false) -> Node:
 	if visual is Label or visual is Button:
-		return load("res://scripts/ui/composited_fade.gd").wrap(visual)
+		var controller: Control = load("res://scripts/ui/composited_fade.gd").wrap(visual)
+		if bypass_opaque:
+			controller.enable_opaque_bypass()
+		return controller
 	var existing: WeakRef = visual.get_meta(&"composited_branch") as WeakRef if visual.has_meta(&"composited_branch") else null
 	if existing != null and is_instance_valid(existing.get_ref()):
-		return existing.get_ref()
+		var controller := existing.get_ref() as Branch
+		if bypass_opaque and !controller.bypass_opaque:
+			controller.bypass_opaque = true
+			controller.refresh()
+		return controller
 	var parent_controller := _release_from_ancestor(visual)
 	var controller := Branch.new()
 	controller.name = "CompositedBranchFade"
 	controller._root = weakref(visual)
+	controller.bypass_opaque = bypass_opaque
 	var initial := visual.modulate.a
 	visual.modulate.a = 1.0
 	visual.add_child(controller)

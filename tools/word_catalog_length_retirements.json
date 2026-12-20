@@ -1,0 +1,3306 @@
+{
+  "ru": [
+    {
+      "id": "ru-bb7f96b9012c650d",
+      "theme_id": 4,
+      "answer": "БЕСПРОВОДНЫЕ НАУШНИКИ",
+      "hint": "Парное устройство для прослушивания звука, которое соединяется с телефоном без кабеля",
+      "concept_score": 0.18,
+      "assessment": "editorial_2026_09",
+      "audience": "A"
+    },
+    {
+      "id": "ru-fcd08c2625c08a25",
+      "theme_id": 5,
+      "answer": "АЛЕКСАНДР МАКЕДОНСКИЙ",
+      "hint": "Античный полководец, который завоевал Персидскую державу и дошёл до Индии",
+      "concept_score": 0.56,
+      "assessment": "editorial_expansion_patch10",
+      "central_band": "core"
+    },
+    {
+      "answer": "МАСКИРОВОЧНАЯ ОКРАСКА",
+      "hint": "Расцветка, помогающая животному сливаться с окружением",
+      "theme_id": 3,
+      "id": "ru-03003266281c6eb8",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ПРОТОЧНЫЙ НАГРЕВАТЕЛЬ",
+      "hint": "Прибор, греющий воду по мере прохождения через него",
+      "theme_id": 4,
+      "id": "ru-b5a0394677b0c4df",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "БЕСКОЛЛЕКТОРНЫЙ МОТОР",
+      "hint": "В этом двигателе ток в обмотках переключает электроника",
+      "theme_id": 4,
+      "id": "ru-3350c594930d1c24",
+      "concept_score": 0.84,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "hard"
+    },
+    {
+      "answer": "ПРЕДПУСКОВОЙ ПОДОГРЕВ",
+      "hint": "Система, заранее повышающая температуру двигателя или салона перед поездкой",
+      "theme_id": 4,
+      "id": "ru-89a5337116795b53",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ЖИДКОСТНОЕ ОХЛАЖДЕНИЕ",
+      "hint": "Отвод тепла с помощью циркулирующего теплоносителя",
+      "theme_id": 4,
+      "id": "ru-4519e28b80ec991c",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "УДАЛЕННЫЙ РАБОЧИЙ СТОЛ",
+      "hint": "Управление интерфейсом другого компьютера по сети",
+      "theme_id": 4,
+      "id": "ru-3549e2f4ff5f21ef",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "РЕЗЕРВНОЕ КОПИРОВАНИЕ",
+      "hint": "Создание запасного экземпляра данных на случай потери",
+      "theme_id": 4,
+      "id": "ru-1f057a20951aff51",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ОПТОВОЛОКОННЫЙ КАБЕЛЬ",
+      "hint": "Линия передачи данных, в которой световые импульсы проходят по тонким прозрачным нитям",
+      "theme_id": 4,
+      "id": "ru-adb682ba010d4252",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "КОГНИТИВНОЕ ИСКАЖЕНИЕ",
+      "hint": "Систематическая ошибка мышления, влияющая на суждения и принятие решений",
+      "theme_id": 7,
+      "id": "ru-9c5ca58a7e540074",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ВЕСТИБУЛЯРНЫЙ АППАРАТ",
+      "hint": "Часть внутреннего уха, участвующая в поддержании равновесия",
+      "theme_id": 7,
+      "id": "ru-15c0fe5f603fac03",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ОСМОТИЧЕСКОЕ ДАВЛЕНИЕ",
+      "hint": "Показывает, какое усилие нужно, чтобы остановить переход растворителя через мембрану",
+      "theme_id": 7,
+      "id": "ru-0bf2de1e90faf298",
+      "concept_score": 0.84,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "hard"
+    },
+    {
+      "answer": "ВОДОРОДНЫЙ ПОКАЗАТЕЛЬ",
+      "hint": "Величина, характеризующая кислотность водного раствора",
+      "theme_id": 7,
+      "id": "ru-8435aab25fa371fc",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ПЛОДОРОДНЫЙ ПОЛУМЕСЯЦ",
+      "hint": "Ближневосточная область раннего земледелия и древних цивилизаций",
+      "theme_id": 8,
+      "id": "ru-28ed786a6235092f",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ЦИЛИНДРИЧЕСКАЯ ПЕЧАТЬ",
+      "hint": "Таким древним предметом прокатывали узор по мягкой глине",
+      "theme_id": 8,
+      "id": "ru-2ceb043c58a3ce23",
+      "concept_score": 0.84,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "hard"
+    },
+    {
+      "answer": "ПРЕТОРИАНСКАЯ ГВАРДИЯ",
+      "hint": "Элитные военные подразделения при римских императорах",
+      "theme_id": 8,
+      "id": "ru-8058884211ffeaec",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "РЕКРУТСКАЯ ПОВИННОСТЬ",
+      "hint": "Система обязательного предоставления людей для службы в армии",
+      "theme_id": 8,
+      "id": "ru-9a53c09743fbebd2",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ИНФОРМАЦИОННЫЙ ПУЗЫРЬ",
+      "hint": "Среда, где человеку показывают преимущественно привычные взгляды",
+      "theme_id": 9,
+      "id": "ru-991f94744a30e4f1",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ПОЛЬЗОВАТЕЛЬСКИЙ ОПЫТ",
+      "hint": "Впечатления и удобство взаимодействия человека с продуктом",
+      "theme_id": 9,
+      "id": "ru-f234f0c6941e955f",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "РОЗЕТКА С ЗАЗЕМЛЕНИЕМ",
+      "hint": "Электрическое гнездо с дополнительным защитным контактом",
+      "theme_id": 4,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "ru-46e522d9c237ccbb"
+    },
+    {
+      "answer": "ПУТЬ ИЗ ВАРЯГ В ГРЕКИ",
+      "hint": "Старинный торговый маршрут от Балтики к Византии",
+      "theme_id": 8,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "ru-0cbee27af26f0560"
+    },
+    {
+      "answer": "ПИРАТЫ КАРИБСКОГО МОРЯ",
+      "hint": "Приключенческая киносерия о Джеке Воробье, проклятых сокровищах и «Чёрной жемчужине»",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "ru-591b06c95e374128"
+    },
+    {
+      "answer": "СПАСТИ РЯДОВОГО РАЙАНА",
+      "hint": "Солдаты ищут одного бойца после высадки в Нормандии",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "ru-fa7e3224b6253e80"
+    },
+    {
+      "answer": "ДНЕВНИК БРИДЖИТ ДЖОНС",
+      "hint": "Романтическая комедия о лондонской героине, ее отношениях и личных записях",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "ru-fa18d9912a11e455"
+    },
+    {
+      "answer": "КАК ПРИРУЧИТЬ ДРАКОНА",
+      "hint": "Иккинг дружит с Беззубиком вместо охоты на него",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "ru-69659aa7e8e7e9a5"
+    },
+    {
+      "answer": "ТЕОРИЯ БОЛЬШОГО ВЗРЫВА",
+      "hint": "Ситком о Шелдоне, Леонарде и их друзьях",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "ru-7a97c661b162b10d"
+    },
+    {
+      "answer": "КАК Я ВСТРЕТИЛ ВАШУ МАМУ",
+      "hint": "Тед рассказывает детям длинную историю знакомства с их родительницей",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "ru-3e021bd243215d89"
+    },
+    {
+      "id": "ru-d9e2a43bec9efc89",
+      "theme_id": 1,
+      "answer": "СИНХРОННОЕ ПЛАВАНИЕ",
+      "hint": "Команда выполняет под музыку одинаковые фигуры в бассейне",
+      "concept_score": 0.17994238,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-650746ab8a7f9e47",
+      "theme_id": 1,
+      "answer": "ПЕРЕТЯГИВАНИЕ КАНАТА",
+      "hint": "Две команды, держась за противоположные концы верёвки, стараются сдвинуть соперников за линию",
+      "concept_score": 0.11376491,
+      "assessment": "editorial_2026_09",
+      "audience": "A"
+    },
+    {
+      "id": "ru-08bdb337eaca4a09",
+      "theme_id": 1,
+      "answer": "ГРЕКО-РИМСКАЯ БОРЬБА",
+      "hint": "На ковре соперникам нельзя атаковать ноги и применять приемы ниже пояса",
+      "concept_score": 0.93440576,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-073a639071a015a5",
+      "theme_id": 1,
+      "answer": "ЛЕНТА СОПРОТИВЛЕНИЯ",
+      "hint": "При её растяжении нагрузка на мышцы постепенно растёт",
+      "concept_score": 0.83720032,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-a1b398328b35d7cf",
+      "theme_id": 1,
+      "answer": "ПЕТЛЯ СОПРОТИВЛЕНИЯ",
+      "hint": "Этот замкнутый резиновый тренажёр усложняет упражнения для ног",
+      "concept_score": 0.90158199,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-c3e2e2743d7c175a",
+      "theme_id": 1,
+      "answer": "КАПИТАНСКАЯ ПОВЯЗКА",
+      "hint": "По этому знаку на руке судья узнаёт, кто говорит от имени игроков",
+      "concept_score": 0.99506574,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-6efecd3dacf14e99",
+      "theme_id": 1,
+      "answer": "ПРЫЖКИ СО СКАКАЛКОЙ",
+      "hint": "Упражнение, в котором шнур вращают над головой и проводят под ногами",
+      "concept_score": 0.05997013,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-e4aabfc5f9e0bbea",
+      "theme_id": 1,
+      "answer": "ПЛАВАТЕЛЬНЫЙ БАССЕЙН",
+      "hint": "Крытое сооружение с дорожками для занятий в воде",
+      "concept_score": 0.05999747,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-8175faef3011c115",
+      "theme_id": 1,
+      "answer": "ДОПОЛНИТЕЛЬНЫЙ РАУНД",
+      "hint": "Ещё один этап проводят, когда основное время не выявило победителя",
+      "concept_score": 0.38001886,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-201a909e147aafdd",
+      "theme_id": 1,
+      "answer": "БАСКЕТБОЛЬНОЕ КОЛЬЦО",
+      "hint": "Мяч направляют в металлический обод с сеткой",
+      "concept_score": 0.3800183,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-5b26ed4d24fa3b31",
+      "theme_id": 1,
+      "answer": "СПОРТИВНАЯ МЕДИЦИНА",
+      "hint": "Врачи этой области лечат травмы и помогают безопасно возвращаться к нагрузкам",
+      "concept_score": 0.37986733,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-ba94a6db726d20aa",
+      "theme_id": 1,
+      "answer": "АМОРТИЗИРУЮЩИЙ ТРОС",
+      "hint": "Эластичная линия поглощает часть энергии при срыве спортсмена",
+      "concept_score": 0.99996546,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-26679200571bcd6f",
+      "theme_id": 2,
+      "answer": "КОЛЬСКИЙ ПОЛУОСТРОВ",
+      "hint": "На этом севере тундра выходит прямо к берегу Ледовитого океана",
+      "concept_score": 0.93563897,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-03837bc1512b3ebb",
+      "theme_id": 2,
+      "answer": "ГРАНИЦА ГОСУДАРСТВА",
+      "hint": "Линия разделяет территории соседних стран",
+      "concept_score": 0.0799922,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-e5d086662bba1d92",
+      "theme_id": 2,
+      "answer": "ЮЖНЫЙ ПОЛЯРНЫЙ КРУГ",
+      "hint": "Эта параллель окружает Антарктиду",
+      "concept_score": 0.43990218,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-6ae6d952fa172c25",
+      "theme_id": 2,
+      "answer": "ЭКВАТОРИАЛЬНЫЙ ПОЯС",
+      "hint": "Жаркая область Земли лежит вокруг середины планеты",
+      "concept_score": 0.44017437,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-83f01a6507562172",
+      "theme_id": 2,
+      "answer": "АРТЕЗИАНСКИЙ БАССЕЙН",
+      "hint": "Запасы воды заключены между водонепроницаемыми слоями пород",
+      "concept_score": 0.55004804,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-34990ce853090e8d",
+      "theme_id": 2,
+      "answer": "ВУЛКАНИЧЕСКИЙ ОСТРОВ",
+      "hint": "Участок суши возник из извержений над морским дном",
+      "concept_score": 0.43996157,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-31110241ae296a79",
+      "theme_id": 2,
+      "answer": "ЕСТЕСТВЕННАЯ ГАВАНЬ",
+      "hint": "Защищённое природой место позволяет судам укрываться от волн",
+      "concept_score": 0.43994302,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-3968e04c6b934aa0",
+      "theme_id": 2,
+      "answer": "ПЛОТНОСТЬ НАСЕЛЕНИЯ",
+      "hint": "Показатель отражает число жителей на единицу площади",
+      "concept_score": 0.43991381,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-d30f8ee91ba86b60",
+      "theme_id": 2,
+      "answer": "ТЕКТОНИЧЕСКИЙ РАЗЛОМ",
+      "hint": "Сдвиг в земной коре образует протяжённую трещину",
+      "concept_score": 0.54997926,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-c3df23633b7a2d72",
+      "theme_id": 2,
+      "answer": "КРЫМСКИЙ ПОЛУОСТРОВ",
+      "hint": "Земля на севере Чёрного водоёма с узким перешейком",
+      "concept_score": 0.06004528,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-347c8e92e54742b6",
+      "theme_id": 3,
+      "answer": "ЛИСТОХВОСТЫЙ ГЕККОН",
+      "hint": "Мадагаскарская ящерица маскируется под сухую кору и лесную подстилку",
+      "concept_score": 1.0,
+      "assessment": "legacy_calibration",
+      "score_adjustment": 0.1655
+    },
+    {
+      "id": "ru-23b3801cb48b0c5c",
+      "theme_id": 3,
+      "answer": "ПРИБРЕЖНЫЕ ВОДОРОСЛИ",
+      "hint": "Простые водные организмы, растущие на мелководье",
+      "concept_score": 0.39994676,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-b0f4a952fbda94b0",
+      "theme_id": 3,
+      "answer": "ТРОФИЧЕСКИЙ УРОВЕНЬ",
+      "hint": "Ступень показывает место организма в цепочке питания",
+      "concept_score": 0.55009563,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-26b4ef908ef6421c",
+      "theme_id": 4,
+      "answer": "СМЕШАННАЯ РЕАЛЬНОСТЬ",
+      "hint": "Виртуальные объекты учитывают пространство комнаты и взаимодействуют с ним",
+      "concept_score": 0.90940668,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-4f3c33bec2e66c25",
+      "theme_id": 4,
+      "answer": "КВАНТОВЫЙ КОМПЬЮТЕР",
+      "hint": "В этой вычислительной машине единица информации может быть в наложении состояний",
+      "concept_score": 0.91125962,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-f9a7460c72619d81",
+      "theme_id": 4,
+      "answer": "ПОРТАТИВНАЯ КОНСОЛЬ",
+      "hint": "Это игровое устройство объединяет экран и органы управления в одном корпусе",
+      "concept_score": 0.09977494,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-d2bb812e4d23b922",
+      "theme_id": 4,
+      "answer": "ЭЛЕКТРОННЫЕ ЧЕРНИЛА",
+      "hint": "Экран сохраняет изображение почти без расхода энергии и похож на бумагу",
+      "concept_score": 0.89712155,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-65c9b96227299307",
+      "theme_id": 4,
+      "answer": "БЕСКОНТАКТНАЯ ОПЛАТА",
+      "hint": "Карту или телефон достаточно поднести к терминалу",
+      "concept_score": 0.14909842,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-14fb10ef502ae062",
+      "theme_id": 4,
+      "answer": "СПУТНИКОВЫЙ ИНТЕРНЕТ",
+      "hint": "Связь приходит к пользователю через группировку аппаратов на орбите",
+      "concept_score": 0.91624601,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-9675b7598498c6e1",
+      "theme_id": 4,
+      "answer": "ЭЛЕКТРИЧЕСКАЯ ДРЕЛЬ",
+      "hint": "Вращающийся инструмент делает отверстия в дереве, металле и стенах",
+      "concept_score": 0.04984524,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-0f790a835837eae4",
+      "theme_id": 4,
+      "answer": "ЗАРЯДНОЕ УСТРОЙСТВО",
+      "hint": "Прибор восстанавливает запас энергии телефона или аккумулятора",
+      "concept_score": 0.04999674,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-5737f9cb7bb0be65",
+      "theme_id": 4,
+      "answer": "ЭЛЕКТРИЧЕСКИЙ ГРИЛЬ",
+      "hint": "Нагретые панели обжаривают продукты без открытого огня",
+      "concept_score": 0.05001182,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-514583e341f89b01",
+      "theme_id": 4,
+      "answer": "ГРАФИЧЕСКИЙ ПЛАНШЕТ",
+      "hint": "Перо передаёт рисунок и давление руки на компьютер",
+      "concept_score": 0.41995778,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-8236216c7634b21e",
+      "theme_id": 4,
+      "answer": "ПОРТАТИВНАЯ КОЛОНКА",
+      "hint": "Небольшая акустическая система работает от аккумулятора",
+      "concept_score": 0.41990756,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-3f359412f6919f8b",
+      "theme_id": 4,
+      "answer": "ОПЕРАЦИОННАЯ СИСТЕМА",
+      "hint": "Главная программа управляет устройствами, файлами и приложениями",
+      "concept_score": 0.41993837,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-39ae01f72febf7f6",
+      "theme_id": 4,
+      "answer": "ОБНОВЛЕНИЕ ПРОШИВКИ",
+      "hint": "Новая версия внутренней программы исправляет работу устройства",
+      "concept_score": 0.49990258,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-c74d323e0406bb5c",
+      "theme_id": 4,
+      "answer": "ГИБРИДНЫЙ ДВИГАТЕЛЬ",
+      "hint": "Бензиновый мотор и электромотор поочерёдно приводят автомобиль в движение",
+      "concept_score": 0.41993759,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-8004cbe161e1d00d",
+      "theme_id": 4,
+      "answer": "КАМЕРА ЗАДНЕГО ВИДА",
+      "hint": "Оптическое устройство показывает пространство позади автомобиля",
+      "concept_score": 0.41998368,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-502c1d32a41f3d97",
+      "theme_id": 4,
+      "answer": "СИСТЕМА СТАБИЛИЗАЦИИ",
+      "hint": "Электроника помогает машине сохранять выбранную траекторию",
+      "concept_score": 0.44998701,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-e80cbd040f6694cc",
+      "theme_id": 4,
+      "answer": "ЭЛЕКТРИЧЕСКИЙ БОЙЛЕР",
+      "hint": "Прибор согревает воду для бытовых нужд с помощью тока",
+      "concept_score": 0.42002165,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-26cbfc0c4b05668d",
+      "theme_id": 4,
+      "answer": "АВАРИЙНОЕ ОСВЕЩЕНИЕ",
+      "hint": "Резервные лампы включаются при отключении электричества",
+      "concept_score": 0.41985802,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-d1275a65420dbe20",
+      "theme_id": 4,
+      "answer": "ПЛАНЕТАРНАЯ ПЕРЕДАЧА",
+      "hint": "Механизм с зубчатыми колёсами вокруг центральной оси",
+      "concept_score": 1.0,
+      "assessment": "legacy_calibration",
+      "score_adjustment": 0.0134
+    },
+    {
+      "id": "ru-43f37fba5a83d322",
+      "theme_id": 4,
+      "answer": "РЕМЕНЬ БЕЗОПАСНОСТИ",
+      "hint": "Лента удерживает пассажира при резкой остановке",
+      "concept_score": 0.06003207,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-83953f247816abc5",
+      "theme_id": 5,
+      "answer": "КОНСТАНТИН ХАБЕНСКИЙ",
+      "hint": "Сыграл сотрудника службы, которая следит за сверхъестественными силами",
+      "concept_score": 0.94789863,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-9caddd4dc416850a",
+      "theme_id": 5,
+      "answer": "КРЕАТИВНЫЙ ДИРЕКТОР",
+      "hint": "Этот специалист задаёт творческое направление проекта",
+      "concept_score": 0.91368332,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-866b5a359dfb2e06",
+      "theme_id": 5,
+      "answer": "ФИНАНСОВЫЙ АНАЛИТИК",
+      "hint": "Этот специалист оценивает показатели компаний и инвестиций",
+      "concept_score": 0.88203572,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-802638cc385a5d1f",
+      "theme_id": 5,
+      "answer": "СОЦИАЛЬНЫЙ РАБОТНИК",
+      "hint": "Помогает людям решать бытовые и жизненные трудности",
+      "concept_score": 0.37999067,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-021ef6ba7bde2fef",
+      "theme_id": 5,
+      "answer": "МУЗЕЙНЫЙ СМОТРИТЕЛЬ",
+      "hint": "Следит за экспонатами и порядком в зале",
+      "concept_score": 0.06005387,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-272b653a2c46bfbd",
+      "theme_id": 5,
+      "answer": "РУКОВОДИТЕЛЬ ОТДЕЛА",
+      "hint": "Организует работу команды внутри компании",
+      "concept_score": 0.059932,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-b6340af380ec0fc5",
+      "theme_id": 5,
+      "answer": "НАЛОГОВЫЙ ИНСПЕКТОР",
+      "hint": "Проверяет правильность обязательных платежей",
+      "concept_score": 0.14006033,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-41a98b1fdb6e8c0f",
+      "theme_id": 6,
+      "answer": "МАКАРОНЫ ПО-ФЛОТСКИ",
+      "hint": "Домашнее блюдо из варёных изделий с мясным фаршем",
+      "concept_score": 1.0,
+      "assessment": "legacy_calibration",
+      "score_adjustment": 0.0033
+    },
+    {
+      "id": "ru-ca57ad966e1df456",
+      "theme_id": 6,
+      "answer": "РАСТИТЕЛЬНОЕ МОЛОКО",
+      "hint": "Альтернативу молочному напитку делают из овса, сои, миндаля или других растений",
+      "concept_score": 0.00895349,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-6f7369cc6043370c",
+      "theme_id": 6,
+      "answer": "ГЕЙЗЕРНАЯ КОФЕВАРКА",
+      "hint": "Пар под давлением проводит горячую воду через молотые зёрна",
+      "concept_score": 1.0,
+      "assessment": "legacy_calibration",
+      "score_adjustment": 0.0745
+    },
+    {
+      "id": "ru-71b9b3a36de1dfeb",
+      "theme_id": 6,
+      "answer": "МЕЛЬНИЦА ДЛЯ СПЕЦИЙ",
+      "hint": "Поворот крышки этого прибора превращает сухие зёрна перца в мелкую крошку",
+      "concept_score": 0.92925558,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-733687a9b1f88896",
+      "theme_id": 6,
+      "answer": "ТВОРОЖНАЯ ЗАПЕКАНКА",
+      "hint": "Кисломолочную основу смешивают с яйцами и готовят в форме",
+      "concept_score": 0.07990737,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-a6fd548ffc9fdb33",
+      "theme_id": 6,
+      "answer": "ФАРШИРОВАННЫЙ ПЕРЕЦ",
+      "hint": "Сладкий овощ наполняют мясом, рисом или другой начинкой",
+      "concept_score": 0.34992162,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-cfd436fe03ca7197",
+      "theme_id": 6,
+      "answer": "ВАНИЛЬНОЕ МОРОЖЕНОЕ",
+      "hint": "Холодный сливочный десерт с ароматом стручков тропической орхидеи",
+      "concept_score": 0.34982208,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-c54c80321e52f40a",
+      "theme_id": 7,
+      "answer": "ГРАВИТАЦИОННАЯ ВОЛНА",
+      "hint": "Искажение пространства-времени, которое расходится после слияния чёрных дыр",
+      "concept_score": 0.98938641,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-64027d9624522031",
+      "theme_id": 7,
+      "answer": "КЛИМАТИЧЕСКАЯ МОДЕЛЬ",
+      "hint": "В этой симуляции изменения в атмосфере рассчитывают вместе с изменениями на суше и в океане",
+      "concept_score": 0.9805266,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-e932ad98802144ad",
+      "theme_id": 7,
+      "answer": "КОСМИЧЕСКИЙ ТЕЛЕСКОП",
+      "hint": "Обсерватория на орбите наблюдает Вселенную без помех земной атмосферы",
+      "concept_score": 0.0,
+      "assessment": "legacy_calibration",
+      "score_adjustment": -0.0073
+    },
+    {
+      "id": "ru-5090dee50e5ab5a5",
+      "theme_id": 7,
+      "answer": "ТЕРМОЯДЕРНЫЙ СИНТЕЗ",
+      "hint": "Легкие атомные ядра объединяются и выделяют огромное количество энергии",
+      "concept_score": 0.45,
+      "assessment": "individual_chemistry"
+    },
+    {
+      "id": "ru-39f6213a36022803",
+      "theme_id": 7,
+      "answer": "ГРАВИТАЦИОННАЯ ЛИНЗА",
+      "hint": "Массивный объект искривляет свет и увеличивает изображение далекого источника",
+      "concept_score": 1.0,
+      "assessment": "legacy_calibration",
+      "score_adjustment": 0.0022
+    },
+    {
+      "id": "ru-6d7d5829561dc4e4",
+      "theme_id": 7,
+      "answer": "КОМПЬЮТЕРНОЕ ЗРЕНИЕ",
+      "hint": "Эта область учит программы находить предметы и другие признаки на изображениях",
+      "concept_score": 0.94775641,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-93266033d2474991",
+      "theme_id": 7,
+      "answer": "ДЕЛИТЕЛЬНАЯ ВОРОНКА",
+      "hint": "Сосуд с краном разделяет два слоя несмешивающихся жидкостей",
+      "concept_score": 0.68,
+      "assessment": "individual_chemistry"
+    },
+    {
+      "id": "ru-70119a8202bb0796",
+      "theme_id": 7,
+      "answer": "ЛАБОРАТОРНЫЙ ЖУРНАЛ",
+      "hint": "Записи сохраняют даты, условия, ход и результаты работы учёного",
+      "concept_score": 0.12003576,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-ec6e49c95523e3d0",
+      "theme_id": 7,
+      "answer": "ПОЛЕВОЕ ИССЛЕДОВАНИЕ",
+      "hint": "Сбор данных проводят не в помещении, а непосредственно на местности",
+      "concept_score": 0.14992361,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-46f9f1dd3c4e7f2c",
+      "theme_id": 7,
+      "answer": "ТЕКТОНИЧЕСКАЯ ПЛИТА",
+      "hint": "Крупный фрагмент земной коры медленно движется по пластичному слою",
+      "concept_score": 0.49987171,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-5df66f68de0662d5",
+      "theme_id": 7,
+      "answer": "КИНЕТИЧЕСКАЯ ЭНЕРГИЯ",
+      "hint": "Эта величина появляется у движущегося объекта",
+      "concept_score": 0.50000327,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-2f563eaebf1ddd28",
+      "theme_id": 7,
+      "answer": "МЕХАНИЧЕСКАЯ РАБОТА",
+      "hint": "Сила, перемещая тело, передаёт ему энергию",
+      "concept_score": 0.49999227,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-e1f6a73917c3c7fb",
+      "theme_id": 7,
+      "answer": "ТЕПЛОВОЕ РАСШИРЕНИЕ",
+      "hint": "Большинство материалов увеличивается при нагревании",
+      "concept_score": 0.49997911,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-346a3aa8c5c0d278",
+      "theme_id": 7,
+      "answer": "АГРЕГАТНОЕ СОСТОЯНИЕ",
+      "hint": "Вещество может быть твёрдым, жидким, газообразным или плазменным",
+      "concept_score": 0.49986604,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-1c393981c8a94848",
+      "theme_id": 7,
+      "answer": "СПЕКТРАЛЬНЫЙ АНАЛИЗ",
+      "hint": "Состав вещества определяют по распределению света на отдельные цвета",
+      "concept_score": 0.44996974,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-810db442097f42a3",
+      "theme_id": 7,
+      "answer": "ЭЛЕМЕНТАРНАЯ ЧАСТИЦА",
+      "hint": "Объект микромира, у которого в современной физике не обнаружено внутреннего строения",
+      "concept_score": 0.60015422,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-7d4e1df141ace07d",
+      "theme_id": 7,
+      "answer": "ПЛАНЕТАРНАЯ СИСТЕМА",
+      "hint": "Звезда вместе с обращающимися вокруг неё крупными телами образует семейство",
+      "concept_score": 0.49990017,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-a1fd357f2e4f8275",
+      "theme_id": 7,
+      "answer": "СПИРАЛЬНАЯ ГАЛАКТИКА",
+      "hint": "Огромная звёздная система имеет рукава, закрученные вокруг центра",
+      "concept_score": 0.49985457,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-c46dc073c53a7389",
+      "theme_id": 7,
+      "answer": "КВАНТОВАНИЕ ЭНЕРГИИ",
+      "hint": "Допустимые значения физической величины разделены на отдельные уровни",
+      "concept_score": 0.99997469,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-491cef9ce87aa1ae",
+      "theme_id": 7,
+      "answer": "НАКЛОННАЯ ПЛОСКОСТЬ",
+      "hint": "Пологая поверхность помогает поднять груз",
+      "concept_score": 0.13990979,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-224cf64661596f95",
+      "theme_id": 7,
+      "answer": "КРОВЕНОСНАЯ СИСТЕМА",
+      "hint": "Сердце и сосуды переносят кислород по организму",
+      "concept_score": 0.05995602,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-21c7288ed5686eba",
+      "theme_id": 7,
+      "answer": "ДЫХАТЕЛЬНАЯ СИСТЕМА",
+      "hint": "Лёгкие и пути обеспечивают обмен газов",
+      "concept_score": 0.05991422,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-1d51c1458c84b170",
+      "theme_id": 8,
+      "answer": "АПОЛЛОН-ОДИННАДЦАТЬ",
+      "hint": "После этой миссии на поверхности земного спутника остались первые человеческие следы",
+      "concept_score": 0.92118388,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-a3631e3736dd1e2a",
+      "theme_id": 8,
+      "answer": "ПРОБЛЕМА МИЛЛЕНИУМА",
+      "hint": "Из-за этой ошибки двузначная запись года могла отправить компьютер на целый век назад",
+      "concept_score": 0.58,
+      "assessment": "editorial_2026_09",
+      "audience": "B"
+    },
+    {
+      "id": "ru-7475e04501ac50e2",
+      "theme_id": 8,
+      "answer": "ВЕЛИКОЕ ПЕРЕСЕЛЕНИЕ",
+      "hint": "Движение народов в конце античности изменило устройство Европы",
+      "concept_score": 0.93182891,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-1b1d0bf949bd92d5",
+      "theme_id": 8,
+      "answer": "БАРХАТНАЯ РЕВОЛЮЦИЯ",
+      "hint": "Мирные протесты, которые привели к смене власти в Чехословакии",
+      "concept_score": 0.96337974,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-ff205fc9dee2bb41",
+      "theme_id": 8,
+      "answer": "БОСТОНСКОЕ ЧАЕПИТИЕ",
+      "hint": "Колонисты выбросили груз британского чая в гавань в знак протеста против налогов",
+      "concept_score": 0.1668227,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-66c8f5196332796d",
+      "theme_id": 8,
+      "answer": "СВИТКИ МЕРТВОГО МОРЯ",
+      "hint": "Древние рукописи нашли в сухих пещерах неподалёку от очень солёного озера",
+      "concept_score": 0.9765942,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-07248f9ac9432baa",
+      "theme_id": 8,
+      "answer": "СРЕДНЕВЕКОВЫЙ ЗАМОК",
+      "hint": "Укреплённая резиденция феодала защищала жителей во время нападения",
+      "concept_score": 0.49996532,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-53d09c964c1ec069",
+      "theme_id": 8,
+      "answer": "ФЕОДАЛЬНОЕ ПОМЕСТЬЕ",
+      "hint": "Земельное владение приносило доход знатному хозяину",
+      "concept_score": 0.5000007,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-95127874422ac67d",
+      "theme_id": 8,
+      "answer": "КОЛОНИАЛЬНАЯ ИМПЕРИЯ",
+      "hint": "Заморские территории подчинялись единому далёкому центру",
+      "concept_score": 0.49990561,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-489951c73daf43e3",
+      "theme_id": 8,
+      "answer": "ДВОРЯНСКОЕ СОБРАНИЕ",
+      "hint": "Представители привилегированного сословия решали местные вопросы",
+      "concept_score": 0.49983523,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-444ca26e43ae45a4",
+      "theme_id": 8,
+      "answer": "БУРЖУАЗНАЯ РЕВОЛЮЦИЯ",
+      "hint": "Новый общественный слой отстранял старую власть и менял законы",
+      "concept_score": 0.54997246,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-7943d0416581b753",
+      "theme_id": 8,
+      "answer": "ПЕРВАЯ МИРОВАЯ ВОЙНА",
+      "hint": "Глобальный конфликт начался в Европе летом 1914 года",
+      "concept_score": 0.50003985,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-64a41103351b9781",
+      "theme_id": 8,
+      "answer": "ВТОРАЯ МИРОВАЯ ВОЙНА",
+      "hint": "Глобальный конфликт 1939–1945 годов охватил несколько континентов",
+      "concept_score": 0.49984458,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-5061760597391f7c",
+      "theme_id": 8,
+      "answer": "РАЗДЕЛЕНИЕ ГЕРМАНИИ",
+      "hint": "После войны страна существовала как два государства с разными системами",
+      "concept_score": 0.49990016,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-820924dbc7734dab",
+      "theme_id": 8,
+      "answer": "ГОСУДАРСТВЕННАЯ ДУМА",
+      "hint": "Российский представительный орган обсуждал законы и бюджет",
+      "concept_score": 0.49986508,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-0d2624465f5f8b98",
+      "theme_id": 8,
+      "answer": "СТАЛИНГРАДСКАЯ БИТВА",
+      "hint": "Переломное сражение завершилось окружением армии противника",
+      "concept_score": 0.05999205,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-25613687c27f0de7",
+      "theme_id": 8,
+      "answer": "БЕРЛИНСКАЯ ОПЕРАЦИЯ",
+      "hint": "Наступление завершилось взятием столицы Германии",
+      "concept_score": 0.05997561,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-1b90a4398430cebc",
+      "theme_id": 8,
+      "answer": "ОБЪЕДИНЕНИЕ ГЕРМАНИИ",
+      "hint": "Разрозненные государства образовали одну страну в 1871 году",
+      "concept_score": 0.13992282,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-7f70731d9b0975f9",
+      "theme_id": 8,
+      "answer": "ПЕРВОБЫТНЫЙ ЧЕЛОВЕК",
+      "hint": "Древний предок использовал каменные орудия",
+      "concept_score": 0.06002583,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-8a5c4d1801d54adc",
+      "theme_id": 8,
+      "answer": "АФИНСКАЯ ДЕМОКРАТИЯ",
+      "hint": "Свободные граждане участвовали в управлении полисом",
+      "concept_score": 0.14002338,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-b5ef90aaf33b9715",
+      "theme_id": 8,
+      "answer": "ВИЗАНТИЙСКАЯ ИМПЕРИЯ",
+      "hint": "Средневековое государство со столицей Константинополь",
+      "concept_score": 0.14008093,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-654133cc471bb89d",
+      "theme_id": 8,
+      "answer": "ИЗБИРАТЕЛЬНОЕ ПРАВО",
+      "hint": "Граждане получают возможность голосовать",
+      "concept_score": 0.06007132,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-d4d030bdabf8b842",
+      "theme_id": 9,
+      "answer": "КРАЕВЕДЧЕСКИЙ МУЗЕЙ",
+      "hint": "Экспозиция рассказывает о природе, истории и жителях определённого региона",
+      "concept_score": 0.38809354,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-ed95e6e739093292",
+      "theme_id": 9,
+      "answer": "КАПСУЛЬНЫЙ ГАРДЕРОБ",
+      "hint": "Небольшой набор одежды легко сочетать между собой во множестве образов",
+      "concept_score": 0.15635986,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-a00637423b208c27",
+      "theme_id": 9,
+      "answer": "БЕСПРОВОДНАЯ ЗАРЯДКА",
+      "hint": "Чтобы пополнить запас энергии, устройство достаточно положить на специальную площадку",
+      "concept_score": 0.9943101,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-4954f6535de78cec",
+      "theme_id": 9,
+      "answer": "ДВУХФАКТОРНАЯ ЗАЩИТА",
+      "hint": "Для входа в аккаунт нужны разные способы подтвердить личность",
+      "concept_score": 1.0,
+      "assessment": "legacy_calibration",
+      "score_adjustment": 0.0353
+    },
+    {
+      "id": "ru-ad5e0e2e444e0a60",
+      "theme_id": 9,
+      "answer": "БЕСКОНТАКТНАЯ КАРТА",
+      "hint": "Терминал считывает данные, когда платёжный предмет подносят вплотную",
+      "concept_score": 1.0,
+      "assessment": "legacy_calibration",
+      "score_adjustment": 0.0413
+    },
+    {
+      "id": "ru-c1af52a399392472",
+      "theme_id": 9,
+      "answer": "ГОЛОСОВОЕ СООБЩЕНИЕ",
+      "hint": "Чтобы поделиться репликой в чате, её сначала записывают вслух",
+      "concept_score": 0.15114912,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-882eb69957260d3d",
+      "theme_id": 9,
+      "answer": "ПЛАТЕЖНАЯ КВИТАНЦИЯ",
+      "hint": "Документ подтверждает внесение денег за услугу или товар",
+      "concept_score": 0.3799198,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-c2444cfdeae5a55a",
+      "theme_id": 9,
+      "answer": "КОММУНАЛЬНЫЙ ПЛАТЕЖ",
+      "hint": "Житель оплачивает воду, отопление и другие услуги дома",
+      "concept_score": 0.37998014,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-3150665e7655a182",
+      "theme_id": 9,
+      "answer": "ЭЛЕКТРОННАЯ ОЧЕРЕДЬ",
+      "hint": "Система назначает номер и сообщает время ожидания на экране",
+      "concept_score": 0.37994953,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-d30dff0e16360691",
+      "theme_id": 9,
+      "answer": "ЗАГРАНИЧНЫЙ ПАСПОРТ",
+      "hint": "Документ удостоверяет личность гражданина за пределами страны",
+      "concept_score": 0.3799242,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-2098740a7c6fd9cd",
+      "theme_id": 9,
+      "answer": "КУРЬЕРСКАЯ ДОСТАВКА",
+      "hint": "Посыльный привозит заказ непосредственно получателю",
+      "concept_score": 0.37983241,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-a8d1b2ff5cae9b52",
+      "theme_id": 9,
+      "answer": "ПРОСРОЧЕННЫЙ ПЛАТЕЖ",
+      "hint": "Требуемая сумма не внесена к установленной дате",
+      "concept_score": 0.37987477,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-bc54851652101b72",
+      "theme_id": 9,
+      "answer": "ПРОДУКТОВАЯ КОРЗИНА",
+      "hint": "В неё складывают покупки в магазине",
+      "concept_score": 0.06005357,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-8f030cd74e3de4f3",
+      "theme_id": 10,
+      "answer": "ПАРК ЮРСКОГО ПЕРИОДА",
+      "hint": "Фильм о тематическом острове, где ожившие динозавры выходят из-под контроля",
+      "concept_score": 0.00866005,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-1d7a0b3267465bd2",
+      "theme_id": 10,
+      "answer": "ВЕНГЕРСКАЯ РАПСОДИЯ",
+      "hint": "В этой пьесе Листа медленное начало сменяется бурными пассажами",
+      "concept_score": 1.0,
+      "assessment": "legacy_calibration",
+      "score_adjustment": 0.002
+    },
+    {
+      "id": "ru-eb32b21558f9b92a",
+      "theme_id": 10,
+      "answer": "ОЧЕНЬ СТРАННЫЕ ДЕЛА",
+      "hint": "Сериал о детях, тайных опытах и страшном другом мире",
+      "concept_score": 0.0,
+      "assessment": "legacy_calibration",
+      "score_adjustment": -0.0521
+    },
+    {
+      "id": "ru-31d7758462e85ea8",
+      "theme_id": 10,
+      "answer": "ПОКАДРОВАЯ АНИМАЦИЯ",
+      "hint": "Способ создания мультфильма: фигурки немного передвигают, фотографируют и соединяют снимки в движение",
+      "concept_score": 0.58,
+      "assessment": "editorial_2026_09",
+      "audience": "B"
+    },
+    {
+      "id": "ru-3a76a2986b8ae15b",
+      "theme_id": 10,
+      "answer": "КОРПОРАЦИЯ МОНСТРОВ",
+      "hint": "Сотрудники необычной компании узнают, что детский смех может заменить им прежнее топливо",
+      "concept_score": 0.87026793,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-025ce378419bd769",
+      "theme_id": 10,
+      "answer": "ОДНАЖДЫ В ГОЛЛИВУДЕ",
+      "hint": "Актёр и его дублёр пытаются найти своё место в киноиндустрии конца шестидесятых",
+      "concept_score": 0.86964835,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-0a167333d9dba915",
+      "theme_id": 10,
+      "answer": "УНЕСЕННЫЕ ПРИЗРАКАМИ",
+      "hint": "В этом мультфильме ребёнку приходится работать в купальне для духов",
+      "concept_score": 1.0,
+      "assessment": "legacy_calibration",
+      "score_adjustment": 0.0086
+    },
+    {
+      "id": "ru-280bd18d2fa434e3",
+      "theme_id": 10,
+      "answer": "РЕЖИССЕРСКОЕ КРЕСЛО",
+      "hint": "На этом месте руководитель съёмок наблюдает за работой команды",
+      "concept_score": 0.07999764,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-04324a210099a6fe",
+      "theme_id": 10,
+      "answer": "ВТОРОСТЕПЕННАЯ РОЛЬ",
+      "hint": "Важный, но не центральный персонаж дополняет сюжет",
+      "concept_score": 0.08008451,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-5dc3d5eb084ff47b",
+      "theme_id": 10,
+      "answer": "СОЛЬНОЕ ВЫСТУПЛЕНИЕ",
+      "hint": "Номер исполняет один артист без других ведущих партий",
+      "concept_score": 0.07982272,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-826e5516c24a9060",
+      "theme_id": 10,
+      "answer": "КОНКУРСНАЯ ПРОГРАММА",
+      "hint": "Отобранные работы соревнуются за награды жюри",
+      "concept_score": 0.4500715,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-203e65fc522db91e",
+      "theme_id": 10,
+      "answer": "РЕЖИССЕРСКАЯ ВЕРСИЯ",
+      "hint": "Авторский монтаж может включать удалённые ранее эпизоды",
+      "concept_score": 0.44985278,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-b387bdaeb7350f34",
+      "theme_id": 10,
+      "answer": "ДОКУМЕНТАЛЬНЫЙ ФИЛЬМ",
+      "hint": "Картина рассказывает о реальных событиях или людях",
+      "concept_score": 0.44993134,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-8b3e2765e0277b35",
+      "theme_id": 10,
+      "answer": "ПОЛНОМЕТРАЖНЫЙ ФИЛЬМ",
+      "hint": "Произведение рассчитано на обычный большой сеанс",
+      "concept_score": 0.44990971,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-eca673b69da5eb35",
+      "theme_id": 10,
+      "answer": "ГАРМОНИЧЕСКИЙ ОБОРОТ",
+      "hint": "Последовательность созвучий создаёт движение внутри композиции",
+      "concept_score": 0.54996799,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-711e39f7a7074af9",
+      "theme_id": 10,
+      "answer": "АКУСТИЧЕСКАЯ ГИТАРА",
+      "hint": "Полый деревянный корпус усиливает колебание струн",
+      "concept_score": 0.44996566,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-959a8ddfea54c854",
+      "theme_id": 10,
+      "answer": "СИМФОНИЧЕСКАЯ ПОЭМА",
+      "hint": "Одночастное произведение для большого состава вдохновлено сюжетом или образом",
+      "concept_score": 0.55003188,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-fae25fb752a68dd7",
+      "theme_id": 10,
+      "answer": "ПАРАЛЛЕЛЬНЫЙ МОНТАЖ",
+      "hint": "Кадры из разных линий действия в фильме сменяют друг друга",
+      "concept_score": 0.99988149,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "ru-a961b7677bdc9960",
+      "theme_id": 10,
+      "answer": "НЕНАДЕЖНЫЙ НАРРАТОР",
+      "hint": "Повествователь даёт искажённую или вводящую в заблуждение версию событий",
+      "concept_score": 1.0,
+      "assessment": "legacy_calibration",
+      "score_adjustment": 0.0
+    },
+    {
+      "id": "ru-2f141981bf0ffb92",
+      "theme_id": 1,
+      "answer": "ВРАТАРСКИЕ ПЕРЧАТКИ",
+      "hint": "Защита для кистей игрока, который ловит мяч у ворот",
+      "concept_score": 0.36,
+      "assessment": "editorial_expansion_patch09",
+      "difficulty_band": 2
+    },
+    {
+      "id": "ru-bb4db9c38a2d5e11",
+      "theme_id": 8,
+      "answer": "НЮРНБЕРГСКИЙ ПРОЦЕСС",
+      "hint": "Международный суд над руководителями проигравшего нацистского режима",
+      "concept_score": 0.74,
+      "assessment": "editorial_expansion_patch10",
+      "central_band": "upper"
+    },
+    {
+      "answer": "СТАТИЧЕСКАЯ НАГРУЗКА",
+      "hint": "Мышцы работают без заметного движения в суставах",
+      "theme_id": 1,
+      "id": "ru-f8c158784e9f0c88",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ПЕРЕТРЕНИРОВАННОСТЬ",
+      "hint": "Состояние, при котором восстановление не успевает за нагрузкой",
+      "theme_id": 1,
+      "id": "ru-371a5f6c4554891b",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ФЕХТОВАЛЬНАЯ ДОРОЖКА",
+      "hint": "Узкая площадка для поединка с клинками",
+      "theme_id": 1,
+      "id": "ru-6414527c7c36a0a0",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "КАРЕЛЬСКИЙ ПЕРЕШЕЕК",
+      "hint": "Участок суши между Ладожским озером и Финским заливом",
+      "theme_id": 2,
+      "id": "ru-b74c8c778f1ae67c",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ПЕРЕСЛАВЛЬ-ЗАЛЕССКИЙ",
+      "hint": "Город Золотого кольца у Плещеева озера",
+      "theme_id": 2,
+      "id": "ru-7ba60554f91044a1",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "КУСТАРНИКОВАЯ СОБАКА",
+      "hint": "Небольшой коротконогий хищник лесов Южной Америки",
+      "theme_id": 3,
+      "id": "ru-5e86ee4f3d88d6b9",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ГИМАЛАЙСКИЙ МЕДВЕДЬ",
+      "hint": "Темный азиатский родственник бурого лесного хищника, со светлой отметиной на груди",
+      "theme_id": 3,
+      "id": "ru-cabdc7a788bc5d04",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ИСПОЛИНСКИЙ КОЗОДОЙ",
+      "hint": "Ночная птица, маскирующаяся под обломанный сучок",
+      "theme_id": 3,
+      "id": "ru-e8705465b2156233",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ИНФРАКРАСНЫЙ ОБОГРЕВ",
+      "hint": "Передача тепла преимущественно излучением на окружающие поверхности",
+      "theme_id": 4,
+      "id": "ru-82b4308ede2ebd81",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ПОДРУЛЕВОЙ ЛЕПЕСТОК",
+      "hint": "Небольшой рычажок за ободом управления автомобилем для ручного переключения передач",
+      "theme_id": 4,
+      "id": "ru-a8385c41140eef1e",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ПРОЕКЦИОННЫЙ ДИСПЛЕЙ",
+      "hint": "Экран, показывающий данные в поле зрения водителя",
+      "theme_id": 4,
+      "id": "ru-410457c4b04d1b1f",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "СТАБИЛИЗАЦИЯ КАМЕРЫ",
+      "hint": "Компенсация дрожания при съемке",
+      "theme_id": 4,
+      "id": "ru-3e3d7aa6b592f7b4",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ПИКСЕЛЬНАЯ ПЛОТНОСТЬ",
+      "hint": "Количество элементов изображения на единицу длины экрана",
+      "theme_id": 4,
+      "id": "ru-1e1209c85936230a",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ЭЛЕКТРОННАЯ ПОДПИСЬ",
+      "hint": "Средство подтверждения автора и целостности документа",
+      "theme_id": 4,
+      "id": "ru-f403627d79e2148c",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "КОАКСИАЛЬНЫЙ КАБЕЛЬ",
+      "hint": "Провод с центральной жилой внутри окружающего экрана",
+      "theme_id": 4,
+      "id": "ru-27d7152b888c8b46",
+      "concept_score": 0.84,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "hard"
+    },
+    {
+      "answer": "СОЛНЕЧНЫЙ КОНТРОЛЛЕР",
+      "hint": "Устройство, управляющее зарядом батареи от фотоэлектрических панелей",
+      "theme_id": 4,
+      "id": "ru-baa51f2ed0ad0632",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ВОЛОНТЕР-ПЕРЕВОДЧИК",
+      "hint": "Человек, бесплатно помогающий общаться людям на разных языках",
+      "theme_id": 5,
+      "id": "ru-027e2f69a961ab32",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "МОДЕЛЬЕР-КОНСТРУКТОР",
+      "hint": "Специалист, превращающий эскиз одежды в выкройки",
+      "theme_id": 5,
+      "id": "ru-8cff1335196eaa4c",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ИДЕЙНЫЙ ВДОХНОВИТЕЛЬ",
+      "hint": "Человек, побуждающий других поверить в замысел и действовать",
+      "theme_id": 5,
+      "id": "ru-366968ec8fed501a",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "КОНДИТЕРСКОЕ КОЛЬЦО",
+      "hint": "Форма без дна для сборки тортов и порционных сладостей",
+      "theme_id": 6,
+      "id": "ru-56b7ea84bdb3378e",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ШВЕЙЦАРСКАЯ МЕРЕНГА",
+      "hint": "Белково-сахарная масса, которую прогревают перед взбиванием",
+      "theme_id": 6,
+      "id": "ru-062e86bdd82bab37",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ИТАЛЬЯНСКАЯ МЕРЕНГА",
+      "hint": "Белковая масса, во время взбивания заваренная горячим сиропом",
+      "theme_id": 6,
+      "id": "ru-3f7133f0b282b35d",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ФРАНЦУЗСКАЯ МЕРЕНГА",
+      "hint": "Белковая масса, взбитая с сахаром без предварительного нагрева",
+      "theme_id": 6,
+      "id": "ru-bca7ae0ef29af17b",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "БЕЗУСЛОВНЫЙ РЕФЛЕКС",
+      "hint": "Врожденная автоматическая реакция организма",
+      "theme_id": 7,
+      "id": "ru-4f0cf9358a03f548",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "РЕЦЕССИВНЫЙ ПРИЗНАК",
+      "hint": "Наследственная особенность, которая может скрываться при наличии доминантного варианта",
+      "theme_id": 7,
+      "id": "ru-3b9fa556e6a19bc7",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ДОМИНАНТНЫЙ ПРИЗНАК",
+      "hint": "Наследственная особенность, проявляющаяся при определенном сочетании вариантов гена",
+      "theme_id": 7,
+      "id": "ru-991e5e7a76d5937c",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "БРОУНОВСКОЕ ДВИЖЕНИЕ",
+      "hint": "Беспорядочное перемещение мелких частиц из-за столкновений с молекулами",
+      "theme_id": 7,
+      "id": "ru-53086bf77423e8d1",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ДВОЙНОЙ СЛЕПОЙ МЕТОД",
+      "hint": "Исследование, где участники и оценивающие результат не знают распределения воздействий",
+      "theme_id": 7,
+      "id": "ru-439d609eaa398e00",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ЛЕНТИКУЛЯРНОЕ ОБЛАКО",
+      "hint": "Это атмосферное образование по форме напоминает линзу",
+      "theme_id": 7,
+      "id": "ru-a578e434c1589f47",
+      "concept_score": 0.84,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "hard"
+    },
+    {
+      "answer": "ЭФФЕКТ ЛЕЙДЕНФРОСТА",
+      "hint": "Капля скользит над раскалённой поверхностью, пока под ней держится слой пара",
+      "theme_id": 7,
+      "id": "ru-1c8544443f8a4a1a",
+      "concept_score": 0.84,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "hard"
+    },
+    {
+      "answer": "КЛИНОПИСНАЯ ТАБЛИЧКА",
+      "hint": "Глиняный носитель текста с вдавленными знаками",
+      "theme_id": 8,
+      "id": "ru-4302f9d195677ef6",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ПЕЛОПОННЕССКАЯ ВОЙНА",
+      "hint": "Длительное противостояние Афин и Спарты с союзниками",
+      "theme_id": 8,
+      "id": "ru-b2b1b808996695fb",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "КНИГА СТРАШНОГО СУДА",
+      "hint": "Этот английский реестр описывал земли и их владельцев в XI веке",
+      "theme_id": 8,
+      "id": "ru-9e1dbe53c093882b",
+      "concept_score": 0.84,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "hard"
+    },
+    {
+      "answer": "ОСТ-ИНДСКАЯ КОМПАНИЯ",
+      "hint": "Историческое торговое объединение европейцев для операций в Азии",
+      "theme_id": 8,
+      "id": "ru-a495158d362fc754",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ТРЕУГОЛЬНАЯ ТОРГОВЛЯ",
+      "hint": "Система обмена товарами между Европой, Африкой и Америкой по связанным морским маршрутам",
+      "theme_id": 8,
+      "id": "ru-bc6be4eed8284102",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ДВОРЦОВЫЙ ПЕРЕВОРОТ",
+      "hint": "Смена верховной власти при участии придворных и военных групп",
+      "theme_id": 8,
+      "id": "ru-7fc5e11ddb5ec25c",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ДИЛЕММА ЗАКЛЮЧЕННОГО",
+      "hint": "В этой задаче выбор, выгодный каждому по отдельности, может навредить обоим",
+      "theme_id": 9,
+      "id": "ru-04aa558f50363ce5",
+      "concept_score": 0.84,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "hard"
+    },
+    {
+      "answer": "ПОЛИТИКА ПРИВАТНОСТИ",
+      "hint": "Документ о сборе и использовании персональных данных",
+      "theme_id": 9,
+      "id": "ru-eebab75a777ca344",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ГОРИЗОНТАЛЬНЫЙ РОСТ",
+      "hint": "Развитие компетенций без обязательного повышения должности",
+      "theme_id": 9,
+      "id": "ru-800f9448068e88ac",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "МАТРИЦА ЭЙЗЕНХАУЭРА",
+      "hint": "Этот способ помогает решить, за какие дела взяться сразу, а какие отложить",
+      "theme_id": 9,
+      "id": "ru-2f74ab1eb1cf3e79",
+      "concept_score": 0.84,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "hard"
+    },
+    {
+      "answer": "ТОЧКА БЕЗУБЫТОЧНОСТИ",
+      "hint": "Объем деятельности, при котором доходы покрывают расходы",
+      "theme_id": 9,
+      "id": "ru-b2cfba293bb799f5",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "НЕВОЗВРАТНЫЕ ЗАТРАТЫ",
+      "hint": "Уже понесенные расходы, которые нельзя вернуть",
+      "theme_id": 9,
+      "id": "ru-29a63960b3cfd72c",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "УСТОЙЧИВОЕ РАЗВИТИЕ",
+      "hint": "Принцип общественного роста с учетом потребностей нынешних и будущих поколений",
+      "theme_id": 9,
+      "id": "ru-5c82f095ae82370a",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ВОЛОНТЕРСКИЙ ТУРИЗМ",
+      "hint": "Поездки, совмещенные с участием в добровольческой работе",
+      "theme_id": 9,
+      "id": "ru-3c86c611189e101f",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "РЕЖИССЕРСКИЙ МОНИТОР",
+      "hint": "Экран на площадке, позволяющий следить за изображением с камеры",
+      "theme_id": 10,
+      "id": "ru-1aa7fae934f1ea19",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ПРОСТЕТИЧЕСКИЙ ГРИМ",
+      "hint": "Объемные накладки, меняющие черты лица или тела актера",
+      "theme_id": 10,
+      "id": "ru-af8ec3e3433f3b75",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "id": "ru-b3efc5b29b41bee2",
+      "theme_id": 1,
+      "answer": "БРОСОК С ОТКЛОНЕНИЕМ",
+      "hint": "Баскетболист отводит корпус назад, чтобы увеличить расстояние до защитника",
+      "concept_score": 1,
+      "assessment": "editorial_dedup_replacement_20261004",
+      "target_difficulty": 0.7274,
+      "replaces_retired_id": "ru-6fd50aedcb5dd2a0",
+      "score_adjustment": 0.0182
+    },
+    {
+      "answer": "ПРЫЖКИ НА ОДНОЙ НОГЕ",
+      "hint": "Подскакивают и каждый раз приземляются на ту же стопу",
+      "theme_id": 1,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "ru-17c4f93f24d35546"
+    },
+    {
+      "answer": "ПРЫЖКИ С РАЗВОРОТОМ",
+      "hint": "Отталкивание от пола со сменой направления корпуса",
+      "theme_id": 1,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "ru-a995edc7d980d445"
+    },
+    {
+      "answer": "СТОЙКА НА ОДНОЙ НОГЕ",
+      "hint": "Упражнение на равновесие с поднятой второй стопой",
+      "theme_id": 1,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "ru-ed168abd0a28bd2c"
+    },
+    {
+      "answer": "ИНТЕРНЕТ-СОЕДИНЕНИЕ",
+      "hint": "Связь устройства с глобальной сетью",
+      "theme_id": 4,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "ru-382100bef7ca5251"
+    },
+    {
+      "answer": "РОБОТ-ГАЗОНОКОСИЛКА",
+      "hint": "Автоматическая машина для стрижки травы",
+      "theme_id": 4,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "ru-c6143519c2052dc5"
+    },
+    {
+      "answer": "ЗАЩИТА ОТ ПЕРЕГРУЗКИ",
+      "hint": "Автоматическое отключение при чрезмерном токе",
+      "theme_id": 4,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "ru-e14c8282c4b45afb"
+    },
+    {
+      "answer": "ЗЕРКАЛО ЗАДНЕГО ВИДА",
+      "hint": "Отражающая поверхность для наблюдения за дорогой позади",
+      "theme_id": 4,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "ru-e03d7742c6d8f0cc"
+    },
+    {
+      "answer": "АБРИКОСОВОЕ ВАРЕНЬЕ",
+      "hint": "Сладкая заготовка из небольших оранжевых плодов с косточкой",
+      "theme_id": 6,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "ru-dcd3ea2bba7b1c9d"
+    },
+    {
+      "answer": "КРЫЖОВЕННОЕ ВАРЕНЬЕ",
+      "hint": "Сладкая заготовка из полосатых ягод колючего кустарника",
+      "theme_id": 6,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "ru-ecc0a351fc3fde70"
+    },
+    {
+      "answer": "ОБЛЕПИХОВОЕ ВАРЕНЬЕ",
+      "hint": "Сладкая заготовка из мелких оранжевых ягод на колючих ветках",
+      "theme_id": 6,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "ru-ca53e81082f15f8c"
+    },
+    {
+      "answer": "КЛУБНИЧНОЕ МОРОЖЕНОЕ",
+      "hint": "Холодный десерт со вкусом красных ягод с семенами снаружи",
+      "theme_id": 6,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "ru-cdbc714cf5695514"
+    },
+    {
+      "answer": "МАЛИНОВОЕ МОРОЖЕНОЕ",
+      "hint": "Холодный десерт со вкусом мягких ягод из мелких долек",
+      "theme_id": 6,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "ru-c5387ff2e5dfca1a"
+    },
+    {
+      "answer": "КОКОСОВОЕ МОРОЖЕНОЕ",
+      "hint": "Холодный десерт со вкусом белой мякоти тропического ореха",
+      "theme_id": 6,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "ru-8c97dd622fa0e96c"
+    },
+    {
+      "answer": "БАНАНОВОЕ МОРОЖЕНОЕ",
+      "hint": "Холодный десерт со вкусом длинных желтых тропических плодов",
+      "theme_id": 6,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "ru-1ba7631a8f8baffc"
+    },
+    {
+      "answer": "ЧЕРНИЧНОЕ МОРОЖЕНОЕ",
+      "hint": "Холодный десерт со вкусом темных ягод, окрашивающих язык",
+      "theme_id": 6,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "ru-f6ce691af488b63d"
+    },
+    {
+      "answer": "СЛИВОЧНОЕ МОРОЖЕНОЕ",
+      "hint": "Холодный десерт со вкусом жирной молочной основы",
+      "theme_id": 6,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "ru-3bf3cbcb2c705d0b"
+    },
+    {
+      "answer": "СРЕДСТВО ДЛЯ ПОСУДЫ",
+      "hint": "Моющий состав для тарелок и чашек",
+      "theme_id": 9,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "ru-85f73075846c22f3"
+    },
+    {
+      "answer": "БЕНЕДИКТ КАМБЕРБЭТЧ",
+      "hint": "Актер, сыгравший Шерлока и Доктора Стрэнджа",
+      "theme_id": 5,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "person",
+      "id": "ru-c77e774a07ef8dcd"
+    },
+    {
+      "answer": "ПОДЖЕЛУДОЧНАЯ ЖЕЛЕЗА",
+      "hint": "Орган пищеварения, который также вырабатывает инсулин",
+      "theme_id": 7,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "word",
+      "id": "ru-b52195ed08c8be3c"
+    },
+    {
+      "answer": "БЕГУЩИЙ В ЛАБИРИНТЕ",
+      "hint": "Подростки ищут выход из огромной системы запутанных проходов",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "ru-ffb1091af8113cc2"
+    },
+    {
+      "answer": "ИСКУССТВЕННЫЙ РАЗУМ",
+      "hint": "Мальчик-андроид ищет человеческую любовь",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "ru-1d06af277784f247"
+    },
+    {
+      "answer": "ДЖАНГО ОСВОБОЖДЕННЫЙ",
+      "hint": "Бывший раб и охотник за головами отправляется на поиски Брумхильды",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "ru-fa15ed4e0e202dab"
+    },
+    {
+      "answer": "ПОЛИЦЕЙСКАЯ АКАДЕМИЯ",
+      "hint": "Необычные новобранцы обучаются службе правопорядка",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "ru-91bb87d4580e2694"
+    },
+    {
+      "answer": "УНИВЕРСИТЕТ МОНСТРОВ",
+      "hint": "Майк и Салли знакомятся во время учебы",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "ru-f732cb2fb1006ec4"
+    },
+    {
+      "answer": "ПИНГВИНЫ МАДАГАСКАРА",
+      "hint": "Четверка птиц во главе со Шкипером спасает мир",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "ru-a179f5db1f917c4a"
+    },
+    {
+      "answer": "МОНСТРЫ НА КАНИКУЛАХ",
+      "hint": "Дракула управляет гостиницей для чудовищ",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "ru-2d637e55ef75406b"
+    }
+  ],
+  "en": [
+    {
+      "id": "en-855b326d4ca2fccd",
+      "theme_id": 4,
+      "answer": "TWO-STEP VERIFICATION",
+      "hint": "A sign-in process that adds a separate check after the password",
+      "concept_score": 0.16,
+      "assessment": "editorial_en_2026_09"
+    },
+    {
+      "id": "en-703e8daeaa224e6e",
+      "theme_id": 8,
+      "answer": "LEANING TOWER OF PISA",
+      "hint": "An Italian campanile famous for its conspicuous tilt",
+      "concept_score": 0.4,
+      "assessment": "editorial_expansion_patch10",
+      "central_band": "lower"
+    },
+    {
+      "answer": "REHABILITATION EXPERT",
+      "hint": "A specialist in restoring abilities after injury or illness",
+      "theme_id": 5,
+      "id": "en-4fe3644ed627f408",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "AIR TRAFFIC CONTROLLER",
+      "hint": "A professional who coordinates takeoffs, arrivals and the movement of planes",
+      "theme_id": 5,
+      "id": "en-936ada55e09db56c",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "POWER BEHIND THE THRONE",
+      "hint": "Someone who shapes a leader’s decisions without holding the top job",
+      "theme_id": 5,
+      "id": "en-bc275c238fc2f659",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "CREAM CHEESE FROSTING",
+      "hint": "A sweet cake coating based on a soft fresh dairy spread",
+      "theme_id": 6,
+      "id": "en-3719d2b8c22c55d9",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "TEMPERATURE INVERSION",
+      "hint": "An atmospheric layer where air becomes warmer with increasing height",
+      "theme_id": 7,
+      "id": "en-b8e9d9bd2e534ce0",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "GREAT STAND ON THE UGRA",
+      "hint": "The Horde withdrew after its forces faced Moscow's army across a river",
+      "theme_id": 8,
+      "id": "en-73f43ec1021e8d32",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "TREATY OF BREST-LITOVSK",
+      "hint": "An agreement that took Soviet Russia out of the fighting on the Eastern Front",
+      "theme_id": 8,
+      "id": "en-5436d4a90b721fd1",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "FALL OF CONSTANTINOPLE",
+      "hint": "The Ottoman capture of the Byzantine capital in the fifteenth century",
+      "theme_id": 8,
+      "id": "en-5b42ae7efea0ebd5",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "SPRINGTIME OF NATIONS",
+      "hint": "A name for the wave of European revolutions in the mid-nineteenth century",
+      "theme_id": 8,
+      "id": "en-4148e9881fb86c41",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "CONSTRUCTIVE FEEDBACK",
+      "hint": "Specific comments intended to help someone improve their work",
+      "theme_id": 9,
+      "id": "en-e3d24c4f4d84d3b6",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "RIGHT TO BE FORGOTTEN",
+      "hint": "A legal principle allowing certain requests to remove personal information",
+      "theme_id": 9,
+      "id": "en-47a6166daa725207",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "id": "en-c748665cab5e545c",
+      "theme_id": 8,
+      "answer": "FIELD OF CLOTH OF GOLD",
+      "hint": "Two rival kings tried to outdo each other in splendour at this diplomatic meeting",
+      "concept_score": 0.92176471,
+      "assessment": "editorial_hard_expansion_20260929",
+      "target_difficulty": 0.8612,
+      "score_adjustment": 0.2011
+    },
+    {
+      "id": "en-9f87f6221d835c07",
+      "theme_id": 8,
+      "answer": "ANTIKYTHERA MECHANISM",
+      "hint": "Gears recovered from an ancient wreck once tracked cycles in the sky",
+      "concept_score": 0.94294118,
+      "assessment": "editorial_hard_expansion_20260929",
+      "target_difficulty": 0.8753,
+      "score_adjustment": 0.1709
+    },
+    {
+      "id": "en-96614b67496f2b7c",
+      "theme_id": 5,
+      "answer": "GABRIEL GARCIA MARQUEZ",
+      "hint": "A Colombian novelist who traced a family's fortunes across several generations",
+      "concept_score": 0.91117647,
+      "assessment": "editorial_hard_expansion_20260929",
+      "target_difficulty": 0.8541,
+      "score_adjustment": 0.1645
+    },
+    {
+      "answer": "SHOULDER BLADE SQUEEZE",
+      "hint": "An upper-back exercise that draws the two flat bones behind the ribs towards each other",
+      "theme_id": 1,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "en-dfcec88a9ce4df0c"
+    },
+    {
+      "answer": "WINDOW CLEANING ROBOT",
+      "hint": "An automatic device for washing glass panes",
+      "theme_id": 4,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "en-5ccd2ba2cecc0982"
+    },
+    {
+      "answer": "VARANGIAN TRADE ROUTE",
+      "hint": "An old commercial route from the Baltic to Byzantium",
+      "theme_id": 8,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "en-c2fe033551f1ab23"
+    },
+    {
+      "answer": "SCIENCE FICTION ACTION",
+      "hint": "A film featuring fights and technology from an imagined future",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "en-2f3a91365f5defea"
+    },
+    {
+      "answer": "GUARDIANS OF THE GALAXY",
+      "hint": "Star-Lord forms a space team with a raccoon and a tree",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "en-52ff78f98015927a"
+    },
+    {
+      "answer": "THE LORD OF THE RINGS",
+      "hint": "Frodo must destroy a dangerous piece of jewellery in Mordor",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "en-7549e8b9f7c3d790"
+    },
+    {
+      "answer": "THE DAY AFTER TOMORROW",
+      "hint": "Abrupt climate changes cause a global catastrophe",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "en-17e97a285e5f4cc3"
+    },
+    {
+      "answer": "THE SILENCE OF THE LAMBS",
+      "hint": "Clarice Starling seeks help from Hannibal Lecter",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "en-1aedb050b6a976c8"
+    },
+    {
+      "answer": "THE WOLF OF WALL STREET",
+      "hint": "The broker Jordan Belfort builds a dubious financial empire",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "en-53060e240626827e"
+    },
+    {
+      "answer": "GONE IN SIXTY SECONDS",
+      "hint": "A team must steal many expensive cars in a short time",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "en-566e8b30e9c7706c"
+    },
+    {
+      "answer": "BRIDGET JONES'S DIARY",
+      "hint": "A romantic comedy about a London singleton's turbulent love life and private notes",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "en-298bad20f29ecdf6"
+    },
+    {
+      "answer": "THE DEVIL WEARS PRADA",
+      "hint": "Andy works for a demanding fashion-magazine editor",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "en-f7633a4977f7f974"
+    },
+    {
+      "answer": "HOW TO TRAIN YOUR DRAGON",
+      "hint": "Hiccup befriends Toothless instead of hunting him",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "en-376f1acc2821a62f"
+    },
+    {
+      "answer": "PENGUINS OF MADAGASCAR",
+      "hint": "Four birds led by Skipper set out to save the world",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "en-b7fe2ddf75199eed"
+    },
+    {
+      "answer": "HOW I MET YOUR MOTHER",
+      "hint": "Ted recounts his youthful romances and friendships to his children",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "en-54a68e35ecfbd615"
+    },
+    {
+      "id": "en-5d0ccdf133018295",
+      "theme_id": 1,
+      "answer": "QUALIFYING STANDARD",
+      "hint": "A required result must be achieved to enter an event",
+      "concept_score": 0.37993964,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-20753fde3418093b",
+      "theme_id": 2,
+      "answer": "CONTINENTAL CLIMATE",
+      "hint": "Inland areas often have hot summers and cold winters",
+      "concept_score": 0.44008884,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-22fb275e6d667952",
+      "theme_id": 2,
+      "answer": "VOLCANIC ARCHIPELAGO",
+      "hint": "Many underwater eruptions formed this group of islands",
+      "concept_score": 0.43998426,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-be5a02e09b0bdc2a",
+      "theme_id": 2,
+      "answer": "INDUSTRIAL DISTRICT",
+      "hint": "Factories, warehouses, and transport businesses concentrate here",
+      "concept_score": 0.43993093,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-56b7e05c93238281",
+      "theme_id": 2,
+      "answer": "URBAN AGGLOMERATION",
+      "hint": "Neighbouring cities become linked through work and transport",
+      "concept_score": 0.54992583,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-968cd04b1cb1a237",
+      "theme_id": 2,
+      "answer": "ALLUVIAL FLOODPLAIN",
+      "hint": "A river deposits fertile sediment across low land during repeated overflows",
+      "concept_score": 1.0,
+      "assessment": "legacy_calibration",
+      "score_adjustment": 0.0
+    },
+    {
+      "id": "en-cb43ae61ea1663a4",
+      "theme_id": 2,
+      "answer": "GREAT DIVIDING RANGE",
+      "hint": "A long highland system follows eastern Australia",
+      "concept_score": 0.14000107,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-7c4df7d60741c3ad",
+      "theme_id": 2,
+      "answer": "NORTHERN HEMISPHERE",
+      "hint": "The half of Earth above the equator",
+      "concept_score": 0.06001994,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-7243ec6a52d6faca",
+      "theme_id": 2,
+      "answer": "SOUTHERN HEMISPHERE",
+      "hint": "The half of Earth below the equator",
+      "concept_score": 0.06002921,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-7382a3bec076dcef",
+      "theme_id": 4,
+      "answer": "MECHANICAL KEYBOARD",
+      "hint": "Each key has its own switch that moves when pressed",
+      "concept_score": 0.81181587,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-8bdb36a53750ffdc",
+      "theme_id": 4,
+      "answer": "PERSONAL WATERCRAFT",
+      "hint": "The rider straddles this small powered vessel as it skims over a lake",
+      "concept_score": 0.94191099,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-f5da5514490b9c29",
+      "theme_id": 4,
+      "answer": "CATALYTIC CONVERTER",
+      "hint": "A device that changes harmful gases in a vehicle's exhaust",
+      "concept_score": 0.94502379,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-a0b85122c88db3da",
+      "theme_id": 4,
+      "answer": "DIGITAL THERMOMETER",
+      "hint": "A small display reports body or air temperature",
+      "concept_score": 0.05012404,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-6ae5af24c13a252d",
+      "theme_id": 4,
+      "answer": "PASSWORD PROTECTION",
+      "hint": "Access opens only after a secret combination is entered",
+      "concept_score": 0.42000393,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-958c4617e7535b36",
+      "theme_id": 4,
+      "answer": "CONTACTLESS PAYMENT",
+      "hint": "A money transfer completes when a card or phone approaches a terminal",
+      "concept_score": 0.42012153,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-396e9db14208aa5b",
+      "theme_id": 4,
+      "answer": "SATELLITE NAVIGATION",
+      "hint": "Signals from orbit determine location and build a route",
+      "concept_score": 0.41985472,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-42624b0ae6b7287c",
+      "theme_id": 4,
+      "answer": "ELECTRIC TOOTHBRUSH",
+      "hint": "A powered device that cleans teeth with a head that moves or vibrates automatically",
+      "concept_score": 0.41996633,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-324aaf133e7c1041",
+      "theme_id": 4,
+      "answer": "FREEZER COMPARTMENT",
+      "hint": "A below-zero section keeps food for a long time",
+      "concept_score": 0.06000777,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-710157998ccebd5b",
+      "theme_id": 4,
+      "answer": "ALTERNATING CURRENT",
+      "hint": "Electrical charge regularly reverses direction",
+      "concept_score": 0.14000686,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-1c123d2c83cab954",
+      "theme_id": 5,
+      "answer": "FRONT-END DEVELOPER",
+      "hint": "A programmer who builds the visible, interactive parts of websites",
+      "concept_score": 0.38,
+      "assessment": "editorial_en_2026_09"
+    },
+    {
+      "id": "en-6a15a4f0bcab634c",
+      "theme_id": 5,
+      "answer": "KINDERGARTEN TEACHER",
+      "hint": "A professional who helps young children learn in their first school class, often around age five",
+      "concept_score": 0.06996733,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-6a6d1b23e2045c5b",
+      "theme_id": 5,
+      "answer": "RENAISSANCE SCHOLAR",
+      "hint": "A historian who studies the European revival of interest in classical learning",
+      "concept_score": 1.0,
+      "assessment": "legacy_calibration",
+      "score_adjustment": 0.0009
+    },
+    {
+      "id": "en-3aa30a253d07bb8c",
+      "theme_id": 6,
+      "answer": "COTTAGE CHEESE BAKE",
+      "hint": "A soft curd mixture cooked in an oven dish until set, often served as a sweet casserole",
+      "concept_score": 0.08007356,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-bda00c40c8f1166d",
+      "theme_id": 7,
+      "answer": "ELECTROMAGNETIC WAVE",
+      "hint": "Linked changes in two force fields travel through space",
+      "concept_score": 0.49998046,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-e2b49a59e1e4f9e1",
+      "theme_id": 7,
+      "answer": "ELEMENTARY PARTICLE",
+      "hint": "A basic object of nature has no known smaller components",
+      "concept_score": 0.60004602,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-a704930432ccff39",
+      "theme_id": 8,
+      "answer": "AMERICAN REVOLUTION",
+      "hint": "This conflict created an independent United States from thirteen British colonies",
+      "concept_score": 0.75102704,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-f4cc97b61422cb2d",
+      "theme_id": 8,
+      "answer": "CLASSICAL ANTIQUITY",
+      "hint": "This term covers the civilizations of Greece and Rome",
+      "concept_score": 0.50001405,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-cbe5dd4e5540ee56",
+      "theme_id": 8,
+      "answer": "LIBERATION MOVEMENT",
+      "hint": "A people sought independence from foreign or colonial rule",
+      "concept_score": 0.49990085,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-8751f8e4da28f41b",
+      "theme_id": 8,
+      "answer": "COUNTER-REFORMATION",
+      "hint": "This movement renewed Catholic institutions during a period of religious division",
+      "concept_score": 0.9999379,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-82f2284d0685c1ad",
+      "theme_id": 8,
+      "answer": "PEACE OF WESTPHALIA",
+      "hint": "Treaties that brought a generation of warfare in Central Europe to an end",
+      "concept_score": 1.0,
+      "assessment": "legacy_calibration",
+      "score_adjustment": 0.0017
+    },
+    {
+      "id": "en-f304c669655dcb8c",
+      "theme_id": 9,
+      "answer": "LEFT LUGGAGE OFFICE",
+      "hint": "A staffed place at a station or airport where travellers can pay to store their bags temporarily",
+      "concept_score": 0.38001099,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-3e96d064e5aaa5cf",
+      "theme_id": 9,
+      "answer": "EMPLOYMENT CONTRACT",
+      "hint": "A document sets duties for a worker and hiring organization",
+      "concept_score": 0.38009789,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-035db76e9e4a8e00",
+      "theme_id": 10,
+      "answer": "CANNES FILM FESTIVAL",
+      "hint": "An international screen event held on the French Riviera",
+      "concept_score": 0.87343312,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-24e10a83fedc19c7",
+      "theme_id": 10,
+      "answer": "LOST IN TRANSLATION",
+      "hint": "This film follows two lonely visitors who connect while staying in Tokyo",
+      "concept_score": 0.85539567,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-a84037601e6fb42b",
+      "theme_id": 10,
+      "answer": "THERE WILL BE BLOOD",
+      "hint": "This drama follows an oilman’s ruthless rise in early California",
+      "concept_score": 0.72837199,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-3c4720431d02c087",
+      "theme_id": 10,
+      "answer": "SECRET IN THEIR EYES",
+      "hint": "This thriller links an old murder case with unresolved personal loss",
+      "concept_score": 0.75978525,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-c36651417fdee1b1",
+      "theme_id": 10,
+      "answer": "THE BUTTERFLY EFFECT",
+      "hint": "A character in this thriller finds that changing a small event can remake his life",
+      "concept_score": 0.82285598,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-25d0e01625f913a5",
+      "theme_id": 10,
+      "answer": "MUSICAL ARRANGEMENT",
+      "hint": "An existing composition is adapted for selected voices and instruments",
+      "concept_score": 0.45013412,
+      "assessment": "legacy_calibration"
+    },
+    {
+      "id": "en-7a8034c776061174",
+      "theme_id": 10,
+      "answer": "UNRELIABLE NARRATOR",
+      "hint": "A storyteller gives a distorted or misleading account of events",
+      "concept_score": 1.0,
+      "assessment": "legacy_calibration",
+      "score_adjustment": 0.0054
+    },
+    {
+      "id": "en-0ab08cedc182c99b",
+      "theme_id": 3,
+      "answer": "CONVERGENT EVOLUTION",
+      "hint": "The independent development of similar features in unrelated groups of organisms",
+      "concept_score": 0.76,
+      "assessment": "editorial_expansion_patch09",
+      "difficulty_band": 4
+    },
+    {
+      "id": "en-8ea2bd8760fa823d",
+      "theme_id": 2,
+      "answer": "STRAIT OF GIBRALTAR",
+      "hint": "The sea passage between Spain and Africa connecting the Atlantic with the Mediterranean",
+      "concept_score": 0.56,
+      "assessment": "editorial_expansion_patch10",
+      "central_band": "core"
+    },
+    {
+      "id": "en-681e9834ab203b70",
+      "theme_id": 5,
+      "answer": "CATHERINE THE GREAT",
+      "hint": "The Russian empress who ruled in the later eighteenth century and corresponded with Voltaire",
+      "concept_score": 0.56,
+      "assessment": "editorial_expansion_patch10",
+      "central_band": "core"
+    },
+    {
+      "id": "en-ca1155695ea3963c",
+      "theme_id": 5,
+      "answer": "ALEXANDER THE GREAT",
+      "hint": "The ancient Macedonian ruler who conquered the Persian Empire and reached India",
+      "concept_score": 0.56,
+      "assessment": "editorial_expansion_patch10",
+      "central_band": "core"
+    },
+    {
+      "id": "en-2195c223e7fafa8d",
+      "theme_id": 5,
+      "answer": "NICOLAUS COPERNICUS",
+      "hint": "The astronomer who proposed a model with Earth and the other planets orbiting the Sun",
+      "concept_score": 0.74,
+      "assessment": "editorial_expansion_patch10",
+      "central_band": "upper"
+    },
+    {
+      "id": "en-00ce8c213976d07e",
+      "theme_id": 5,
+      "answer": "VALENTINA TERESHKOVA",
+      "hint": "The Soviet cosmonaut who became the first woman in space",
+      "concept_score": 0.74,
+      "assessment": "editorial_expansion_patch10",
+      "central_band": "upper"
+    },
+    {
+      "id": "en-11dcc02ac5afe1f0",
+      "theme_id": 8,
+      "answer": "GREAT WALL OF CHINA",
+      "hint": "A vast defensive structure stretching across the north of the world's most populous East Asian nation",
+      "concept_score": 0.4,
+      "assessment": "editorial_expansion_patch10",
+      "central_band": "lower"
+    },
+    {
+      "id": "en-4b427825d44ead97",
+      "theme_id": 10,
+      "answer": "THE BIG BANG THEORY",
+      "hint": "A sitcom about scientists and their friends",
+      "concept_score": 0.4,
+      "assessment": "editorial_expansion_patch10",
+      "central_band": "lower"
+    },
+    {
+      "answer": "EQUESTRIAN VAULTING",
+      "hint": "Gymnastic movements performed on a moving horse",
+      "theme_id": 1,
+      "id": "en-90ffff12fb30562b",
+      "concept_score": 0.84,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "hard"
+    },
+    {
+      "answer": "WARNING COLOURATION",
+      "hint": "Conspicuous patterns that signal danger to predators",
+      "theme_id": 3,
+      "id": "en-60888deb7115c242",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "VARIABLE SPEED DRIVE",
+      "hint": "A controller that changes an electric motor's running rate",
+      "theme_id": 4,
+      "id": "en-ce9506f925abf2cc",
+      "concept_score": 0.84,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "hard"
+    },
+    {
+      "answer": "AUTO-DIMMING MIRROR",
+      "hint": "A rear-view surface that reduces glare from behind",
+      "theme_id": 4,
+      "id": "en-5bd0cffc24b4e928",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "IMAGE STABILISATION",
+      "hint": "Reducing blur caused by movement while taking a picture",
+      "theme_id": 4,
+      "id": "en-f298ed4800a38e2b",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "SECURITY CERTIFICATE",
+      "hint": "An electronic document used to establish a website's identity",
+      "theme_id": 4,
+      "id": "en-05afa828e6cb3f7e",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "CAMPAIGN STRATEGIST",
+      "hint": "A specialist who plans how a candidate seeks public support",
+      "theme_id": 5,
+      "id": "en-e792b3f6c0b23be1",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "FORENSIC PATHOLOGIST",
+      "hint": "A doctor investigating injuries and causes of death for legal purposes",
+      "theme_id": 5,
+      "id": "en-eabb10f5513d659b",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ANIMAL BEHAVIOURIST",
+      "hint": "A specialist who studies and addresses how nonhuman creatures act",
+      "theme_id": 5,
+      "id": "en-a50b90022864e460",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "STAINED GLASS ARTIST",
+      "hint": "A craftsperson who assembles pictures from coloured transparent panes",
+      "theme_id": 5,
+      "id": "en-98f56f04cfd52762",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "SWEATING VEGETABLES",
+      "hint": "Gently heating chopped produce in fat without browning it",
+      "theme_id": 6,
+      "id": "en-597c26f77edcaba7",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "TEMPERING CHOCOLATE",
+      "hint": "Carefully heating and cooling cocoa-based confectionery for a glossy finish",
+      "theme_id": 6,
+      "id": "en-ad9db53f9d01d003",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "UNCONDITIONED REFLEX",
+      "hint": "An innate automatic bodily response",
+      "theme_id": 7,
+      "id": "en-57bffbbc224793d2",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "QUANTUM ENTANGLEMENT",
+      "hint": "A relation between particle states that cannot be described as independent properties",
+      "theme_id": 7,
+      "id": "en-ae042fc09d93a78e",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "CUBAN MISSILE CRISIS",
+      "hint": "A Cold War standoff over Soviet launch sites on a Caribbean island",
+      "theme_id": 8,
+      "id": "en-24b0130c45bf0e28",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "PARTITIONS OF POLAND",
+      "hint": "Three eighteenth-century territorial divisions that ended the Polish-Lithuanian Commonwealth",
+      "theme_id": 8,
+      "id": "en-2867f80dab15dd3a",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "GLORIOUS REVOLUTION",
+      "hint": "A change of monarch in England that strengthened Parliament's position",
+      "theme_id": 8,
+      "id": "en-70b5075ccc5dad3a",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "NEOLITHIC REVOLUTION",
+      "hint": "The shift of early societies toward farming and herding",
+      "theme_id": 8,
+      "id": "en-3313e5f6b831b98a",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "VALLEY OF THE KINGS",
+      "hint": "A royal burial area near ancient Thebes in Egypt",
+      "theme_id": 8,
+      "id": "en-c6cba6220696eafb",
+      "concept_score": 0.5,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "CROSSING THE RUBICON",
+      "hint": "Caesar's action that became a metaphor for an irreversible commitment",
+      "theme_id": 8,
+      "id": "en-8b05a7df0a9f213e",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "ALBIGENSIAN CRUSADE",
+      "hint": "Military campaigns against the Cathars in southern France",
+      "theme_id": 8,
+      "id": "en-3118c1cf79032afa",
+      "concept_score": 0.84,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "hard"
+    },
+    {
+      "answer": "CARNATION REVOLUTION",
+      "hint": "In this Portuguese uprising, soldiers helped bring an authoritarian government to an end",
+      "theme_id": 8,
+      "id": "en-d10065769386dec5",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "PERSONAL BOUNDARIES",
+      "hint": "Limits someone sets on which interactions and behaviour they will accept from others",
+      "theme_id": 9,
+      "id": "en-2c4ad031bd8ee10d",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "EMOTIONAL EXHAUSTION",
+      "hint": "Feeling depleted after prolonged psychological demands",
+      "theme_id": 9,
+      "id": "en-7b6d0b4bf7fd2bdf",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "CONFLICT OF INTEREST",
+      "hint": "A situation where personal benefit may influence professional duties",
+      "theme_id": 9,
+      "id": "en-e0d93f5fe1f4fa68",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "EQUITY CROWDFUNDING",
+      "hint": "Small investors each receive a share of the business they helped finance",
+      "theme_id": 9,
+      "id": "en-f4c5ff784cc994cd",
+      "concept_score": 0.84,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "hard"
+    },
+    {
+      "answer": "MINDFUL CONSUMPTION",
+      "hint": "Making purchases with attention to real needs and wider consequences",
+      "theme_id": 9,
+      "id": "en-0ebad45a6e105194",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "answer": "DIALOGUE REPLACEMENT",
+      "hint": "Recording actors' lines again after filming has finished",
+      "theme_id": 10,
+      "id": "en-774f8b1c46032b13",
+      "concept_score": 0.64,
+      "assessment": "editorial_expansion_20260928",
+      "expansion_band": "medium"
+    },
+    {
+      "id": "en-9e9f897dcfa99e74",
+      "theme_id": 10,
+      "answer": "SYNECDOCHE NEW YORK",
+      "hint": "A director keeps expanding a stage production until it seems to contain an entire life",
+      "concept_score": 0.90588235,
+      "assessment": "editorial_hard_expansion_20260929",
+      "target_difficulty": 0.8506,
+      "score_adjustment": 0.1797
+    },
+    {
+      "id": "en-8436f7e28ad433ba",
+      "theme_id": 8,
+      "answer": "OPERATION BARBAROSSA",
+      "hint": "The code name for Germany's wartime invasion eastward",
+      "concept_score": 0.82647059,
+      "assessment": "editorial_hard_expansion_20260929",
+      "target_difficulty": 0.7976,
+      "score_adjustment": 0.1949
+    },
+    {
+      "id": "en-427e2b9e54965322",
+      "theme_id": 8,
+      "answer": "OPERATION PAPERCLIP",
+      "hint": "German specialists moved to the United States under this postwar programme",
+      "concept_score": 0.86352941,
+      "assessment": "editorial_hard_expansion_20260929",
+      "target_difficulty": 0.8224,
+      "score_adjustment": 0.1937
+    },
+    {
+      "id": "en-7af1065894b7ffdc",
+      "theme_id": 8,
+      "answer": "ZIMMERMANN TELEGRAM",
+      "hint": "A message from Germany tried to draw a country across the Atlantic into a wartime alliance",
+      "concept_score": 0.86882353,
+      "assessment": "editorial_hard_expansion_20260929",
+      "target_difficulty": 0.8259,
+      "score_adjustment": 0.171
+    },
+    {
+      "id": "en-674f0a52766a5f87",
+      "theme_id": 8,
+      "answer": "BEHISTUN INSCRIPTION",
+      "hint": "An ancient royal text on a rock face gave readers a key to an unfamiliar script",
+      "concept_score": 0.95882353,
+      "assessment": "editorial_hard_expansion_20260929",
+      "target_difficulty": 0.8859,
+      "score_adjustment": 0.172
+    },
+    {
+      "id": "en-75a07300d6882151",
+      "theme_id": 4,
+      "answer": "REGENERATIVE BRAKING",
+      "hint": "As the vehicle slows, the motor can send some energy back to the battery",
+      "concept_score": 0.8,
+      "assessment": "editorial_hard_expansion_20260929",
+      "target_difficulty": 0.78,
+      "score_adjustment": 0.1695
+    },
+    {
+      "id": "en-c159dc8c32d5f412",
+      "theme_id": 4,
+      "answer": "PIEZOELECTRIC SENSOR",
+      "hint": "It turns a squeeze on a crystal into a measurable signal",
+      "concept_score": 0.91647059,
+      "assessment": "editorial_hard_expansion_20260929",
+      "target_difficulty": 0.8576,
+      "score_adjustment": 0.1693
+    },
+    {
+      "id": "en-cc1af679340837d0",
+      "theme_id": 5,
+      "answer": "FRIEDRICH NIETZSCHE",
+      "hint": "A philosopher who asked what happens to morality when old certainties lose their hold",
+      "concept_score": 0.87411765,
+      "assessment": "editorial_hard_expansion_20260929",
+      "target_difficulty": 0.8294,
+      "score_adjustment": 0.1604
+    },
+    {
+      "id": "en-f71f70d82de485cc",
+      "theme_id": 5,
+      "answer": "ARTHUR SCHOPENHAUER",
+      "hint": "A German thinker who placed blind desire at the centre of human experience",
+      "concept_score": 0.87941176,
+      "assessment": "editorial_hard_expansion_20260929",
+      "target_difficulty": 0.8329,
+      "score_adjustment": 0.1685
+    },
+    {
+      "id": "en-fd0c5703e771c539",
+      "theme_id": 5,
+      "answer": "LUDWIG WITTGENSTEIN",
+      "hint": "A philosopher who came to treat speaking a language as playing many different games",
+      "concept_score": 0.89529412,
+      "assessment": "editorial_hard_expansion_20260929",
+      "target_difficulty": 0.8435,
+      "score_adjustment": 0.184
+    },
+    {
+      "id": "en-9fb506eb6be6b293",
+      "theme_id": 5,
+      "answer": "SRINIVASA RAMANUJAN",
+      "hint": "A mathematician whose work uncovered patterns in how whole numbers can be split into sums",
+      "concept_score": 0.98,
+      "assessment": "editorial_hard_expansion_20260929",
+      "target_difficulty": 0.9,
+      "score_adjustment": 0.2056
+    },
+    {
+      "answer": "CHOCOLATE ICE CREAM",
+      "hint": "A frozen dessert flavoured with a sweet product made from cocoa",
+      "theme_id": 6,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "en-568e80f3071583c0"
+    },
+    {
+      "answer": "STRAWBERRY ICE CREAM",
+      "hint": "A frozen dairy dessert flavoured with red fruits that have seeds on their outer surface",
+      "theme_id": 6,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "en-f36b76b58175f78a"
+    },
+    {
+      "answer": "RASPBERRY ICE CREAM",
+      "hint": "A frozen dessert flavoured with soft berries made of tiny sections",
+      "theme_id": 6,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "en-76dffd0700b7825f"
+    },
+    {
+      "answer": "PISTACHIO ICE CREAM",
+      "hint": "A frozen dessert flavoured with greenish nuts in split shells",
+      "theme_id": 6,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "en-7be6ca21eff5cecf"
+    },
+    {
+      "answer": "BLUEBERRY ICE CREAM",
+      "hint": "A frozen dessert flavoured with dark berries that stain the tongue",
+      "theme_id": 6,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "en-93ac9316628cac00"
+    },
+    {
+      "answer": "ABOLITION OF SLAVERY",
+      "hint": "Ending the legal ownership of one person by another",
+      "theme_id": 8,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "en-708f6e1a4e987553"
+    },
+    {
+      "answer": "DISCOVERY OF AMERICA",
+      "hint": "The traditional name for Columbus's European voyage of 1492",
+      "theme_id": 8,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "en-44246fe421c23d70"
+    },
+    {
+      "answer": "LATE NIGHT SCREENING",
+      "hint": "A film presentation scheduled after the usual evening hours",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "id": "en-d863eb7afec7bd2f"
+    },
+    {
+      "answer": "PARIS SAINT GERMAIN",
+      "hint": "A French football club whose badge features the Eiffel Tower",
+      "theme_id": 1,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "team",
+      "id": "en-69297ec02438f7bb"
+    },
+    {
+      "answer": "OLYMPIQUE MARSEILLE",
+      "hint": "A football club from France, winner of the 1993 Champions League",
+      "theme_id": 1,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "team",
+      "id": "en-94641c9ecc69d622"
+    },
+    {
+      "answer": "UNITED ARAB EMIRATES",
+      "hint": "A country whose capital is Abu Dhabi",
+      "theme_id": 2,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "country",
+      "id": "en-523496ed5f917e2e"
+    },
+    {
+      "answer": "BENEDICT CUMBERBATCH",
+      "hint": "The actor who played Sherlock and Doctor Strange",
+      "theme_id": 5,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "person",
+      "id": "en-f98f0e7e6d4debf7"
+    },
+    {
+      "answer": "SHAWSHANK REDEMPTION",
+      "hint": "The banker Andy Dufresne keeps hope alive in prison",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "en-704eabf3a1732dc6"
+    },
+    {
+      "answer": "INGLOURIOUS BASTERDS",
+      "hint": "Aldo Raine's squad operates in occupied Europe",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "en-9362a07d86f4afde"
+    },
+    {
+      "answer": "CATCH ME IF YOU CAN",
+      "hint": "Frank Abagnale pretends to be a pilot, doctor and lawyer",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "en-071f0540faa4f7cd"
+    },
+    {
+      "answer": "SAVING PRIVATE RYAN",
+      "hint": "Soldiers seek one serviceman after the Normandy landings",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "en-4e0ae9e0bba90596"
+    },
+    {
+      "answer": "MONSTERS UNIVERSITY",
+      "hint": "Mike and Sulley meet during their studies",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "en-d9082754bdb2d5df"
+    },
+    {
+      "answer": "HOUSE OF THE DRAGON",
+      "hint": "The story of the Targaryen dynasty before the later Westeros saga",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "en-63d914f331390c84"
+    },
+    {
+      "answer": "THE VAMPIRE DIARIES",
+      "hint": "Elena meets the Salvatore brothers in Mystic Falls",
+      "theme_id": 10,
+      "concept_score": 0.04,
+      "assessment": "editorial_easy_expansion_20261004",
+      "audience": "A",
+      "editorial_revision": "editorial_rebalance_20261004",
+      "entity_type": "title",
+      "id": "en-b245f817b94e3efe"
+    }
+  ]
+}

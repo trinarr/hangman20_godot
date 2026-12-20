@@ -32,7 +32,6 @@ ICON_NAMES = (
     "about_vk_icon_87.png",
     "custom_word_refresh_icon_341.png",
     "portrait_back_arrow_icon.png",
-    "result_search_icon_343.png",
 )
 
 

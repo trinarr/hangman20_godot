@@ -1,4 +1,5 @@
 extends Control
+signal window_ready
 signal profile_requested
 const PAGE_TRANSFER = preload("res://scripts/ui/tabbed_page_transfer.gd")
 signal tournament_finished
@@ -33,13 +34,19 @@ const ROW_WIDTH = ROW.ROW_WIDTH
 var initial_tournament := false
 var service: Node
 var score_formatter: Callable
-var bottom_inset := 0.0
 var scroll: ScrollContainer
 var rows: VBoxContainer
 var pinned: Control
 var own_row: Control
 var _snapshot: Dictionary = {}
 var _rank_progress := RANK_PROGRESS.new()
+const BUILD_BUDGET_US := 3000
+const EXTRA_ROWS := 2
+var _pool: Array[Control] = []
+var _above: Control
+var _below: Control
+var _own_index := -1
+var _first := -1
 var _row_by_id: Dictionary = {}
 var _pin_side := ""
 var _live := true
@@ -63,6 +70,7 @@ static func localized(key: String, ru: String, en: String) -> String:
 	return translated if translated != key else (ru if Database.interface_language == "ru" else en)
 
 func _ready() -> void:
+	set_process(false)
 	name = "LeaderboardScreen"
 	add_child(_list_entrance)
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -86,10 +94,9 @@ func _ready() -> void:
 	rows.add_theme_constant_override("separation", 0)
 	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scroll.set_list(rows)
-	scroll.visual_offset_changed.connect(func(): _update_pin.call_deferred())
-	scroll.get_v_scroll_bar().value_changed.connect(func(_value: float): _update_pin.call_deferred())
+	scroll.visual_offset_changed.connect(_sync_window)
+	scroll.resized.connect(_sync_window)
 	_status = _label(self, Rect2(35, 172, 410, 80), "", 24, Color.WHITE)
-	_status.add_theme_font_override("font", FONTS.question_comment_font())
 	_status.clip_text = false
 	TEXT_STYLE.apply_regular_display(_status)
 	_status.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
@@ -197,50 +204,33 @@ func set_snapshot(snapshot: Dictionary) -> void:
 	_snapshot = snapshot.duplicate(true)
 	var me: Dictionary = snapshot.get("me") if snapshot.get("me") is Dictionary else {}
 	var top: Array = snapshot.get("top", [])
-	var language := str(snapshot.get("language", ""))
 	# The padding, row objects and pinned card survive cache/network refreshes.
-	var wanted: Dictionary = {}
-	if is_instance_valid(own_row):
-		own_row.modulate.a = 1.0
-	own_row = null
-	var padding := rows.get_node_or_null("LeaderboardTopPadding")
-	if !top.is_empty() and padding == null:
-		padding = Control.new()
-		padding.name = "LeaderboardTopPadding"
-		padding.custom_minimum_size.y = LIST_TOP_PADDING
-		padding.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		rows.add_child(padding)
-	if padding != null:
-		if top.is_empty():
-			padding.free()
-			padding = null
-		else:
-			rows.move_child(padding, 0)
-	var index := 1 if padding != null else 0
-	for entry: Dictionary in top:
-		var rank_change := _rank_progress.change(entry, language)
-		var id := str(entry.get("player_id", ""))
-		var mine := !me.is_empty() and id == str(me.get("player_id", ""))
-		var row: Control = _row_by_id.get(id)
-		if row == null:
-			row = _card(entry, mine, false, rank_change)
-			rows.add_child(row)
-		elif row.get_meta("leaderboard_entry") != entry or row.get_meta("leaderboard_mine") != mine or row.get_meta("rank_change", 0) != rank_change:
-			ROW.update(row, entry, mine, _portraits, score_formatter, rank_change)
-		wanted[id] = row
-		if row.get_index() != index:
-			rows.move_child(row, index)
-		index += 1
-		if mine:
-			own_row = row
-	for id in _row_by_id:
-		if !wanted.has(id):
-			# Restore a moving visual before deleting a row targeted by the tween.
-			_list_entrance.stop()
-			_row_by_id[id].free()
-	_row_by_id = wanted
-	if !me.is_empty() and int(me.get("stars", 0)) > 0:
-		var rank_change := _rank_progress.change(me, language)
+	_own_index = -1
+	for i in top.size():
+		if !me.is_empty() and str(top[i].player_id) == str(me.player_id):
+			_own_index = i
+			break
+	if top.is_empty():
+		_clear_global_rows()
+	elif !is_instance_valid(_above):
+		_above = _spacer("LeaderboardTopPadding")
+		_below = _spacer("LeaderboardBottomPadding")
+	_first = -1
+	if is_instance_valid(pinned) or top.is_empty():
+		_sync_pinned_entry()
+	if top.is_empty():
+		_status.text = localized("LEADERBOARD_EMPTY", "Пока нет участников", "No players yet")
+		_status.show()
+	_layout()
+	_sync_window()
+
+func _needs_pin() -> bool:
+	return _snapshot.get("me") is Dictionary and int(_snapshot.me.get("stars", 0)) > 0
+
+func _sync_pinned_entry() -> void:
+	if _needs_pin():
+		var me: Dictionary = _snapshot.me
+		var rank_change := _rank_progress.change(me, str(_snapshot.get("language", "")))
 		if !is_instance_valid(pinned):
 			pinned = _card(me, true, true, rank_change)
 			pinned.name = "PinnedPlayer"
@@ -251,26 +241,95 @@ func set_snapshot(snapshot: Dictionary) -> void:
 	elif is_instance_valid(pinned):
 		pinned.free()
 		pinned = null
-	var spacer := rows.get_node_or_null("PinnedPlayerSpacer")
-	if is_instance_valid(pinned) and own_row == null:
-		if spacer == null:
-			spacer = Control.new()
-			spacer.name = "PinnedPlayerSpacer"
-			spacer.custom_minimum_size.y = PINNED_HEIGHT
-			spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
-			rows.add_child(spacer)
-		rows.move_child(spacer, -1)
-	elif spacer != null:
-		spacer.free()
-	if top.is_empty():
-		_status.text = localized("LEADERBOARD_EMPTY", "Пока нет участников", "No players yet")
-		_status.show()
-	_layout()
-	_update_pin.call_deferred()
-	_reveal_global_rows()
+
+func _spacer(node_name: String) -> Control:
+	var spacer := Control.new()
+	spacer.name = node_name
+	spacer.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	rows.add_child(spacer)
+	return spacer
+
+func _process(_delta: float) -> void:
+	_sync_window(true)
+
+func _sync_window(build: bool = false) -> void:
+	if !_live or !is_instance_valid(_above):
+		return
+	var top: Array = _snapshot.get("top", [])
+	var count := mini(top.size(), ceili(scroll.size.y / ROW_HEIGHT) + 1 + EXTRA_ROWS * 2)
+	var first := clampi(floori(float(scroll.scroll_vertical) / ROW_HEIGHT) - EXTRA_ROWS, 0, top.size() - count)
+	var pending_pin := _needs_pin() and !is_instance_valid(pinned)
+	if first == _first and _pool.size() == count and !pending_pin:
+		_update_pin()
+		return
+	if _first >= 0 and first != _first:
+		_list_entrance.stop()
+	_first = first
+	while _pool.size() > count:
+		_list_entrance.stop()
+		var removed: Control = _pool.pop_back()
+		_row_by_id.erase(str(removed.get_meta("leaderboard_entry").player_id))
+		removed.free()
+	var wanted: Dictionary = {}
+	var free_rows: Array[Control] = []
+	for i in range(first, first + count):
+		wanted[str(top[i].player_id)] = true
+	for row in _pool:
+		if !wanted.has(str(row.get_meta("leaderboard_entry").player_id)):
+			free_rows.append(row)
+	var deadline := Time.get_ticks_usec() + BUILD_BUDGET_US
+	if build and pending_pin:
+		_sync_pinned_entry()
+		pending_pin = false
+		build = Time.get_ticks_usec() < deadline
+	var language := str(_snapshot.get("language", ""))
+	own_row = null
+	var next: Dictionary = {}
+	for i in range(first, first + count):
+		var entry: Dictionary = top[i]
+		var id := str(entry.player_id)
+		var mine := i == _own_index
+		var row: Control = _row_by_id.get(id)
+		var change := _rank_progress.change(entry, language)
+		if !is_instance_valid(row):
+			if !free_rows.is_empty():
+				row = free_rows.pop_back()
+				row.get_node("PlayerPress").reset_press()
+			elif build:
+				row = _card(entry, mine, false, change)
+				rows.add_child(row)
+				_pool.append(row)
+				if Time.get_ticks_usec() >= deadline:
+					build = false
+			else:
+				continue
+		if row.get_meta("leaderboard_entry") != entry or row.get_meta("leaderboard_mine") != mine or row.get_meta("rank_change") != change:
+			ROW.update(row, entry, mine, _portraits, score_formatter, change)
+		row.modulate.a = 1.0
+		next[id] = row
+		if row.get_index() != next.size():
+			rows.move_child(row, next.size())
+		if mine:
+			own_row = row
+	_row_by_id = next
+	_above.custom_minimum_size.y = LIST_TOP_PADDING + first * ROW_HEIGHT
+	_below.custom_minimum_size.y = (top.size() - first - _pool.size()) * ROW_HEIGHT + (PINNED_HEIGHT if _needs_pin() and _own_index < 0 else 0.0)
+	var complete := _pool.size() == count and !pending_pin
+	var building := is_processing()
+	set_process(!complete)
+	# Keep the full scrollbar range while staging the first cascade.
+	if _entrance_pending or (building and complete):
+		for card in _pool:
+			for visual: Control in card.get_children():
+				visual.visible = complete
+	_update_pin()
+	if complete:
+		_reveal_global_rows()
+		if building:
+			window_ready.emit()
 
 func _reveal_global_rows() -> void:
-	if _live and _entrance_pending and !_tournament_selected and !_snapshot.get("top", []).is_empty():
+	if _live and !is_processing() and _entrance_pending and !_tournament_selected and !_snapshot.get("top", []).is_empty():
 		_entrance_pending = false
 		_list_entrance.play(rows, scroll)
 
@@ -279,6 +338,10 @@ func _clear_global_rows() -> void:
 	_list_entrance.stop()
 	own_row = null
 	_row_by_id.clear()
+	_pool.clear()
+	_first = -1
+	_own_index = -1
+	set_process(false)
 	if is_instance_valid(pinned):
 		pinned.free()
 		pinned = null
@@ -317,16 +380,11 @@ func _label(parent: Control, rect: Rect2, text: String, font_size: int, color: C
 	label.clip_text = true
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_override("font", FONTS.regular_font())
+	label.add_theme_font_override("font", FONTS.keyboard_font())
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	parent.add_child(label)
 	return label
-
-func set_bottom_inset(value: float) -> void:
-	bottom_inset = value
-	if is_node_ready():
-		_layout()
 
 func _layout() -> void:
 	if !is_node_ready() or !_live:
@@ -341,7 +399,7 @@ func _layout() -> void:
 	_weekly.position.y = TABS.TAB_Y + safe
 	var list_top := TABS.CONTENT_Y + safe + TOURNAMENT_PAGE.LIST_TOP_GAP
 	scroll.position = Vector2(CARD_SIDE_MARGIN - 8, list_top)
-	scroll.size = Vector2(ROW_WIDTH, maxf(80, size.y - bottom_inset - 12 - list_top))
+	scroll.size = Vector2(ROW_WIDTH, maxf(80, size.y - 12 - list_top))
 	_status.size = Vector2(410, 80)
 	var error_top := maxf(TABS.CONTENT_Y + safe + 16.0, size.y * 0.5 - 80.0)
 	_status.position = Vector2(35, size.y * 0.5 - _status.size.y * 0.5 if _loading else (error_top if _has_error else TABS.CONTENT_Y + 42 + safe))
@@ -349,7 +407,7 @@ func _layout() -> void:
 	_tournament.position = Vector2(0, TABS.CONTENT_Y + safe)
 	var countdown_size: Vector2 = _tournament.countdown.size * _tournament.countdown.scale
 	_tournament.countdown.position = Vector2((_weekly.size.x - countdown_size.x) * 0.5, _weekly.size.y - countdown_size.y * 0.5)
-	_tournament.size = Vector2(480, maxf(180, size.y - bottom_inset - 12 - TABS.CONTENT_Y - safe))
+	_tournament.size = Vector2(480, maxf(180, size.y - 12 - TABS.CONTENT_Y - safe))
 	_sync_tab_visibility()
 	_update_pin.call_deferred()
 
@@ -384,10 +442,10 @@ func _update_pin() -> void:
 	if !_live or _has_error or !is_instance_valid(pinned):
 		_pin_side = ""
 		return
-	_pin_side = "bottom"
+	_pin_side = "top" if _own_index >= 0 and _own_index * ROW_HEIGHT < scroll.scroll_vertical else "bottom"
 	if is_instance_valid(own_row):
 		own_row.modulate.a = 1.0
-		var top := own_row.get_global_rect().position.y
+		var top := rows.get_global_rect().position.y + (LIST_TOP_PADDING + _own_index * ROW_HEIGHT) * scale.y
 		var bounds := scroll.get_global_rect()
 		if top < bounds.position.y - 0.5:
 			_pin_side = "top"
@@ -395,7 +453,7 @@ func _update_pin() -> void:
 			_pin_side = ""
 		if !_pin_side.is_empty():
 			own_row.modulate.a = 0.0
-	pinned.visible = !_tournament_selected and !_pin_side.is_empty()
+	pinned.visible = !_tournament_selected and !_pin_side.is_empty() and !(_entrance_pending and is_processing())
 	# Cover the full physical viewport, including centered-stage side gutters.
 	var viewport_size := get_viewport_rect().size
 	var gutter: float = LAYOUT.horizontal_offset(viewport_size) / scale.x
@@ -464,6 +522,7 @@ func resume_from_profile(destination: Node) -> void:
 
 func dispose() -> void:
 	_live = false
+	set_process(false)
 	_list_entrance.stop()
 	if is_instance_valid(_expiry_timer):
 		_expiry_timer.stop()

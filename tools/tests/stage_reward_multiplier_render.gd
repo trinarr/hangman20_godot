@@ -49,7 +49,7 @@ func capture(tag: String) -> void:
 		screenshot.save_png(directory.path_join(tag + ".png"))
 	if tag.begins_with("stage_multiplier_") and tag.ends_with("_5"):
 		check(!ui._portrait_stage_reward.prize_amount.visible, "Large prize has no amount below it: " + tag)
-		check(ui._portrait_stage_reward.action.get("button_text") == ("%s 75" % tr("REWARD_GET")).to_upper(), "Ad counter follows x3: " + tag)
+		check(ui._portrait_stage_reward.action.get("button_text") == ("%s 150" % tr("REWARD_GET")).to_upper(), "Ad counter follows x3: " + tag)
 		var frame: Control = ui._portrait_stage_reward.multiplier_meter.get_child(0)
 		var rect: Rect2 = frame.get_global_rect()
 		var ratio: Vector2 = Vector2(screenshot.get_size()) / get_viewport().get_visible_rect().size
@@ -180,17 +180,17 @@ func run() -> void:
 			await fixture(4)
 			check(!is_instance_valid(ui._portrait_stage_reward.multiplier_meter), "Early reward has no multiplier meter")
 			await capture("stage_double_%dx%d_%s" % [dimensions.x, dimensions.y, language])
-			await fixture(5, 100.0 if dimensions.x == 690 else 50.0)
+			await fixture(5, 50)
 			var collect_rect: Rect2 = ui._portrait_stage_reward.collect.get("stage_rect")
 			var offer_layout: Dictionary = ui.POPUP_COMPONENT.attempt_offer_layout(ui._portrait_popup_style(), true, ui._portrait_popup_extra_bottom_space())
 			var action_rect: Rect2 = ui._portrait_stage_reward.action.get("stage_rect")
 			check(is_equal_approx(collect_rect.position.y - action_rect.end.y, float(offer_layout["button_gap"])), "Reward buttons use the same gap as the attempts popup")
 			var original_collect: Rect2 = ui._portrait_popup_button_rect(Rect2(Vector2(90, ui._portrait_stage_reward.PORTRAIT_FINAL_REWARD_COLLECT_RECT.position.y + 24), ui.PORTRAIT_STAGE_LAYOUT.POPUP_COIN_BUTTON_SIZE))
-			check(is_equal_approx(collect_rect.position.y, original_collect.position.y - ui._portrait_stage_reward._controls_raise), "Collect keeps its bottom anchor while the ad and meter move")
+			check(is_equal_approx(collect_rect.position.y, original_collect.position.y), "Collect uses its authored position in the bottom area")
 			var meter_rect: Rect2 = ui._portrait_stage_reward.multiplier_meter.get_parent().get("stage_rect")
 			check(is_equal_approx(action_rect.position.y - meter_rect.position.y, 121.0), "Multiplier plaque is ten units closer to the ad button")
 			check(ui._portrait_stage_reward.action.get("stage_rect").size == ui._portrait_primary_bottom_button_rect(ui.PORTRAIT_FINAL_REWARD_DOUBLE_BUTTON_RECT).size, "Ad button matches standard Continue dimensions")
-			check(collect_rect.end.y <= 800.0 - ui.banner_height - 24.0, "Buttons reserve banner height and a gap")
+			check(collect_rect.end.y <= ui.PORTRAIT_STAGE_SIZE.y - 24.0, "Collect has clearance from the bottom edge")
 			check(ui._portrait_stage_reward.collect.get("color_preset") == ui.LONG_BUTTON_COLOR_BLUE, "Collect uses the standard blue preset")
 			await check_collect_press("%dx%d_%s" % [dimensions.x, dimensions.y, language])
 			var meter: Control = ui._portrait_stage_reward.multiplier_meter
@@ -198,6 +198,12 @@ func run() -> void:
 			for position: float in [0.1, 0.3, 0.5, 0.7, 0.9]:
 				meter.set_cursor(position)
 				await get_tree().create_timer(label_transition + 0.02).timeout
+				var sector := floori(position * 5)
+				var expected: float = [2.0, 2.5, 3.0, 2.5, 2.0][sector]
+				check(meter.selected_multiplier() == expected and meter._labels[sector].text == "x" + str(expected).trim_suffix(".0"),
+					"Meter label matches the selected multiplier")
+				check(ui._portrait_stage_reward.action.get("button_text") == ("%s %d" % [tr("REWARD_GET"), roundi(50 * expected)]).to_upper(),
+					"Ad button shows the full multiplied amount")
 				await capture("stage_multiplier_%dx%d_%s_%d" % [dimensions.x, dimensions.y, language, roundi(position * 10)])
 			meter.set_cursor(0.399)
 			meter._label_tween.pause()

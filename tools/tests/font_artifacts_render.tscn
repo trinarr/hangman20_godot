@@ -1,4 +1,6 @@
-[gd_scene load_steps=2 format=3]
-[ext_resource type="Script" path="res://tools/tests/font_artifacts_render.gd" id="1"]
-[node name="FontArtifactsRender" type="Node"]
+[gd_scene format=3 uid="uid://fo36wjmuy0y0"]
+
+[ext_resource type="Script" uid="uid://40josbs6cila" path="res://tools/tests/font_artifacts_render.gd" id="1"]
+
+[node name="FontArtifactsRender" type="Node" unique_id=1002961118]
 script = ExtResource("1")

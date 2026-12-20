@@ -5,7 +5,7 @@ const TROPHY = preload("res://assets/tournament/start_trophy_low.png")
 const PEDESTAL = preload("res://assets/tournament/start_pedestal.png")
 const CURTAIN = preload("res://assets/tournament/red_curtain.png")
 const MASK = preload("res://scripts/ui/rounded_rect_texture_mask.gdshader")
-const TEXT_STYLE = preload("res://scripts/ui/button_text_style.gd")
+const FONTS = preload("res://scripts/ui/ui_fonts.gd")
 const RICH_TEXT_STYLE = preload("res://scripts/ui/rich_text_style.gd")
 const COUNTDOWN = preload("res://scripts/ui/tournament_countdown.gd")
 var host: Node
@@ -40,6 +40,8 @@ static func present(target: Node) -> bool:
 	if !target.get_tree().get_nodes_in_group(GROUP).is_empty():
 		return true
 	if !target.get_tree().get_nodes_in_group(target.PORTRAIT_MODAL_POPUP_GROUP).is_empty():
+		return false
+	if !GameState.is_tournament_unlocked():
 		return false
 	var snapshot: Dictionary = GameState.get_tournament_snapshot()
 	if str(snapshot.phase) != "active" and !GameState.start_tournament():
@@ -110,7 +112,7 @@ func _build() -> void:
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	description.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	description.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	description.add_theme_font_override("normal_font", host.UI_REGULAR_FONT)
+	description.add_theme_font_override("normal_font", FONTS.keyboard_font())
 	description.add_theme_font_size_override("normal_font_size", 22)
 	description.add_theme_color_override("default_color", Color.WHITE)
 	description.text = "[center]" + tr("TOURNAMENT_START_DESCRIPTION").replace("{star}",
@@ -150,7 +152,7 @@ func _reward_texture(parent: Control, node_name: String, texture: Texture2D, rec
 	icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	icon.texture = texture
 	var outline = preload("res://scripts/ui/colored_icon_outline.gd")
-	outline.apply(icon, texture, outline.POPUP_PIXELS)
+	outline.apply(icon, texture, outline.POPUP_UNITS)
 	icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	icon.position = rect.position

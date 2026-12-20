@@ -1,5 +1,5 @@
 extends SceneTree
-# Isolate XDG_DATA_HOME; these tests write and reload progression.
+# Run with an isolated Godot user:// because the test writes progression.
 var checks: int = 0
 var failures: Array[String] = []
 func _initialize() -> void:
@@ -26,33 +26,19 @@ func run() -> void:
 	var lock: Texture2D = load("res://flash_assets/hint_locked_doodle.png")
 	for level: int in range(1, 5):
 		state._single_player_bucket("ru")["unlocked_level"] = level - 1
-		session.start_round(WordData.new("КОШКА", 0.1, 0, 0), state.GameMode.SINGLE_PLAYER)
+		session.start_round(WordData.new("КОШКА", 0.1, 0, 0))
 		session.word_hint_text = "Домашнее животное"
 		var unlocked: bool = level >= 4
-		check(session.can_use_open_letter_hint() == unlocked, "Reveal unlock level %d" % level)
-		check(session.can_use_remove_wrong_hint() == unlocked, "Remove unlock level %d" % level)
+		check(session.can_use_open_letter_hint(), "Reveal unlock level %d" % level)
 		check(session.can_unlock_comment_hint(), "Comment available level %d" % level)
-		main._clear()
-		main._portrait_screen()
-		main._stage_portrait_hint_buttons()
-		for index: int in [0, 1]:
-			var button: Control = main._portrait_game_hint_buttons[index]
-			check(button.disabled == !unlocked, "Word button enabled state")
-			var icon: TextureRect = button.get_node("HintArtHolder/HintArt")
-			check((icon.texture == lock) == !unlocked, "Word locked icon")
-			check(button.has_meta("portrait_button_badge_component") == unlocked, "Locked word has no price or stock badge")
-		if !unlocked:
-			var coins: int = state.get_soft_currency()
-			var hints: Dictionary = state.hint_counts.duplicate(true)
-			check(!session.use_open_letter_hint() and !session.use_remove_wrong_hint(), "Direct core hint activation blocked")
-			main._use_open_hint()
-			main._use_remove_hint()
-			check(coins == state.get_soft_currency() and hints == state.hint_counts, "Locked hints do not spend resources")
-			session.open_hint_used = true
-			session.remove_wrong_hint_used = true
-			session.open_hint_ad_reuse_available = true
-			session.remove_wrong_hint_ad_reuse_available = true
-			check(!session.can_use_open_letter_hint_ad() and !session.can_use_remove_wrong_hint_ad(), "Ad reuse cannot bypass unlock")
+		main.show_game_screen()
+		main._finish_portrait_game_entrance(main._portrait_crossword.get_instance_id())
+		check(main._portrait_game_hint_buttons.size() == 1, "Only the reveal-letter button exists")
+		var button: Control = main._portrait_game_hint_buttons[0]
+		check(!button.disabled, "Word button enabled state")
+		var icon: TextureRect = button.get_node("HintArtHolder/HintArt")
+		check(icon.texture != lock, "Reveal icon is unlocked")
+		check(button.has_meta("portrait_button_badge_component"), "Reveal shows price or stock badge")
 		main._clear()
 		main._portrait_screen()
 		main._quiz_single_player_embedded = true
@@ -64,11 +50,29 @@ func run() -> void:
 		var fifty: Control = main._quiz_hint_buttons[0]
 		check(fifty.disabled == !fifty_unlocked, "50/50 unlocks from level 3")
 		check((fifty.get_node("HintArtHolder/HintArt").texture == lock) == !fifty_unlocked, "Locked 50/50 uses the standard lock icon")
-		check(fifty.has_meta("quiz_hint_badge_component") == fifty_unlocked, "Locked 50/50 has no stock or price badge")
+		check(fifty.has_meta("quiz_hint_badge_component") == fifty_unlocked, "Locked 50/50 has no stock badge")
 		var replace: Control = main._quiz_hint_buttons[1]
 		check(replace.disabled == !unlocked, "Quiz replacement unlock level %d" % level)
 		check((replace.get_node("HintArtHolder/HintArt").texture == lock) == !unlocked, "Quiz replacement locked icon")
-		check(replace.has_meta("quiz_hint_badge_component") == unlocked, "Locked quiz has no price or stock badge")
+		check(replace.has_meta("quiz_hint_badge_component") == unlocked, "Locked replacement has no stock badge")
+		if unlocked:
+			var hint_key: String = state.HINT_QUIZ_REPLACE_QUESTION
+			var balance: int = state.get_hint_count(hint_key)
+			var badge: Dictionary = replace.get_meta(&"quiz_hint_badge_component")
+			var label: Label = badge["label"]
+			for count: int in [2, 0]:
+				state.hint_counts[hint_key] = count
+				main._refresh_portrait_quiz_hint_counter(replace, hint_key)
+				var effect := label.get_node_or_null("DisplayTextShaderEffect") as CanvasItem
+				if count > 0:
+					check(label.visible and label.text == str(count) and label.get_theme_font("font") == main.UI_FONTS.button_font()
+						and label.get_theme_font_size("font_size") == 17 and effect != null and effect.visible,
+						"Quiz inventory uses the 680-weight MSDF font with shadow")
+				else:
+					var plus := (badge["holder"] as Control).get_node_or_null("AddHintPlus") as Control
+					check(!label.visible and plus != null and plus.visible and !badge["coin"].visible,
+						"An empty quiz inventory shows a plus in the counter position")
+			state.hint_counts[hint_key] = balance
 		main._set_quiz_hint_buttons_temporarily_disabled(true)
 		main._set_quiz_hint_buttons_temporarily_disabled(false)
 		check(replace.disabled == !unlocked, "Animation reset preserves quiz lock")
@@ -82,16 +86,16 @@ func run() -> void:
 	# Unlock on completion of level 3, even after defeats, before level 4's first stage.
 	state.single_player = {}
 	for slot: int in range(3):
-		state.mark_single_level_word_played("ru", 2, slot, 3, false, true, -1, false, false, 0)
-	check(state.is_single_player_hint_unlocked("ru", state.HINT_OPEN_LETTER), "Level 3 completion unlocks level 4 hints")
+		state.mark_single_level_word_played("ru", 2, slot, 3, true, true, -1, false, false, 0)
+	check(state.is_single_player_hint_unlocked("ru", state.HINT_OPEN_LETTER), "Reveal stays available after level 3")
 	check(state.save_game(), "Save succeeds")
 	state.single_player = {}
 	state.load_game()
 	check(state.is_single_player_hint_unlocked("ru", state.HINT_QUIZ_REPLACE_QUESTION), "Unlock survives restart")
 	check(!state.is_single_player_hint_unlocked("en", state.HINT_QUIZ_REPLACE_QUESTION), "New language retains onboarding")
+	check(!state.hint_counts.has("remove_wrong") and !state.can_pay_for_hint("remove_wrong")
+		and state.pay_for_hint("remove_wrong") == state.HintPayment.FAILED, "Retired hint is absent and cannot be spent")
 	state.single_player = {}
-	session.start_custom_round("КОШКА")
-	check(!session.can_use_open_letter_hint() and !session.can_use_remove_wrong_hint() and !session.can_unlock_comment_hint(), "Custom two-player words remain without hints")
 	main._quiz_single_player_embedded = false
 	check(!main._portrait_hint_progression_locked(state.HINT_QUIZ_REPLACE_QUESTION), "Standalone quiz is unchanged")
 	main.queue_free()

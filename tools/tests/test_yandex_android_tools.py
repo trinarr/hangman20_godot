@@ -159,7 +159,7 @@ public class FullscreenAdShowTest {
             shutil.copy2(ROOT / "export_presets.cfg", root / "export_presets.cfg")
             profiles = json.loads((ROOT / "data/ad_store_profiles.json").read_text(encoding="utf-8"))
             path = root / "data/ad_store_profiles.json"
-            profiles["google_play"]["banner_id"] = ""
+            profiles["google_play"]["rewarded_id"] = ""
             path.write_text(json.dumps(profiles), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "missing or invalid"):
                 validate_store(root, "Hangman 2.0 Google Play")
@@ -167,7 +167,7 @@ public class FullscreenAdShowTest {
             path.write_text(json.dumps(profiles), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "own ad units"):
                 validate_store(root, "Hangman 2.0 Google Play")
-            profiles["google_play"].update(banner_id="R-M-999-1", rewarded_id="R-M-999-2", interstitial_id="R-M-999-3", google_ads_enabled=True)
+            profiles["google_play"].update(rewarded_id="R-M-999-2", interstitial_id="R-M-999-3", google_ads_enabled=True)
             path.write_text(json.dumps(profiles), encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "Google Application ID"):
                 validate_store(root, "Hangman 2.0 Google Play")
@@ -232,7 +232,7 @@ public class FullscreenAdShowTest {
                 '\t\t\tpush_error("Unsafe Yandex export manifest")\n\t\t\treturn\n'
                 '\t\tif !manifest.contains(\'android:name="com.applovin.sdk.AppLovinInitProvider" tools:node="remove"\'):\n'
                 '\t\t\tpush_error("Early AppLovin provider is not removed")\n\t\t\treturn\n'
-                '\t\tfor provider: String in ["com.startapp.sdk.adsbase.StartAppInitProvider", "com.yandex.mobile.ads.core.initializer.YandexAdsInitializeProvider"]:\n'
+                '\t\tfor provider: String in ["io.bidmachine.BidMachineInitProvider", "com.startapp.sdk.adsbase.StartAppInitProvider", "com.yandex.mobile.ads.core.initializer.YandexAdsInitializeProvider"]:\n'
                 '\t\t\tif !manifest.contains(\'android:name="%s" tools:node="remove"\' % provider):\n'
                 '\t\t\t\tpush_error("Early mediation provider is not removed: " + provider)\n\t\t\t\treturn\n'
                 '\t\tif !manifest.contains(\'android:name="com.my.target.autoInitMode" android:value="0"\'):\n'

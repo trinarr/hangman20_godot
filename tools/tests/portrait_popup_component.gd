@@ -1,5 +1,7 @@
 extends Node
 
+const MATRIX = preload("res://tools/tests/test_matrix.gd")
+
 class TestUI:
 	extends "res://scripts/main_portrait.gd"
 	var open_sounds: int = 0
@@ -123,9 +125,9 @@ func check_last_chance_layout() -> void:
 		if GameSession.has_deferred_loss():
 			break
 	check(GameSession.has_deferred_loss(), "last-chance fixture reaches deferred loss")
-	for language: String in ["ru", "en"]:
+	for language: String in MATRIX.languages():
 		Database.load_languages(language, language)
-		for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
+		for dimensions: Vector2i in MATRIX.sizes():
 			get_window().min_size = Vector2i.ONE
 			get_window().size = dimensions
 			for ads: bool in [false, true]:
@@ -135,6 +137,12 @@ func check_last_chance_layout() -> void:
 					main._show_single_player_last_chance_popup(false)
 					await get_tree().create_timer(0.7).timeout
 					var popup: Node = get_tree().get_nodes_in_group(&"single_player_last_chance_popup")[0]
+					var count := popup.find_child("ExtraAttemptCount", true, false) as Label
+					var font := count.get_theme_font("font") as FontFile
+					check(font == main.UI_SECONDARY_BOLD_FONT and font.multichannel_signed_distance_field
+						and count.get_theme_font_size("font_size") == 54, "Extra attempts use Balsamiq MSDF at size 54")
+					check(count.has_node("DisplayTextShaderEffect") and count.get_theme_constant("outline_size") == 0
+						and count.get_theme_color("font_shadow_color").a == 0.0, "Only the shared effect draws the count outline and shadow")
 					var stage: PopupStageCenter = popup.find_child("CenteredPopupStage", true, false)
 					var expected_bottom: float = (582.0 if ads and !free else 503.0) + main._portrait_popup_extra_bottom_space()
 					check(is_equal_approx(stage.popup_bottom, expected_bottom), "last-chance height matches visible choices")
@@ -166,8 +174,8 @@ func check_action_icon_shadows() -> void:
 		extrusion._layout_portrait_icon_extrusion_layers(layers, button._icon_rect.position, button._icon_rect.size, extrusion.ACTION_SHADOW_OFFSET_SCALE)
 		for i: int in range(layers.size()):
 			var actual: TextureRect = button._icon_shadow_layers[i]
-			check(actual.visible and actual.position.is_equal_approx(layers[i].position), "action shadow matches two-player offset: " + path)
-			check(actual.material.get_shader_parameter("shadow_color") == layers[i].material.get_shader_parameter("shadow_color"), "action shadow matches two-player color and alpha: " + path)
+			check(actual.visible and actual.position.is_equal_approx(layers[i].position), "action shadow matches shared offset: " + path)
+			check(actual.material.get_shader_parameter("shadow_color") == layers[i].material.get_shader_parameter("shadow_color"), "action shadow matches shared color and alpha: " + path)
 		button.button_disabled = true
 		check(button._icon_shadow_layers[0].modulate.a < 1.0, "disabled action also dims its shadow: " + path)
 		button.queue_free()
@@ -200,10 +208,10 @@ func check_opening_input() -> void:
 	var original_size: Vector2i = get_window().size
 	var original_min: Vector2i = get_window().min_size
 	var original_speed: float = Engine.time_scale
-	for language: String in ["ru", "en"]:
+	for language: String in MATRIX.languages():
 		GameState.interface_language = language
 		TranslationServer.set_locale(language)
-		for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
+		for dimensions: Vector2i in MATRIX.sizes():
 			get_window().min_size = dimensions
 			get_window().size = dimensions
 			for restored: bool in [false, true]:
@@ -332,15 +340,7 @@ func run() -> void:
 	var expanded: Rect2 = main._portrait_popup_with_bottom_space(Rect2(28, 145, 424, 415))
 	check(expanded == Rect2(28, 145, 424, 422), "Existing popup adds seven units below its content")
 	check(is_equal_approx(main._portrait_popup_bottom_button_y(expanded.end.y, 56), 481.8), "Existing popup preserves its authored button position")
-	# Compact Settings still delegates to the extracted shell and restores content.
-	main._quiz_screen_active = true
-	main.show_settings()
-	await get_tree().create_timer(0.7).timeout
-	check(!get_tree().get_nodes_in_group(&"settings_popup").is_empty(), "real Settings opens with extracted shell")
-	main._remove_settings_popup()
-	await get_tree().process_frame
-	check(get_tree().get_nodes_in_group(&"settings_popup").is_empty() and main.content == base_content, "real Settings closes and preserves underlying content")
-	main._quiz_screen_active = false
+	await check_quiz_settings_popup()
 	await check_last_chance_layout()
 	await check_android_back()
 	# The component remains operational after its main-screen adapter is destroyed.
@@ -377,34 +377,69 @@ func run() -> void:
 	print("PORTRAIT_POPUP_COMPONENT " + JSON.stringify({"checks": checks, "failures": failures}))
 	get_tree().quit(0 if failures.is_empty() else 1)
 
-func capture_exit_popup(name: String) -> void:
+func capture_popup(name: String) -> void:
 	var directory := OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 	if !directory.is_empty() and DisplayServer.get_name() != "headless":
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(directory.path_join(name + ".png"))
 
+func check_quiz_settings_popup() -> void:
+	var sound_setting: int = int(GameState.settings[3])
+	for language: String in MATRIX.languages():
+		Database.load_languages(language, language)
+		for dimensions: Vector2i in MATRIX.sizes():
+			get_window().size = dimensions
+			main._start_quiz_theme(0)
+			var quiz_content: Control = main.content
+			main.show_settings()
+			check(get_tree().get_first_node_in_group(&"settings_popup") == null, "An early quiz tap waits until the popup is prepared")
+			await get_tree().process_frame
+			await get_tree().process_frame
+			var popup: CanvasLayer = main._game_settings_popup
+			check(is_instance_valid(popup) and get_tree().get_first_node_in_group(&"settings_popup") == popup,
+				"The early tap opens the prepared quiz settings")
+			if !is_instance_valid(popup):
+				main._clear()
+				continue
+			main._remove_settings_popup()
+			check(main.content == quiz_content and !popup.popup_root.visible,
+				"Closing early hides the settings and preserves the quiz")
+			GameState.settings[3] = 1 if sound_setting == 2 else 2
+			main.show_settings()
+			check(get_tree().get_first_node_in_group(&"settings_popup") == popup
+				and bool(main.settings_toggle_buttons[3].get("selected")) == (int(GameState.settings[3]) == 2),
+				"Reopening reuses the popup in the same frame and refreshes the sound toggle")
+			GameState.settings[3] = sound_setting
+			await get_tree().create_timer(0.7).timeout
+			await capture_popup("quiz_settings_%s_%d" % [language, dimensions.x])
+			main.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+			check(main.content == quiz_content and !popup.popup_root.visible
+				and get_tree().get_first_node_in_group(&"settings_popup") == null,
+				"Native Back closes quiz settings")
+			main._clear()
+			await get_tree().process_frame
+			check(!is_instance_valid(popup), "Leaving the quiz frees its prepared settings")
+	main._start_quiz_theme(0)
+	main.show_settings()
+	main._clear()
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(!is_instance_valid(main._game_settings_popup) and get_tree().get_first_node_in_group(&"settings_popup") == null,
+		"Leaving before preparation cancels the pending settings tap")
+
 func check_android_back() -> void:
 	check(!get_tree().quit_on_go_back, "Android Back cannot quit without confirmation")
-	GameState.current_mode = GameState.GameMode.TWO_PLAYER
 	main.game_finished = false
 	main.game_screen_visible = false
 	main._home_logo_reveal = Control.new()
 	main.content.add_child(main._home_logo_reveal)
-	for language: String in ["ru", "en"]:
+	for language: String in MATRIX.languages():
 		Database.load_languages(language, language)
-		for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
+		for dimensions: Vector2i in MATRIX.sizes():
 			get_window().size = dimensions
-			main._show_exit_game_popup()
-			await get_tree().create_timer(0.7).timeout
-			var original: CanvasLayer = get_tree().get_nodes_in_group(&"exit_game_popup")[0]
-			var original_stage: PopupStageCenter = original.find_child("CenteredPopupStage", true, false)
-			var original_top := original_stage.popup_top
-			var original_bottom := original_stage.popup_bottom
-			var original_buttons: Array[Rect2] = []
-			for button: Node in original.find_children("*", "StageLongButton", true, false):
-				original_buttons.append(button.get("stage_rect"))
-			check(!original_buttons.is_empty(), "two-player confirmation retains its actions")
-			await capture_exit_popup("exit_two_player_%s_%d" % [language, dimensions.x])
+			main.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
+			await get_tree().process_frame
+			check(get_tree().get_nodes_in_group(&"exit_game_popup").size() == 1, "Back opens Home exit confirmation")
 			main.notification(NOTIFICATION_WM_GO_BACK_REQUEST)
 			await get_tree().process_frame
 			check(get_tree().get_nodes_in_group(&"exit_game_popup").is_empty(), "native Back closes existing confirmation")
@@ -412,19 +447,21 @@ func check_android_back() -> void:
 			await get_tree().create_timer(0.7).timeout
 			var popup: CanvasLayer = get_tree().get_nodes_in_group(&"exit_game_popup")[0]
 			var stage: PopupStageCenter = popup.find_child("CenteredPopupStage", true, false)
-			check(stage.popup_top == original_top and is_equal_approx(stage.popup_bottom, original_bottom - 70.0), "Home removes the hidden warning height")
+			check(stage.popup_top == 235.0 and is_equal_approx(stage.popup_bottom, 425.0 + main._portrait_popup_extra_bottom_space()), "Home exit keeps its compact bounds")
 			var labels: Array[Node] = popup.find_children("*", "Label", true, false)
 			var has_title := false
 			for label: Label in labels:
 				has_title = has_title or label.text == tr("EXIT_GAME_CONFIRM").to_upper()
-				check(label.text != main._exit_game_warning_text(), "Home omits progress warning")
+				check(label.text != tr("EXIT_LEVEL_TICKET_WARNING"), "Home omits progress warning")
 			check(has_title, "Home shows localized exit title")
 			var buttons: Array[Node] = popup.find_children("*", "StageLongButton", true, false)
-			for i: int in range(buttons.size()):
-				var expected := original_buttons[i]
-				expected.position.y -= 70.0
-				check(buttons[i].get("stage_rect") == expected, "Home raises actions while preserving their size and bottom spacing")
-			await capture_exit_popup("exit_home_%s_%d" % [language, dimensions.x])
+			check(buttons.size() == 2, "Home exit shows both actions")
+			for button: Node in buttons:
+				var rect: Rect2 = button.get("stage_rect")
+				var button_y: float = main._portrait_popup_bottom_button_y(stage.popup_bottom, 52.0)
+				var button_x: float = 82.0 if button.get("button_text") == tr("YES").to_upper() else 253.0
+				check(rect == main._portrait_popup_button_rect(Rect2(button_x, button_y, 145.0, 52.0)), "Home exit actions retain their size and bottom spacing")
+			await capture_popup("exit_home_%s_%d" % [language, dimensions.x])
 			for button: Node in buttons:
 				if button.get("button_text") == tr("NO").to_upper():
 					button.emit_signal("pressed")

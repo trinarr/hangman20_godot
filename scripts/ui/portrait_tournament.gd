@@ -134,7 +134,7 @@ func _row_card(entry: Dictionary, reward: int = 0) -> Control:
 			amount.name = "TournamentRowRewardAmount"
 			amount.z_index = 2
 			amount.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-			amount.add_theme_font_override("font", FONTS.display_font())
+			amount.add_theme_font_override("font", FONTS.heavy_display_font())
 			TEXT_STYLE.apply_display(amount)
 		var nickname: Label = face.get_node("PlayerName")
 		nickname.size.x = reward_rect.position.x - 8 - nickname.position.x

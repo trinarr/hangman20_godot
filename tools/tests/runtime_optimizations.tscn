@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://bqv7mln5uudfh"]
 
-[ext_resource type="Script" path="res://tools/tests/runtime_optimizations.gd" id="1"]
+[ext_resource type="Script" uid="uid://8hehigbikjud" path="res://tools/tests/runtime_optimizations.gd" id="1"]
 
-[node name="RuntimeOptimizationsTest" type="Node"]
+[node name="RuntimeOptimizationsTest" type="Node" unique_id=1641153712]
 script = ExtResource("1")

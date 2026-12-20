@@ -15,6 +15,8 @@ var interface_language: String = "ru"
 var _themes_cache: Array = []
 var _themes_cache_ready: bool = false
 var _words_by_index_cache: Dictionary = {}
+var _words_by_text: Dictionary = {}
+var _words_by_id: Dictionary = {}
 var _word_progress_keys_cache: Dictionary = {}
 var _word_progress_key_sets: Dictionary = {}
 var _alphabet_cache := PackedStringArray()
@@ -68,7 +70,6 @@ const WORD_FILES := {
 }
 
 const TRANSLATION_KEYS := {
-	2: &"MENU_TWO_PLAYER",
 	3: &"COMMON_CONTINUE",
 	12: &"WORD_DATABASE_LABEL",
 	19: &"VERSION_LABEL",
@@ -76,16 +77,12 @@ const TRANSLATION_KEYS := {
 	27: &"NO",
 	33: &"RESULT_VICTORY",
 	34: &"RESULT_DEFEAT",
-	37: &"INPUT_WORD",
-	40: &"NO_CATEGORY",
-	60: &"CHECK_WORD",
 	61: &"VIBRATION",
 	65: &"SOUND_MUSIC",
 	71: &"LANGUAGE_RU_SHORT",
 	72: &"LANGUAGE_EN_SHORT",
 	73: &"ON",
 	74: &"OFF",
-	77: &"START_GAME",
 }
 
 const HINT_FILES := {
@@ -103,6 +100,7 @@ const QUIZ_FILES := {
 
 var _quiz_questions_by_theme_cache: Dictionary = {}
 var _quiz_questions_by_id: Dictionary = {}
+var _quiz_workers: Dictionary = {}
 var _loaded_quiz_language: String = ""
 const QUIZ_EXPLANATION_FILES := {
 	"ru": "res://data/quiz_explanations_ru.json",
@@ -158,11 +156,15 @@ func _print_debug_database_summary() -> void:
 			])
 
 func _process(_delta: float) -> void:
-	if _word_load_thread == null or _word_load_thread.is_alive():
-		return
-	_finish_background_word_load(false)
+	for language: String in _quiz_workers.keys():
+		if !_quiz_workers[language].is_alive():
+			_finish_quiz_worker(language)
+	if _word_load_thread != null and !_word_load_thread.is_alive():
+		_finish_background_word_load(false)
 
 func _exit_tree() -> void:
+	for language: String in _quiz_workers.keys():
+		_finish_quiz_worker(language)
 	while _word_load_thread != null:
 		_finish_background_word_load(true)
 
@@ -240,7 +242,7 @@ func _read_word_bundle_background(language: String) -> Dictionary:
 		"hints": _read_json_uncached(str(HINT_FILES.get(language, ""))),
 	}
 
-func _read_json_uncached(path: String) -> Variant:
+static func _read_json_uncached(path: String) -> Variant:
 	if path.is_empty() or !FileAccess.file_exists(path):
 		return null
 	var file := FileAccess.open(path, FileAccess.READ)
@@ -278,7 +280,7 @@ func _finish_background_word_load(wait_for_completion: bool) -> void:
 	if !queued_language.is_empty() and !_word_bundle_cache.has(queued_language):
 		_request_word_language_load(queued_language)
 	elif _word_load_thread == null:
-		set_process(false)
+		set_process(!_quiz_workers.is_empty())
 
 func _apply_word_bundle(language: String, bundle: Dictionary) -> void:
 	var words_result: Variant = bundle.get("words")
@@ -339,6 +341,8 @@ func _invalidate_word_runtime_cache() -> void:
 	_themes_cache.clear()
 	_themes_cache_ready = false
 	_words_by_index_cache.clear()
+	_words_by_text.clear()
+	_words_by_id.clear()
 	_word_progress_keys_cache.clear()
 	_word_progress_key_sets.clear()
 	_alphabet_cache.clear()
@@ -459,30 +463,61 @@ func get_theme_name(theme_index: int) -> String:
 		return get_theme_key(theme_id).replace("_", " ").capitalize()
 	return translated
 
-func _ensure_quiz_data_loaded() -> void:
-	var quiz_language: String = _normalize_language(current_language)
-	if _loaded_quiz_language == quiz_language:
+func prewarm_quiz() -> void:
+	var language := _normalize_language(current_language)
+	if _loaded_quiz_language == language or _quiz_workers.has(language):
 		return
-	_quiz_questions_by_theme_cache.clear()
-	_quiz_questions_by_id.clear()
+	var worker := Thread.new()
+	if worker.start(_build_quiz_bundle.bind(language)) == OK:
+		_quiz_workers[language] = worker
+		set_process(true)
 
+func _finish_quiz_worker(language: String) -> void:
+	var worker: Thread = _quiz_workers[language]
+	var bundle: Dictionary = worker.wait_to_finish()
+	_quiz_workers.erase(language)
+	set_process(_word_load_thread != null or !_quiz_workers.is_empty())
+	_publish_quiz_bundle(language, bundle)
+
+func _publish_quiz_bundle(language: String, bundle: Dictionary) -> void:
+	if language != current_language or bundle.is_empty():
+		return
+	_quiz_questions_by_theme_cache = bundle.by_theme
+	_quiz_questions_by_id = bundle.ids
+	_loaded_quiz_language = language
+
+func _ensure_quiz_data_loaded() -> void:
+	var language := _normalize_language(current_language)
+	if _loaded_quiz_language == language:
+		return
+	# A direct resume can reach the question before the preceding screen.
+	_quiz_questions_by_theme_cache = {}
+	_quiz_questions_by_id = {}
+	_loaded_quiz_language = ""
+	if _quiz_workers.has(language):
+		_finish_quiz_worker(language)
+	else:
+		_publish_quiz_bundle(language, _build_quiz_bundle(language))
+
+static func _build_quiz_bundle(quiz_language: String) -> Dictionary:
 	var quiz_path: String = str(QUIZ_FILES.get(quiz_language, ""))
 	if quiz_path.is_empty():
 		push_error("Missing quiz file for language: " + quiz_language)
-		return
-	var parsed: Variant = _load_json(quiz_path)
+		return {}
+	var parsed: Variant = _read_json_uncached(quiz_path)
 	if !(parsed is Dictionary):
 		push_error("Quiz data must be a dictionary: " + quiz_path)
-		return
+		return {}
 	var declared_language: String = str(parsed.get("language", "")).to_lower()
 	if declared_language != quiz_language:
 		push_error("Quiz language does not match its file: " + quiz_path)
-		return
+		return {}
 	var questions_variant: Variant = parsed.get("questions", [])
 	if !(questions_variant is Array):
 		push_error("Quiz data must contain a 'questions' array: " + quiz_path)
-		return
-	_loaded_quiz_language = quiz_language
+		return {}
+	var by_theme := {}
+	var ids := {}
 
 	for question_variant in questions_variant:
 		if !(question_variant is Dictionary):
@@ -501,21 +536,22 @@ func _ensure_quiz_data_loaded() -> void:
 		var correct_index: int = int(question.get("correct_index", -1))
 		if correct_index < 0 or correct_index >= answers.size():
 			continue
-		if !_quiz_questions_by_theme_cache.has(theme_id):
-			_quiz_questions_by_theme_cache[theme_id] = []
-		var theme_questions: Array = _quiz_questions_by_theme_cache[theme_id]
+		if !by_theme.has(theme_id):
+			by_theme[theme_id] = []
+		var theme_questions: Array = by_theme[theme_id]
 		# Cache immutable source entries once. Runtime callers duplicate only the
 		# selected question before shuffling/changing its answers.
-		var cached_question: Dictionary = question.duplicate(true)
+		var cached_question: Dictionary = question
 		(cached_question["answers"] as Array).make_read_only()
 		cached_question.make_read_only()
 		theme_questions.append(cached_question)
-		if !_quiz_questions_by_id.has(theme_id):
-			_quiz_questions_by_id[theme_id] = {}
-		var by_id: Dictionary = _quiz_questions_by_id[theme_id]
+		if !ids.has(theme_id):
+			ids[theme_id] = {}
+		var by_id: Dictionary = ids[theme_id]
 		var question_id: int = int(question.get("id", -1))
 		if question_id >= 0 and !by_id.has(question_id):
 			by_id[question_id] = cached_question
+	return {"by_theme": by_theme, "ids": ids}
 
 func get_quiz_answer_explanation(question_id: int) -> String:
 	if question_id < 0:
@@ -563,35 +599,6 @@ func get_quiz_question_by_id(theme_index: int, question_id: int) -> Dictionary:
 		return question.duplicate(true)
 	return {}
 
-# One uniformly sampled raw record across all themes. An empty result is a
-# rejected sample, not proof that the pool is empty. Callers bound their retries.
-func sample_word_by_difficulty(difficulty_filter: int = 0) -> String:
-	_ensure_word_language_loaded()
-	var word_groups: Dictionary = data.get("words", {})
-	var total: int = 0
-	var counts: Array[int] = []
-	var theme_count: int = get_theme_count()
-	for theme_index: int in range(theme_count):
-		var words: Array = word_groups.get(str(get_theme_id(theme_index)), [])
-		counts.append(words.size())
-		total += words.size()
-	if total == 0:
-		return ""
-	var word_index: int = randi_range(0, total - 1)
-	for theme_index: int in range(theme_count):
-		if word_index >= counts[theme_index]:
-			word_index -= counts[theme_index]
-			continue
-		var difficulty: float = get_word_difficulty(theme_index, word_index)
-		if difficulty_filter == 1 and difficulty <= DIFFICULTY_SPLIT:
-			return ""
-		if difficulty_filter == 2 and difficulty > DIFFICULTY_SPLIT:
-			return ""
-		var words: Array = word_groups.get(str(get_theme_id(theme_index)), [])
-		var word: String = normalize_loaded_word(str(words[word_index]))
-		return "" if word == "_" else word
-	return ""
-
 func get_words_by_index(theme_index: int, difficulty_filter: int = 0) -> Array:
 	_ensure_word_language_loaded()
 	var cache_key := "%d:%d" % [theme_index, difficulty_filter]
@@ -599,29 +606,42 @@ func get_words_by_index(theme_index: int, difficulty_filter: int = 0) -> Array:
 	if cached_words is Array:
 		return cached_words
 
+	var filtered: Array = []
+	if difficulty_filter != 0:
+		for candidate: Dictionary in get_words_by_index(theme_index):
+			var diff: float = candidate.difficulty
+			# Scores up to and including the split are easy.
+			if difficulty_filter == 1 and diff <= DIFFICULTY_SPLIT:
+				continue
+			if difficulty_filter == 2 and diff > DIFFICULTY_SPLIT:
+				continue
+			filtered.append(candidate)
+		_words_by_index_cache[cache_key] = filtered
+		return filtered
+
 	var theme_id: int = get_theme_id(theme_index)
 	var data_theme_id := str(theme_id)
 	var words: Array = []
 	if theme_id > 0 and data.has("words") and data["words"] is Dictionary:
 		words = Array(data["words"].get(data_theme_id, []))
-
-	var filtered: Array = []
+	var by_text: Dictionary = {}
+	var by_id: Dictionary = {}
 	var ids: Array = data.get("ids", {}).get(data_theme_id, [])
+	var max_answer_cells: int = GAME_DESIGN.get_int("gameplay.crossword_max_answer_cells")
 	for i in range(words.size()):
 		var word := normalize_loaded_word(str(words[i]))
-		if word == "" or word == "_":
+		if word == "" or word == "_" or word.length() > max_answer_cells:
 			continue
-		var diff: float = get_word_difficulty(theme_index, i)
-		if difficulty_filter != 0:
-			# Filter: 0 = all words, 1 = hard only, 2 = easy only.
-			# Scores up to and including 0.5 are easy; scores above 0.5 are hard.
-			if difficulty_filter == 1 and diff <= DIFFICULTY_SPLIT:
-				continue
-			if difficulty_filter == 2 and diff > DIFFICULTY_SPLIT:
-				continue
-		filtered.append({"text": word, "index": i, "difficulty": diff,
-			"id": str(ids[i]) if i < ids.size() else ""})
+		var id: String = str(ids[i]) if i < ids.size() else ""
+		var candidate := {"text": word, "index": i, "difficulty": get_word_difficulty(theme_index, i), "id": id}
+		filtered.append(candidate)
+		if !by_text.has(word):
+			by_text[word] = candidate
+		if !id.is_empty():
+			by_id[id] = candidate
 	_words_by_index_cache[cache_key] = filtered
+	_words_by_text[theme_index] = by_text
+	_words_by_id[theme_index] = by_id
 	return filtered
 
 func normalize_loaded_word(word: String) -> String:
@@ -699,10 +719,14 @@ func resolve_saved_word(theme_id: int, text: String, word_id: String = "") -> Di
 	var archived: Dictionary = WORD_CONTENT.retired_record(current_language, word_id, text)
 	if !archived.is_empty() and int(archived["theme_id"]) == theme_id and normalize_loaded_word(str(archived["answer"])) == normalized:
 		return {"id": str(archived["id"]), "index": -1, "hint": str(archived["hint"]), "retired": true}
-	for candidate: Dictionary in get_words_by_index(theme_index, 0):
-		if str(candidate["text"]) == normalized and (word_id.is_empty() or str(candidate["id"]) == word_id):
-			return {"id": str(candidate["id"]), "index": int(candidate["index"]), "hint": get_hint(theme_index, int(candidate["index"])), "retired": false}
-	return {}
+	get_words_by_index(theme_index)
+	var candidate: Dictionary = (
+		_words_by_text[theme_index].get(normalized, {}) if word_id.is_empty()
+		else _words_by_id[theme_index].get(word_id, {})
+	)
+	if candidate.is_empty() or candidate.text != normalized:
+		return {}
+	return {"id": candidate.id, "index": candidate.index, "hint": get_hint(theme_index, candidate.index), "retired": false}
 
 func get_word_difficulty(theme_index: int, word_index: int) -> float:
 	_ensure_word_language_loaded()

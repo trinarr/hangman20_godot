@@ -33,7 +33,7 @@ func stage_amount(quiz: bool = false) -> int:
 		amount *= GameState.GAME_DESIGN.get_float("economy.rewards.quiz_stage_coin_multiplier")
 	return roundi(amount)
 
-func completion_amount(level: int, wins: int, currency: String) -> int:
+func completion_amount(level: int, wins: int, currency: String, count: int = 2) -> int:
 	var prefix := "economy.rewards."
 	if GameState.GAME_DESIGN.is_bonus_level(level + 1):
 		prefix += "challenge_"
@@ -41,7 +41,6 @@ func completion_amount(level: int, wins: int, currency: String) -> int:
 	var per_win: int = GameState.GAME_DESIGN.get_int(prefix + "per_win_" + currency)
 	var amount: int = GameState.GAME_DESIGN.get_int(prefix + "base_" + currency) + wins * per_win
 	if currency == "coins":
-		var count: int = GameState.GAME_DESIGN.level_stage_count_with_bonus(level + 1)
 		var strength: float = GameState.GAME_DESIGN.get_float("economy.rewards.completion_coin_curve_strength")
 		var cumulative: float = 0.0
 		for outcome: int in range(wins):
@@ -103,7 +102,7 @@ func present_summary() -> void:
 		await get_tree().process_frame
 	check(bool(main.last_result_data.get("single_player_level_summary_view", false)), "Final stage automatically opens the level summary in every build")
 
-func setup_level(level: int, prior_wins: Array) -> int:
+func setup_level(level: int, prior_wins: Array, legacy_count: int = 2) -> int:
 	main.show_menu()
 	await get_tree().process_frame
 	# This fixture opens a reward directly, without the asynchronous Home route.
@@ -121,10 +120,11 @@ func setup_level(level: int, prior_wins: Array) -> int:
 	main._portrait_reward_double_context = &""
 	main._portrait_final_reward_waiting_for_ad = false
 	main._portrait_final_reward_earned_ad_reward = false
-	main._portrait_final_reward_claim_in_progress = false
 	main._invalidate_single_player_level_cache()
-	var count: int = main._single_player_level_word_target(level)
+	var count: int = GameState.GAME_DESIGN.level_stage_count(1) if level == 0 else legacy_count
 	GameState.select_single_level_theme("ru", level, 0, count)
+	if level == 2:
+		GameState.set_single_level_question_slots("ru", level, [0])
 	main._invalidate_single_player_level_cache()
 	for slot: int in range(prior_wins.size()):
 		GameState.mark_single_level_word_played("ru", level, slot, count, prior_wins[slot], true, -1, false, false)
@@ -181,9 +181,11 @@ func run() -> void:
 	add_child(main)
 	await get_tree().process_frame
 	Engine.time_scale = 8.0
+	await test_quiz_coin_table()
 	await test_mixed_stage_completion()
 	await test_level_rewards()
 	await test_stage_rewards_and_ad_receipts()
+	await test_campaign_claim_save_failure()
 	await test_presentation_lifecycle()
 	main.show_menu()
 	await settle()
@@ -241,9 +243,9 @@ func test_level_rewards() -> void:
 	check(GameState.get_soft_currency() == 100 + normal_coins and GameState.get_stars() == 100 + word_amount + normal_stars, "Merged summary credits stage stars and level rewards once")
 	check(main.find_child("SinglePlayerRewardHeroViewport", true, false) == null, "Summary created a hidden hero viewport")
 	check(main.find_child("SinglePlayerRewardChain", true, false) == null, "Summary created an unused chain")
-	var chest: Node = main.find_child("LevelCompletionRewardPrize", true, false)
-	check(chest != null and chest.get_node("ChestOpenVisual").visible, "Chest did not open")
-	check(chest != null and !chest.get_node("ChestFlashOverlay").visible, "Chest flash kept drawing")
+	var prize: Node = main.find_child("LevelCompletionRewardPrize", true, false)
+	check(prize != null and prize.has_node("ChestClosedVisual") and main.find_child("ChestCoinPayout", true, false) != null
+		and main.find_child("ChestStarPayout", true, false) != null, "Legacy two-stage completion shows both chest payouts")
 	check(is_instance_valid(main._portrait_final_reward_continue_button) and main._portrait_final_reward_continue_button.is_visible_in_tree() and !main._portrait_final_reward_continue_button.get("disabled"), "Summary actions missing or disabled")
 	audit_text(main)
 	# The request id, not SDK amount, determines the bonus. Retries share one target.
@@ -266,11 +268,9 @@ func test_level_rewards() -> void:
 	await setup_level(2, [false])
 	record_stage(true)
 	main._show_single_player_reward_chain_screen()
-	var stage_header: Control = main._portrait_top_bar_content
 	await settle()
 	check(bool(main.last_result_data.get("single_player_level_summary_view", false)), "Fresh stage payout automatically opens summary")
 	check(GameState.get_soft_currency() == 100 + normal_coins and GameState.get_stars() == 100 + word_amount + normal_stars, "Summary transition preserves the fresh stage payout")
-	check(main._portrait_top_bar_content == stage_header, "Summary replaced the shared result header")
 	# Failed final stages still receive the base level bonus, including zero wins.
 	for won_before: bool in [true, false]:
 		await setup_level(2, [won_before])
@@ -295,10 +295,10 @@ func test_level_rewards() -> void:
 	main._resume_saved_single_player_level()
 	check(GameState.get_soft_currency() == 100 + normal_coins and GameState.get_stars() == 100 + normal_stars, "Restart repeated settled rewards")
 	# Hard-level formula and balance caps retain idempotent claims.
-	var count: int = await setup_level(9, [true, false, true, false, false])
-	check(count == GameState.GAME_DESIGN.level_stage_count_with_bonus(10), "Hard-level fixture uses configured stage count")
+	var count: int = await setup_level(9, [true, false, true, false, false], 6)
+	check(count == 6, "Hard-level fixture retains its legacy stage count")
 	record_stage(true)
-	check(GameState.get_pending_single_player_reward().amount == completion_amount(9, 3, "coins"), "Hard completion coins wrong")
+	check(GameState.get_pending_single_player_reward().amount == completion_amount(9, 3, "coins", 6), "Hard completion coins wrong")
 	check(GameState.get_pending_single_player_reward().stars_amount == completion_amount(9, 3, "stars"), "Hard completion stars wrong")
 	GameState.soft_currency = GameState.MAX_CURRENCY_BALANCE - 3
 	GameState.stars = GameState.MAX_CURRENCY_BALANCE - 2
@@ -307,35 +307,62 @@ func test_level_rewards() -> void:
 	check(GameState.claim_pending_single_player_level_stars() == 2, "Capped stars did not report actual credit")
 	check(GameState.claim_pending_single_player_level_stars() == 0, "Capped stars repeated")
 
-func check_stage_coin_chain_total(total: int) -> void:
-	var original_size: Vector2i = get_window().size
-	var original_min: Vector2i = get_window().min_size
-	var original_locale: String = TranslationServer.get_locale()
-	for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
-		get_window().min_size = dimensions
-		get_window().size = dimensions
-		await get_tree().process_frame
-		for language: String in ["ru", "en"]:
-			TranslationServer.set_locale(language)
-			main._portrait_single_reward_resume_without_intro = true
-			main._show_single_player_reward_chain_screen()
-			var chain: Node = main.find_child("SinglePlayerRewardChain", true, false)
-			var has_total: bool = false
-			if chain != null:
-				for label: Node in chain.find_children("*", "Label", true, false):
-					has_total = has_total or label.text == "x%d" % total
-			check(has_total, "Reopened chain displays actual stage coins: %s/%d/x%d" % [language, dimensions.x, total])
-			var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
-			if !directory.is_empty() and DisplayServer.get_name() != "headless":
-				await get_tree().create_timer(0.8).timeout
-				await RenderingServer.frame_post_draw
-				get_viewport().get_texture().get_image().save_png(directory.path_join("stage_total_%s_%d_%d.png" % [language, dimensions.x, total]))
-	get_window().min_size = original_min
-	get_window().size = original_size
-	TranslationServer.set_locale(original_locale)
+func test_campaign_claim_save_failure() -> void:
+	await setup_level(2, [])
+	record_stage(true, false)
+	var stage_before := GameState.get_active_single_player_session()
+	var updates: Array[int] = []
+	var record_balance := func(balance: int) -> void: updates.append(balance)
+	GameState.soft_currency_changed.connect(record_balance)
+	GameState.stars_changed.connect(record_balance)
+	GameState._save_blocked_by_future_version = true
+	check(!bool(GameState.claim_active_single_player_stage_reward().get("ok", true)), "Stage claim reports failed write")
+	check(GameState.get_active_single_player_session() == stage_before and GameState.get_soft_currency() == 100,
+		"Failed stage claim preserves the balance and its receipt")
+	check(updates.is_empty() and GameState.get_single_level_coin_reward("ru", 2, 0, -1) == -1,
+		"Failed stage claim publishes no balance change and leaves no history entry")
+	GameState._save_blocked_by_future_version = false
+	var stage_amount := int(GameState.claim_active_single_player_stage_reward().get("amount", 0))
+	check(stage_amount > 0 and GameState.get_soft_currency() == 100 + stage_amount, "Stage claim can be retried")
+	check(GameState.claim_active_single_player_stage_reward().amount == 0, "Stage retry cannot pay twice")
+	GameState.soft_currency_changed.disconnect(record_balance)
+	GameState.stars_changed.disconnect(record_balance)
+
+	await setup_level(4, [true])
+	record_stage(true)
+	GameState.mark_pending_single_player_reward_presented()
+	var reward := GameState.get_pending_single_player_reward()
+	main._portrait_reward_double_context = &"final"
+	var generation: int = main.result_transition_generation
+	var home_reward: Vector2i = main._portrait_pending_home_reward
+	GameState._save_blocked_by_future_version = true
+	check(GameState.claim_pending_single_player_reward(2) == -1, "Failed doubled completion reports an error")
+	check(GameState.claim_pending_single_player_level_stars() == -1, "Failed star claim reports an error")
+	main._claim_single_player_final_reward()
+	check(main.result_transition_generation == generation and main._portrait_pending_home_reward == home_reward,
+		"Failed completion stays on the result without queuing currency flights")
+	check(GameState.get_pending_single_player_reward() == reward and GameState.get_soft_currency() == 100 and GameState.get_stars() == 100,
+		"Failed completion restores both balances, the ad offer and its receipt")
+	GameState._save_blocked_by_future_version = false
+	main._claim_single_player_final_reward()
+	check(GameState.get_soft_currency() == 100 + int(reward.amount) and GameState.get_stars() == 100 + int(reward.stars_amount),
+		"Retry saves exactly the base coin and star rewards")
+	reload_save()
+	check(GameState.get_pending_single_player_reward().is_empty() and GameState.get_soft_currency() == 100 + int(reward.amount)
+		and GameState.get_stars() == 100 + int(reward.stars_amount), "Reload preserves the single successful completion claim")
+
+func test_quiz_coin_table() -> void:
+	for wins in range(4):
+		await setup_level(4, [], 3)
+		GameState.set_single_level_question_slots("ru", 4, [0, 1, 2])
+		for slot in range(3):
+			GameState.mark_single_level_word_played("ru", 4, slot, 3, slot < wins, true, -1, false, false)
+		var reward := GameState.get_pending_single_player_reward()
+		check(reward.get("amount") == [10, 25, 55, 100][wins] and reward.get("stars_amount") == 10 + 5 * wins,
+			"Quiz pays configured coins and unchanged stars for %d correct answers" % wins)
 
 func test_stage_rewards_and_ad_receipts() -> void:
-	for multiplier: float in [1.5, 2.0, 3.0]:
+	for multiplier: float in [2.0, 2.5, 3.0]:
 		await setup_level(2, [])
 		record_stage(true, false)
 		GameState.claim_active_single_player_stage_reward(true)
@@ -354,7 +381,7 @@ func test_stage_rewards_and_ad_receipts() -> void:
 		var total: int = roundi(float(base) * multiplier)
 		check(GameState.get_single_level_coin_reward("ru", 2, 0, -1) == total, "Stage history keeps the base plus captured multiplier bonus")
 		reload_save()
-		await check_stage_coin_chain_total(total)
+		check(GameState.get_single_level_coin_reward("ru", 2, 0, -1) == total, "Stage total survives reopening")
 		GameState.clear_active_single_player_session(false)
 		GameState.save_game()
 		reload_save()
@@ -373,7 +400,8 @@ func test_stage_rewards_and_ad_receipts() -> void:
 	GameState.claim_active_single_player_stage_reward(true)
 	var old_request: String = GameState.begin_rewarded_double_request("stage_coin", 3.0)
 	GameState.reset_single_level_attempt("ru", 2)
-	GameState.select_single_level_theme("ru", 2, 0, main._single_player_level_word_target(2))
+	GameState.select_single_level_theme("ru", 2, 0, 2)
+	GameState.set_single_level_question_slots("ru", 2, [0])
 	main._invalidate_single_player_level_cache()
 	record_stage(true, false)
 	GameState.claim_active_single_player_stage_reward(true)
@@ -387,52 +415,31 @@ func test_stage_rewards_and_ad_receipts() -> void:
 	var quiz_amount := stage_amount(true)
 	var normal_coins := completion_amount(2, 1, "coins")
 	var request_id: String
-	# Only coin-paying quiz stages offer advertising x2.
-	await setup_level(2, [])
-	record_stage(true, false)
-	check(GameState.get_active_single_player_stage_reward().currency == GameState.STAGE_REWARD_COINS, "Ad fixture is a coin-paying quiz stage")
+	var single_prize: int = GameState.GAME_DESIGN.get_int("economy.rewards.single_stage_level.amount")
+	await setup_level(0, [])
+	record_stage(true)
 	main._show_single_player_reward_chain_screen()
 	await settle()
-	check(GameState.get_soft_currency() == 100 + quiz_amount, "Stage offer base payout wrong")
+	check(GameState.get_active_single_player_stage_reward().currency == GameState.STAGE_REWARD_COINS and GameState.get_pending_single_player_reward().is_empty(), "The regular crossword uses only the single coin prize")
+	check(GameState.get_soft_currency() == 100 + single_prize and GameState.get_stars() == 100, "Coin prize pays its base once")
 	request_id = begin_ad("stage_coin")
 	main._on_final_reward_ad_closed(request_id)
 	main._on_final_reward_ad_rewarded(request_id, "coins", 1)
 	main._on_final_reward_ad_rewarded(request_id, "coins", 1)
 	await settle()
-	check(GameState.get_soft_currency() == 100 + 2 * quiz_amount, "Close-before-reward lost or duplicated payout")
-	check(GameState.get_stars() == 100 and GameState.get_pending_single_player_reward().is_empty(), "Stage offer created a level bonus")
-	await setup_level(0, [])
-	record_stage(true)
-	main._show_single_player_reward_chain_screen()
-	await settle()
-	check(GameState.get_stars() == 100 and GameState.get_soft_currency() == 100 + GameState.GAME_DESIGN.get_int("economy.rewards.single_stage_level.amount"), "One-stage word level pays its configured coin prize without stars")
-	check(GameState.get_active_single_player_stage_reward().currency == GameState.STAGE_REWARD_COINS and GameState.get_pending_single_player_reward().is_empty(), "One-stage coin prize has no additional completion reward")
-	# Relaunching after the large stage-coin reward has appeared skips that offer.
-	# The base payout is settled exactly once and Continue resumes on the chain.
+	check(GameState.get_soft_currency() == 100 + 2 * single_prize, "Close-before-reward pays the ad bonus exactly once")
+
+	# A legacy result can still owe stage coins when the player returns.
 	await setup_level(2, [])
 	record_stage(true, false)
-	main._show_single_player_reward_chain_screen()
-	check(!GameState.get_active_single_player_stage_reward().get("presentation_started", false), "A built but hidden prize is not presented")
-	await main._portrait_stage_reward.presentation_visible
-	check(GameState.get_active_single_player_stage_reward().get("presentation_started", false), "Rendered prize persists its presentation marker")
-	# Leave before the deferred pack bounce reaches the base-claim callback.
-	main.show_menu()
+	GameState.mark_active_single_player_stage_reward_presented(true)
 	reload_save()
 	main._resume_saved_single_player_level()
-	await settle()
-	var resumed_stage_reward: Dictionary = GameState.get_active_single_player_stage_reward()
-	check(GameState.get_soft_currency() == 100 + quiz_amount, "Interrupted stage reward lost or duplicated base payout")
-	check(
-		bool(resumed_stage_reward.get("claimed", false))
-		and bool(resumed_stage_reward.get("double_resolved", false))
-		and !bool(resumed_stage_reward.get("double_claimed", false)),
-		"Interrupted stage reward did not settle the skipped x2 offer"
-	)
-	check(main.find_child("StageCoinLargeReward", true, false) == null, "Interrupted stage reward reopened the large reward screen")
-	check(main.find_child("SinglePlayerRewardChain", true, false) != null, "Interrupted stage reward did not resume on the chain")
+	check(GameState.get_soft_currency() == 100 + quiz_amount, "Resume settles the legacy prize once")
+	check(main.find_child("StageCoinLargeReward", true, false) == null and main.find_child("SinglePlayerRewardChain", true, false) == null, "Legacy resume skips the stage screens")
 	reload_save()
 	main._resume_saved_single_player_level()
-	check(GameState.get_soft_currency() == 100 + quiz_amount, "Repeated resume credited interrupted stage reward twice")
+	check(GameState.get_soft_currency() == 100 + quiz_amount, "Repeated resume cannot pay the legacy prize twice")
 	# A late receipt pays the old target, even while a new offer exists.
 	await setup_level(2, [false])
 	record_stage(true)
@@ -459,7 +466,7 @@ func test_stage_rewards_and_ad_receipts() -> void:
 	main._on_final_reward_ad_rewarded("unknown", "coins", 1)
 	check(GameState.get_soft_currency() == balance_before + normal_coins, "Cancelled or unknown ad paid out")
 	# Leaving a still-pending stage offer must make its late receipt silent.
-	await setup_level(2, [])
+	await setup_level(0, [])
 	record_stage(true)
 	main._show_single_player_reward_chain_screen()
 	await settle()
@@ -469,17 +476,16 @@ func test_stage_rewards_and_ad_receipts() -> void:
 	var home_generation: int = main.result_transition_generation
 	main._on_final_reward_ad_rewarded(request_id, "coins", 1)
 	check(main.result_transition_generation == home_generation, "Late off-screen receipt navigated away from Home")
-	check(GameState.get_soft_currency() == 100 + 2 * quiz_amount, "Late off-screen receipt lost payout")
+	check(GameState.get_soft_currency() == 100 + 2 * single_prize, "Late off-screen receipt lost payout")
 
 func test_presentation_lifecycle() -> void:
 	# Cancellation must stop root-owned effects, HUD rolls and stale navigation.
-	await setup_level(2, [true])
+	await setup_level(1, [true])
 	record_stage(false)
 	main.show_menu()
 	var source := Control.new()
 	source.size = Vector2(32, 32)
 	main.content.add_child(source)
-	main._portrait_final_reward_claim_in_progress = false
 	main._play_early_final_reward_coin_claim(source, Callable(self, "on_cancelled_collection_finished"))
 	main.show_menu()
 	await get_tree().process_frame
@@ -520,7 +526,7 @@ func test_presentation_lifecycle() -> void:
 	main.show_menu()
 	# Post-ad delivery queued for one Home must not rewind a newer screen.
 	var generation: int = main.result_transition_generation
-	main.call_deferred("_play_centered_rewarded_double_coin_animation", 1, 100, 180, generation)
+	main.call_deferred("_play_campaign_reward_animation", 99, GameState.STAGE_REWARD_COINS, generation)
 	main.show_menu()
 	await get_tree().process_frame
 	check(main.find_child("SinglePlayerRewardResourceCanvas", true, false) == null, "Deferred ad delivery ran on a different screen")
@@ -537,7 +543,7 @@ func test_presentation_lifecycle() -> void:
 	check(GameState.claim_pending_single_player_reward() == 35, "Legacy completion amount changed")
 	check(GameState.claim_pending_single_player_reward() == 0, "Legacy completion repeated")
 	Database.load_languages("en", "ru")
-	check(main._single_player_level_completed_label() == "LEVEL COMPLETED", "Summary title followed word language")
+	check(main._single_player_level_completed_label() == "COMPLETED", "Summary title followed word language")
 	for viewport_size: Vector2i in [Vector2i(690, 1536), Vector2i(960, 1600)]:
 		get_tree().root.size = viewport_size
 		await setup_level(2, [true])

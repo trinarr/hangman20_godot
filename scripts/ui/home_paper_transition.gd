@@ -1,12 +1,16 @@
 extends CanvasLayer
+
+signal finished
+
 const FADE = preload("res://scripts/ui/composited_fade.gd")
 
 const TRANSITION_SHADER: Shader = preload("res://shaders/home_paper_transition.gdshader")
-const PAPER_BACKGROUND_SCRIPT: GDScript = preload("res://scripts/ui/portrait_paper_background.gd")
+const PAPER_STYLE: GDScript = preload("res://scripts/ui/portrait_paper_style.gd")
 const MOVEMENT_SPEED: float = 0.95
 const GATHER_SECONDS: float = 0.12 / MOVEMENT_SPEED
 const GATHER_DISTANCE: float = 10.0
 const OPEN_SECONDS: float = 0.34 / MOVEMENT_SPEED
+const LOWER_FADE_SECONDS: float = 0.16
 const RIM_FADE_SECONDS: float = 0.1
 
 # _clear() runs synchronously while building the destination. Retain the
@@ -24,6 +28,7 @@ var _fade_tween: Tween
 var _logo: Control
 var _buttons: Array[Control] = []
 var _action: Callable
+var _lower_stop: Callable
 var _normalized_logo_rect := Rect2()
 var _source_size := Vector2.ONE
 var _navigated: bool = false
@@ -42,19 +47,12 @@ static func warm_up(host: Node) -> void:
 	viewport.size = Vector2i(64, 64)
 	viewport.render_target_update_mode = SubViewport.UPDATE_ONCE
 	host.add_child(viewport)
-	var paper := ColorRect.new()
-	paper.size = Vector2(64.0, 64.0)
-	var paper_material := ShaderMaterial.new()
-	paper_material.shader = PAPER_BACKGROUND_SCRIPT.PAPER_SHADER
-	PAPER_BACKGROUND_SCRIPT.configure_material(paper_material, paper.size)
-	paper.material = paper_material
-	viewport.add_child(paper)
 	var cover := ColorRect.new()
-	cover.size = paper.size
+	cover.size = Vector2(viewport.size)
 	var cover_material := ShaderMaterial.new()
 	cover_material.shader = TRANSITION_SHADER
-	PAPER_BACKGROUND_SCRIPT.configure_material(cover_material, cover.size)
-	cover_material.set_shader_parameter("home_texture", PAPER_BACKGROUND_SCRIPT.PAPER_TEXTURE)
+	PAPER_STYLE.configure_material(cover_material, cover.size)
+	cover_material.set_shader_parameter("home_texture", PAPER_STYLE.PAPER_TEXTURE)
 	cover_material.set_shader_parameter("canvas_size", cover.size)
 	cover_material.set_shader_parameter("logo_rect", Vector4(16.0, 8.0, 32.0, 32.0))
 	cover_material.set_shader_parameter("destination_ready", true)
@@ -144,9 +142,20 @@ func _sync_layout() -> void:
 	_input_blocker.size = viewport_size
 	_foreground.scale = viewport_size / _source_size
 	var rect := Rect2(_normalized_logo_rect.position * viewport_size, _normalized_logo_rect.size * viewport_size)
-	PAPER_BACKGROUND_SCRIPT.configure_material(_material, viewport_size)
+	PAPER_STYLE.configure_material(_material, viewport_size)
 	_material.set_shader_parameter("canvas_size", viewport_size)
 	_material.set_shader_parameter("logo_rect", Vector4(rect.position.x, rect.position.y, rect.size.x, rect.size.y))
+	if _lower_stop.is_valid():
+		_sync_lower_stop.call_deferred()
+
+func stop_lower_at(boundary: Callable) -> void:
+	_lower_stop = boundary
+	_material.set_shader_parameter("lower_opacity", 1.0)
+	_sync_lower_stop()
+
+func _sync_lower_stop() -> void:
+	if _lower_stop.is_valid():
+		_material.set_shader_parameter("lower_stop_y", _lower_stop.call())
 
 func _fade_logo(opacity: float) -> void:
 	if is_instance_valid(_logo):
@@ -182,21 +191,34 @@ func _start_gather() -> void:
 	_tween.tween_callback(_at_gather_peak)
 
 func _at_gather_peak() -> void:
+	_foreground.hide()
+	if is_instance_valid(_header_overlay):
+		_header_overlay.hide()
 	# Present maximum inward displacement before constructing the destination.
 	RenderingServer.frame_post_draw.connect(_queue_navigation, CONNECT_ONE_SHOT)
 
 func _queue_navigation() -> void:
 	call_deferred("_navigate")
 
+func build_after_frame(build: Callable) -> void:
+	# Restore the saved round and build its controls in separate frames.
+	# This cover owns the continuation, so closing it cancels the build.
+	_action = build
+	_navigated = false
+	RenderingServer.frame_post_draw.connect(_queue_navigation, CONNECT_ONE_SHOT)
+
 func _navigate() -> void:
-	if _navigated:
+	if _navigated or is_queued_for_deletion():
 		return
 	_navigated = true
-	committing = true
-	if _action.is_valid():
-		_action.call()
-	committing = false
+	var action := _action
 	_action = Callable()
+	committing = true
+	if action.is_valid():
+		action.call()
+	committing = false
+	if !_navigated:
+		return
 	# The destination's deferred layout/entrance work is queued before opening.
 	call_deferred("_reveal_destination")
 
@@ -228,7 +250,14 @@ func _start_opening() -> void:
 	_tween.tween_method(_set_progress, 0.0, 1.0, OPEN_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_tween.parallel().tween_method(_set_gather, 1.0, 0.0, OPEN_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 	_tween.parallel().tween_property(_material, "shader_parameter/rim_opacity", 0.0, RIM_FADE_SECONDS).from(1.0).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
-	_tween.chain().tween_callback(queue_free)
+	if _lower_stop.is_valid():
+		_tween.chain().tween_property(_material, "shader_parameter/lower_opacity", 0.0, LOWER_FADE_SECONDS) \
+			.set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_tween.chain().tween_callback(_finish_opening)
+
+func _finish_opening() -> void:
+	finished.emit()
+	queue_free()
 
 func _exit_tree() -> void:
 	if RenderingServer.frame_post_draw.is_connected(_queue_navigation):

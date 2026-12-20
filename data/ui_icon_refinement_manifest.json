@@ -49,17 +49,6 @@
       "target_sha256": "6672e3a6fa75175983d8c0685e7aa7ff4a8de556d61135f124cb97b7fbcda4a5",
       "silhouette_iou": 1.0,
       "mean_absolute_change": 0.018265
-    },
-    {
-      "path": "flash_assets/result_search_icon_343.png",
-      "size": [
-        36,
-        46
-      ],
-      "source_sha256": "a0bde25e7758d9f4e4b115e2ca980390b0e1c65bf5fc64083801c54397d7d516",
-      "target_sha256": "e6dc56a14aa019f98a80c757505fed9919d8ecafc587b756f3d1bdd2fe6f7d21",
-      "silhouette_iou": 1.0,
-      "mean_absolute_change": 0.013537
     }
   ]
 }

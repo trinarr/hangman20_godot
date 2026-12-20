@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://dl7qxfl2wcepi"]
 
-[ext_resource type="Script" path="res://tools/tests/letter_feedback_sequence.gd" id="1"]
+[ext_resource type="Script" uid="uid://w25ybjm741oo" path="res://tools/tests/letter_feedback_sequence.gd" id="1"]
 
-[node name="LetterFeedbackSequence" type="Node"]
+[node name="LetterFeedbackSequence" type="Node" unique_id=1035266107]
 script = ExtResource("1")

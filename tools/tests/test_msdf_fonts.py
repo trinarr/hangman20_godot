@@ -15,7 +15,7 @@ class MSDFImports(unittest.TestCase):
     def test_sparse_heading_profiles_do_not_generate_intermediate_fonts(self):
         self.assertEqual(fonts.display_widths(), [35, 32, 30])
         self.assertEqual({(int(p[0]), int(p[1])) for p in fonts.profiles()},
-                         {(760, 35), (760, 32), (760, 30), (680, 25), (900, 35)})
+                         {(760, 35), (760, 32), (760, 30), (680, 25), (900, 35), (600, 25), (550, 25)})
 
     def test_check_rejects_obsolete_profiles(self):
         with tempfile.TemporaryDirectory() as directory:
@@ -47,7 +47,8 @@ class MSDFImports(unittest.TestCase):
         self.assertTrue(set(map(ord, 'ЁёЯяAaZz019')) <= set(characters))
         for profile in fonts.profiles():
             config = fonts.preload_config(Path(fonts.filename(profile)))
-            if profile[:2] in {(760, 35), (680, 25)}:
+            if profile[:2] in {(760, 35), (680, 25), (600, 25), (550, 25)}:
+                self.assertTrue(set(map(ord, 'ЁЯЩЪAZQ019')) <= set(fonts.preload_value(config)[0]['chars']))
                 self.assertIn('Vector2i(64, 0)', config)
                 self.assertIn(f'{int.from_bytes(b"wght", "big")}: {float(profile[0])}', config)
                 self.assertIn(f'{int.from_bytes(b"wdth", "big")}: {float(profile[1])}', config)

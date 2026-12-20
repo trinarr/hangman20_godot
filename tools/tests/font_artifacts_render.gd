@@ -39,6 +39,10 @@ func run() -> void:
 	for index in range(profiles.size()):
 		for font_size: int in [32, 48]:
 			await check_profile(profiles[index], characters, font_size, 4 if font_size == 48 else 0, "%s_%d_%d" % [language, index, font_size])
+	var keyboard: FontVariation = FONTS.keyboard_font()
+	check(keyboard.base_font.multichannel_signed_distance_field, "Roboto Flex 600 loads its MSDF profile")
+	for font_size: int in [22, 48]:
+		await check_profile(keyboard, "сc", font_size, 0, "weight_600_lowercase_c_%d" % font_size, 16)
 	check(FONTS.button_font().spacing_glyph == 0, "Button captions retain native glyph spacing")
 	await check_input_profiles()
 	print("FONT_ARTIFACTS_RENDER checks=", checks, " profiles=", profiles.size(), " failures=", failures)
@@ -65,29 +69,24 @@ func check_input_profiles() -> void:
 		check(font == FONTS.display_font_with_width(sample[4]), "Input selects the intended sparse MSDF profile: case %d" % index)
 		var measured := font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, label.get_theme_font_size("font_size")).x
 		check(measured <= input.size.x - 16.0, "Word or nickname fits its authored field: case %d" % index)
-		input.play_word_bounce()
-		var first: Tween = input._word_bounce_tweens[0]
-		first.pause()
-		check(label.scale.is_equal_approx(Vector2.ONE * 0.58), "Input bounce starts at its authored scale")
-		first.custom_step(0.09)
-		check(label.scale.x > 0.58 and label.scale.y < 1.24 and label.get_theme_font("font") == font, "Input bounce progresses without switching font")
 		var image := await frame()
 		var directory := OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 		if !directory.is_empty():
 			image.save_png(directory.path_join("input_profile_%s_%d_%dx%d.png" % [OS.get_environment("HANGMAN_PROFILE_PREVIEW_LANGUAGE"), index, get_window().size.x, get_window().size.y]))
-		input.play_word_bounce()
-		check(!first.is_valid() and input._word_bounce_tweens.size() == 1, "Repeated input bounce cancels the old tween")
-		var restarted: Tween = input._word_bounce_tweens[0]
-		restarted.pause()
-		restarted.custom_step(0.43)
-		check(label.scale.is_equal_approx(Vector2.ONE) and label.get_theme_font("font") == font, "Input bounce completes at full scale with the same font")
-		input.play_word_bounce()
+		var native_text := input.get_line_edit().text
+		input.set_display_text("А-Б—C")
+		check(input._display_label.text == "А−Б−C", "Both dash forms render as a minus")
+		check(input.get_line_edit().text == native_text, "Updating the caption preserves the native IME buffer")
+		input.set_display_text("")
+		check(input._display_label == null, "Clearing the caption removes the previous text")
+		input.set_display_text(sample[0])
+		check(input._display_label.get_theme_font("font") == font, "Re-entering a nickname restores the fitted font")
 		input.queue_free()
 		await frame()
-		check(!is_instance_valid(input), "Leaving the input during a bounce releases its owner")
+		check(!is_instance_valid(input), "Removing the input releases its owner")
 	check(FONTS._msdf_warning_paths.size() == warnings_before, "Word and nickname fitting never requests a removed MSDF profile")
 
-func check_profile(font: FontVariation, characters: String, font_size: int, outline: int, name: String) -> void:
+func check_profile(font: FontVariation, characters: String, font_size: int, outline: int, name: String, max_outside: int = 64) -> void:
 	var labels: Array[Label] = []
 	var bitmap := font.duplicate() as FontVariation
 	var source := font.base_font.duplicate() as FontFile
@@ -134,7 +133,7 @@ func check_profile(font: FontVariation, characters: String, font_size: int, outl
 					break
 			if !near_outline:
 				outside += 1
-	check(ink > 0 and outside <= 64, "MSDF fill/outline matches raster reference %s: ink=%d unexpected=%d" % [name, ink, outside])
+	check(ink > 0 and outside <= max_outside, "MSDF fill/outline matches raster reference %s: ink=%d unexpected=%d" % [name, ink, outside])
 	for label: Label in labels:
 		label.queue_free()
 	await get_tree().process_frame

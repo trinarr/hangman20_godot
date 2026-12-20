@@ -4,6 +4,7 @@ class TestUI extends "res://scripts/main_portrait.gd":
 	func _ready() -> void:
 		_build_root()
 		_clear()
+		GameState.hearts_changed.connect(_on_hearts_changed)
 
 var checks := 0
 var failures := 0
@@ -41,6 +42,52 @@ func capture(suffix: String) -> void:
 	DirAccess.make_dir_recursive_absolute(directory)
 	get_viewport().get_texture().get_image().save_png(directory.path_join(suffix + ".png"))
 
+func check_ticket_counter(main: TestUI, suffix: String) -> void:
+	var bindings := main._resource_counter_state
+	var count := bindings.heart_count_label
+	var timer := bindings.heart_status_label
+	var limit: int = GameState.MAX_HEARTS
+	check(count.text == "%d / %d" % [limit - 2, limit] and timer.visible, "Home builds the ticket ratio and countdown")
+	check(is_equal_approx(timer.get_global_rect().get_center().x, count.get_global_rect().get_center().x), "Countdown is centered above the ticket ratio")
+	var font: Font = main.UI_FONTS.button_font()
+	var coin_label := get_tree().get_first_node_in_group(&"soft_currency_balance_label") as Label
+	var star_label := get_tree().get_first_node_in_group(&"stars_balance_label") as Label
+	var adjacent_value_center := (coin_label.get_global_rect().get_center().x + star_label.get_global_rect().get_center().x) * 0.5
+	check(
+		is_equal_approx(count.get_global_rect().get_center().x, adjacent_value_center),
+		"The ticket ratio uses the same horizontal alignment as the adjacent counters"
+	)
+	for label: Label in [coin_label, count, star_label]:
+		check(label.get_theme_font("font") == font, "The counter text uses the 680-weight MSDF profile")
+		var effect := label.get_node_or_null("DisplayTextShaderEffect") as DisplayTextEffect
+		check(
+			effect != null and effect._outline_scale == 1.0
+			and effect._shadow_offset_scale == 1.0 and effect._shadow_spread_scale == 1.0,
+			"The counter text uses the full heading outline and shadow"
+		)
+	var timer_effect := timer.get_node_or_null("DisplayTextShaderEffect") as DisplayTextEffect
+	var text_style = main.BUTTON_TEXT_STYLE_SCRIPT
+	check(
+		timer.get_theme_font("font") == main.UI_FONTS.keyboard_font() and timer_effect != null
+		and timer_effect._outline_scale == text_style.REGULAR_DISPLAY_OUTLINE_SCALE
+		and timer_effect._shadow_offset_scale == text_style.REGULAR_DISPLAY_SHADOW_OFFSET_SCALE
+		and timer_effect._shadow_spread_scale == text_style.REGULAR_DISPLAY_SHADOW_SPREAD_SCALE,
+		"The countdown uses the 600-weight profile with the regular outline and shadow"
+	)
+	check(timer.get_global_rect().end.y <= count.get_global_rect().position.y, "Countdown is above the plate")
+	await capture("home_tickets_recovering_" + suffix)
+	GameState.hearts = limit + 2
+	GameState._on_heart_tick()
+	check(count.text == "%d / %d" % [limit + 2, limit] and !timer.visible, "Reward surplus shows its actual count without a timer")
+	check(bindings.heart_counter_button.disabled and !bindings.heart_add_badge_visual.visible, "No refill action above the recovery limit")
+	await capture("home_tickets_surplus_" + suffix)
+	GameState.lose_heart(false)
+	GameState.lose_heart(false)
+	check(count.text == "%d / %d" % [limit, limit] and !timer.visible, "Exactly at the limit has no countdown")
+	GameState.lose_heart(false)
+	check(count.text == "%d / %d" % [limit - 1, limit] and timer.visible and !timer.text.is_empty(), "Spending below the limit starts the countdown")
+	check(!bindings.heart_counter_button.disabled and bindings.heart_add_badge_visual.visible, "Refill re-enables on the same HUD")
+
 func run() -> void:
 	GameState.accepted_legal_documents_version = GameState.LEGAL_DOCUMENTS_VERSION
 	GameState.guided_onboarding_completed = false
@@ -53,6 +100,8 @@ func run() -> void:
 			GameState.ads_unlocked = true
 			GameState.ad_personalization_choice = GameState.AdPersonalizationChoice.UNKNOWN
 			GameState.ad_region_rule = "unknown"
+			GameState.hearts = GameState.MAX_HEARTS - 2
+			GameState.heart_recovery_at = int(Time.get_unix_time_from_system()) + 600
 			var subscriptions := ConsentRegion.changed.get_connections().size()
 			var main := TestUI.new()
 			add_child(main)
@@ -82,6 +131,7 @@ func run() -> void:
 			await settle()
 			check(presentation._owned_animations.is_empty(), "Completed press tween leaves its owner registry")
 			await capture("home_coins_%s_%d" % [language, size.x])
+			await check_ticket_counter(main, "%s_%d" % [language, size.x])
 			if button != null:
 				for pressed: bool in [true, false]:
 					var event := InputEventMouseButton.new()

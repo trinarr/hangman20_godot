@@ -8,6 +8,12 @@ import re
 import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
+FIREBASE_APPLICATION_OVERLAY = """<manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools">
+    <application android:name="com.trinarr.analytics.AnalyticsApplication"
+        tools:replace="android:name" />
+</manifest>
+"""
 
 
 def read_android_presets(root: Path) -> configparser.ConfigParser:
@@ -62,13 +68,20 @@ def prepare(root: Path, config: Path, template: Path, check: bool = False,
             if source.count(anchor) != 1:
                 raise ValueError("Unsupported Android template: " + name)
             changes[path] = source.replace(anchor, anchor + "\n" + addition, 1)
+    # Godot 4.8 regenerates src/debug and src/release with its own Application.
+    # A variant manifest takes priority and keeps the Firebase lifecycle bridge.
+    for variant in ("standardDebug", "standardRelease"):
+        manifest = template / "src" / variant / "AndroidManifest.xml"
+        if not manifest.is_file() or manifest.read_text(encoding="utf-8") != FIREBASE_APPLICATION_OVERLAY:
+            changes[manifest] = FIREBASE_APPLICATION_OVERLAY
     destination = template / "google-services.json"
     config_changed = not destination.exists() or destination.read_bytes() != config.read_bytes()
     if check and (changes or config_changed):
         raise ValueError("Android Firebase preparation is missing or outdated")
     if not check:
         for path, source in changes.items():
-            path.write_bytes(source.encode("utf-8"))
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(source, encoding="utf-8", newline="\n")
         if config.resolve() != destination.resolve():
             shutil.copy2(config, destination)
 

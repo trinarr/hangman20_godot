@@ -2,9 +2,29 @@ extends "res://tools/tests/rewards.gd"
 ## Exercise the real reward actions without requesting the native ad SDK.
 const REWARDED_FIXTURE = preload("res://tools/tests/rewarded_stage_fixture.gd")
 
+class InterstitialAds extends Node:
+	signal interstitial_shown
+	signal interstitial_closed
+	signal interstitial_failed_to_show(message: String)
+	var placements: Array[StringName] = []
+	var ready_to_show: bool = true
+
+	func show_interstitial(placement: StringName) -> bool:
+		placements.append(placement)
+		return ready_to_show
+
 class TestUI extends "res://scripts/main_portrait.gd":
 	var ads_enabled := false
 	var ads: Node
+	var progress_reveals: Array[bool] = []
+	func _start_level_theme_progress_reveal(progress: Control) -> void:
+		if is_instance_valid(progress):
+			var button: Control = find_child("FinalRewardCollectButton", true, false)
+			if !is_instance_valid(button):
+				button = _portrait_final_reward_continue_button
+			progress_reveals.append(is_instance_valid(button) and !button.get("button_disabled")
+				and is_zero_approx(COMPOSITED_FADE.get_opacity(button)) and !progress.visible)
+		super._start_level_theme_progress_reveal(progress)
 	func _ready() -> void:
 		_build_root()
 		_clear()
@@ -30,20 +50,22 @@ func run() -> void:
 			get_window().size = get_window().min_size
 			for level_number: int in [unlock_level - 1, unlock_level, unlock_level + 1]:
 				for won: bool in [false, true]:
-					var count: int = main._single_player_level_word_target(level_number - 1)
-					var prior_wins: Array = []
-					prior_wins.resize(count - 1)
-					prior_wins.fill(true)
 					GameState.tournament_state = {}
-					await setup_level(level_number - 1, prior_wins)
+					await setup_level_summary(level_number - 1)
 					GameState.hearts = GameState.MAX_HEARTS if won else 0
 					record_stage(won)
+					main.progress_reveals.clear()
 					await present_summary()
+					var progress := main.find_child("ThemeUnlockProgress", true, false) as Control
+					if is_instance_valid(progress):
+						check(main.progress_reveals == [true],
+							"Theme progress begins exactly once when the collect or Continue button starts fading in")
 					var coins := GameState.get_soft_currency()
 					var stars := GameState.get_stars()
 					var action: Control
 					if ads_enabled:
 						action = main.find_child("FinalRewardCollectButton", true, false)
+						check_coin_actions(action)
 					else:
 						action = main._portrait_final_reward_continue_button
 					check(is_instance_valid(action) and !action.disabled, "Reward exit action is available after the payout")
@@ -64,25 +86,85 @@ func run() -> void:
 							await RenderingServer.frame_post_draw
 							check(get_viewport().get_texture().get_image().save_png(directory.path_join("level_exit_%s_ads%d_win%d.png" % [language, int(ads_enabled), int(won)])) == OK, "Capture the automatic introduction on Home")
 					else:
-						check(!get_tree().get_nodes_in_group("single_player_theme_popup").is_empty(), "Other levels keep the direct next-theme destination")
+						check(is_instance_valid(main._home_logo_reveal) and get_tree().get_nodes_in_group("single_player_theme_popup").is_empty(),
+							"Other levels also return Home with no theme picker")
 					check(GameState.get_soft_currency() == coins and GameState.get_stars() == stars, "Reward exit cannot repeat the paid coins or stars")
 					check(GameState.get_pending_single_player_reward().is_empty(), "Reward exit clears the completion offer")
 					GameState.load_game()
 					check(GameState.get_soft_currency() == coins and GameState.get_stars() == stars and GameState.get_pending_single_player_reward().is_empty(), "Reload preserves payment and the resolved offer")
 	await test_exit_edges(unlock_level)
+	await test_base_reward_interstitial(unlock_level)
 	await test_single_stage_unlock()
+	await test_refill_navigation()
 	main.queue_free()
 	await get_tree().process_frame
 	print("LEVEL_REWARD_NAVIGATION checks=%d failures=%d" % [checks, failures.size()])
 	get_tree().quit(1 if !failures.is_empty() else 0)
 
-func prepare_unlock_reward(unlock_level: int) -> void:
-	var count: int = main._single_player_level_word_target(unlock_level - 1)
+func test_refill_navigation() -> void:
+	await setup_level(2, [], 1)
+	main.ads_enabled = false
+	main.last_result_data = {"single_player_level_index": 2, "single_player_retry_crossword": true}
+	GameState.hearts = 0
+	GameState.heart_recovery_at = int(Time.get_unix_time_from_system()) + 60
+	main._retry_crossword_level(2)
+	var waiting := get_tree().get_first_node_in_group(&"heart_refill_popup")
+	main._portrait_handle_back_request()
+	await get_tree().process_frame
+	check(is_instance_valid(waiting) and get_tree().get_first_node_in_group(&"heart_refill_popup") == waiting,
+		"Back leaves the guided retry waiting in the same popup")
+	GameState.hearts = 1
+	main._sync_heart_refill_after_resume()
+	await get_tree().process_frame
+	check(get_tree().get_nodes_in_group(&"heart_refill_popup").is_empty()
+		and main.single_player_active_level_index == 2 and !is_instance_valid(main._home_logo_reveal),
+		"The first recovered ticket resumes level three without opening Home")
+
+	await setup_level(4, [], 1)
+	main.last_result_data = {"single_player_level_index": 4, "single_player_retry_crossword": true}
+	GameState.hearts = 0
+	GameState.heart_recovery_at = int(Time.get_unix_time_from_system()) + 60
+	main._retry_crossword_level(4)
+	check(get_tree().get_first_node_in_group(&"heart_refill_popup") != null, "Regular retry opens a dismissible refill popup")
+	main._portrait_handle_back_request()
+	await get_tree().process_frame
+	check(get_tree().get_nodes_in_group(&"heart_refill_popup").is_empty() and is_instance_valid(main._home_logo_reveal),
+		"Closing the regular refill returns to Home")
+
+func check_coin_actions(action: Control) -> void:
+	var collect := action as StageLongButton
+	var ad_button := main._portrait_final_reward_double_button as StageLongButton
+	var amount: int = int(GameState.get_pending_single_player_reward().amount)
+	check(collect != null and main.find_child("FinalRewardCollectText", true, false) == null,
+		"Every level summary uses the native base reward button")
+	check(ad_button != null and ad_button.button_text == ("%s %d" % [main.tr("REWARD_GET"), 2 * amount]).to_upper(),
+		"Every level summary labels the ad with its doubled coin total")
+	if collect == null or ad_button == null:
+		return
+	var caption := collect.find_child("PurchaseCaption", true, false) as Label
+	var price := collect.find_child("Price", true, false) as Label
+	check(caption != null and caption.text == main.tr("REWARD_GET").to_upper()
+		and price != null and price.text == str(amount) and collect.find_child("PriceCoin", true, false) != null,
+		"Every level summary labels the base button with its localized coin amount")
+	check(is_equal_approx(collect.stage_rect.get_center().x, ad_button.stage_rect.get_center().x)
+		and is_equal_approx(collect.stage_rect.position.y - ad_button.stage_rect.end.y, main._portrait_reward_button_gap()),
+		"Level summaries with and without a chest share the button alignment and gap")
+
+func setup_level_summary(level_index: int) -> void:
+	var quiz: bool = GameState.GAME_DESIGN.is_quiz_level(level_index + 1)
+	# Keep legacy two-stage reward coverage on adjacent crossword levels.
+	var count: int = GameState.GAME_DESIGN.level_stage_count(level_index + 1) if quiz else 2
 	var prior_wins: Array = []
 	prior_wins.resize(count - 1)
 	prior_wins.fill(true)
+	await setup_level(level_index, prior_wins, count)
+	if quiz:
+		GameState.set_single_level_question_slots("ru", level_index, range(count), false)
+		main._invalidate_single_player_level_cache()
+
+func prepare_unlock_reward(unlock_level: int) -> void:
 	GameState.tournament_state = {}
-	await setup_level(unlock_level - 1, prior_wins)
+	await setup_level_summary(unlock_level - 1)
 	GameState.hearts = GameState.MAX_HEARTS
 	record_stage(true)
 	await present_summary()
@@ -92,6 +174,7 @@ func test_exit_edges(unlock_level: int) -> void:
 	for rewarded_first: bool in [true, false]:
 		await prepare_unlock_reward(unlock_level)
 		var coins := GameState.get_soft_currency()
+		var level_stars := GameState.get_stars()
 		var bonus := int(GameState.get_pending_single_player_reward().amount)
 		var request_id := begin_ad("final")
 		var generation: int = main.result_transition_generation
@@ -105,6 +188,7 @@ func test_exit_edges(unlock_level: int) -> void:
 		await get_tree().process_frame
 		check(is_instance_valid(main._home_logo_reveal) and get_tree().get_nodes_in_group(main.TOURNAMENT_START_POPUP.GROUP).size() == 1, "Both rewarded/closed orders return Home with one tournament intro")
 		check(GameState.get_soft_currency() == coins + bonus, "Ad exit pays the configured bonus once")
+		check(GameState.get_stars() == level_stars, "The ad doubles coins only")
 		generation = main.result_transition_generation
 		main._on_final_reward_ad_rewarded(request_id, "coins", 1)
 		main._on_final_reward_ad_closed(request_id)
@@ -112,12 +196,14 @@ func test_exit_edges(unlock_level: int) -> void:
 	await test_ad_load_and_show(unlock_level)
 	await prepare_unlock_reward(unlock_level)
 	var coins := GameState.get_soft_currency()
+	var stars := GameState.get_stars()
 	main._clear()
 	GameState.load_game()
 	main._resume_saved_single_player_level()
 	await get_tree().process_frame
 	check(is_instance_valid(main._home_logo_reveal) and get_tree().get_nodes_in_group(main.TOURNAMENT_START_POPUP.GROUP).size() == 1, "Interrupted presented reward resumes Home with the tournament intro")
-	check(GameState.get_soft_currency() == coins and GameState.get_pending_single_player_reward().is_empty(), "Recovery cannot repeat the level payment")
+	check(GameState.get_soft_currency() == coins and GameState.get_stars() == stars
+		and GameState.get_pending_single_player_reward().is_empty(), "Recovery cannot pay level coins or stars twice")
 	main.content.get_node("TournamentStartPrompt")._go()
 	main.show_menu()
 	await get_tree().process_frame
@@ -167,15 +253,15 @@ func test_ad_load_and_show(unlock_level: int) -> void:
 	main._on_final_reward_double_pressed()
 	var request_id: String = main._portrait_reward_ad_request_id
 	check(ads.is_rewarded_request_pending(request_id) and native.shows == 0, "Main prize waits for the ad to load")
-	var collect := main.find_child("FinalRewardCollectButton", true, false) as Button
-	check(!collect.disabled, "No Thanks remains available during ad loading")
+	var collect := main.find_child("FinalRewardCollectButton", true, false) as StageLongButton
+	check(!collect.disabled, "The base reward button remains available during ad loading")
 	collect.pressed.emit()
-	check(!ads.is_rewarded_request_pending(request_id) and !main._portrait_final_reward_waiting_for_ad, "No Thanks cancels the pending show")
+	check(!ads.is_rewarded_request_pending(request_id) and !main._portrait_final_reward_waiting_for_ad, "Collecting the base reward cancels the pending show")
 	check(!GameState.rewarded_double_requests.has(request_id), "Cancelling the pending show removes its receipt")
 	ads._on_rewarded_video_ad_loaded()
 	await get_tree().process_frame
 	check(native.shows == 0, "Late ad load cannot reopen the cancelled show")
-	check(get_tree().get_nodes_in_group(main.TOURNAMENT_START_POPUP.GROUP).size() == 1, "No Thanks introduces the tournament while the ad is loading")
+	check(get_tree().get_nodes_in_group(main.TOURNAMENT_START_POPUP.GROUP).size() == 1, "Collecting the base reward introduces the tournament while the ad is loading")
 
 	await prepare_unlock_reward(unlock_level)
 	main._on_final_reward_double_pressed()
@@ -186,22 +272,67 @@ func test_ad_load_and_show(unlock_level: int) -> void:
 	main._portrait_reward_load_guard.cancel(false)
 	check(ads._rewarded_show_open and main._portrait_final_reward_waiting_for_ad and GameState.rewarded_double_requests.has(request_id), "Cancelling a load guard leaves the open ad and its receipt intact")
 	ads._on_rewarded_failed_for_request(request_id, "test")
-	collect = main.find_child("FinalRewardCollectButton", true, false) as Button
-	check(main._portrait_reward_double_context == &"final" and !main._portrait_final_reward_waiting_for_ad and !collect.disabled, "Failed ad leaves the reward available for No Thanks")
+	collect = main.find_child("FinalRewardCollectButton", true, false) as StageLongButton
+	check(main._portrait_reward_double_context == &"final" and !main._portrait_final_reward_waiting_for_ad and !collect.disabled, "The base reward remains available after a failed ad")
 	check(!GameState.rewarded_double_requests.has(request_id), "Failed show removes its unearned receipt")
 	collect.pressed.emit()
 	await get_tree().process_frame
-	check(get_tree().get_nodes_in_group(main.TOURNAMENT_START_POPUP.GROUP).size() == 1, "No Thanks still introduces the tournament after an ad failure")
+	check(get_tree().get_nodes_in_group(main.TOURNAMENT_START_POPUP.GROUP).size() == 1, "Collecting the base reward still introduces the tournament after an ad failure")
+	main.ads = null
+	ads.queue_free()
+
+func test_base_reward_interstitial(unlock_level: int) -> void:
+	var ads := InterstitialAds.new()
+	add_child(ads)
+	main.ads = ads
+	main.ads_enabled = true
+	for outcome: String in ["closed", "failed", "unavailable", "single_stage"]:
+		if outcome == "single_stage":
+			await setup_level(3, [], 1)
+			record_stage(true)
+			main._show_single_player_reward_chain_screen()
+			await settle()
+		else:
+			await prepare_unlock_reward(unlock_level)
+		GameState.ads_unlocked = true
+		GameState.interstitial_active_elapsed_seconds = GameState.INTERSTITIAL_INTERVAL_SECONDS
+		ads.ready_to_show = outcome != "unavailable"
+		ads.placements.clear()
+		var collect: Control = main.find_child("StageCoinRewardCollect" if outcome == "single_stage" else "FinalRewardCollectButton", true, false)
+		check(is_instance_valid(collect), "Base reward has a blue collect button")
+		if !is_instance_valid(collect):
+			continue
+		var coins := GameState.get_soft_currency()
+		var stars := GameState.get_stars()
+		collect.pressed.emit()
+		check(ads.placements == [&"level_reward_base"], "Both level reward formats use the new placement")
+		var claimed_coins := GameState.get_soft_currency()
+		var claimed_stars := GameState.get_stars()
+		check(claimed_coins >= coins and claimed_stars >= stars and GameState.get_pending_single_player_reward().is_empty(), "Base reward is settled before INT closes")
+		if ads.ready_to_show:
+			check(main._portrait_interstitial_showing and !is_instance_valid(main._home_logo_reveal), "Ready INT delays navigation")
+			collect.pressed.emit()
+			check(ads.placements.size() == 1, "Repeated base reward press cannot show twice")
+			if outcome == "failed":
+				ads.interstitial_failed_to_show.emit("test")
+			else:
+				ads.interstitial_shown.emit()
+				ads.interstitial_closed.emit()
+		var generation: int = main.result_transition_generation
+		ads.interstitial_closed.emit()
+		check(is_instance_valid(main._home_logo_reveal) and main.result_transition_generation == generation, "Base reward returns Home once after close, failure or unavailable INT")
+		check(GameState.get_soft_currency() == claimed_coins and GameState.get_stars() == claimed_stars, "INT completion does not credit the reward again")
+		await get_tree().process_frame
 	main.ads = null
 	ads.queue_free()
 
 func test_single_stage_unlock() -> void:
 	var config: Dictionary = GameState.GAME_DESIGN.get_value("tournament")
 	var original_level: int = int(config.unlock_completed_levels)
-	config.unlock_completed_levels = 1
+	config.unlock_completed_levels = 3
 	main.ads_enabled = false
 	GameState.tournament_state = {}
-	await setup_level(0, [])
+	await setup_level(2, [], 1)
 	record_stage(true)
 	main._show_single_player_reward_chain_screen()
 	await settle()

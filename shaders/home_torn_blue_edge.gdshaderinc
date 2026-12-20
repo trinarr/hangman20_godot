@@ -20,6 +20,16 @@ vec4 home_torn_blue_edges(float x, float unit, vec2 bases) {
 	return vec4(top_inner, top_outer, bottom_outer, bottom_inner);
 }
 
+// Beyond the rim, all edge masks and shadows have saturated. Avoid six
+// interpolated noise samples there, including during the closing motion.
+vec4 home_visible_edges(vec2 pixel, float unit, vec2 bases, float inset) {
+	vec2 distance_to_edge = abs(pixel.y - bases);
+	if (min(distance_to_edge.x, distance_to_edge.y) <= (12.0 + inset) * unit + 2.0) {
+		return home_torn_blue_edges(pixel.x, unit, bases);
+	}
+	return bases.xxyy;
+}
+
 // Coverage within the opening between x/w; its outer boundaries are torn too.
 float home_torn_fiber_mask(float y, vec4 edges, float aa) {
 	float upper = 1.0 - smoothstep(edges.y - aa, edges.y + aa, y);

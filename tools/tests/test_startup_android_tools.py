@@ -9,14 +9,35 @@ import zipfile
 
 ROOT = Path(__file__).resolve().parents[2]
 sys.path.insert(0, str(ROOT / "tools"))
-from prepare_startup_android import ORIGINAL, METHODS, prepare, verify_package
+from prepare_startup_android import (
+    LEGACY_METHODS, LEGACY_REPLACEMENT, METHODS, ORIGINAL, REVIEW_METHODS,
+    REVIEW_SDK_MARKERS, STARTUP_TEXTURES, prepare, verify_package,
+)
 
 
 class StartupAndroidPreparationTests(unittest.TestCase):
     @unittest.skipUnless(shutil.which("javac") and shutil.which("java"), "JDK required for native splash gate regression")
-    def test_splash_is_removed_synchronously_on_exit(self):
+    def test_splash_dismissal_is_owned_by_each_activity(self):
         # Execute the production helper with a controllable Android clock.
         sources = {
+            "android/app/Activity.java": """
+package android.app;
+public class Activity {
+    public int redraws;
+    private boolean onUiThread;
+    public void runOnUiThread(Runnable action) {
+        onUiThread = true;
+        action.run();
+        onUiThread = false;
+    }
+    public Activity getWindow() { return this; }
+    public Activity getDecorView() { return this; }
+    public void postInvalidateOnAnimation() {
+        if (!onUiThread) throw new AssertionError("Redraw must be requested on the UI thread");
+        redraws++;
+    }
+}
+""",
             "android/os/SystemClock.java": """
 package android.os;
 public class SystemClock {
@@ -34,14 +55,14 @@ public class Godot {
 """,
             "androidx/core/splashscreen/SplashScreen.java": """
 package androidx.core.splashscreen;
-import com.godot.game.HomeStartupGateTest;
 public class SplashScreen {
     public interface Condition { boolean test(); }
     public interface ExitListener { void onExit(Provider provider); }
     public static class Provider {
         public boolean removed;
+        public Runnable beforeRemove;
         public void remove() {
-            if (HomeStartupGateTest.dismissed()) throw new AssertionError("Gate opened before removal");
+            beforeRemove.run();
             removed = true;
         }
     }
@@ -53,33 +74,42 @@ public class SplashScreen {
 """,
             "com/godot/game/HomeStartupGateTest.java": """
 package com.godot.game;
+import android.app.Activity;
 import android.os.SystemClock;
 import androidx.core.splashscreen.SplashScreen;
 import org.godotengine.godot.Godot;
 public class HomeStartupGateTest {
-    public static boolean dismissed() { return HomeStartupGate.isDismissed(); }
     private static void check(boolean value) { if (!value) throw new AssertionError(); }
-    private static void checkExit(SplashScreen splash) {
-        check(!splash.condition.test() && !dismissed());
+    private static void checkExit(SplashScreen splash, HomeStartupGate gate) {
+        check(!splash.condition.test() && !gate.isDismissed());
         SplashScreen.Provider provider = new SplashScreen.Provider();
+        provider.beforeRemove = () -> check(!gate.isDismissed());
         splash.listener.onExit(provider);
-        check(provider.removed && dismissed());
+        check(provider.removed && gate.isDismissed());
     }
     public static void main(String[] args) {
         SplashScreen splash = new SplashScreen();
         Godot godot = new Godot();
-        HomeStartupGate.install(splash, godot);
-        check(!dismissed() && splash.condition.test());
-        HomeStartupGate.finish();
+        Activity activity = new Activity();
+        HomeStartupGate gate = new HomeStartupGate(activity);
+        check(!gate.isDismissed());
+        gate.finish();
+        gate.install(splash, godot);
         check(splash.condition.test());
         godot.status = Godot.RunStatus.STARTED;
-        checkExit(splash);
+        gate.finish();
+        check(!splash.condition.test() && activity.redraws == 2);
 
         SplashScreen restarted = new SplashScreen();
-        HomeStartupGate.install(restarted, godot);
-        check(!dismissed() && restarted.condition.test());
+        Activity replacement = new Activity();
+        HomeStartupGate restartedGate = new HomeStartupGate(replacement);
+        restartedGate.install(restarted, godot);
+        checkExit(splash, gate);
+        check(!restartedGate.isDismissed() && restarted.condition.test() && replacement.redraws == 0);
+        gate.finish();
+        check(activity.redraws == 2);
         SystemClock.now = 30000;
-        checkExit(restarted);
+        checkExit(restarted, restartedGate);
     }
 }
 """,
@@ -147,22 +177,54 @@ public class HomeStartupGateTest {
 
     def test_built_package_must_contain_the_bridge(self):
         with tempfile.TemporaryDirectory() as temporary:
-            package = Path(temporary) / 'test.apk'
-            for prefix in ('', 'base/dex/'):
+            for suffix, dex_prefix, assets in (
+                ('.apk', '', 'assets/'),
+                ('.aab', 'base/dex/', 'assetPackInstallTime/assets/'),
+            ):
+                package = Path(temporary) / ('test' + suffix)
                 with zipfile.ZipFile(package, 'w') as archive:
-                    archive.writestr(prefix + 'classes.dex', b'ordinary Android activity')
+                    archive.writestr(dex_prefix + 'classes.dex', b'ordinary Android activity')
                 with self.assertRaisesRegex(ValueError, 'startup bridge'):
                     verify_package(package)
                 with zipfile.ZipFile(package, 'w') as archive:
-                    archive.writestr(prefix + 'classes.dex', b'finishHomeStartup HomeStartupGate')
-                    archive.writestr(prefix + 'classes2.dex', b'isHomeStartupSplashDismissed')
+                    archive.writestr(dex_prefix + 'classes.dex', b'finishHomeStartup HomeStartupGate')
+                    archive.writestr(dex_prefix + 'classes2.dex', b'isHomeStartupSplashDismissed')
+                    archive.writestr(assets + 'project.binary', b'Godot project')
+                with self.assertRaisesRegex(ValueError, 'missing startup texture'):
+                    verify_package(package)
+                with zipfile.ZipFile(package, 'a') as archive:
+                    for texture in STARTUP_TEXTURES:
+                        target = '.godot/imported/' + Path(texture).stem + '.ctex'
+                        archive.writestr(assets + texture + '.import', f'[remap]\npath="res://{target}"\n')
+                with self.assertRaisesRegex(ValueError, 'missing startup texture'):
+                    verify_package(package)
+                with zipfile.ZipFile(package, 'a') as archive:
+                    for texture in STARTUP_TEXTURES:
+                        archive.writestr(assets + '.godot/imported/' + Path(texture).stem + '.ctex', b'texture')
                 verify_package(package)
+                with self.assertRaisesRegex(ValueError, 'in-app review'):
+                    verify_package(package, '')
+                with zipfile.ZipFile(package, 'a') as archive:
+                    archive.writestr(dex_prefix + 'classes3.dex', b'requestInAppReview cancelInAppReview')
+                verify_package(package, '')
+                with self.assertRaisesRegex(ValueError, 'store SDK'):
+                    verify_package(package, 'rustore')
+                with zipfile.ZipFile(package, 'a') as archive:
+                    archive.writestr(dex_prefix + 'classes4.dex', REVIEW_SDK_MARKERS['rustore'])
+                verify_package(package, 'rustore')
+                with self.assertRaisesRegex(ValueError, 'store SDK'):
+                    verify_package(package, 'google_play')
+                with zipfile.ZipFile(package, 'a') as archive:
+                    archive.writestr(dex_prefix + 'classes5.dex', REVIEW_SDK_MARKERS['google_play'])
+                with self.assertRaisesRegex(ValueError, 'store SDK'):
+                    verify_package(package, 'rustore')
     def fixture(self, root):
-        directory = root / "src/main/java/com/godot/game"
+        directory = root / "dataLib/src/main/java/com/godot/game"
         directory.mkdir(parents=True)
         path = directory / "GodotApp.java"
         path.write_text("public class GodotApp {\n void onCreate() {\n" + ORIGINAL + "\n }\n}\n", encoding="utf-8")
         (root / "build.gradle").write_text("apply from: 'config.gradle'\n", encoding="utf-8")
+        (root / "dataLib/build.gradle").write_text("plugins { id 'com.android.library' }\n", encoding="utf-8")
         return path
 
     def test_gate_is_required_repeatable_and_restores_helper(self):
@@ -201,6 +263,40 @@ public class HomeStartupGateTest {
                 prepare(root)
             self.assertEqual(path.read_text(), "unknown")
             self.assertFalse(path.with_name("HomeStartupGate.java").exists())
+
+    def test_review_adapter_is_required_and_restored(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            activity = self.fixture(root)
+            prepare(root)
+            self.assertEqual(activity.read_text(encoding="utf-8").count(REVIEW_METHODS), 1)
+            hook = "apply from: 'android_review.gradle'"
+            self.assertIn(hook, (root / "dataLib/build.gradle").read_text(encoding="utf-8"))
+            self.assertNotIn(hook, (root / "build.gradle").read_text(encoding="utf-8"))
+            self.assertTrue(activity.with_name("InAppReview.java").is_file())
+            adapter = root / "dataLib/review/rustore/StoreReview.java"
+            adapter.unlink()
+            with self.assertRaisesRegex(ValueError, "in-app review preparation"):
+                prepare(root, check=True)
+            prepare(root)
+            prepare(root, check=True)
+            self.assertEqual(activity.read_text(encoding="utf-8").count(REVIEW_METHODS), 1)
+            self.assertEqual((root / "dataLib/build.gradle").read_text(encoding="utf-8").count(hook), 1)
+
+    def test_prepared_template_migrates_from_process_wide_gate(self):
+        with tempfile.TemporaryDirectory() as temporary:
+            root = Path(temporary)
+            activity = self.fixture(root)
+            source = activity.read_text(encoding="utf-8").rstrip()
+            source = source.replace(ORIGINAL, LEGACY_REPLACEMENT)[:-1] + LEGACY_METHODS + "}\n"
+            activity.write_text(source, encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "missing or outdated"):
+                prepare(root, check=True)
+            prepare(root)
+            prepare(root, check=True)
+            updated = activity.read_text(encoding="utf-8")
+            self.assertIn(METHODS, updated)
+            self.assertNotIn(LEGACY_REPLACEMENT, updated)
 
 
 if __name__ == "__main__":

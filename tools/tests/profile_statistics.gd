@@ -32,8 +32,16 @@ func _ready() -> void:
 	var hard_index := 0
 	while !GameState.GAME_DESIGN.is_bonus_level(hard_index + 1):
 		hard_index += 1
+	var stars_before_hard: int = GameState.get_profile_statistics().stars_earned
 	GameState.mark_single_level_word_played("en", hard_index, 0, 1, false, true, -1, false, false)
-	check(GameState.get_profile_statistics().hard_levels_completed == 1 and GameState.get_profile_statistics().words_solved == 1, "Hard chain completion counts once and wrong answers do not count as solved")
+	check(GameState.get_profile_statistics().hard_levels_completed == 0 and GameState.get_profile_statistics().words_solved == 1
+		and GameState.get_profile_statistics().stars_earned == stars_before_hard, "A failed hard crossword awards neither completion nor level stars")
+	GameState.prepare_crossword_retry("en", hard_index)
+	GameState.mark_single_level_word_played("en", hard_index, 0, 1, true, true, -1, false, false)
+	var hard_totals := GameState.get_profile_statistics()
+	check(hard_totals.hard_levels_completed == 1 and hard_totals.words_solved == 2
+		and hard_totals.stars_earned == stars_before_hard + GameState._single_player_level_completion_stars(hard_index, 1),
+		"Winning the hard retry counts one completion and its level stars")
 	var saved := GameState.get_profile_statistics()
 	check(GameState.save_game(), "Profile statistics save succeeds")
 	GameState.profile_statistics = {}

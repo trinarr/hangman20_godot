@@ -41,7 +41,7 @@ func test_roster(config: Dictionary) -> void:
 			for entry: Dictionary in pool:
 				ids[entry.profile_id] = true
 				names[entry.nickname] = true
-				appearances_valid = appearances_valid and MODEL.ROSTER.valid_appearance(entry) and !entry.has("stars")
+				appearances_valid = appearances_valid and MODEL.ROSTER.PROFILE.valid_appearance(entry) and !entry.has("stars")
 				if entry.is_real:
 					actual_real += 1
 				elif entry.nickname in MODEL.NAMES.CIS:
@@ -59,10 +59,12 @@ func test_roster(config: Dictionary) -> void:
 	filler.is_filler = true
 	invalid.append(filler)
 	var bad := public_profile(4)
-	bad.frame_id = 6
+	bad.frame_id = 7
 	invalid.append(bad)
 	var duplicate_name := public_profile(5)
 	duplicate_name.nickname = "Real1"
+	duplicate_name.avatar_frame_id = 6
+	check(MODEL.ROSTER.normalize_public_profile(duplicate_name).frame_id == 6, "Tournament uses modern yellow frame")
 	invalid.append(duplicate_name)
 	var accepted := 0
 	for entry: Dictionary in pool_for(config, "ru", invalid):
@@ -146,7 +148,7 @@ func test_start_delay(config: Dictionary) -> void:
 func test_automatic_start(config: Dictionary) -> void:
 	GameState.tournament_time_source = func(): return now
 	GameState.single_player = {}
-	GameState._single_player_bucket("ru")["theme_unlock_completed_levels"] = 5
+	GameState._single_player_bucket("ru")["theme_unlock_completed_levels"] = GameState.GAME_DESIGN.get_int("tournament.unlock_completed_levels")
 	GameState.tournament_state = {}
 	GameState.add_stars(1, false)
 	check(GameState.tournament_state.is_empty(), "Administrative stars never start tournaments")
@@ -281,10 +283,16 @@ func run() -> void:
 	GameState.tournament_time_source = func(): return now
 	GameState.tournament_state = {}
 	GameState.single_player = {}
-	check(!GameState.start_tournament(), "Tournament locked until level five is completed")
-	GameState._single_player_bucket("ru")["theme_unlock_completed_levels"] = 5
+	var campaign := GameState._single_player_bucket("ru")
+	campaign["theme_unlock_completed_levels"] = 9
+	check(!GameState.get_tournament_snapshot().unlocked and !GameState.start_tournament(), "Tournament is locked after level nine")
+	campaign["theme_unlock_completed_levels"] = 10
 	check(GameState.start_tournament(), "Explicit join starts durable tournament")
 	var id := str(GameState.tournament_state.id)
+	campaign["theme_unlock_completed_levels"] = 9
+	check(GameState.get_tournament_snapshot().unlocked and !GameState.is_tournament_unlocked(),
+		"An existing active tournament is accessible below the threshold for a new tournament")
+	campaign["theme_unlock_completed_levels"] = 10
 	check(!GameState.start_tournament(), "Double join never replaces active tournament")
 	GameState.add_stars(100, false)
 	GameState.spend_stars(10, false)
@@ -313,11 +321,11 @@ func run() -> void:
 	check(GameState.get_tournament_snapshot().phase == "finished", "Offline deadline finalizes without UI animation")
 	var coins_before := GameState.get_soft_currency()
 	var award := GameState.claim_tournament_reward()
-	check(bool(award.ok) and int(award.amount) == 200, "First place claims 200 coins")
-	check(GameState.get_soft_currency() == coins_before + 200, "Coin balance increments exactly once")
+	check(bool(award.ok) and int(award.amount) == 500, "First place claims 500 coins")
+	check(GameState.get_soft_currency() == coins_before + 500, "Coin balance increments exactly once")
 	check(!bool(GameState.claim_tournament_reward().ok), "Repeated reward claim rejected")
 	GameState.load_game()
-	check(GameState.get_tournament_snapshot().phase == "claimed" and GameState.get_soft_currency() == coins_before + 200, "Restart cannot award prize again")
+	check(GameState.get_tournament_snapshot().phase == "claimed" and GameState.get_soft_currency() == coins_before + 500, "Restart cannot award prize again")
 	check(!bool(GameState.claim_tournament_reward().ok), "Repeated reward claim after restart rejected")
 	check(GameState.start_tournament() and GameState.tournament_state.id != id, "Next tournament starts manually after reward")
 	for desired_rank in [2, 3, 10]:
@@ -327,11 +335,11 @@ func run() -> void:
 		now = int(GameState.tournament_state.ends_at)
 		var finished := GameState.get_tournament_snapshot()
 		check(int(finished.rank) == desired_rank, "Configured final placement")
-		var expected: int = {2: 120, 3: 70, 10: 0}[desired_rank]
+		var expected: int = {2: 300, 3: 150, 10: 0}[desired_rank]
 		check(int(GameState.claim_tournament_reward().get("amount", -1)) == expected, "Prize for place %d" % desired_rank)
 	var failed := FailedSaveState.new()
 	failed.tournament_time_source = func(): return now
-	failed._single_player_bucket("ru")["theme_unlock_completed_levels"] = 5
+	failed._single_player_bucket("ru")["theme_unlock_completed_levels"] = failed.GAME_DESIGN.get_int("tournament.unlock_completed_levels")
 	check(!failed.start_tournament() and failed.tournament_state.is_empty(), "Failed join save rolls back session")
 	failed.tournament_state = MODEL.create(now - int(config.duration_seconds), "ru", config, 1)
 	failed.tournament_state.player_stars = 1000

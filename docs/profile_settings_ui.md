@@ -1,21 +1,20 @@
 # Profile and full Settings screen
 
 Home's former settings gear is replaced by a rounded square avatar slot on the
-left of the resource counters. The slot uses El Tigre as the shared default avatar; it can be replaced through
-`profile_avatar_button.gd.avatar_texture`. Texture fitting and rounded masking
+left of the resource counters. The slot uses the selected cat from the shared portrait atlas. Texture fitting and rounded masking
 are supported. The Profile tab displays the local nickname, wallet stars and
-five persistent gameplay statistics; see `player_profile.md`.
+four persistent gameplay statistics; see `player_profile.md`.
 
 The avatar opens Profile through Home's transition with a smooth fade to the tabbed page. Profile
 and Settings are enabled tabs matching the leaderboard's tab band. The Profile
 body contains a fixed identity card and a separate elastic statistics scroll. The page uses the standard uppercase header, Back, a solid blue
-body without a pattern, safe-area layout and banner reservation. The active tab supplies the
+body without a pattern and safe-area layout. The active tab supplies the
 header title. Settings opened from the leaderboard returns to the leaderboard;
 the Home avatar returns to Home.
 
 The former full settings popup has been removed. `show_settings()` routes a
 non-compact invocation to the Settings tab. Quiz, Hangman (including finished
-rounds/results), and two-player word input keep the compact modal with Sound and
+rounds/results) keep the compact modal with Sound and
 Vibration only. Both layouts use the same `_stage_settings_rows()` implementation
 and existing settings/save/action handlers.
 
@@ -35,7 +34,7 @@ python3 tools/run_content_tests.py --godot /path/to/godot --suite profile_ui
 
 The suite covers avatar navigation, profile information/statistics, Settings tabs/actions, short
 viewport scrolling, language confirmation, back routing and compact routing.
-The leaderboard_ui, portrait_popup_component, portrait_round_result and bonus_quiz
+The leaderboard_ui, portrait_popup_component, gameplay_layout and bonus_quiz
 regressions also pass. Rendered appearance, IME and touch behavior still require
 an Android device check; headless tests do not validate pixels.
 
@@ -69,7 +68,7 @@ content root is placed in the SubViewport before controls are constructed, and s
 there on completion, preserving live leaderboard service subscriptions.
 The surface resizes with the root viewport and forwards GUI input to the live page.
 Cancelling an opening releases both layers without a delayed navigation action.
-On return, Home is built with its logo, badge and buttons already fully settled;
+On return, Home is built with its wordmark and buttons already fully settled;
 no Home entrance or button bounce is replayed. Ordinary Home visits and gameplay
 paper transitions retain their existing animations.
 
@@ -102,14 +101,17 @@ winding across every disconnected component, and retain all original
 glyphs and advance widths. They are derivatives named Hangman Flex UI and covered
 by the existing `fonts/RobotoFlex-OFL.txt`. No runtime Python dependency is added.
 
-`ui_fonts.gd` explicitly selects MSDF only for headings and large button captions.
-Regular text, resource/hint counters, quiz questions/explanations, word comments,
+`ui_fonts.gd` explicitly selects MSDF for headings, large button captions and
+some gameplay text. HUD resource values and hint inventory counts use the
+baked 680-weight profile. The ticket countdown uses the baked 600-weight
+profile with the regular text outline and shadow.
+Regular text, hint prices, quiz questions/explanations, word comments,
 settings/legal copy, leaderboard/tournament rows and the word-input caption use
 one shared original variable FontFile with MSDF disabled and light hinting. Game
 word letters retain that raster path as well. Small tournament-shortcut captions,
 toasts and compact settings buttons opt into raster versions of their existing
 heading/button axes. Outline, extrusion and native glyph spacing are unchanged.
-The original font import is raster too; only baked heading/button imports use MSDF.
+The original font import is raster, and baked profiles use MSDF.
 
 The NEW theme badge requests the cached raster regular profile at weight 700.
 It must not change weight on a baked static font, since such fonts have no

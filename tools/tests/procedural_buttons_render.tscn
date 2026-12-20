@@ -1,4 +1,6 @@
-[gd_scene load_steps=2 format=3]
-[ext_resource type="Script" path="res://tools/tests/procedural_buttons_render.gd" id="1"]
-[node name="ProceduralButtonsRender" type="Node"]
+[gd_scene format=3 uid="uid://y140qdwm4dcq"]
+
+[ext_resource type="Script" uid="uid://j5gtwxxsq0sm" path="res://tools/tests/procedural_buttons_render.gd" id="1"]
+
+[node name="ProceduralButtonsRender" type="Node" unique_id=62936188]
 script = ExtResource("1")

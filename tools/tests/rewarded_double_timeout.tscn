@@ -1,4 +1,6 @@
-[gd_scene load_steps=2 format=3]
-[ext_resource type="Script" path="res://tools/tests/rewarded_double_timeout.gd" id="1"]
-[node name="RewardedDoubleTimeout" type="Node"]
+[gd_scene format=3 uid="uid://c7py5o3ny3d6f"]
+
+[ext_resource type="Script" uid="uid://dcjwf54nbg8ul" path="res://tools/tests/rewarded_double_timeout.gd" id="1"]
+
+[node name="RewardedDoubleTimeout" type="Node" unique_id=1841501151]
 script = ExtResource("1")

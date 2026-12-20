@@ -7,6 +7,7 @@ const TEXT = preload("res://scripts/ui/button_text_style.gd")
 const EXTRUSION = preload("res://scripts/ui/portrait_icon_extrusion.gd")
 const OUTLINE = preload("res://scripts/ui/colored_icon_outline.gd")
 var icon_texture: Texture2D
+var icon_offset := Vector2(-4, 0) # Compact score rows leave extra room for digits.
 var value := ""
 var _value_label: Label
 var _value_origin_x := 0.0
@@ -28,16 +29,25 @@ static func text_ink_bounds(text: String, font: Font, font_size: int) -> Rect2:
 			var ink := Rect2()
 			if font_rid.is_valid() and glyph_size.x > 0:
 				var glyph_index := int(glyph["index"])
-				var offset := server.font_get_glyph_offset(font_rid, glyph_size, glyph_index)
-				var extent := server.font_get_glyph_size(font_rid, glyph_size, glyph_index)
-				var uv := server.font_get_glyph_uv_rect(font_rid, glyph_size, glyph_index)
-				ink = Rect2(offset, extent)
-				if uv.has_area():
-					var atlas := server.font_get_texture_image(font_rid, glyph_size, server.font_get_glyph_texture_idx(font_rid, glyph_size, glyph_index))
-					if atlas != null:
-						var used := atlas.get_region(Rect2i(uv)).get_used_rect()
-						var pixel_scale := extent / uv.size
-						ink = Rect2(offset + Vector2(used.position) * pixel_scale, Vector2(used.size) * pixel_scale)
+				if server.font_is_multichannel_signed_distance_field(font_rid):
+					# The MSDF atlas includes a distance field around the glyph ink.
+					var contours := server.font_get_glyph_contours(font_rid, glyph_size.x, glyph_index)
+					var points: PackedVector3Array = contours.get("points", PackedVector3Array())
+					if !points.is_empty():
+						ink.position = Vector2(points[0].x, points[0].y)
+						for point: Vector3 in points:
+							ink = ink.expand(Vector2(point.x, point.y))
+				else:
+					var offset := server.font_get_glyph_offset(font_rid, glyph_size, glyph_index)
+					var extent := server.font_get_glyph_size(font_rid, glyph_size, glyph_index)
+					var uv := server.font_get_glyph_uv_rect(font_rid, glyph_size, glyph_index)
+					ink = Rect2(offset, extent)
+					if uv.has_area():
+						var atlas := server.font_get_texture_image(font_rid, glyph_size, server.font_get_glyph_texture_idx(font_rid, glyph_size, glyph_index))
+						if atlas != null:
+							var used := atlas.get_region(Rect2i(uv)).get_used_rect()
+							var pixel_scale := extent / uv.size
+							ink = Rect2(offset + Vector2(used.position) * pixel_scale, Vector2(used.size) * pixel_scale)
 			# Only score digits, separators and the small supported font sizes are
 			# cached. Never retain atlas images or perform GPU readback per row.
 			_glyph_ink[key] = ink
@@ -50,17 +60,26 @@ static func text_ink_bounds(text: String, font: Font, font_size: int) -> Rect2:
 			pen_x += float(glyph["advance"])
 	return bounds
 
+static func _value_font() -> Font:
+	return FONTS.keyboard_font()
+
+static func _value_font_size(height: float) -> int:
+	return roundi(24.0 * (height / 48.0) * STYLE.FONT_SCALE)
+
 static func width_for_value(text: String, height: float) -> float:
 	var factor := height / 48.0
 	var icon_right := 2.0 * factor + STYLE.ICON_SIZE * 0.28 + STYLE.ICON_SIZE
 	var text_left := maxf(43.0 * factor, icon_right + 3.0)
-	var font_size := roundi(24.0 * factor * STYLE.FONT_SCALE)
-	var text_width := FONTS.regular_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x
+	var text_width := _value_font().get_string_size(text, HORIZONTAL_ALIGNMENT_LEFT, -1, _value_font_size(height)).x
 	return ceilf(text_left + text_width + 4.0 + (STYLE.TRAILING_INSET + 2.0) * factor)
+
+func icon_origin() -> Vector2:
+	var factor := size.y / 48.0
+	var base := Vector2(2.0 * factor + STYLE.ICON_SIZE * 0.28, (size.y - STYLE.ICON_SIZE) * 0.5)
+	return base + STYLE.STAR_ICON_OFFSET + icon_offset
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var factor := size.y / 48.0
 	var plate_rect := STYLE.panel_rect(Rect2(Vector2.ZERO, size))
 	var plate := Panel.new()
 	plate.name = "CounterBackground"
@@ -72,8 +91,7 @@ func _ready() -> void:
 	style.set_corner_radius_all(roundi(plate_rect.size.y * 0.5))
 	plate.add_theme_stylebox_override("panel", style)
 	add_child(plate)
-	var base_icon_position := Vector2(2.0 * factor + STYLE.ICON_SIZE * 0.28, (size.y - STYLE.ICON_SIZE) * 0.5)
-	var icon_position := base_icon_position + STYLE.STAR_ICON_OFFSET + Vector2(-4, 0)
+	var icon_position := icon_origin()
 	var icon_size := Vector2.ONE * STYLE.ICON_SIZE
 	var shadows := EXTRUSION._create_portrait_icon_extrusion_layers(self, icon_texture, "ScoreStarShadow", 0, STYLE.ICON_SHADOW_ALPHA)
 	EXTRUSION._layout_portrait_icon_extrusion_layers(shadows, icon_position, icon_size)
@@ -103,7 +121,7 @@ func _ready() -> void:
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.clip_text = true
 	label.clip_contents = true
-	label.add_theme_font_override("font", FONTS.regular_font())
+	label.add_theme_font_override("font", _value_font())
 	label.add_theme_color_override("font_color", Color.WHITE)
 	TEXT.apply_regular_display(label)
 	add_child(label)
@@ -117,8 +135,8 @@ func set_value(text: String) -> void:
 		return
 	var label := _value_label
 	label.position.x = _value_origin_x
-	var font := FONTS.regular_font()
-	var font_size := roundi(24.0 * size.y / 48.0 * STYLE.FONT_SCALE)
+	var font := label.get_theme_font("font")
+	var font_size := _value_font_size(size.y)
 	var effect := label.get_node("DisplayTextShaderEffect")
 	# Center the visible glyph ink, including its outline and extrusion,
 	# in the same text zone as the Home HUD.

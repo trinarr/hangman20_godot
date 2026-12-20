@@ -475,6 +475,10 @@ func _flush() -> void:
 		var entries: Array = []
 		for index: int in range(count):
 			var entry: Dictionary = pending[index].duplicate(true)
+			# Godot restores JSON numbers as floats. The single-answer RPC expects an integer.
+			var answer: Variant = entry.get("p_answer")
+			if answer is float and answer >= -2 and answer <= 3 and answer == floorf(answer):
+				entry["p_answer"] = int(answer)
 			entry["p_include_counts"] = !_cache.has(str(entry.p_key))
 			entries.append(entry)
 		var response: Dictionary

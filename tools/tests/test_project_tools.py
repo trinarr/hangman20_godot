@@ -1,4 +1,5 @@
 """Regressions for resource validation and fail-closed desktop test isolation."""
+import argparse
 import json
 import os
 from pathlib import Path
@@ -10,6 +11,7 @@ import unittest
 from unittest.mock import patch
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+from godot_test_modes import add_modes, plan
 from godot_test_runner import has_engine_errors, isolated_environment, run_godot
 import run_content_tests
 import run_reward_tests
@@ -74,6 +76,49 @@ class SaveIntegrityCounterChecks(unittest.TestCase):
         source = validator.read(path)
         with self.assertRaisesRegex(SystemExit, "panel outline"):
             self.run_validator(path, source.replace("Color.TRANSPARENT,\n\t\t0.0", "Color.WHITE,\n\t\t1.0", 1))
+
+
+class ModeChecks(unittest.TestCase):
+    def runs(self, suite, *flags):
+        parser = argparse.ArgumentParser()
+        parser.add_argument("--case")
+        add_modes(parser)
+        args = parser.parse_args(flags)
+        args.suite = suite
+        return plan(parser, args, [suite])
+
+    def test_quick_defaults_and_overrides(self):
+        for flags, expected in [((), ("ru", "960x1600")),
+                                (("--lang", "en", "--size", "690x1536"), ("en", "690x1536"))]:
+            [(name, env)] = self.runs("gameplay_layout", "--quick", "--case", "quiz", *flags)
+            self.assertEqual((name, env["HANGMAN_TEST_CASE"]), ("gameplay_layout", "quiz"))
+            self.assertEqual((env["HANGMAN_TEST_LANG"], env["HANGMAN_TEST_SIZE"]), expected)
+
+    def test_single_view_matrix_is_explicit(self):
+        self.assertEqual(len(self.runs("profile_ui")), 1)
+        runs = self.runs("profile_ui", "--mode", "standard")
+        self.assertEqual(len(runs), 4)
+        self.assertEqual({(env["HANGMAN_PROFILE_PREVIEW_LANGUAGE"], env["HANGMAN_PROFILE_PREVIEW_SIZE"])
+                          for _, env in runs}, {(lang, size) for lang in ("ru", "en")
+                                                for size in ("960x1600", "690x1536")})
+
+    def test_critical_suites_keep_full_cases(self):
+        for suite in ("rewards", "save_recovery", "api_efficiency", "network_retries"):
+            [(name, env)] = self.runs(suite, "--quick")
+            self.assertEqual(name, suite)
+            self.assertFalse(any(env[key] for key in ("HANGMAN_TEST_CASE", "HANGMAN_TEST_LANG", "HANGMAN_TEST_SIZE")))
+        runs = self.runs("rewards", "--mode", "acceptance")
+        self.assertEqual([name for name, _ in runs], ["rewards", "save_recovery", "release_reward_regression"])
+
+    def test_invalid_filters_fail_before_launch(self):
+        with patch("sys.stderr"):
+            for suite, flags in [("save_recovery", ["--lang", "ru"]),
+                                 ("profile_ui", ["--size", "1x2"]),
+                                 ("all", ["--quick"]),
+                                 ("gameplay_layout", ["--mode", "acceptance", "--case", "quiz"]),
+                                 ("profile_ui", ["--mode", "acceptance", "--lang", "en"])]:
+                with self.subTest(flags=flags), self.assertRaises(SystemExit):
+                    self.runs(suite, *flags)
 
 
 class RunnerChecks(unittest.TestCase):
@@ -169,8 +214,8 @@ class RunnerChecks(unittest.TestCase):
 
     def test_content_runner_rejects_empty_log_and_engine_errors(self):
         from contextlib import nullcontext
-        for output in ("", "ADAPTATION_SPEED {\"checks\":1,\"failures\":[]}\nERROR: broken"):
-            with self.subTest(output=output), patch.object(sys, "argv", ["runner", "--suite", "adaptation_speed"]), \
+        for output in ("", "GAMEPLAY_LAYOUT {\"checks\":1,\"failures\":[]}\nERROR: broken"):
+            with self.subTest(output=output), patch.object(sys, "argv", ["runner", "--suite", "gameplay_layout"]), \
                     patch.object(run_content_tests.shutil, "which", return_value="godot"), \
                     patch.object(run_content_tests, "isolated_environment", return_value=nullcontext({})), \
                     patch.object(run_content_tests, "run_godot", return_value=subprocess.CompletedProcess([], 0, output)):

@@ -128,6 +128,17 @@ func run() -> void:
             prepare(root, config, template, check=True)
             self.assertEqual(snapshot, (build.read_bytes(), settings.read_bytes()))
             self.assertEqual((template / "google-services.json").read_bytes(), config.read_bytes())
+            for variant in ("standardDebug", "standardRelease"):
+                manifest = template / "src" / variant / "AndroidManifest.xml"
+                application = ET.parse(manifest).getroot().find("application")
+                self.assertEqual(application.get("{http://schemas.android.com/apk/res/android}name"),
+                                 "com.trinarr.analytics.AnalyticsApplication")
+                self.assertEqual(application.get("{http://schemas.android.com/tools}replace"), "android:name")
+                manifest.unlink()
+                with self.assertRaisesRegex(ValueError, "missing or outdated"):
+                    prepare(root, config, template, check=True)
+                prepare(root, config, template)
+            prepare(root, config, template, check=True)
 
     def test_shipped_bridges_have_analytics_apis_and_safe_startup(self):
         for variant in ("debug", "release"):
@@ -136,9 +147,7 @@ func run() -> void:
                 ("GodotAndroidYandexAds", [b"_on_ad_impression", b"showInterstitialForRequest",
                                           b"_on_rewarded_shown_for_request",
                                           b"_on_interstitial_shown_for_request", b"_on_interstitial_failed_for_request",
-                                          b"_on_interstitial_closed_for_request", b"loadBannerForRequest",
-                                          b"_on_banner_loaded_for_request", b"_on_banner_failed_for_request",
-                                          b"getElapsedRealtimeMs", b"elapsedRealtime"]),
+                                          b"_on_interstitial_closed_for_request", b"elapsedRealtime"]),
             ]:
                 with self.subTest(variant=variant, addon=addon):
                     with zipfile.ZipFile(ROOT / f"addons/{addon}/bin/{variant}/{addon}-{variant}.aar") as archive:
@@ -146,6 +155,9 @@ func run() -> void:
                             data = b"".join(classes.read(name) for name in classes.namelist() if name.endswith(".class"))
                         for token in tokens:
                             self.assertIn(token, data)
+                        if addon == "GodotAndroidYandexAds":
+                            for token in (b"loadBanner", b"_on_banner_", b"/ads/banner/"):
+                                self.assertNotIn(token, data)
                         if addon == "HangmanFirebase":
                             manifest = archive.read("AndroidManifest.xml").decode("utf-8")
                             self.assertIn('tools:node="remove"', manifest)

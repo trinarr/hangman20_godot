@@ -6,7 +6,7 @@ const FONT_SIZE: int = 32
 const BUSY_FRAME_SECONDS: float = 0.05
 const COMMON_KEYS: Array[StringName] = [
 	&"COMMON_CONTINUE", &"SETTINGS", &"PROFILE_TITLE", &"LEADERBOARD_TITLE",
-	&"REWARD_GET", &"REWARD_GET_X2", &"YES", &"NO",
+	&"REWARD_GET", &"YES", &"NO",
 ]
 static var _warmed: Dictionary = {}
 

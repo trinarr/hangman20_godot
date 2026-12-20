@@ -1,4 +1,6 @@
-[gd_scene load_steps=2 format=3]
-[ext_resource type="Script" path="res://tools/tests/startup_loading.gd" id="1"]
-[node name="StartupLoadingTest" type="Node"]
+[gd_scene format=3 uid="uid://tvar3oikaxw5"]
+
+[ext_resource type="Script" uid="uid://d1m8y4nxp4el4" path="res://tools/tests/startup_loading.gd" id="1"]
+
+[node name="StartupLoadingTest" type="Node" unique_id=197126742]
 script = ExtResource("1")

@@ -1,6 +1,6 @@
-[gd_scene load_steps=2 format=3]
+[gd_scene format=3 uid="uid://hdw2ounl2kru"]
 
-[ext_resource type="Script" path="res://tools/tests/release_reward_regression.gd" id="1"]
+[ext_resource type="Script" uid="uid://cove6ugoo4yj7" path="res://tools/tests/release_reward_regression.gd" id="1"]
 
-[node name="ReleaseRegression" type="Node"]
+[node name="ReleaseRegression" type="Node" unique_id=90199344]
 script = ExtResource("1")

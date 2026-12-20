@@ -1,4 +1,6 @@
-[gd_scene load_steps=2 format=3]
-[ext_resource type="Script" path="res://tools/tests/tournament_ui.gd" id="1"]
-[node name="TournamentUI" type="Node"]
+[gd_scene format=3 uid="uid://co7kopoo4so7q"]
+
+[ext_resource type="Script" uid="uid://usctb4cuoc1g" path="res://tools/tests/tournament_ui.gd" id="1"]
+
+[node name="TournamentUI" type="Node" unique_id=226187983]
 script = ExtResource("1")

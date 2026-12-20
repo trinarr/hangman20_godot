@@ -57,12 +57,15 @@ func run() -> void:
 		check(state._migrate_save_payload(migrated) == migrated, label + "second load idempotent")
 		check(int(migrated["soft_currency"]) == 777 and int(migrated["stars"]) == 888 and int(migrated["hearts"]) == 4, label + "economy untouched")
 		check(migrated["pending_single_player_reward"] == pending and migrated["rewarded_action_requests"] == original["rewarded_action_requests"], label + "rewards and receipts untouched")
-		var saved_round: Dictionary = migrated["single_player_resume_states"][language]["active_session"]["data"]
+		check(migrated.active_single_player_session.is_empty() and migrated.single_player_resume_states[language].active_session.is_empty(), label + "v10 retires both old rounds")
+		var archive := payload.duplicate(true)
+		check(CONTENT.migrate_v2_to_v3(archive), label + "archive migration")
+		var saved_round: Dictionary = archive["single_player_resume_states"][language]["active_session"]["data"]
 		check(str(saved_round["word_id"]) == str(retired["id"]) and int(saved_round["word_index"]) == -1, label + "archive identity")
 		check(saved_round["revealed"] == revealed and str(saved_round["word"]) == old_key and int(saved_round["attempt_offer_cost"]) == 70, label + "old round and attempts intact")
 		check(session.restore_from_save_data(saved_round), label + "archived round restores")
 		check(session.word_data.id == str(retired["id"]) and session.letters.size() == old_key.length() and session.revealed == revealed, label + "restored old positions")
-		check(session.open_hint_used and session.remove_wrong_hint_used and session.comment_hint_unlocked and session.word_hint_text == "Purchased old hint", label + "paid hints intact")
+		check(session.open_hint_used and session.comment_hint_unlocked and session.word_hint_text == "Purchased old hint", label + "paid hints intact")
 		check(str(session.to_save_data()["word_id"]) == str(retired["id"]) and session.round_id == str(round_data["round_id"]), label + "identity survives next save")
 		state.single_player = migrated["single_player"].duplicate(true)
 		state.single_player[language]["word_stats"][target_theme]["guessed"][new_key] = false
@@ -76,8 +79,8 @@ func run() -> void:
 		var reference: Dictionary = database.resolve_saved_word(int(source_theme), str(survivor["text"]), str(survivor["id"]))
 		check(int(reference.get("index", -1)) == int(survivor["index"]), label + "survivor uses current index")
 		var survivor_payload: Dictionary = {"save_version": 2, "word_language": language, "active_single_player_session": {"kind": "word", "language": language, "theme_id": int(source_theme), "data": {"word": survivor["text"], "theme_id": int(source_theme), "word_index": ids.find(str(survivor["id"])), "revealed": [true], "round_id": "survivor-round"}}}
-		var survivor_migrated: Dictionary = state._migrate_save_payload(survivor_payload)
-		var survivor_round: Dictionary = survivor_migrated["active_single_player_session"]["data"]
+		check(CONTENT.migrate_v2_to_v3(survivor_payload), label + "survivor migration")
+		var survivor_round: Dictionary = survivor_payload["active_single_player_session"]["data"]
 		check(str(survivor_round["word_id"]) == str(survivor["id"]) and int(survivor_round["word_index"]) == int(survivor["index"]), label + "v2 surviving snapshot reindexed")
 		check(str(survivor_round["round_id"]) == "survivor-round" and survivor_round["revealed"] == [true], label + "v2 surviving snapshot state untouched")
 		check(session.restore_from_save_data(session.to_save_data()), label + "archived round survives another serialization")

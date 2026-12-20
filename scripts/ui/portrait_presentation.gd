@@ -46,21 +46,18 @@ const STAGE_LONG_BUTTON_SCRIPT: GDScript = preload("res://scripts/ui/stage_long_
 
 const LONG_BUTTON_COLOR_BLUE: int = 2
 
-const ROUND_BUTTON_COLOR_BLUE: int = 2
-
-const STAGE_ROUND_BUTTON_SCRIPT: GDScript = preload("res://scripts/ui/stage_round_button.gd")
-
 const UI_FONTS: GDScript = preload("res://scripts/ui/ui_fonts.gd")
 
-func _stage_holder(rect: Rect2, mouse_filter: int = Control.MOUSE_FILTER_PASS) -> Control:
+static func add_holder(parent: Control, rect: Rect2, mouse_filter: int) -> Control:
 	var holder: Control = FLASH_STAGE_CONTROL_SCRIPT.new() as Control
 	holder.mouse_filter = mouse_filter
 	holder.set("stage_rect", rect)
-	content.add_child(holder)
+	parent.add_child(holder)
 	return holder
 
-func _stage_label(rect: Rect2, text: String, font_size: int = 20, color: Color = Color.WHITE, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER, font: Font = null) -> Label:
-	var holder: Control = _stage_holder(rect, Control.MOUSE_FILTER_IGNORE)
+static func add_label(parent: Control, rect: Rect2, text: String, font_size: int,
+		color: Color, align: HorizontalAlignment, font: Font) -> Label:
+	var holder: Control = add_holder(parent, rect, Control.MOUSE_FILTER_IGNORE)
 	var label := Label.new()
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -79,63 +76,32 @@ func _stage_label(rect: Rect2, text: String, font_size: int = 20, color: Color =
 	label.text = text
 	return label
 
-func _stage_main_button(rect: Rect2, callable: Callable, text: String, font_size: int = 20, disabled: bool = false, disabled_overlay_alpha: float = 0.32, use_normal_texture_when_disabled: bool = false, selected: bool = false, attention_bounce: bool = false, color_preset: int = LONG_BUTTON_COLOR_BLUE) -> Control:
+static func create_main_button(text: String, font_size: int, disabled: bool, disabled_overlay_alpha: float,
+		use_normal_texture_when_disabled: bool, selected: bool, attention_bounce: bool, color_preset: int
+) -> FlashStageTextureButton:
 	var button: FlashStageTextureButton = STAGE_LONG_BUTTON_SCRIPT.new() as FlashStageTextureButton
 	button.call("configure", text, UI_FONTS.display_button_font_size(font_size), disabled, disabled_overlay_alpha, use_normal_texture_when_disabled, selected)
 	button.call("set_color_preset", color_preset)
 	button.set("attention_bounce_enabled", attention_bounce)
+	return button
+
+func _stage_holder(rect: Rect2, mouse_filter: int = Control.MOUSE_FILTER_PASS) -> Control:
+	return add_holder(content, rect, mouse_filter)
+
+func _stage_label(rect: Rect2, text: String, font_size: int = 20, color: Color = Color.WHITE, align: HorizontalAlignment = HORIZONTAL_ALIGNMENT_CENTER, font: Font = null) -> Label:
+	return add_label(content, rect, text, font_size, color, align, font)
+
+func _stage_main_button(rect: Rect2, callable: Callable, text: String, font_size: int = 20, disabled: bool = false, disabled_overlay_alpha: float = 0.32, use_normal_texture_when_disabled: bool = false, selected: bool = false, attention_bounce: bool = false, color_preset: int = LONG_BUTTON_COLOR_BLUE) -> Control:
+	var button := create_main_button(text, font_size, disabled, disabled_overlay_alpha,
+		use_normal_texture_when_disabled, selected, attention_bounce, color_preset)
 	_connect_action(button, callable)
 	button.stage_rect = rect
 	content.add_child(button)
 	return button
-
-func _stage_round_icon_button(rect: Rect2, callable: Callable, icon: Texture2D, icon_size: Vector2, disabled: bool = false, selected: bool = false, icon_offset: Vector2 = Vector2.ZERO, disabled_overlay_alpha: float = 0.32, color_preset: int = ROUND_BUTTON_COLOR_BLUE) -> Control:
-	var button: FlashStageTextureButton = STAGE_ROUND_BUTTON_SCRIPT.new() as FlashStageTextureButton
-	button.call("configure_texture", icon, icon_size, disabled, selected, icon_offset, disabled_overlay_alpha)
-	button.call("set_color_preset", color_preset)
-	_connect_action(button, callable)
-	button.stage_rect = rect
-	content.add_child(button)
-	return button
-
-const UI_PALETTE: GDScript = preload("res://scripts/ui/ui_palette.gd")
-
-const FLASH_STAGE_BUTTON_SCRIPT: GDScript = preload("res://scripts/ui/flash_stage_button.gd")
 
 const BUTTON_TEXT_STYLE_SCRIPT: GDScript = preload("res://scripts/ui/button_text_style.gd")
 
 var UI_BUTTON_FONT: Font = UI_FONTS.button_font()
-
-func _stage_button(rect: Rect2, callable: Callable, text: String = "", font_size: int = 20) -> Button:
-	var button: Button = FLASH_STAGE_BUTTON_SCRIPT.new() as Button
-	button.text = text.to_upper()
-	button.mouse_filter = Control.MOUSE_FILTER_STOP
-	button.focus_mode = Control.FOCUS_NONE
-	button.flat = true
-	button.add_theme_font_override("font", UI_BUTTON_FONT)
-	_apply_transparent_button_style(button, text != "", UI_FONTS.display_button_font_size(font_size))
-	_connect_action(button, callable)
-	button.set("stage_rect", rect)
-	content.add_child(button)
-	return button
-
-func _apply_transparent_button_style(button: Button, show_text: bool = true, font_size: int = 20) -> void:
-	var empty_style := StyleBoxEmpty.new()
-	button.add_theme_stylebox_override("normal", empty_style)
-	button.add_theme_stylebox_override("hover", empty_style)
-	button.add_theme_stylebox_override("pressed", empty_style)
-	button.add_theme_stylebox_override("focus", empty_style)
-	button.add_theme_stylebox_override("disabled", empty_style)
-	var font_color: Color = UI_PALETTE.TEXT_DARK if show_text else Color(1.0, 1.0, 1.0, 0.0)
-	button.add_theme_color_override("font_color", font_color)
-	button.add_theme_color_override("font_hover_color", font_color)
-	button.add_theme_color_override("font_pressed_color", font_color)
-	button.add_theme_color_override("font_disabled_color", Color(font_color.r, font_color.g, font_color.b, 0.45))
-	if show_text:
-		BUTTON_TEXT_STYLE_SCRIPT.apply_display(button)
-	else:
-		BUTTON_TEXT_STYLE_SCRIPT.apply(button, Color.TRANSPARENT, Color.TRANSPARENT, 0)
-	button.add_theme_font_size_override("font_size", font_size)
 
 const REWARD_BOUNCE_CONFIG = preload("res://scripts/core/game_design_config.gd")
 var PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SCALE: float = REWARD_BOUNCE_CONFIG.get_float(

@@ -18,7 +18,6 @@ var _progress_paused: bool = false
 var _idle_speed: float = DESIGN.get_float_range("timings.animations.startup_loading.idle_progress_per_second", 0.001, 1.0)
 var _maximum_lead: float = DESIGN.get_float_range("timings.animations.startup_loading.maximum_visual_lead", 0.001, 1.0)
 var _incomplete_limit: float = DESIGN.get_float_range("timings.animations.startup_loading.incomplete_limit", 0.01, 0.99)
-var initial_logo_language: String = "en"
 var _icons: Array[Texture2D] = []
 var _logo: Control
 var _progress_group: Control
@@ -48,7 +47,6 @@ func _ready() -> void:
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 	add_child(overlay)
 	_logo = LOGO.new()
-	_logo.language = initial_logo_language
 	add_child(_logo)
 	_progress_group = Control.new()
 	_progress_group.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -102,10 +100,10 @@ func _label(font_size: int) -> Label:
 	var label := Label.new()
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.add_theme_font_override("font", FONTS.regular_font())
+	label.add_theme_font_override("font", FONTS.button_font())
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", Color.WHITE)
-	TEXT_STYLE.apply_regular_display(label)
+	TEXT_STYLE.apply_display(label)
 	return label
 
 func set_progress(value: float) -> void:
@@ -130,8 +128,6 @@ func _update_progress_view() -> void:
 
 func apply_database_language() -> void:
 	_localized = true
-	if _logo.language != Database.interface_language:
-		_logo.set_language(Database.interface_language)
 	_version.text = VERSION.text()
 	if is_instance_valid(_retry):
 		_retry.configure(tr("LEADERBOARD_RETRY"), 20)
@@ -193,7 +189,7 @@ func _layout() -> void:
 	var texture_size: Vector2 = _logo.logo_texture.get_size()
 	var logo_size: Vector2 = texture_size * minf(bounds.x / texture_size.x, bounds.y / texture_size.y) * logo_scale
 	var logo_position := Vector2(size.x * 0.5, 294.864 * fit) - logo_size * 0.5
-	_logo.set_geometry(size, Rect2(logo_position, logo_size), logo_scale)
+	_logo.set_geometry(size, Rect2(logo_position, logo_size))
 	_progress_group.scale = Vector2.ONE * fit * adaptive
 	var group_height: float = 86.0 * fit * adaptive
 	_progress_group.position = Vector2((size.x - 316.0 * fit * adaptive) * 0.5, size.y * 0.9 - group_height * 0.5)

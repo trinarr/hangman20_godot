@@ -26,12 +26,6 @@ func reference(profile: FontVariation) -> FontVariation:
  result.base_font = source
  result.variation_opentype = profile.variation_opentype.duplicate()
  return result
-func score(image: Image, area: Rect2i) -> float:
- var value := 0.0
- for y in range(maxi(area.position.y,0),mini(area.end.y,image.get_height())):
-  for x in range(maxi(area.position.x,0),mini(area.end.x,image.get_width())):
-   value += image.get_pixel(x,y).r
- return value
 func run() -> void:
  if DisplayServer.get_name() == "headless":
   push_error("Raster UI regression requires a real renderer")
@@ -48,17 +42,16 @@ func run() -> void:
  var stage := Control.new()
  stage.scale = Vector2(2,2)
  add_child(stage)
- var profiles: Array[FontVariation] = [FONTS.regular_font(), FONTS.question_comment_font(),
-  FONTS.word_input_caption_font(), FONTS.regular_font(700.0),
-  FONTS.button_font_raster(), FONTS.display_font_raster()]
- var copy := ["с c G Э 469 Ы Й ё", "Шоколадная марка с девочкой в платке на обертке.",
-  "Введите слово / G", "НОВАЯ / NEW", "ВКЛ ВЫКЛ ON OFF", "Турнир 07:59:59"]
- var sizes := [17,25,28,12,21,18]
+ var raster_button := FONTS._roboto_flex_font(FONTS.ROBOTO_FLEX_BUTTON_WEIGHT,
+  FONTS.ROBOTO_FLEX_BUTTON_WIDTH, FONTS.ROBOTO_FLEX_BUTTON_GRADE, FONTS.ROBOTO_FLEX_BUTTON_THIN_STROKE)
+ var profiles: Array[FontVariation] = [FONTS.regular_font(), FONTS.native_input_font(), raster_button]
+ var copy := ["с c G Э 469 Ы Й ё", "А−Б / Player 123", "ВКЛ ВЫКЛ ON OFF"]
+ var sizes := [17,31,21]
  var labels: Array[Label] = []
  for i in range(profiles.size()):
   var font: FontVariation = profiles[i]
-  check(!font.base_font.multichannel_signed_distance_field, "Small/body profile uses raster: %d" % i)
-  check(font.base_font.hinting == TextServer.HINTING_LIGHT, "Small/body profile uses hinting: %d" % i)
+  check(!font.base_font.multichannel_signed_distance_field, "Fallback or input profile uses raster: %d" % i)
+  check(font.base_font.hinting == TextServer.HINTING_LIGHT, "Fallback or input profile uses hinting: %d" % i)
   var label := Label.new()
   label.position = Vector2(24,12+i*84)
   label.size = Vector2(400,72)
@@ -67,30 +60,16 @@ func run() -> void:
   label.add_theme_font_override("font",font)
   label.add_theme_font_size_override("font_size",sizes[i])
   stage.add_child(label)
-  if i<4:STYLE.apply_regular_display(label)
+  if i<2:STYLE.apply_regular_display(label)
   else:STYLE.apply_display(label)
   labels.append(label)
- var bold := Label.new()
- bold.position = Vector2(24,530)
- bold.size = Vector2(380,64)
- bold.text = "НОВАЯ"
- bold.add_theme_font_override("font",FONTS.regular_font(700.0))
- bold.add_theme_font_size_override("font_size",32)
- stage.add_child(bold)
  var rendered := await frame()
  for i in range(labels.size()):labels[i].add_theme_font_override("font",reference(profiles[i]))
  var expected := await frame()
  check(rendered.get_data() == expected.get_data(), "Styled UI matches original hinted variable-font rendering")
- var transform := get_viewport().get_stretch_transform() * bold.get_global_transform_with_canvas()
- var area := Rect2i(transform * Rect2(Vector2.ZERO,bold.size))
- bold.add_theme_font_override("font",FONTS.regular_font())
- var lighter := await frame()
- check(score(rendered,area)>score(lighter,area)+0.5, "Weight 700 changes visible NEW badge strokes compared with 650")
- var ts := TextServerManager.get_primary_interface()
- check(FONTS.regular_font().variation_opentype[ts.name_to_tag("wght")] == 650.0, "NEW weight does not mutate regular copy")
- check(FONTS.regular_font(700.0) == FONTS.regular_font(700.0), "Weighted raster profiles are cached")
- check(FONTS.button_font() != FONTS.button_font_raster(), "Raster and MSDF profiles have separate caches")
- check(FONTS.button_font().spacing_glyph == 0 and FONTS.button_font_raster().spacing_glyph == 0, "Compact native spacing is preserved")
+ check(FONTS.regular_font() == profiles[0], "The theme font is cached")
+ check(FONTS.button_font() != raster_button, "Raster and MSDF profiles have separate caches")
+ check(FONTS.button_font().spacing_glyph == 0 and raster_button.spacing_glyph == 0, "Compact native spacing is preserved")
  for width in FONTS.ROBOTO_FLEX_DISPLAY_WIDTHS:
   check(FONTS.display_font_with_width(width).base_font.multichannel_signed_distance_field, "Heading remains MSDF at width %d" % width)
  var warning_count_before := FONTS._msdf_warning_paths.size()
@@ -99,11 +78,11 @@ func run() -> void:
   check(FONTS.display_font_with_width(width) == FONTS.display_font_with_width(expected_width), "Heading width %d selects a shared narrower baked profile" % width)
  check(FONTS._msdf_warning_paths.size() == warning_count_before, "Intermediate heading widths never trigger raster fallback")
  check(FONTS.button_font().base_font.multichannel_signed_distance_field, "Large button captions retain MSDF")
- check(!FONTS.gameplay_word_font().base_font.multichannel_signed_distance_field, "Gameplay word letters retain raster")
+
  var warning_count: int = FONTS._msdf_warning_paths.size()
  var missing: FontVariation = FONTS._roboto_flex_font(761, 35, -10, 90, true)
  check(!missing.base_font.multichannel_signed_distance_field, "Missing baked profile keeps a working raster fallback")
  check(FONTS._msdf_warning_paths.size() == warning_count + 1 and FONTS._roboto_flex_font(761, 35, -10, 90, true) == missing, "Missing profile is diagnosed once and cached")
- check(FONTS._load_msdf_font(FONTS.ROBOTO_FLEX_PATH) == null, "Existing raster font cannot masquerade as a valid MSDF profile")
+ check(FONTS._load_msdf_font(FONTS.FALLBACK_DISPLAY_FONT.resource_path) == null, "Existing raster font cannot masquerade as a valid MSDF profile")
  print("FONT_RASTER_UI_RENDER checks=",checks," failures=",failures)
  get_tree().quit(1 if failures else 0)

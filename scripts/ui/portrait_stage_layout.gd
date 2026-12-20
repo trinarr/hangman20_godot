@@ -6,6 +6,7 @@ const POPUP_COIN_BUTTON_SIZE := Vector2(300.0, 56.0)
 const FIXED_BOTTOM_START: float = 688.0
 const ADAPTIVE_REFERENCE_HEIGHT: float = 1068.0
 const SAFE_TOP_EXTRA_MARGIN: float = 8.0
+const CROSSWORD_CELL_CORNER_RADIUS: int = 8
 
 
 # Shared stage controls and Home HUD placement.
@@ -27,6 +28,10 @@ static func fit_scale(viewport_size: Vector2) -> float:
 	if viewport_size.x <= 0.0 or viewport_size.y <= 0.0:
 		return 1.0
 	return min(viewport_size.x / BASE_SIZE.x, viewport_size.y / BASE_SIZE.y)
+
+static func pixel_scale(viewport: Viewport) -> float:
+	var stretch := viewport.get_stretch_transform().get_scale().abs()
+	return fit_scale(viewport.get_visible_rect().size) * minf(stretch.x, stretch.y)
 
 static func horizontal_offset(viewport_size: Vector2) -> float:
 	var scale_value: float = fit_scale(viewport_size)
@@ -107,10 +112,10 @@ static func map_y(stage_y: float, viewport_size: Vector2, node: Node = null) -> 
 		return stage_y + safe_top_stage(viewport_size)
 	return stage_y + extra_stage_height(viewport_size)
 
-static func map_fill_y(stage_y: float, viewport_size: Vector2) -> float:
+static func map_fill_y(stage_y: float, viewport_size: Vector2, node: Node = null) -> float:
 	# Full-screen backgrounds and top header fills must still begin at the real
 	# screen edge. Only bottom fills follow the rigid footer translation.
-	if stage_y < FIXED_BOTTOM_START:
+	if stage_y < FIXED_BOTTOM_START and (node == null or !is_inside_bottom_attached_group(node)):
 		return stage_y
 	return stage_y + extra_stage_height(viewport_size)
 

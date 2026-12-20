@@ -1,8 +1,11 @@
 extends Node
 
+const MATRIX = preload("res://tools/tests/test_matrix.gd")
+
 const LOADER = preload("res://scripts/ui/startup_loader.gd")
 const VERSION = preload("res://scripts/ui/application_version.gd")
 const PALETTE = preload("res://scripts/ui/ui_palette.gd")
+const WORD_TRIALS_LOGO: Texture2D = preload("res://flash_assets/main_menu_logo_word_trials.png")
 var checks: int = 0
 var failures: Array[String] = []
 var baseline: String
@@ -17,8 +20,10 @@ class NativeSplash extends RefCounted:
 	var first_draw: int = 0
 	var submitted_frames: int = 0
 	var diagnostics_requested: bool = false
+	var release_requests: int = 0
 	func finishHomeStartup() -> void:
-		if !released:
+		release_requests += 1
+		if !released and viewport != null:
 			image = viewport.get_texture().get_image()
 			submitted_frames = draws[0] - first_draw
 			diagnostics_requested = Database._debug_summary_requested
@@ -27,12 +32,30 @@ class NativeSplash extends RefCounted:
 		return released and dismissed
 
 class FailingLoader extends RefCounted:
+	var requests: int = 0
 	func load_threaded_request(_path: String, _type: String, _sub_threads: bool) -> Error:
+		requests += 1
 		return ERR_CANT_OPEN
+
+class InertLoader extends "res://scripts/ui/startup_loader.gd":
+	func _begin() -> void:
+		pass
+
+class UndrawnLoader extends "res://scripts/ui/startup_loader.gd":
+	func _on_frame_drawn() -> void:
+		pass
+
+class UnpreparedLoader extends "res://scripts/ui/startup_loader.gd":
+	var accept_prepared: bool = false
+	func _on_prepared() -> void:
+		if accept_prepared:
+			super._on_prepared()
 
 class WaitingLoader extends RefCounted:
 	var released: bool = false
+	var requests: int = 0
 	func load_threaded_request(path: String, hint: String, sub_threads: bool) -> Error:
+		requests += 1
 		return ResourceLoader.load_threaded_request(path, hint, sub_threads)
 	func load_threaded_get_status(path: String, progress: Array = []) -> int:
 		var status: int = ResourceLoader.load_threaded_get_status(path, progress)
@@ -153,9 +176,7 @@ func compare_settled_logo(screen: Control, language: String, width: int) -> void
 	var reference: Control = load("res://scripts/ui/home_logo_paper_reveal.gd").new()
 	reference.play_entrance = false
 	reference.logo_anchor = anchor
-	reference.logo_texture = screen._logo.logo_texture
-	reference.title_texture = screen._logo.title_texture
-	reference.title_chroma_key = screen._logo.title_chroma_key
+	reference.logo_texture = WORD_TRIALS_LOGO
 	screen._logo.hide()
 	screen.add_child(reference)
 	await get_tree().process_frame
@@ -164,13 +185,14 @@ func compare_settled_logo(screen: Control, language: String, width: int) -> void
 	var actual_rect: Vector4 = screen._logo.material.get_shader_parameter("logo_rect")
 	var expected_rect: Vector4 = reference.material.get_shader_parameter("logo_rect")
 	check(actual_rect == expected_rect, "Static logo preserves Home's rounded shader geometry")
+	check(screen._logo.material.get_shader_parameter("paper_base_color") == Color("#F0EFF6"), "Startup uses the shared Whatman base color")
 	var before: PackedByteArray = actual.get_data()
 	var after: PackedByteArray = expected.get_data()
 	var max_error: int = 0
 	if before.size() == after.size():
 		for index: int in before.size():
 			max_error = maxi(max_error, absi(int(before[index]) - int(after[index])))
-	check(before.size() == after.size() and max_error <= 2, "Static startup logo matches settled Home within 2/255: %s/%d max=%d" % [language, width, max_error])
+	check(before.size() == after.size() and max_error <= 2, "Static startup logo matches Home geometry and ink on Whatman paper within 2/255: %s/%d max=%d" % [language, width, max_error])
 	var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 	if !directory.is_empty():
 		actual.save_png(directory.path_join("loading_static_%s_%d.png" % [language, width]))
@@ -199,15 +221,19 @@ func draw_frame() -> void:
 func check_loading_text_shadows(loader: Node) -> void:
 	await draw_frame()
 	var version: Label = loader.screen._version
-	check(version.get_theme_font_size("font_size") == VERSION.FONT_SIZE and version.get_theme_color("font_color") == VERSION.FONT_COLOR, "Loading version uses the small muted Settings style")
-	check(version.get_theme_font("font") == preload("res://scripts/ui/ui_fonts.gd").regular_font(), "Loading version uses the Settings regular font")
-	check(version.get_node_or_null("DisplayTextShaderEffect") == null and version.get_theme_color("font_shadow_color").a == 0.0 and version.get_theme_constant("outline_size") == 0, "Loading version has no shadow or outline layers")
-	for label: Label in [loader.screen._percentage]:
+	check(version.get_theme_font_size("font_size") == VERSION.FONT_SIZE and version.get_theme_color("font_color") == VERSION.FONT_COLOR, "Loading version uses the Settings size and color")
+	check(version.get_theme_font("font") == VERSION.FONTS.keyboard_font(), "Loading version uses the popup description font")
+	check(version.get_node_or_null("DisplayTextShaderEffect") == null
+		and version.get_theme_color("font_shadow_color") == Color.TRANSPARENT
+		and version.get_theme_constant("outline_size") == 0, "Loading version has no outline or shadow")
+	var percentage: Label = loader.screen._percentage
+	check(percentage.get_theme_font("font") == VERSION.FONTS.button_font(), "Loading percentage uses the button font")
+	for label: Label in [percentage]:
 		var effect: Control = label.get_node_or_null("DisplayTextShaderEffect")
-		check(effect != null, "Loading text uses the shared regular text effect")
+		check(effect != null, "Loading text uses the shared display effect")
 		if effect == null:
 			continue
-		check(effect._shadow_labels.size() == 4 and is_equal_approx(effect._shadow_offset_scale, 0.70), "Loading text keeps the standard four regular shadow layers")
+		check(effect._shadow_labels.size() == 4 and is_equal_approx(effect._shadow_offset_scale, 1.0), "Loading percentage uses the standard button shadow")
 		var frame: Image = get_viewport().get_texture().get_image()
 		var pixel_scale: Vector2 = Vector2(frame.get_size()) / get_viewport().get_visible_rect().size
 		var bounds: Rect2 = label.get_global_rect().grow(12.0)
@@ -276,6 +302,11 @@ func check_loading_fade(loader: Node, language: String, width: int, existing: bo
 		var suffix: String = "home" if existing else "word"
 		early.save_png(directory.path_join("loading_fade_early_%s_%d_%s.png" % [language, width, suffix]))
 		late.save_png(directory.path_join("loading_fade_late_%s_%d_%s.png" % [language, width, suffix]))
+	if !existing:
+		var main: Node = loader.runtime
+		check(main._portrait_game_entrance_active and main._portrait_crossword._entrance_wave == null
+			and !main._tutorial.visible and !main._tutorial.skip_button.visible,
+			"Loading fade holds the crossword wave, header and tutorial")
 	tween.custom_step(duration * 0.30 + 0.001)
 	await draw_frame()
 	check(get_viewport().get_texture().get_image().get_data() == clear.get_data(), "No loading pixels remain after the fade completes")
@@ -364,25 +395,27 @@ func check_legal_intro(loader: Node) -> void:
 		await get_tree().process_frame
 	check(is_instance_valid(stage._open_tween) and !stage.open_bounce_complete, "Legal entrance owns a live standard tween")
 	if is_instance_valid(stage._open_tween):
-		# Sample fixed animation times, independent of frames spent constructing the popup.
+		# stop() resets the clock but leaves the current scale on the node.
 		stage._open_tween.stop()
-		stage._open_tween.custom_step(0.04)
+		stage.scale = Vector2.ONE * stage._rest_scale * stage.OPEN_START_FACTOR
+		stage._open_tween.custom_step(stage.OPEN_GROW_DURATION * 0.1)
 		var early: float = stage.scale.x
 		await draw_frame()
 		var first: Image = get_viewport().get_texture().get_image()
-		stage._open_tween.custom_step(0.04)
+		stage._open_tween.custom_step(stage.OPEN_GROW_DURATION * 0.65)
 		await draw_frame()
-		check(!is_equal_approx(early, stage.scale.x), "Legal entrance moves between intermediate scales")
-		check(sample_distance(first, get_viewport().get_texture().get_image()) > 0.0, "GPU frames show the legal entrance moving")
+		check(stage.scale.x > early, "Legal entrance grows between intermediate scales")
+		check(sample_distance(first, get_viewport().get_texture().get_image()) > 0.0,
+			"GPU frames show the legal entrance moving at %s" % get_window().size)
 		stage._open_tween.custom_step(1.0)
 	await get_tree().create_timer(0.2).timeout
 	check(stage.open_bounce_complete and is_equal_approx(popup.dimmer.color.a, 0.874), "Legal intro completes with the standard dimmer opacity")
 
-func check_legal_close(loader: Node, muted: bool) -> void:
+func check_legal_close(loader: Node, muted: bool, stall: bool = false) -> void:
 	var before: Array[Tween] = get_tree().get_processed_tweens()
 	loader._legal_popup.find_child("LegalAcceptButton", true, false).pressed.emit()
 	check(GameState.has_accepted_legal_documents() and loader._legal_popup == null, "Accept removes the interactive legal popup once")
-	check(loader._keep_fallback and !loader.screen._logo.title_chroma_key and loader.screen._version.text == VERSION.text("Version:"), "First-run acceptance cannot replace the fallback loading visuals")
+	check(loader._keep_fallback and loader.screen._logo.logo_texture == WORD_TRIALS_LOGO and loader.screen._version.text == VERSION.text("Version:"), "First-run acceptance keeps the shared wordmark and fallback version text")
 	check(loader._ui_audio.stream == (null if muted else load("res://audio/Click.wav")), "Acceptance uses the original click sound and respects mute")
 	var close_tweens: Array[Tween] = []
 	for tween: Tween in get_tree().get_processed_tweens():
@@ -407,9 +440,15 @@ func check_legal_close(loader: Node, muted: bool) -> void:
 	var second: Image = get_viewport().get_texture().get_image()
 	check(first_alpha > dimmer.color.a and dimmer.color.a > 0.0 and first_alpha < start_alpha, "Legal dimmer has successive intermediate fade states")
 	check(sample_distance(first, second) > 0.0 and loader.runtime == null, "GPU dimmer visibly fades over loading while Main remains blocked")
-	close_tweens[0].custom_step(1.0)
+	if stall:
+		await wait_for_phase(loader, &"consent_close")
+		loader._deadline = Time.get_ticks_msec() - 1
+	else:
+		close_tweens[0].custom_step(1.0)
 	await get_tree().process_frame
 	await get_tree().process_frame
+	if stall:
+		await get_tree().process_frame
 	check(!is_instance_valid(fade) and loader._legal_close_pending == 0, "Legal fade releases its overlay and permits installation")
 
 func check_runtime_legal_feedback(language: String, muted: bool) -> void:
@@ -485,11 +524,9 @@ func check_cold_database_startup(language: String, cancel: bool = false, word_la
 	add_child(loader)
 	await wait_for_release(native)
 	check(delayed.starts == 1 and !loader._database_ready and loader._loading, "Cold Database and Main loading start during native splash fade")
-	var expected_ru_logo: bool = existing and language == "ru"
-	check(loader.screen._logo.title_chroma_key == expected_ru_logo and loader.screen._version.text.begins_with("Version:"), "Cold loading selects the returning player's logo before Database readiness and keeps first-run EN")
+	check(loader.screen._logo.logo_texture == WORD_TRIALS_LOGO and loader.screen._version.text.begins_with("Version:"), "Cold loading uses the shared wordmark and fallback version text")
 	check(native.diagnostics_requested == diagnostics_before, "Cold splash cannot request database diagnostics")
 	var initial_logo: Control = loader.screen._logo
-	var initial_title: Texture2D = initial_logo.title_texture
 	var initial_version: Label = loader.screen._version
 	var initial_version_text: String = initial_version.text
 	await capture("database_fallback_%s.png" % language)
@@ -499,7 +536,7 @@ func check_cold_database_startup(language: String, cancel: bool = false, word_la
 		await get_tree().process_frame
 	check(delayed.starts == 1 and loader._packed != null, "Main resources load in parallel with the selected Database bundle")
 	check(!loader._database_ready and loader.runtime == null and !is_instance_valid(loader._legal_popup), "Ready Main resources cannot show consent or gameplay before Database completes")
-	check(loader.screen._logo.title_chroma_key == expected_ru_logo and loader.screen._version.text.begins_with("Version:"), "Loading retains its initial logo while Database is pending")
+	check(loader.screen._logo.logo_texture == WORD_TRIALS_LOGO and loader.screen._version.text.begins_with("Version:"), "Loading retains the shared wordmark while Database is pending")
 	if cancel:
 		loader.queue_free()
 		await get_tree().process_frame
@@ -507,6 +544,15 @@ func check_cold_database_startup(language: String, cancel: bool = false, word_la
 		await get_tree().create_timer(0.3).timeout
 		check(!is_instance_valid(loader) and get_tree().get_nodes_in_group("legal_consent_popup").is_empty(), "Leaving during Database loading cannot create a late popup")
 		return
+	if existing and language == "ru":
+		await wait_for_phase(loader, &"database")
+		loader._deadline = Time.get_ticks_msec() - 1
+		await get_tree().process_frame
+		await get_tree().process_frame
+		check(loader.screen._retry != null and loader.screen._retry.visible, "A pending Database worker times out into Retry")
+		if is_instance_valid(loader.screen._retry):
+			loader.screen._retry.pressed.emit()
+		check(delayed.starts == 1 and loader._packed != null, "Retry retains the running Database worker and completed Main resource")
 	delayed.failed = true
 	await get_tree().process_frame
 	await get_tree().process_frame
@@ -520,10 +566,10 @@ func check_cold_database_startup(language: String, cancel: bool = false, word_la
 		await get_tree().process_frame
 	check(loader._database_ready and Database.is_language_ready(language, words), "Startup waits for the actual words/hints worker and independent selected interface language")
 	if existing:
-		check(loader.screen._logo.title_chroma_key == (language == "ru") and loader.screen._version.text == VERSION.text(), "Returning players retain localized loading after Database readiness")
-		check(loader.screen._logo == initial_logo and initial_logo.title_texture == initial_title, "Database readiness does not replace the returning player's initial logo or texture")
+		check(loader.screen._version.text == VERSION.text(), "Returning players receive the localized version text after Database readiness")
+		check(loader.screen._logo == initial_logo and initial_logo.logo_texture == WORD_TRIALS_LOGO, "Database readiness preserves the returning player's shared wordmark")
 	else:
-		check(loader.screen._logo == initial_logo and loader.screen._version == initial_version and !initial_logo.title_chroma_key and initial_version.text == initial_version_text and !loader.screen._localized, "First Database completion preserves the original fallback nodes and text")
+		check(loader.screen._logo == initial_logo and initial_logo.logo_texture == WORD_TRIALS_LOGO and loader.screen._version == initial_version and initial_version.text == initial_version_text and !loader.screen._localized, "First Database completion preserves the shared wordmark and fallback version text")
 	check(!loader.screen._retry.visible and !loader.screen._toast.visible, "Successful Database retry clears obsolete errors")
 	var documents: GDScript = load("res://scripts/ui/legal_consent_popup.gd")
 	var suffix: String = "_en" if language == "en" else ""
@@ -571,24 +617,193 @@ func check_first_profile_startup() -> void:
 		if cancel:
 			check(GameState.player_name.is_empty() and writes.is_empty(), "Leaving the first loading screen cannot create a late profile")
 
+func check_runtime_without_script() -> void:
+	var loader := InertLoader.new()
+	var requests := FailingLoader.new()
+	loader._loads.loader = requests
+	add_child(loader)
+	# A scene with broken script preloads can instantiate as a plain Node.
+	var instance := Node.new()
+	var preparation := preload("res://scripts/ui/startup_preparation.gd").new()
+	preparation.name = "StartupPreparation"
+	instance.add_child(preparation)
+	preparation.owner = instance
+	loader._packed = PackedScene.new()
+	check(loader._packed.pack(instance) == OK, "Build a partial Main scene without its runtime script")
+	instance.free()
+	loader._database_ready = true
+	loader._loading = true
+	loader._installing = true
+	loader._install()
+	check(loader.runtime == null and !loader._installing and !loader._loading, "A missing Main script clears the stuck install")
+	check(is_instance_valid(loader.screen._retry) and loader.screen._retry.visible, "A missing Main script shows the startup retry")
+	loader._retry()
+	check(requests.requests == 1, "Startup retry requests the scene again")
+	loader.queue_free()
+	await get_tree().process_frame
+
+func wait_for_phase(loader: Node, phase: StringName) -> void:
+	var deadline: int = Time.get_ticks_msec() + 10000
+	while loader._phase != phase and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	check(loader._phase == phase, "Startup reaches phase %s" % phase)
+
+func check_startup_without_draws() -> void:
+	reset_profile("ru", true)
+	var native := NativeSplash.new()
+	var loader := UndrawnLoader.new()
+	loader._native = native
+	var completed: Array[Node] = []
+	var fades: Array[bool] = []
+	loader.finished.connect(func(main: Node): completed.append(main))
+	loader.fade_started.connect(func(): fades.append(true))
+	add_child(loader)
+	await wait_for_phase(loader, &"first_frame")
+	loader._deadline = Time.get_ticks_msec() - 1
+	await wait_for_phase(loader, &"native_splash")
+	check(native.release_requests == 1 and loader._loading, "Loading starts even if no first draw is delivered")
+	var deadline: int = Time.get_ticks_msec() + 10000
+	while (!loader._database_ready or loader._packed == null) and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	var packed: PackedScene = loader._packed
+	check(packed != null and loader._database_ready and loader.runtime == null, "Completed resources wait for real native dismissal")
+	loader.notification(NOTIFICATION_APPLICATION_PAUSED)
+	loader._deadline = Time.get_ticks_msec() - 1
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(!loader._timed_out and native.release_requests == 1, "Background frames neither expire startup nor repeat the native request")
+	loader.notification(NOTIFICATION_APPLICATION_RESUMED)
+	check(native.release_requests == 2, "Returning to the foreground requests native dismissal again")
+	loader._deadline = Time.get_ticks_msec() - 1
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(loader.screen._retry != null and loader.screen._retry.visible and loader.runtime == null, "A missing native acknowledgment exposes Retry without creating Main")
+	if is_instance_valid(loader.screen._retry):
+		loader.screen._retry.pressed.emit()
+	check(native.release_requests == 3 and loader._packed == packed and loader._database_ready, "Retry reuses both completed inputs and requests dismissal again")
+	native.dismissed = true
+	await wait_for_phase(loader, &"final_frame")
+	check(loader.runtime != null and loader.runtime.content != null and loader.screen.progress == 1.0, "Main reaches a usable first screen with no pre-install draw")
+	check(native.release_requests == 3 and completed.is_empty(), "Main shares the loader's native dismissal without a second handshake")
+	loader._deadline = Time.get_ticks_msec() - 1
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(completed == [loader.runtime] and fades.is_empty() and !is_instance_valid(loader.screen), "A missing final draw removes the overlay and skips the fade exactly once")
+	await draw_frame()
+	await get_tree().process_frame
+	check(completed.size() == 1 and fades.is_empty(), "Late draws cannot restart the completed handoff")
+	loader.queue_free()
+	await get_tree().process_frame
+
+func check_stalled_resource_keeps_request() -> void:
+	reset_profile("en", true)
+	var loader := LOADER.new()
+	var waiting := WaitingLoader.new()
+	loader._loads.loader = waiting
+	var completed: Array[Node] = []
+	loader.finished.connect(func(main: Node): completed.append(main))
+	add_child(loader)
+	await wait_for_phase(loader, &"main_resource")
+	loader._deadline = Time.get_ticks_msec() - 1
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(loader.screen._retry != null and loader.screen._retry.visible, "An unfinished resource request times out into Retry")
+	if is_instance_valid(loader.screen._retry):
+		loader.screen._retry.pressed.emit()
+	check(loader._loads.pending_count() == 1 and waiting.requests == 1, "Retry retains the original threaded request while it is outstanding")
+	waiting.released = true
+	var deadline: int = Time.get_ticks_msec() + 10000
+	while completed.is_empty() and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	check(completed == [loader.runtime], "The late threaded result completes the same startup exactly once")
+	loader.queue_free()
+	await get_tree().process_frame
+
+func check_unprepared_runtime_retries_once() -> void:
+	reset_profile("en", true)
+	var loader := UnpreparedLoader.new()
+	var completed: Array[Node] = []
+	loader.finished.connect(func(main: Node): completed.append(main))
+	add_child(loader)
+	await wait_for_phase(loader, &"initial_screen")
+	loader._deadline = Time.get_ticks_msec() - 1
+	await get_tree().process_frame
+	await get_tree().process_frame
+	var previous: Node = loader.runtime
+	check(is_instance_valid(previous) and loader.screen._retry != null and loader.screen._retry.visible, "Retry is available for an unprepared Main instance")
+	loader.accept_prepared = true
+	if is_instance_valid(loader.screen._retry):
+		loader.screen._retry.pressed.emit()
+	check(!is_instance_valid(previous) and loader._packed != null, "Retry discards the partial runtime and keeps the packed scene")
+	var deadline: int = Time.get_ticks_msec() + 10000
+	while completed.is_empty() and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	check(completed == [loader.runtime] and is_instance_valid(loader.runtime), "Rebuilding the partial runtime completes the handoff exactly once")
+	loader.queue_free()
+	await get_tree().process_frame
+
+func check_threaded_release() -> void:
+	var path: String = LOADER.RUNTIME_PATH
+	check(!ResourceLoader.has_cached(path), "Threaded probe starts cold")
+	var error := ResourceLoader.load_threaded_request(path)
+	check(error == OK, "Threaded request accepted")
+	if error != OK:
+		return
+	var deadline := Time.get_ticks_msec() + 20000
+	while ResourceLoader.load_threaded_get_status(path) == ResourceLoader.THREAD_LOAD_IN_PROGRESS and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	if ResourceLoader.load_threaded_get_status(path) != ResourceLoader.THREAD_LOAD_LOADED:
+		check(false, "Threaded Main load completed")
+		return
+	var packed := ResourceLoader.load_threaded_get(path) as PackedScene
+	check(packed != null, "Main scene loaded without instantiation")
+	var reference: WeakRef = weakref(packed)
+	packed = null
+	await get_tree().process_frame
+	check(reference.get_ref() == null, "Released Main scene is no longer retained")
+
 func run() -> void:
+	var selected := OS.get_environment("HANGMAN_TEST_CASE")
+	if selected == "leaks":
+		await check_threaded_release()
+	else:
+		await check_startup(selected)
+	print("STARTUP_LOADING " + JSON.stringify({"checks": checks, "failures": failures}))
+	get_tree().quit(0 if failures.is_empty() else 1)
+
+func check_startup(selected: String) -> void:
 	check(ProjectSettings.get_setting("application/run/main_scene") == "res://scenes/Startup.tscn", "Normal launch enters the lightweight loader")
 	check(!ResourceLoader.has_cached(LOADER.RUNTIME_PATH), "Loading screen does not preload Main")
 	check(!ResourceLoader.has_cached("res://scripts/ui/home_logo_paper_reveal.gd") and !ResourceLoader.has_cached("res://shaders/home_logo_paper_reveal.gdshader") and !ResourceLoader.has_cached("res://flash_assets/word_paper_backside.png"), "Cold startup excludes the reveal controller, shader and back-face texture")
 	check(!ResourceLoader.has_cached("res://scripts/ui/legal_consent_popup.gd"), "Cold startup does not preload legal UI")
-	await check_first_profile_startup()
+	if selected != "normal":
+		await check_runtime_without_script()
+	if selected != "errors":
+		await check_first_profile_startup()
 	GameState.save_game()
 	baseline = FileAccess.get_file_as_string(GameState.SAVE_PATH)
+	if selected != "normal":
+		await check_load_failures()
+	await check_startup_matrix(selected)
+	if selected != "normal":
+		await check_cancellation_and_retry()
+
+func check_load_failures() -> void:
 	await check_cold_database_startup("en")
 	await check_cold_database_startup("ru")
 	await check_cold_database_startup("en", false, "ru", true)
 	await check_cold_database_startup("en", true)
 	await check_cold_database_startup("ru", false, "", true)
-	for language: String in ["ru", "en"]:
-		for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536), Vector2i(1080, 1920)]:
+	await check_startup_without_draws()
+	await check_stalled_resource_keeps_request()
+	await check_unprepared_runtime_retries_once()
+
+func check_startup_matrix(selected: String) -> void:
+	for language: String in MATRIX.languages():
+		for dimensions: Vector2i in MATRIX.sizes(Vector2i(1080, 1920)):
 			get_window().min_size = Vector2i.ONE
 			get_window().size = dimensions
-			for existing: bool in [false, true]:
+			for existing: bool in ([false] if selected == "errors" else [false, true]):
 				reset_profile(language, existing)
 				var muted: bool = dimensions.x == 690
 				GameState.settings[3] = 1 if muted else 2
@@ -607,6 +822,16 @@ func run() -> void:
 				var completed: Array[Node] = []
 				var final_progress: Array[float] = []
 				var fade_ready: Array[bool] = [false]
+				var warmed := [false]
+				var observe_warmup := func():
+					if existing or warmed[0] or !is_instance_valid(loader.runtime) or !is_instance_valid(loader._overlay) or !loader._overlay.visible:
+						return
+					var tutorial = loader.runtime._tutorial
+					if is_instance_valid(tutorial) and tutorial.is_visible_in_tree():
+						warmed[0] = tutorial._bubble.is_visible_in_tree() and tutorial._paw.is_visible_in_tree() \
+							and tutorial._heading.get_content_height() > 0 and !tutorial._cat.can_process() \
+							and tutorial._cat._entrance == 0.0 and tutorial._action.disabled
+				RenderingServer.frame_pre_draw.connect(observe_warmup)
 				loader.fade_started.connect(func():
 					loader._transition._tween.pause()
 					fade_ready[0] = true
@@ -621,7 +846,7 @@ func run() -> void:
 				check(loader.screen.progress >= 0.05, "Loading advances after the first zero-percent frame")
 				check(loader.screen._version.text == VERSION.text() if existing and loader._database_ready else loader.screen._version.text == VERSION.text("Version:"), "Loading retains the installed version and build number before native dismissal")
 				check(loader.screen._logo.get_script().resource_path == "res://scripts/ui/startup_logo.gd" and loader.screen._logo.get_child_count() == 0, "Loading logo uses only the static renderer")
-				check(loader.screen._logo.title_chroma_key == (existing and language == "ru"), "First loading frame uses the returning player's language or first-run EN")
+				check(loader.screen._logo.logo_texture == WORD_TRIALS_LOGO, "First loading frame uses the shared wordmark for every language and profile")
 				check(native.image != null and native.image.get_size().x > 0, "Loading frame exists before the native splash releases")
 				check(native.submitted_frames == 1, "Native splash releases after exactly one submitted loading frame")
 				check(native.diagnostics_requested == diagnostics_before, "Native splash cannot request additional database diagnostics")
@@ -669,7 +894,7 @@ func run() -> void:
 				var database_deadline: int = Time.get_ticks_msec() + 10000
 				while !loader._database_ready and Time.get_ticks_msec() < database_deadline:
 					await get_tree().process_frame
-				check(loader._database_ready and loader.screen._logo.title_chroma_key == (existing and language == "ru"), "Database readiness keeps first-run fallback and localizes returning players")
+				check(loader._database_ready and loader.screen._logo.logo_texture == WORD_TRIALS_LOGO, "Database readiness retains the shared wordmark")
 				check(loader.screen._version.text == VERSION.text() if existing else loader.screen._version.text == VERSION.text("Version:"), "Loading version uses the selected first-run or returning-player policy")
 				if !existing:
 					var popup_deadline: int = Time.get_ticks_msec() + 10000
@@ -681,10 +906,11 @@ func run() -> void:
 					await check_legal_intro(loader)
 					check(loader._legal_popup.stage.open_bounce_complete and is_equal_approx(loader._legal_popup.dimmer.color.a, 0.874), "Startup entrance and dimmer reach their standard final state")
 					if accepted_early:
-						await check_consent_save_failure(loader, language, dimensions.x)
+						if selected != "normal":
+							await check_consent_save_failure(loader, language, dimensions.x)
 						await check_legal_close(loader, muted)
 						check(GameState.has_accepted_legal_documents() and loader._packed == null, "Documents can be accepted while resource loading is pending")
-						check(!loader.screen._toast.visible, "Successful early acceptance hides the obsolete error")
+						check(!is_instance_valid(loader.screen._toast) or !loader.screen._toast.visible, "Successful early acceptance hides the obsolete error")
 						waiting.released = true
 				if !existing and !accepted_early:
 					var resource_deadline: int = Time.get_ticks_msec() + 20000
@@ -693,12 +919,12 @@ func run() -> void:
 					await get_tree().create_timer(0.15).timeout
 					check(loader._packed != null and loader.runtime == null and completed.is_empty(), "Ready resources cannot dismiss loading or build gameplay until consent is accepted")
 					await capture("loading_consent_%s_%d.png" % [language, dimensions.x])
-					await check_consent_save_failure(loader, language, dimensions.x)
-					await check_legal_close(loader, muted)
+					if selected != "normal":
+						await check_consent_save_failure(loader, language, dimensions.x)
+					await check_legal_close(loader, muted, selected != "normal" and language == "en" and dimensions.x == 960)
 					loader._accept_legal_documents()
 					check(GameState.has_accepted_legal_documents(), "Consent acceptance persists successfully and repeated clicks are harmless")
-					check(!loader.screen._toast.visible, "Successful retry hides the obsolete consent error")
-					check(!loader.screen._toast.visible, "Successful retry removes the obsolete consent error")
+					check(!is_instance_valid(loader.screen._toast) or !loader.screen._toast.visible, "Successful retry hides the obsolete consent error")
 				var previous: float = loader.screen.progress
 				var fade_checked: bool = false
 				var deadline: int = Time.get_ticks_msec() + 20000
@@ -710,6 +936,8 @@ func run() -> void:
 						fade_checked = true
 						await check_loading_fade(loader, language, dimensions.x, existing)
 					await get_tree().process_frame
+				RenderingServer.frame_pre_draw.disconnect(observe_warmup)
+				check(existing or warmed[0], "Tutorial renders under the opaque loader without advancing the cat")
 				check(fade_checked, "Every completed startup uses the smooth page fade")
 				check(completed.size() == 1 and is_instance_valid(loader.runtime), "Loading finishes exactly once")
 				check(final_progress == [1.0], "Loading reaches 100% before revealing the runtime")
@@ -717,20 +945,25 @@ func run() -> void:
 				check(!is_instance_valid(loader.screen), "Loading overlay releases all visuals after completion")
 				var main: Node = loader.runtime
 				check(main._about_version_text() == VERSION.text(), "Runtime Settings uses the same version source")
-				check(main._quiz_screen_active != existing, "Fresh profile enters a quiz; existing profile enters Home")
+				check(main.game_screen_visible != existing, "Fresh profile enters a crossword; existing profile enters Home")
 				if !existing:
-					check(!GameSession.is_active and GameState.get_active_single_player_session().get("kind") == "quiz", "Normal startup persists the first quiz")
+					check(main._portrait_crossword._entrance_wave != null, "Crossword wave starts after loading disappears")
+					check(GameSession.is_active and GameState.get_active_single_player_session().get("kind") == "word", "Normal startup persists the first crossword")
 					check(get_tree().get_nodes_in_group(main.PORTRAIT_LEGAL_POPUP_GROUP).is_empty(), "Prepared first word never asks for the accepted documents again")
 				else:
 					var home_icon: Control = main.content.find_child("HomeThemePattern", true, false).get_child(0).get_child(0)
 					check(home_icon.size.is_equal_approx(pattern_size), "Loading pattern has exactly Home's icon dimensions")
 				loader.queue_free()
 				await get_tree().process_frame
-	for language: String in ["ru", "en"]:
-		for dimensions: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536), Vector2i(1080, 1920)]:
+	if selected == "errors":
+		return
+	for language: String in MATRIX.languages():
+		for dimensions: Vector2i in MATRIX.sizes(Vector2i(1080, 1920)):
 			await check_original_legal_geometry(language, dimensions)
 		for muted: bool in [false, true]:
 			await check_runtime_legal_feedback(language, muted)
+
+func check_cancellation_and_retry() -> void:
 	await check_legal_cancellation(false)
 	await check_legal_cancellation(true)
 	reset_profile("ru", false)
@@ -773,5 +1006,3 @@ func run() -> void:
 	retry.queue_free()
 	await get_tree().create_timer(0.3).timeout
 	check(get_tree().get_nodes_in_group(&"portrait_modal_popup").is_empty(), "Cancelled loader cannot create a late game or popup")
-	print("STARTUP_LOADING " + JSON.stringify({"checks": checks, "failures": failures}))
-	get_tree().quit(0 if failures.is_empty() else 1)

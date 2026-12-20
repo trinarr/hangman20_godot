@@ -1,7 +1,16 @@
 keys,ru,en
-MENU_TWO_PLAYER,Два игрока,Two players
+TUTORIAL_TITLE,ОБУЧЕНИЕ,TUTORIAL
+TUTORIAL_COMPLETE,ЗАВЕРШЕНО,COMPLETED
+TUTORIAL_WELCOME,"Добро пожаловать в Word Trials! Давай покажу, как играть!",Welcome to Word Trials! Let me show you how to play!
+TUTORIAL_SKIP_CONFIRM,Пропустить обучение?,Skip the tutorial?
+TUTORIAL_RULE,"Каждому числу соответствует буква. Например, %s — это %s.","Each number stands for a letter. For example, %s means %s."
+TUTORIAL_CELL,Нажми на выделенную клетку,Tap the highlighted cell
+TUTORIAL_KEY,Теперь выбери нужную букву,Now tap the matching letter
+TUTORIAL_MORE,Отлично! Буква стала [color=%s]оранжевой[/color] — она есть где-то еще на поле!,Great! [color=%s]Orange[/color] means this letter appears elsewhere on the board!
+TUTORIAL_FINISH,"Если станет сложно, воспользуйся подсказкой. Удачи!",Use a hint if you get stuck. Good luck!
 COMMON_CONTINUE,Продолжить,Continue
 COMMON_FREE,Бесплатно,Free
+COMMON_AD,Реклама,Ad
 SETTINGS_TITLE,Настройки,Settings
 COMMON_EXIT,Выйти,Exit
 WORD_DATABASE_LABEL,База слов:,Database:
@@ -11,8 +20,6 @@ NO,Нет,No
 EXIT_GAME_CONFIRM,Хотите выйти?,Do you want to quit?
 RESULT_VICTORY,ПОБЕДА,VICTORY
 RESULT_DEFEAT,ПОРАЖЕНИЕ,DEFEAT
-INPUT_WORD,Введите слово,Enter a word
-NO_CATEGORY,Без темы,No category
 THEME_SPORT,СПОРТ,SPORT
 THEME_GEOGRAPHY,ГЕОГРАФИЯ,GEOGRAPHY
 THEME_NATURE,ПРИРОДА,NATURE
@@ -21,19 +28,14 @@ THEME_PEOPLE,ЛЮДИ,PEOPLE
 THEME_FOOD,ЕДА,FOOD
 THEME_SCIENCE,НАУКА,SCIENCE
 THEME_HISTORY,ИСТОРИЯ,HISTORY
-THEME_GENERAL,ОБЩЕЕ,GENERAL
+THEME_GENERAL,ОБЩИЕ ЗНАНИЯ,GENERAL
 THEME_FILM_MUSIC,КИНО И МУЗЫКА,FILM AND MUSIC
-CHECK_WORD,Проверить слово,Check the word
 VIBRATION,Вибрация,Vibration
-SOUND_MUSIC,Звуки и музыка,Sounds and music
+SOUND_MUSIC,Звук и музыка,Sound and music
 LANGUAGE_RU_SHORT,Рус,Rus
 LANGUAGE_EN_SHORT,Eng,Eng
 ON,Вкл,On
 OFF,Выкл,Off
-START_GAME,Начать игру,Start game
-TOAST_WORD_FOUND,Слово найдено,Word found
-TOAST_WORD_NOT_FOUND,Слово не найдено,Word not found
-TOAST_ERROR,Ошибка сети,Network error
 TOAST_AD_NOT_READY,Реклама ещё не готова,The ad isn't ready yet
 COIN_STORE_TITLE,МОНЕТЫ,COINS
 LEVEL_LABEL,Уровень,Level
@@ -42,11 +44,9 @@ LEVEL_FAILURE,НЕУДАЧА,FAILURE
 LEVEL_COMPLETED_BONUS,Уровень пройден! Бонус: +%d,Level completed! Bonus: +%d
 CHOOSE_THEME,Выберите тему,Choose a category
 PLAY_GAME,Играть,Play
-EXIT_LEVEL_HEART_WARNING,Вы потеряете одну жизнь!,You will lose one life!
-EXIT_PROGRESS_WARNING,Прогресс текущей партии будет потерян,Your progress in this round will be lost
+EXIT_LEVEL_TICKET_WARNING,Вы потеряете один билет!,You will lose one ticket!
 EXIT_LEVEL_CONFIRM,Хотите выйти?,Exit level?
 ATTEMPTS_LABEL,Попытки,Attempts
-THEME_LABEL,Тема,Category
 EXTRA_ATTEMPTS_TITLE,Продолжить?,Continue?
 EXTRA_ATTEMPTS_DESCRIPTION,"Добавьте %d попытки,
 чтобы продолжить игру","Add %d attempts
@@ -54,21 +54,27 @@ to continue the game"
 EXTRA_ATTEMPTS_DESCRIPTION_MANY,"Добавьте %d попыток,
 чтобы продолжить игру","Add %d attempts
 to continue the game"
-HEART_REFILL_TITLE,БОЛЬШЕ ЖИЗНЕЙ!,MORE LIVES!
-HEART_NEXT_LIFE,Следующая жизнь:,Next life:
-HEART_GET_ONE,ПОЛУЧИТЬ 1,GET 1
-HEART_REFILL,ВОСПОЛНИТЬ,REFILL
-NO_THANKS,"НЕТ, СПАСИБО","NO, THANKS"
-REWARD_GET_X2,Получить Х2,Get X2
+TICKET_REFILL_TITLE,НУЖНЫ БИЛЕТЫ?,MORE TICKETS!
+TICKET_NEXT,Следующий билет:,Next ticket:
+TICKET_GET_ONE,ПОЛУЧИТЬ 1,GET 1
+TICKET_REFILL,ВОСПОЛНИТЬ,REFILL
+HINT_REFILL_TITLE,Нет подсказок?,Out of hints?
+HINT_REFILL_REVEAL,Открывает случайную букву,Reveals a random correct letter
+HINT_REFILL_REPLACE,Заменяет текущий вопрос,Replaces the current question
+HINT_REFILL_FIFTY_FIFTY,Убирает 2 неверных ответа,Removes two wrong answers
+REFILL_BUY_AMOUNT,Купить x%d,Buy x%d
+TICKET_REFILL_ALL,Пополнить все,Refill all
+HINT_REFILL_BUY,Купить %d,Buy %d
+HINT_REFILL_INSUFFICIENT,Не хватает монет,Not enough coins
 REWARD_STAGE_COMPLETED,ЭТАП ПРОЙДЕН,STAGE COMPLETE
 REWARD_STAGE_FAILED,НЕУДАЧА!,FAILURE!
 REWARD_GET,Получить,Get
 LEVEL_NUMBER,Уровень %d,Level %d
+CROSSWORD_LEVEL_TITLE,УР %d · %s,LV %d · %s
 COMMON_MAX,Макс,Max
 COMPACT_THOUSANDS_SUFFIX,к,k
 NEXT_THEME_UNLOCK,НОВАЯ ТЕМА,NEW CATEGORY
 NEW_THEME_UNLOCKED,ТЕМА ОТКРЫТА!,CATEGORY UNLOCKED!
-LEVEL_STARS_EARNED,Заработано звёзд:,Stars earned:
 LANGUAGE_RU_NAME,Русский,Russian
 LANGUAGE_EN_NAME,Английский,English
 WORD_LANGUAGE_CHANGE_CONFIRM_TITLE,Сменить язык?,Change language?
@@ -81,8 +87,9 @@ LEGAL_ACCEPT,Принять,Accept
 QUIZ_FEEDBACK_LIGHTNING,МОЛНИЕНОСНО!,LIGHTNING FAST!
 QUIZ_FEEDBACK_FAST,ВОТ ЭТО СКОРОСТЬ!,THAT WAS FAST!
 QUIZ_FEEDBACK_CORRECT,ВЕРНО!,CORRECT!
-LEVEL_COMPLETED_TITLE,УРОВЕНЬ ПРОЙДЕН,LEVEL COMPLETED
-AD_BANNER_PLACEHOLDER,YANDEX ADS • ADAPTIVE STICKY,YANDEX ADS • ADAPTIVE STICKY
+QUIZ_NO_REPLACEMENT,Других вопросов пока нет,No other questions available
+LEVEL_COMPLETED_TITLE,ЗАВЕРШЕН,COMPLETED
+CAMPAIGN_WORDS_EXHAUSTED,Вы отгадали все доступные слова!,You've solved all available words!
 THEME_NEW_BADGE,НОВАЯ,NEW
 USER_CONSENT_TITLE,Настройка рекламы,Personalized Ads
 USER_CONSENT_ACCEPT,Принять,Accept
@@ -101,7 +108,6 @@ STARTUP_LOAD_ERROR,Не удалось загрузить игру. Попроб
 LEADERBOARD_RETRY,Повторить,Retry
 LEADERBOARD_ERROR,Не удалось загрузить рейтинг,Couldn't load leaderboard
 LEADERBOARD_EMPTY,Пока нет участников,No players yet
-TWO_PLAYER_TITLE,2 игрока,2 players
 PROFILE_TITLE,Профиль,Profile
 PLAYER_TITLE,Игрок,Player
 LEADERBOARD_TOURNAMENT,Турнир,Tournament
@@ -127,7 +133,12 @@ PROFILE_STAT_QUIZZES_SOLVED,Верных ответов в викторине,Co
 PROFILE_STAT_WORDS_SOLVED,Слов отгадано,Words solved
 PROFILE_SAVE,Сохранить,Save
 PROFILE_SAVING,Сохранение…,Saving…
+PROFILE_AVATARS,Аватар,Avatar
+PROFILE_FRAMES,Рамка,Frame
+PROFILE_RENAME,Сменить имя,Change name
+PROFILE_NAME_RULE,От 2 до 15 символов,2 to 15 characters
+PROFILE_NAME_CHARS,Буквы и цифры с пробелами,Letters and numbers with spaces
 PROFILE_EDIT_TITLE,Изменить профиль,Edit profile
-PROFILE_RANDOMIZE,Случайный профиль,Random profile
 PROFILE_SAVE_FAILED,Не удалось сохранить,Could not save
 PROFILE_SAVE_SUCCESS,Профиль сохранён,Profile saved
+PROFILE_NAME_SAVED,Имя сохранено,Name saved

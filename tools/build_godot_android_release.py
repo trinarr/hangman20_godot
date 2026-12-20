@@ -14,8 +14,10 @@ import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
 PROFILE = ROOT / "tools/godot_android_release_profile.py"
-ENGINE_COMMIT = "ed1daf0bf001b61586d9930840f2f1394092c079"
-ENGINE_VERSION = "4.7.2.stable"
+ENGINE_TAG = "4.8-stable"
+ENGINE_COMMIT = "6b1d9928daae3867beddb1110a99468b4b09cf34"
+ENGINE_VERSION = "4.8.0.stable"
+NDK_VERSION = "29.0.14206865"
 METADATA = "hangman-engine-build.json"
 BUILD_RECORD = "hangman-native-build.json"
 ELF_ABIS = {"armeabi-v7a": (1, 40), "arm64-v8a": (2, 183), "x86": (1, 3), "x86_64": (2, 62)}
@@ -190,8 +192,8 @@ def package(source: Path, base: Path, output: Path) -> None:
 
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument("--source", type=Path, help="Godot 4.7.2-stable source checkout")
-    parser.add_argument("--android-sdk", type=Path, help="SDK containing NDK 29.0.14206865")
+    parser.add_argument("--source", type=Path, help=f"Godot {ENGINE_TAG} source checkout")
+    parser.add_argument("--android-sdk", type=Path, help=f"SDK containing NDK {NDK_VERSION}")
     parser.add_argument("--verify-installed", action="store_true", help="Verify installed release AAR without compiling")
     parser.add_argument("--jobs", type=int, default=6)
     parser.add_argument("--base-aar", type=Path, default=ROOT / "android/build/libs/release/godot-lib.template_release.aar")
@@ -211,12 +213,12 @@ def main() -> int:
             raise ValueError("--jobs must be positive")
         actual = subprocess.check_output(["git", "rev-parse", "HEAD"], cwd=source, text=True).strip()
         if actual != ENGINE_COMMIT:
-            raise ValueError("Source checkout must be at 4.7.2-stable, matching the installed AAR/editor")
+            raise ValueError(f"Source checkout must be at {ENGINE_TAG}, matching the installed AAR/editor")
         subprocess.run(["git", "diff", "--exit-code", "--quiet", "HEAD"], cwd=source, check=True)
         if (source / "custom.py").exists():
             raise ValueError("Remove custom.py from Godot sources: unrecorded build overrides")
         if not args.base_aar.is_file():
-            raise ValueError(f"Missing matching official 4.7.2 release AAR: {args.base_aar}")
+            raise ValueError(f"Missing official {ENGINE_TAG} release AAR: {args.base_aar}")
         with zipfile.ZipFile(args.base_aar) as archive:
             validate_java_version(archive)
         if not args.package_only:
@@ -235,7 +237,7 @@ def main() -> int:
                 print("Building: " + " ".join(command), flush=True)
                 subprocess.run(command, cwd=source, env=environment, check=True)
                 host = "windows-x86_64" if sys.platform == "win32" else "linux-x86_64"
-                strip = sdk / "ndk/29.0.14206865/toolchains/llvm/prebuilt" / host / "bin" / (
+                strip = sdk / "ndk" / NDK_VERSION / "toolchains/llvm/prebuilt" / host / "bin" / (
                     "llvm-strip.exe" if sys.platform == "win32" else "llvm-strip")
                 cpp = source / "platform/android/java/lib/libs/release" / ARCHITECTURES[arch] / "libc++_shared.so"
                 subprocess.run([str(strip), "--strip-unneeded", str(cpp)], check=True)

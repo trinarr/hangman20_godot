@@ -1,5 +1,5 @@
 extends Control
-## Shared tournament countdown pill for the introduction and standings tab.
+## Shared countdown for the tournament popups and standings tab.
 const PALETTE = preload("res://scripts/ui/ui_palette.gd")
 const FONTS = preload("res://scripts/ui/ui_fonts.gd")
 const TEXT_STYLE = preload("res://scripts/ui/button_text_style.gd")
@@ -30,11 +30,11 @@ func _ready() -> void:
 	digits.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	digits.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	digits.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	digits.add_theme_font_override("font", FONTS.regular_font())
+	digits.add_theme_font_override("font", FONTS.button_font())
 	digits.add_theme_font_size_override("font_size", 20)
 	digits.add_theme_color_override("font_color", Color.WHITE)
 	add_child(digits)
-	TEXT_STYLE.apply_regular_display(digits)
+	TEXT_STYLE.apply_display(digits)
 
 func set_remaining(seconds: int) -> void:
 	var remaining := maxi(0, seconds)

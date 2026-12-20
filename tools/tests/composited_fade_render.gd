@@ -84,6 +84,11 @@ func run() -> void:
 		check(maximum_error < 0.025, "Composite alpha %.2f preserves text color: maximum pixel error %.4f" % [alpha, maximum_error])
 	fade.opacity = 1.0
 	check((await frame()).get_data() == opaque.get_data(), "Repeated fade restores the original appearance")
+	fade.enable_opaque_bypass()
+	check(!fade._compositing and pixel_error(await frame(), empty, opaque, 1.0) < 0.025, "Opaque bypass preserves fully visible text")
+	fade.set_parent_opacity(0.5)
+	check(fade._compositing and pixel_error(await frame(), empty, opaque, 0.5) < 0.025, "Ancestor opacity reactivates grouped blending")
+	fade.set_parent_opacity(1.0)
 	var fade_tween := fade.create_tween()
 	fade_tween.tween_property(fade, "opacity", 0.0, 1.0)
 	fade_tween.pause()
@@ -122,7 +127,6 @@ func run() -> void:
 		check(same_z_band(main.content.find_child("QuizWrongFeedbackVisual", true, false).get_node("CompositedVisuals")), "Heart face and extrusion stay inside the group in " + language)
 		main.show_menu()
 		await get_tree().create_timer(0.5).timeout
-	await check_reward_marker(main, stage, background_only)
 	await check_unlock_progress(main, stage, background_only)
 	await check_stage_reward(main)
 	await check_level_summary_sequence(main)
@@ -156,7 +160,7 @@ func check_stage_reward(main: Node) -> void:
 			FADE.set_opacity(parent, 1.0)
 			component.begin_transition(chain, null, source, null, component.prize,
 				null, null, component.prize_glow, component.prize_amount,
-				component.action, component.collect, component.collect_hit)
+				component.action, component.collect)
 			await get_tree().create_timer(3.0).timeout
 			component.stop()
 			component.action.call("_stop_single_attention_shine")
@@ -289,6 +293,7 @@ func check_level_summary_sequence(main: Node) -> void:
 		TranslationServer.set_locale(language)
 		GameState.current_mode = GameState.GameMode.SINGLE_PLAYER
 		GameState.active_single_player_session = {}
+		GameState.set_single_level_question_slots(language, 4, [0, 1, 2], false)
 		GameState.pending_single_player_reward = GameState._normalize_pending_single_player_reward({
 			"language": language, "level_index": 4, "word_count": 3,
 			"amount": 35, "stars_amount": 10})
@@ -300,13 +305,13 @@ func check_level_summary_sequence(main: Node) -> void:
 		main._portrait_single_reward_resume_without_intro = false
 		main._show_single_player_reward_chain_screen()
 		var saw_flash := false
-		var saw_plaque := false
+		var saw_payout := false
 		var deadline: int = Time.get_ticks_msec() + 8500
 		while Time.get_ticks_msec() < deadline:
 			await RenderingServer.frame_post_draw
 			var chest: Control = main.content.find_child("LevelCompletionRewardPrize", true, false)
 			var flash: Control = main._reward_chest_flash_overlay(chest)
-			var plaque: Control = main.content.find_child("SinglePlayerLevelStarAward", true, false)
+			var stars := main.content.find_child("ChestStarPayout", true, false) as Control
 			if !saw_flash and flash.is_visible_in_tree() and flash.self_modulate.a * flash.modulate.a > 0.55 and chest.get_meta("reward_chest_closed_visual").visible:
 				saw_flash = true
 				var pair: Array = await frozen_visual_pair(flash)
@@ -322,21 +327,19 @@ func check_level_summary_sequence(main: Node) -> void:
 				var captures := OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 				if !captures.is_empty():
 					pair[1].save_png(captures.path_join("level_summary_flash_" + language + ".png"))
-			if !saw_plaque and plaque.is_visible_in_tree() and plaque.self_modulate.a * plaque.modulate.a > 0.8:
-				saw_plaque = true
-				var pair: Array = await frozen_visual_pair(plaque)
-				check(pixel_error(pair[1], pair[0], pair[0], 0.0) > 0.1, "Earned-star plaque renders during actual payout in " + language)
-				check(same_z_band(FADE.wrap(plaque.find_child("StarAwardLabel", true, false))._group), "Star caption retains grouped glyph layers in " + language)
-				check(same_z_band(FADE.wrap(plaque.get_meta("level_star_value_label"))._group), "Changing star counter retains grouped glyph layers in " + language)
+			if !saw_payout and stars != null and FADE.get_opacity(stars) > 0.8:
+				saw_payout = true
+				var pair: Array = await frozen_visual_pair(stars)
+				check(pixel_error(pair[1], pair[0], pair[0], 0.0) > 0.1, "Earned-star prize renders during the actual payout in " + language)
+				check(same_z_band(FADE.wrap(stars.find_child("PayoutAmount", true, false))._group), "Star amount retains grouped glyph layers in " + language)
 				var captures := OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 				if !captures.is_empty():
 					pair[1].save_png(captures.path_join("level_summary_stars_" + language + ".png"))
 		check(saw_flash, "Actual level summary reaches visible pressure flash in " + language)
-		check(saw_plaque, "Actual level summary reaches visible earned-star plaque in " + language)
+		check(saw_payout, "Actual level summary reaches visible stars in " + language)
 		var chest: Control = main.content.find_child("LevelCompletionRewardPrize", true, false)
 		check(!main._reward_chest_flash_overlay(chest).visible, "White flash disappears after opening in " + language)
-		for shadow: TextureRect in chest.get_meta("main_reward_icon_shadow_layers"):
-			check(shadow.self_modulate.a > 0.99, "Chest shadow appears after white flash in " + language)
+		check(!chest.visible, "Chest stays hidden after the star and coin prizes appear in " + language)
 		main._clear()
 		await get_tree().process_frame
 
@@ -464,27 +467,6 @@ func check_branch(stage: Control, background_only: Image) -> void:
 	FADE.wrap(answer).queue_free()
 	await frame()
 
-func check_reward_marker(main: Node, stage: Control, background_only: Image) -> void:
-	main._clear()
-	var holder := Control.new()
-	holder.position = Vector2(20, 100)
-	stage.add_child(holder)
-	var marker: Control = main._stage_single_player_reward_status_icon(holder, Rect2(0, 0, 100, 100), true, false)
-	var controller := FADE.branch(holder)
-	check(pixel_error(await frame(), background_only, background_only, 0.0) < 0.025, "Initially hidden reward marker stays hidden after ancestor collection")
-	for repeat in range(2):
-		main._animate_single_player_failed_reward_marker(marker)
-		await get_tree().create_timer(1.0).timeout
-		var revealed := await frame()
-		check(pixel_error(revealed, background_only, background_only, 0.0) > 0.1, "Reward marker becomes visible after reveal %d" % repeat)
-		controller.set("opacity", 0.5)
-		check(pixel_error(await frame(), background_only, revealed, 0.5) < 0.025, "Revealed marker still follows parent opacity")
-		controller.set("opacity", 0.0)
-		check(pixel_error(await frame(), background_only, background_only, 0.0) < 0.025, "Closing the reward branch hides its revealed marker")
-		controller.set("opacity", 1.0)
-	holder.queue_free()
-	await frame()
-
 func check_unlock_progress(main: Node, stage: Control, background_only: Image) -> void:
 	main._clear()
 	await check_unlock_track_pixels(main, stage)
@@ -514,13 +496,14 @@ func check_unlock_progress(main: Node, stage: Control, background_only: Image) -
 		progress = main._create_theme_unlock_progress(stage, Rect2(Vector2(20, 100), main.PORTRAIT_LEVEL_THEME_PROGRESS_SIZE), {"total":10, "from":9, "to":10, "theme_id":Database.THEME_IDS[0], "unlocked":true})
 		controller = FADE.branch(progress)
 		await main._animate_theme_unlock_progress(progress)
-		await frame()
+		var unlocked_frame := await frame()
 		var count := progress.find_child("UnlockCount", true, false) as Label
 		var count_fade := FADE.wrap(count)
 		check(count.text == TranslationServer.translate("NEW_THEME_UNLOCKED"), "Completed progress shows the unlocked caption in " + language)
 		var icon := progress.get_node("UnlockThemeIcon") as Control
-		check(is_equal_approx(float(icon.get_node("Artwork").material.get_shader_parameter("outline_pixels")), 5.0),
-			"Reward category icon keeps a five-pixel outline after unlocking")
+		var outline_pixels := 3.0 * minf(unlocked_frame.get_width() / 480.0, unlocked_frame.get_height() / 800.0)
+		check(is_equal_approx(float(icon.get_node("Artwork").material.get_shader_parameter("outline_pixels")), outline_pixels),
+			"Reward category icon keeps a three-stage-unit outline after unlocking")
 		var bar_frame := progress.get_node("UnlockBarFrame") as Control
 		check(is_equal_approx(icon.position.x + icon.size.x * 0.5, bar_frame.position.x + bar_frame.size.x - 4.0),
 			"Category icon center sits four stage units inside the right edge")
