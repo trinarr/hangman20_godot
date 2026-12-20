@@ -2610,7 +2610,7 @@ func _show_menu_after_campaign_reward(completed_level_index: int = -1) -> void:
 	_quiz_single_player_embedded = false
 	_quiz_single_player_target_difficulty = 0.5
 	var upcoming := GameState.get_resumable_single_player_level_index() if GameState.has_resumable_single_player_level() else _single_player_next_level_index()
-	if PORTRAIT_GAME_DESIGN.is_quiz_level(upcoming + 1):
+	if PORTRAIT_GAME_DESIGN.is_quiz_level(upcoming):
 		Database.prewarm_quiz()
 	_show_menu_screen(completed_level_index)
 	if !bool(settled_stage.get("ok", true)):
@@ -12240,7 +12240,7 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 	if level_index < 0:
 		show_menu()
 		return
-	if bool(last_result_data.get("single_player_level_completed", false)) and PORTRAIT_GAME_DESIGN.is_quiz_level(level_index + 2):
+	if bool(last_result_data.get("single_player_level_completed", false)) and PORTRAIT_GAME_DESIGN.is_quiz_level(level_index + 1):
 		Database.prewarm_quiz()
 	if bool(last_result_data.get("single_player_level_stars_view", false)):
 		_finish_legacy_single_player_level_stars_state()
@@ -12559,7 +12559,7 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 		)
 		# A quiz level can finish with a fallback crossword after earlier questions.
 		var quiz_level_reward: bool = quiz_summary or (
-			PORTRAIT_GAME_DESIGN.is_quiz_level(level_index + 1)
+			PORTRAIT_GAME_DESIGN.is_quiz_level(level_index)
 			and !GameState.get_single_level_question_slots(Database.current_language, level_index).is_empty()
 		)
 		# Older multi-stage saves can still have both currencies pending.

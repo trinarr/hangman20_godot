@@ -141,8 +141,8 @@ func check_levels(language: String, dimensions: Vector2i) -> void:
 	GameState.guided_onboarding_completed = true
 	GameState.starting_reward_pending = false
 	GameState.soft_currency = DESIGN.get_int("economy.starting_coins")
-	for level_index: int in [3, 4, 5, 9, 19]:
-		if selected_case == "rewards" and level_index == 5:
+	for level_index: int in [3, 4, 5, 6, 10, 20]:
+		if selected_case == "rewards" and level_index == 6:
 			continue
 		GameState.single_player = {}
 		GameState.single_player_resume_states = {}
@@ -154,7 +154,7 @@ func check_levels(language: String, dimensions: Vector2i) -> void:
 		GameState.hearts = GameState.MAX_HEARTS
 		GameSession.discard_current_round()
 		var main := TestUI.new()
-		main.show_reward_ads = level_index in [3, 19]
+		main.show_reward_ads = level_index in [3, 20]
 		add_child(main)
 		var options: Array = main._single_player_level_theme_options(level_index)
 		check(!options.is_empty(), "The level offers a theme")
@@ -165,10 +165,10 @@ func check_levels(language: String, dimensions: Vector2i) -> void:
 		main._confirm_single_player_theme_selection(level_index, int(options[0]))
 		if level_index == 3:
 			check(GameSession.crossword.entries.size() == 3, "Displayed level 3 starts with three crossword words")
-		if level_index == 4:
+		if level_index == 5:
 			await play_quizzes(main, language, dimensions.x)
 		else:
-			if selected_case != "rewards" and ((level_index == 5 and dimensions.x == 960) or (level_index == 9 and dimensions.x == 690)):
+			if selected_case != "rewards" and ((level_index == 6 and dimensions.x == 960) or (level_index == 10 and dimensions.x == 690)):
 				await check_failed_crossword_retry(main, language, level_index)
 			await play_crossword(main, dimensions.x)
 		if selected_case != "levels":
@@ -178,21 +178,25 @@ func check_levels(language: String, dimensions: Vector2i) -> void:
 
 func check_level_reward(main: TestUI, language: String, dimensions: Vector2i, level_index: int) -> void:
 	check(main.content.find_child("SinglePlayerRewardChain", true, false) == null, "No separate stage chain between gameplay and prize")
-	if !DESIGN.is_quiz_level(level_index + 1) and !DESIGN.is_bonus_level(level_index + 1):
+	if !DESIGN.is_quiz_level(level_index) and !DESIGN.is_bonus_level(level_index):
 		check(main.content.find_child("StageCoinLargeReward", true, false) != null, "A normal crossword goes directly to the coin prize")
 		if level_index == 3:
 			await check_fixed_coin_reward_actions(main, language, dimensions.x)
+		elif level_index == 4 and MATRIX.is_first(language, dimensions):
+			if await ready_when(func(): return !main._portrait_stage_reward.action.button_disabled, "The fifth completed round reaches Continue"):
+				main._portrait_stage_reward.action.pressed.emit()
+				await check_level_five_store_review(main)
 	else:
 		var prize: Node = main.content.find_child("LevelCompletionRewardPrize", true, false)
 		check(prize != null and prize.has_node("ChestClosedVisual"), "Quiz and hard crossword levels open a chest")
-		if DESIGN.is_quiz_level(level_index + 1):
-			var count: int = DESIGN.level_stage_count(level_index + 1)
+		if DESIGN.is_quiz_level(level_index):
+			var count: int = DESIGN.level_stage_count(level_index)
 			var wins: int = GameState.get_single_level_guessed_count(language, level_index, count)
 			check(GameState.get_pending_single_player_reward().get("amount") == [10, 25, 55, 100][wins],
 				"The quiz chest pays coins by correct answer count")
 			check(int(GameState.get_pending_single_player_reward().get("stars_amount", 0)) == 10 + 5 * wins,
 				"The quiz chest saves stars based on correct answers")
-		if level_index == 19:
+		if level_index == 20:
 			await check_bonus_chest_theme_progress(main, language, dimensions.x)
 		elif MATRIX.is_first(language, dimensions):
 			var before: int = GameState.get_soft_currency()
@@ -208,7 +212,7 @@ func check_level_reward(main: TestUI, language: String, dimensions: Vector2i, le
 			var restored_prize: Node = main.content.find_child("LevelCompletionRewardPrize", true, false)
 			check(restored_prize != null and restored_prize.has_node("ChestClosedVisual"), "Restart restores the chest presentation")
 			if await ready_when(func(): return is_instance_valid(main._portrait_final_reward_continue_button) and !main._portrait_final_reward_continue_button.get("button_disabled"), "Restored chest reaches Continue"):
-				if level_index == 4 and restored_prize != null:
+				if level_index == 5 and restored_prize != null:
 					check(!restored_prize.visible and main.content.find_child("ChestStarPayout", true, false) != null,
 						"The quiz chest gives way to the two prizes before Continue")
 					var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
@@ -216,8 +220,6 @@ func check_level_reward(main: TestUI, language: String, dimensions: Vector2i, le
 						await RenderingServer.frame_post_draw
 						get_viewport().get_texture().get_image().save_png(directory.path_join("quiz_chest_%s_%d.png" % [language, dimensions.x]))
 				main._portrait_final_reward_continue_button.pressed.emit()
-				if level_index == 4:
-					await check_level_five_store_review(main)
 				check(GameState.get_soft_currency() == before + int(pending.amount), "The chest pays its coin amount once")
 				check(GameState.get_stars() == stars_before + int(pending.stars_amount), "The restored chest pays level stars once")
 				check(GameState.claim_pending_single_player_reward() == 0, "Claiming the chest again adds no coins")
@@ -808,8 +810,8 @@ func check_bonus_chest_theme_progress(main: TestUI, language: String, width: int
 	if progress == null:
 		return
 	var snapshot: Dictionary = progress.get_meta(&"unlock_progress")
-	check(snapshot.get("theme_id") == 8 and snapshot.get("from") == 3 and snapshot.get("to") == 4
-		and snapshot.get("total") == 5, "Winning level 20 advances History from 3/5 to 4/5")
+	check(snapshot.get("theme_id") == 8 and snapshot.get("from") == 4 and snapshot.get("to") == 5
+		and snapshot.get("total") == 5, "Winning level 20 advances History from 4/5 to 5/5")
 	var collect := main.content.find_child("FinalRewardCollectButton", true, false) as StageLongButton
 	check(collect != null and main.content.find_child("FinalRewardCollectText", true, false) == null,
 		"The chest uses a standard collect button")
@@ -829,10 +831,10 @@ func check_bonus_chest_theme_progress(main: TestUI, language: String, width: int
 		"The chest ad button displays the localized doubled coin total")
 	var bar := progress.get_node("UnlockBar") as ProgressBar
 	if !await ready_when(func():
-		return (progress.is_visible_in_tree() and is_equal_approx(bar.value, 4.0)
+		return (progress.is_visible_in_tree() and is_equal_approx(bar.value, 5.0)
 			and is_instance_valid(double_button) and !double_button.get("button_disabled")
 			and !collect.button_disabled and main.COMPOSITED_FADE.get_opacity(collect) > 0.99),
-		"History reaches 4/5 alongside both bonus chest actions"):
+		"History reaches 5/5 alongside both bonus chest actions"):
 		return
 	var chest := main.content.find_child("LevelCompletionRewardPrize", true, false) as Control
 	var coin_prize := main.content.find_child("ChestCoinPayout", true, false) as Control
@@ -868,8 +870,8 @@ func check_bonus_chest_theme_progress(main: TestUI, language: String, width: int
 		"Collecting the already credited base chest clears the offer without paying twice")
 
 func play_quizzes(main: TestUI, language: String, width: int) -> void:
-	check(GameState.get_single_level_question_slots(language, 4) == [0, 1, 2], "The quiz level saves three quiz slots")
-	check(GameState.get_single_level_word_assignments(language, 4).is_empty(), "Quiz-only levels do not select crosswords")
+	check(GameState.get_single_level_question_slots(language, 5) == [0, 1, 2], "The quiz level saves three quiz slots")
+	check(GameState.get_single_level_word_assignments(language, 5).is_empty(), "Quiz-only levels do not select crosswords")
 	if width == 690:
 		main.quiz_ads = QuizInterstitialAds.new()
 		main.add_child(main.quiz_ads)
@@ -910,7 +912,7 @@ func play_quizzes(main: TestUI, language: String, width: int) -> void:
 			"The campaign quiz prebuilds its settings without opening a modal")
 		check(main.single_player_active_word_slot == slot, "Questions follow each other in order")
 		var title := main._portrait_top_bar_content.find_child("GameLevelTitle", true, false) as Label
-		var expected_title: String = ("УР 4 · %s" if language == "ru" else "LV 4 · %s") % Database.get_theme_name(main._quiz_selected_theme_index).to_upper()
+		var expected_title: String = ("УР 5 · %s" if language == "ru" else "LV 5 · %s") % Database.get_theme_name(main._quiz_selected_theme_index).to_upper()
 		check(title != null and title.text == expected_title and title.get_theme_color("font_color") == Color.WHITE, "Quiz uses the localized crossword title in white")
 		check(title != null and title.get_theme_font("font") == main.UI_FONTS.keyboard_font() and is_equal_approx(title.get_global_rect().get_center().x, main.get_viewport_rect().size.x * 0.5), "Quiz uses the centered crossword title font")
 		check(!is_instance_valid(main._portrait_attempt_indicators) and main._portrait_top_bar_content.find_child("CrosswordAttempts", true, false) == null, "Quiz title has no attempts row")
@@ -1141,7 +1143,7 @@ func check_failed_crossword_retry(main: TestUI, language: String, level_index: i
 		tap_at(continue_button.get_global_rect().get_center())
 		check(get_tree().get_first_node_in_group(&"exit_game_popup") == null, "Continue dismisses the crossword exit confirmation")
 	check(GameSession.is_active and GameState.get_hearts() == tickets, "Continuing from a normal exit keeps the round and ticket")
-	if level_index == 9:
+	if level_index == 10:
 		var last_letter: String = ""
 		for letter: String in Database.get_alphabet():
 			if GameSession.letters.has(letter):
@@ -1213,7 +1215,7 @@ func check_failed_crossword_retry(main: TestUI, language: String, level_index: i
 	check(!GameSession.is_active and main.single_player_popup_level_index == level_index, "Theme selection stays on the failed level before starting a new round")
 	main._close_single_player_theme_popup_to_menu()
 	check(GameState.get_active_single_player_session() == retry_snapshot, "Dismissing the theme roll preserves the saved retry")
-	if language == "en" and level_index == 9:
+	if language == "en" and level_index == 10:
 		GameState.hearts = 0
 		GameState.heart_recovery_at = int(Time.get_unix_time_from_system()) + GameState.HEART_RECOVERY_SECONDS
 		main._play_single_player_from_home()
@@ -1228,7 +1230,7 @@ func check_failed_crossword_retry(main: TestUI, language: String, level_index: i
 	else:
 		main._play_single_player_from_home()
 	var chosen_theme := previous_theme
-	if level_index == 9:
+	if level_index == 10:
 		var other_themes: Array = main._single_player_level_theme_options(level_index).filter(func(theme: int) -> bool: return theme != previous_theme)
 		check(!other_themes.is_empty(), "The failed level offers another theme")
 		if !other_themes.is_empty():
@@ -1249,9 +1251,12 @@ func check_failed_crossword_retry(main: TestUI, language: String, level_index: i
 
 func check_home_failed_level_title(main: TestUI, language: String, level_index: int) -> void:
 	var button: Control = main.content.find_child("HomeSinglePlayerButton", true, false)
-	var labels: Array = button.find_children("*", "Label", false, false).filter(func(label: Label) -> bool: return !label.text.is_empty()) if is_instance_valid(button) else []
-	var title: String = ("УРОВЕНЬ %d" if language == "ru" else "LEVEL %d") % level_index
-	check(labels.size() == 1 and labels[0].name == &"LevelTitle" and labels[0].text == title, "Home shows only the failed level number")
+	var title := button.find_child("LevelTitle", true, false) as Label if is_instance_valid(button) else null
+	var expected: String = ("УРОВЕНЬ %d" if language == "ru" else "LEVEL %d") % level_index
+	check(is_instance_valid(title) and title.text == expected
+		and button.find_child("ResumeAction", true, false) == null
+		and button.find_child("ChallengeSubtitle", true, false) == null,
+		"Home shows only the failed level number")
 
 func check_attempt_offer_waits_for_keyboard(main: TestUI, last_letter: String) -> bool:
 	var last_key: StageLetterButton
@@ -1359,16 +1364,16 @@ func play_crossword(main: TestUI, width: int) -> void:
 		return
 	var grid: Control = main._portrait_crossword
 	var level_index: int = main.single_player_active_level_index
-	if width == 690 and level_index in [3, 19]:
+	if width == 690 and level_index in [3, 20]:
 		for letter: String in Database.get_alphabet():
 			if !GameSession.letters.has(letter):
 				main._press_letter(letter)
 			if GameSession.get_remaining_attempts() == 1:
 				break
 		check(GameSession.get_remaining_attempts() == 1, "Two mistakes reduce the crossword reward")
-	var paid := (level_index == 5 and width == 690) or (level_index == 9 and width == 960)
+	var paid := (level_index == 6 and width == 690) or (level_index == 10 and width == 960)
 	if paid:
-		await check_paid_continuation(main, 2 if level_index == 5 else 1)
+		await check_paid_continuation(main, 2 if level_index == 6 else 1)
 	var remaining_attempts: int = 0 if paid or level_index == 2 else GameSession.get_remaining_attempts()
 	var stars_before: int = GameState.get_stars()
 	var expected: Array = DESIGN.opening_crossword_words(
@@ -1399,7 +1404,7 @@ func play_crossword(main: TestUI, width: int) -> void:
 	if GameSession.is_active:
 		check(false, "All crossword guesses finish the level")
 		return
-	if DESIGN.is_bonus_level(level_index + 1):
+	if DESIGN.is_bonus_level(level_index):
 		var pending: Dictionary = GameState.get_pending_single_player_reward()
 		check(pending.get("amount") == 60 + 20 * remaining_attempts
 			and pending.get("stars_amount") == 20 + 8 * remaining_attempts

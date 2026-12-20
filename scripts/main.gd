@@ -853,10 +853,9 @@ func _single_player_level_word_target(level_index: int) -> int:
 	var started_count: int = GameState.get_started_single_level_stage_count(Database.current_language, level_index)
 	if started_count > 0:
 		return started_count
-	var level_number: int = maxi(level_index + 1, 1)
-	if GAME_DESIGN.is_quiz_level(level_number):
+	if GAME_DESIGN.is_quiz_level(level_index):
 		var language: String = Database.current_language
-		var quiz_count: int = GAME_DESIGN.level_stage_count(level_number)
+		var quiz_count: int = GAME_DESIGN.level_stage_count(level_index)
 		if GameState.has_single_level_question_slots_assignment(language, level_index):
 			return 1 if GameState.get_single_level_question_slots(language, level_index).is_empty() else quiz_count
 		if !_single_player_quiz_theme_indices(quiz_count).is_empty():
@@ -864,8 +863,7 @@ func _single_player_level_word_target(level_index: int) -> int:
 	return 1
 
 func _single_player_is_bonus_level(level_index: int) -> bool:
-	var level_number: int = level_index + 1
-	return GAME_DESIGN.is_bonus_level(level_number)
+	return GAME_DESIGN.is_bonus_level(level_index)
 
 func _prepare_single_player_level_attempt(level_index: int) -> int:
 	level_index = maxi(level_index, 0)
@@ -973,11 +971,11 @@ func _single_player_quiz_theme_indices(question_count: int) -> Array:
 	return eligible
 
 func _single_player_available_theme_indices(word_count: int = 1, level_index: int = -1) -> Array:
-	if level_index >= 0 and GAME_DESIGN.is_quiz_level(level_index + 1):
+	if level_index >= 0 and GAME_DESIGN.is_quiz_level(level_index):
 		var language: String = Database.current_language
 		var slots_assigned: bool = GameState.has_single_level_question_slots_assignment(language, level_index)
 		if !slots_assigned or !GameState.get_single_level_question_slots(language, level_index).is_empty():
-			var quiz_themes: Array = _single_player_quiz_theme_indices(GAME_DESIGN.level_stage_count(level_index + 1))
+			var quiz_themes: Array = _single_player_quiz_theme_indices(GAME_DESIGN.level_stage_count(level_index))
 			if !quiz_themes.is_empty():
 				return quiz_themes
 	var available_ids: Array[int] = GameState.get_unlocked_theme_ids(Database.current_language)
@@ -1099,8 +1097,7 @@ func _single_player_word_assignments_for_slot(
 func _single_player_level_question_slots(level_index: int, word_count: int) -> Array:
 	if GameState.has_single_level_question_slots_assignment(Database.current_language, level_index):
 		return GameState.get_single_level_question_slots(Database.current_language, level_index)
-	var level_number: int = level_index + 1
-	if !GAME_DESIGN.is_quiz_level(level_number) or word_count != GAME_DESIGN.level_stage_count(level_number):
+	if !GAME_DESIGN.is_quiz_level(level_index) or word_count != GAME_DESIGN.level_stage_count(level_index):
 		return []
 	var slots: Array = range(word_count)
 	GameState.set_single_level_question_slots(Database.current_language, level_index, slots)
@@ -1609,10 +1606,9 @@ func _confirm_single_player_theme_selection(level_index: int, theme_index: int) 
 			# newly confirmed category.
 			GameState.reset_single_level_attempt(language, level_index, false, true, false)
 		var word_count: int = 1
-		var level_number: int = level_index + 1
-		if GAME_DESIGN.is_quiz_level(level_number):
+		if GAME_DESIGN.is_quiz_level(level_index):
 			var queue: Array = _campaign_quiz_queue(theme_index)
-			var quiz_count: int = GAME_DESIGN.level_stage_count(level_number)
+			var quiz_count: int = GAME_DESIGN.level_stage_count(level_index)
 			var slots: Array = []
 			if queue.size() >= quiz_count:
 				word_count = quiz_count
@@ -1835,7 +1831,7 @@ func _start_single_player_word(
 		opening_words = GAME_DESIGN.opening_crossword_words(
 			level_index + 1, Database.current_language, Database.get_theme_id(word.theme_index))
 	_starting_campaign_crossword = true
-	GameSession.start_round(word, GAME_DESIGN.level_crossword_word_count(level_index + 1),
+	GameSession.start_round(word, GAME_DESIGN.level_crossword_word_count(level_index),
 		opening_words, upcoming_words.slice(0, GameSession.WORD_CROSSWORD.PREFERRED_CANDIDATES),
 		retry_entries, candidates, !_single_player_hearts_enabled_for_level(level_index))
 	_starting_campaign_crossword = false

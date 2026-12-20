@@ -151,9 +151,9 @@ func check_coin_actions(action: Control) -> void:
 		"Level summaries with and without a chest share the button alignment and gap")
 
 func setup_level_summary(level_index: int) -> void:
-	var quiz: bool = GameState.GAME_DESIGN.is_quiz_level(level_index + 1)
+	var quiz: bool = GameState.GAME_DESIGN.is_quiz_level(level_index)
 	# Keep legacy two-stage reward coverage on adjacent crossword levels.
-	var count: int = GameState.GAME_DESIGN.level_stage_count(level_index + 1) if quiz else 2
+	var count: int = GameState.GAME_DESIGN.level_stage_count(level_index) if quiz else 2
 	var prior_wins: Array = []
 	prior_wins.resize(count - 1)
 	prior_wins.fill(true)

@@ -83,7 +83,7 @@ func run() -> void:
 func exercise_answer(main: Node, correct: bool, tier: int, campaign: bool) -> void:
 	if campaign:
 		GameState.single_player = {}
-		var level_index: int = 4
+		var level_index: int = 5
 		GameState._single_player_bucket(Database.current_language)["unlocked_level"] = level_index
 		GameState.select_single_level_theme(Database.current_language, level_index, 0, main._single_player_level_word_target(level_index))
 		main._invalidate_single_player_level_cache()

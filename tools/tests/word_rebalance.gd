@@ -85,9 +85,11 @@ func run() -> void:
 		var migrated: Dictionary = state._migrate_save_payload(payload)
 		var expected_campaign: Dictionary = payload.single_player.duplicate(true)
 		expected_campaign[language]["stage_coin_rewards"] = {}
-		check(migrated.single_player == expected_campaign and migrated.soft_currency == 777 and migrated.stars == 888
+		expected_campaign[language].unlocked_level = 9
+		expected_campaign[language].level_word_assignments = {"8": payload.single_player[language].level_word_assignments["7"]}
+		check(migrated.single_player == expected_campaign and migrated.soft_currency == 1943 and migrated.stars == 888
 			and migrated.hearts == 4 and migrated.pending_single_player_reward == payload.pending_single_player_reward
-			and migrated.rewarded_action_requests == payload.rewarded_action_requests, language + " v3 history, balances, assignments and rewards untouched")
+			and migrated.rewarded_action_requests == payload.rewarded_action_requests, language + " v3 history and assignments survive the campaign and currency upgrade")
 		check(!JSON.stringify(migrated["single_player"]).contains(str(new_word["id"])), language + " new word receives no old history")
 		# An older save with a stable ID also resolves the archive during v2 -> v3.
 		var legacy: Dictionary = {"save_version": 2, "word_language": language, "active_single_player_session": {"kind": "word", "language": language, "data": {"word": first["answer"], "word_id": first["id"], "word_index": records[0]["word_index"], "theme_id": first["theme_id"], "round_id": "legacy-round"}}}

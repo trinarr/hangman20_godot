@@ -516,11 +516,11 @@ func check_quiz_ad_consent() -> void:
 			GameState.accepted_legal_documents_version = GameState.LEGAL_DOCUMENTS_VERSION
 			GameState.ad_personalization_choice = GameState.AdPersonalizationChoice.UNKNOWN
 			GameState.ad_region_rule = "required"
-			GameState._single_player_bucket(language)["unlocked_level"] = 4
+			GameState._single_player_bucket(language)["unlocked_level"] = 5
 			start_main()
 			await settle()
-			var options: Array = main._single_player_level_theme_options(4)
-			main._confirm_single_player_theme_selection(4,int(options[0]))
+			var options: Array = main._single_player_level_theme_options(5)
+			main._confirm_single_player_theme_selection(5,int(options[0]))
 			var deadline: int = Time.get_ticks_msec()+10000
 			while get_tree().get_nodes_in_group(main.PORTRAIT_USER_CONSENT_POPUP_GROUP).is_empty() and Time.get_ticks_msec()<deadline:
 				await get_tree().process_frame

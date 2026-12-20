@@ -41,13 +41,16 @@ func run() -> void:
 	get_tree().quit(1 if failures else 0)
 
 func check_new_levels(main: Node, language: String) -> void:
-	for level: int in [0, 1, 2, 9, 19, 29]:
+	for index in range(31):
+		check(main._single_player_is_bonus_level(index) == (index in [10, 20, 30]), "Hard crossword at displayed level %d" % index)
+		check(main._single_player_level_word_target(index) == (3 if index in [5, 15, 25] else 1), "Stage count at displayed level %d" % index)
+	for level: int in [0, 1, 2, 4, 9, 10, 14, 19, 20, 24, 29, 30]:
 		check(main._single_player_level_word_target(level) == 1, "New crossword uses one stage: " + language)
 		check(main._single_player_level_question_slots(level, 1).is_empty(), "Crossword has no quiz slots: " + language)
 
 func check_queue_and_fallback(main: Node, language: String) -> void:
-	var quiz_level: int = 4
-	var fallback_level: int = 14
+	var quiz_level: int = 5
+	var fallback_level: int = 15
 	var theme: int = Database.get_theme_index_by_id(1)
 	var source: Array = Database.get_quiz_questions_by_theme_index(theme)
 	var cache: Dictionary = Database._quiz_questions_by_theme_cache
@@ -86,7 +89,7 @@ func check_queue_and_fallback(main: Node, language: String) -> void:
 	var coins_before: int = GameState.get_soft_currency()
 	await get_tree().process_frame
 	main._on_quiz_replace_question_pressed()
-	var expected_status: String = "Нет других вопросов для замены" if language == "ru" else "No other questions available"
+	var expected_status: String = "Других вопросов пока нет" if language == "ru" else "No other questions available"
 	check(is_instance_valid(main._portrait_ad_toast) and main._portrait_ad_toast._message_label.text == expected_status.to_upper(),
 		"Unavailable replacement shows the localized status: " + language)
 	check(GameState.get_soft_currency() == coins_before and int(GameState.hint_counts.get(GameState.HINT_QUIZ_REPLACE_QUESTION, 0)) == hints_before,
@@ -136,7 +139,7 @@ func reserved_quiz_ids(language: String, level: int) -> Array:
 	return ids
 
 func check_completed_quiz_reservations(main: Node, language: String) -> void:
-	var level: int = 4
+	var level: int = 5
 	var theme: int = Database.get_theme_index_by_id(8)
 	GameState.single_player = {}
 	var queue: Array = main._campaign_quiz_queue(theme)
@@ -167,7 +170,7 @@ func check_completed_quiz_reservations(main: Node, language: String) -> void:
 			"Completed slot keeps its saved ID and status on reload: " + language)
 
 func check_late_crossword_fallback(main: Node, language: String, resume_quiz: bool) -> void:
-	var level: int = 4
+	var level: int = 5
 	var theme: int = Database.get_theme_index_by_id(8)
 	var theme_id: int = Database.get_theme_id(theme)
 	var scenario: String = language + (" resume" if resume_quiz else " continue")
@@ -213,7 +216,7 @@ func check_late_crossword_fallback(main: Node, language: String, resume_quiz: bo
 	check(reserved_quiz_ids(language, level) == [int(questions[0].id), int(questions[1].id), 262]
 		and !loaded_session.is_empty() and GameState.get_active_single_player_session() == loaded_session,
 		"Exhausted fallback keeps the original quiz slot and resume snapshot: " + scenario)
-	var expected_status: String = "Новые слова пока закончились" if language == "ru" else "You've played all available words"
+	var expected_status: String = "Пока нет новых слов" if language == "ru" else "No new words available right now"
 	check(is_instance_valid(main._portrait_ad_toast) and main._portrait_ad_toast._message_label.text == expected_status.to_upper(),
 		"Exhausted fallback shows the localized status: " + scenario)
 

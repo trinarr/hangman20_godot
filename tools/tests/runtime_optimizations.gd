@@ -136,7 +136,7 @@ func test_crossword(selected: String) -> void:
 			get_window().size = size
 			get_window().content_scale_size = size
 			await get_tree().process_frame
-			var level_index: int = 29 if size.x == 960 else 39
+			var level_index: int = 30 if size.x == 960 else 40
 			var theme: int = Database.get_theme_index_by_id(9 if size.x == 960 else 2)
 			main._clear()
 			main._stage_home_pattern_background()
@@ -173,7 +173,7 @@ func test_crossword(selected: String) -> void:
 				await get_tree().create_timer(0.3).timeout
 			main._clear()
 			GameState._single_player_bucket(language)["unlocked_level"] = level_index
-			GameState.select_single_level_theme(language, level_index, theme, design.level_stage_count(level_index + 1))
+			GameState.select_single_level_theme(language, level_index, theme, design.level_stage_count(level_index))
 			main._invalidate_single_player_level_cache()
 			main._start_single_player_word(level_index, 0)
 			await get_tree().create_timer(1.6).timeout

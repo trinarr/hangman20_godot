@@ -618,7 +618,15 @@ func _apply_save_migration_step(_payload: Dictionary, from_version: int) -> bool
 			_payload["save_version"] = 9
 			return true
 		9:
+			# Roll back an interrupted nickname purchase in the old currency first.
+			_recover_pending_profile_update(_payload)
+			if _payload.has("soft_currency"):
+				var coins := clampi(int(_payload.soft_currency), 0, MAX_CURRENCY_BALANCE)
+				var multiplier: float = GAME_DESIGN.get_float_range("economy.v9_coin_multiplier", 1.0, 10.0)
+				_payload.soft_currency = mini(roundi(coins * multiplier), MAX_CURRENCY_BALANCE)
+			# Outstanding prizes keep their recorded face value.
 			_reset_legacy_campaign_attempts(_payload)
+			_shift_legacy_campaign_levels(_payload)
 			if _payload.get("hint_counts") is Dictionary:
 				_payload["hint_counts"].erase("remove_wrong")
 			_payload["hint_refill_ad_views_remaining"] = HINT_REFILL_AD_MAX_VIEWS
@@ -658,7 +666,11 @@ func _reset_legacy_campaign_attempts(payload: Dictionary) -> void:
 		if session.get("kind") != "next":
 			continue
 		if session.level_index < unlocked:
-			# Completed levels keep their normal prize screen and pending level reward.
+			# The global and language slots below share this one completed result.
+			session.level_index += 1
+			var result: Variant = session.get("data", {}).get("result")
+			if result is Dictionary and result.has("single_player_level_index"):
+				result.single_player_level_index = session.level_index
 			if resume is Dictionary:
 				resume["active_session"] = session
 			if global_session.get("language") == language:
@@ -670,6 +682,58 @@ func _reset_legacy_campaign_attempts(payload: Dictionary) -> void:
 		var field := "stars" if reward.currency == STAGE_REWARD_STARS else "soft_currency"
 		var balance := int(payload.get(field, 0 if field == "stars" else STARTING_COINS))
 		payload[field] = clampi(balance + int(reward.amount), 0, MAX_CURRENCY_BALANCE)
+
+func _shift_legacy_campaign_levels(payload: Dictionary) -> void:
+	var campaigns: Variant = payload.get("single_player")
+	if campaigns is Dictionary:
+		# Derive missing lifetime totals before reserving index zero for the tutorial.
+		if !(payload.get("profile_statistics") is Dictionary):
+			payload.profile_statistics = PROFILE_STATISTICS.migrate(campaigns, int(payload.get("stars", 0)), GAME_DESIGN)
+		for language: String in ["ru", "en"]:
+			var bucket: Variant = campaigns.get(language)
+			if !(bucket is Dictionary):
+				continue
+			if bucket.has("unlocked_level"):
+				bucket.unlocked_level = maxi(0, int(bucket.unlocked_level)) + 1
+			for field: String in LEVEL_HISTORY_FIELDS:
+				if !(bucket.get(field) is Dictionary):
+					continue
+				var shifted := {}
+				for key: Variant in bucket[field]:
+					if str(key).is_valid_int() and int(key) >= 0:
+						shifted[str(int(key) + 1)] = bucket[field][key]
+				bucket[field] = shifted
+			if bucket.get("stage_coin_rewards") is Dictionary:
+				for slots: Variant in bucket.stage_coin_rewards.values():
+					if slots is Dictionary:
+						_shift_legacy_reward_targets(slots)
+
+	_shift_legacy_level_reference(payload.get("pending_single_player_reward"))
+	if payload.get("single_player_resume_states") is Dictionary:
+		for resume: Variant in payload.single_player_resume_states.values():
+			if resume is Dictionary:
+				_shift_legacy_level_reference(resume.get("pending_reward"))
+	if payload.get("rewarded_action_requests") is Dictionary:
+		for request: Variant in payload.rewarded_action_requests.values():
+			if request is Dictionary:
+				_shift_legacy_level_reference(request.get("context"))
+	if payload.get("rewarded_double_requests") is Dictionary:
+		_shift_legacy_reward_targets(payload.rewarded_double_requests)
+
+func _shift_legacy_level_reference(record: Variant) -> void:
+	if record is Dictionary and int(record.get("level_index", -1)) >= 0:
+		record.level_index = int(record.level_index) + 1
+
+func _shift_legacy_reward_targets(records: Dictionary) -> void:
+	# Keep the receipt and stage history in sync with _rewarded_double_target_from_snapshots.
+	for record: Variant in records.values():
+		if !(record is Dictionary) or !(record.get("target") is String):
+			continue
+		var parts: PackedStringArray = record.target.split(":", true, 4)
+		if parts.size() == 5 and parts[0] in ["stage_coin", "final"] and parts[1] in ["ru", "en"] \
+			and parts[2].is_valid_int() and int(parts[2]) >= 0:
+			parts[2] = str(int(parts[2]) + 1)
+			record.target = ":".join(parts)
 
 func _read_save_dictionary(path: String) -> Dictionary:
 	_finish_checkpoint()
@@ -2909,7 +2973,8 @@ func get_or_create_single_level_seed(lang: String, level_index: int, _difficulty
 	return seed
 
 func is_single_player_quiz_chain(lang: String, level_index: int, count: int) -> bool:
-	return GAME_DESIGN.is_quiz_level(level_index + 1) and get_single_level_question_slots(lang, level_index).size() == count
+	# A quiz started before the tutorial offset was fixed keeps its saved chain.
+	return count == GAME_DESIGN.get_int("progression.quiz.questions_per_level") and get_single_level_question_slots(lang, level_index).size() == count
 
 func get_started_single_level_stage_count(lang: String, level_index: int) -> int:
 	# Selected themes and progress already persist the shape of a started attempt.
@@ -3031,7 +3096,7 @@ func is_single_level_completed(lang: String, level_index: int, word_count: int, 
 
 func _uses_current_campaign_shape(level_index: int, stage_count: int) -> bool:
 	# In-progress multi-stage levels from earlier releases keep their result rules.
-	return stage_count == 1 or stage_count == GAME_DESIGN.level_stage_count(level_index + 1)
+	return stage_count == 1 or stage_count == GAME_DESIGN.level_stage_count(level_index)
 
 func is_single_level_perfect(lang: String, level_index: int, word_count: int, difficulty: int = -1) -> bool:
 	if word_count <= 0:
@@ -3129,7 +3194,7 @@ func _single_player_level_completion_bonus(level_index: int, guessed_count: int,
 	var wins: int = clampi(guessed_count, 0, count)
 	var base: int = SINGLE_PLAYER_LEVEL_COMPLETION_BASE_COINS
 	var per_win: int = SINGLE_PLAYER_LEVEL_COMPLETION_PER_WIN_COINS
-	if GAME_DESIGN.is_bonus_level(level_index + 1):
+	if GAME_DESIGN.is_bonus_level(level_index):
 		base = SINGLE_PLAYER_CHALLENGE_LEVEL_COMPLETION_BASE_COINS
 		per_win = SINGLE_PLAYER_CHALLENGE_LEVEL_COMPLETION_PER_WIN_COINS
 	var strength: float = GAME_DESIGN.get_float_range("economy.rewards.completion_coin_curve_strength", 0.0, 1.0)
@@ -3144,7 +3209,7 @@ func _completion_coin_curve_cumulative(wins: int, count: int, per_win: int, stre
 
 func _single_player_level_completion_stars(level_index: int, guessed_count: int) -> int:
 	var wins: int = maxi(guessed_count, 0)
-	if GAME_DESIGN.is_bonus_level(level_index + 1):
+	if GAME_DESIGN.is_bonus_level(level_index):
 		return (
 			SINGLE_PLAYER_CHALLENGE_LEVEL_COMPLETION_BASE_STARS
 			+ wins * SINGLE_PLAYER_CHALLENGE_LEVEL_COMPLETION_PER_WIN_STARS
@@ -3194,7 +3259,7 @@ func mark_single_level_word_played(
 	elif was_unplayed:
 		bucket["forfeited_attempts"] = int(bucket.get("forfeited_attempts", 0)) + 1
 	var quiz_chain: bool = is_single_player_quiz_chain(lang_key, level_index, word_count)
-	if was_unplayed and completed and (word_count > 1 or quiz_chain or GAME_DESIGN.is_bonus_level(level_index + 1)):
+	if was_unplayed and completed and (word_count > 1 or quiz_chain or GAME_DESIGN.is_bonus_level(level_index)):
 		if crossword_completion_reward != Vector2i.ZERO:
 			completion_bonus = crossword_completion_reward.x
 			completion_stars = crossword_completion_reward.y
@@ -3219,7 +3284,7 @@ func mark_single_level_word_played(
 	if was_unplayed:
 		var earned_stars: int = maxi(stage_stars, 0) if is_win else 0
 		earned_stars += completion_stars
-		PROFILE_STATISTICS.record(profile_statistics, is_win, get_single_level_question_slots(lang, level_index).has(word_slot), completed, GAME_DESIGN.is_bonus_level(level_index + 1), earned_stars)
+		PROFILE_STATISTICS.record(profile_statistics, is_win, get_single_level_question_slots(lang, level_index).has(word_slot), completed, GAME_DESIGN.is_bonus_level(level_index), earned_stars)
 		record_tournament_stars(earned_stars)
 	if was_unplayed and completed and !award_completion_bonus and completion_bonus > 0:
 		var selected_theme_id: int = int(

@@ -35,7 +35,7 @@ func stage_amount(quiz: bool = false) -> int:
 
 func completion_amount(level: int, wins: int, currency: String, count: int = 2) -> int:
 	var prefix := "economy.rewards."
-	if GameState.GAME_DESIGN.is_bonus_level(level + 1):
+	if GameState.GAME_DESIGN.is_bonus_level(level):
 		prefix += "challenge_"
 	prefix += "level_completion_"
 	var per_win: int = GameState.GAME_DESIGN.get_int(prefix + "per_win_" + currency)
@@ -55,8 +55,8 @@ func test_completion_coin_curve() -> void:
 	var saved_strength: float = float(rewards["completion_coin_curve_strength"])
 	for strength: float in [0.0, 0.5, 1.0]:
 		rewards["completion_coin_curve_strength"] = strength
-		for level: int in [1, 9]:
-			var bonus: bool = GameState.GAME_DESIGN.is_bonus_level(level + 1)
+		for level: int in [1, 10]:
+			var bonus: bool = GameState.GAME_DESIGN.is_bonus_level(level)
 			var base: int = GameState.SINGLE_PLAYER_CHALLENGE_LEVEL_COMPLETION_BASE_COINS if bonus else GameState.SINGLE_PLAYER_LEVEL_COMPLETION_BASE_COINS
 			var per_win: int = GameState.SINGLE_PLAYER_CHALLENGE_LEVEL_COMPLETION_PER_WIN_COINS if bonus else GameState.SINGLE_PLAYER_LEVEL_COMPLETION_PER_WIN_COINS
 			for count: int in range(2, 8):
@@ -295,11 +295,11 @@ func test_level_rewards() -> void:
 	main._resume_saved_single_player_level()
 	check(GameState.get_soft_currency() == 100 + normal_coins and GameState.get_stars() == 100 + normal_stars, "Restart repeated settled rewards")
 	# Hard-level formula and balance caps retain idempotent claims.
-	var count: int = await setup_level(9, [true, false, true, false, false], 6)
+	var count: int = await setup_level(10, [true, false, true, false, false], 6)
 	check(count == 6, "Hard-level fixture retains its legacy stage count")
 	record_stage(true)
-	check(GameState.get_pending_single_player_reward().amount == completion_amount(9, 3, "coins", 6), "Hard completion coins wrong")
-	check(GameState.get_pending_single_player_reward().stars_amount == completion_amount(9, 3, "stars"), "Hard completion stars wrong")
+	check(GameState.get_pending_single_player_reward().amount == completion_amount(10, 3, "coins", 6), "Hard completion coins wrong")
+	check(GameState.get_pending_single_player_reward().stars_amount == completion_amount(10, 3, "stars"), "Hard completion stars wrong")
 	GameState.soft_currency = GameState.MAX_CURRENCY_BALANCE - 3
 	GameState.stars = GameState.MAX_CURRENCY_BALANCE - 2
 	check(GameState.claim_pending_single_player_reward() == 3, "Capped coin claim did not report actual credit")
@@ -352,11 +352,15 @@ func test_campaign_claim_save_failure() -> void:
 		and GameState.get_stars() == 100 + int(reward.stars_amount), "Reload preserves the single successful completion claim")
 
 func test_quiz_coin_table() -> void:
+	for level in [4, 5]:
+		await check_quiz_coin_table(level)
+
+func check_quiz_coin_table(level: int) -> void:
 	for wins in range(4):
-		await setup_level(4, [], 3)
-		GameState.set_single_level_question_slots("ru", 4, [0, 1, 2])
+		await setup_level(level, [], 3)
+		GameState.set_single_level_question_slots("ru", level, [0, 1, 2])
 		for slot in range(3):
-			GameState.mark_single_level_word_played("ru", 4, slot, 3, slot < wins, true, -1, false, false)
+			GameState.mark_single_level_word_played("ru", level, slot, 3, slot < wins, true, -1, false, false)
 		var reward := GameState.get_pending_single_player_reward()
 		check(reward.get("amount") == [10, 25, 55, 100][wins] and reward.get("stars_amount") == 10 + 5 * wins,
 			"Quiz pays configured coins and unchanged stars for %d correct answers" % wins)

@@ -30,7 +30,7 @@ func _ready() -> void:
 	GameState.add_gameplay_stars(6, false)
 	check(GameState.get_profile_statistics().stars_earned == totals.stars_earned + 6, "Quiz speed and remaining-attempt gameplay bonuses count as earned stars")
 	var hard_index := 0
-	while !GameState.GAME_DESIGN.is_bonus_level(hard_index + 1):
+	while !GameState.GAME_DESIGN.is_bonus_level(hard_index):
 		hard_index += 1
 	var stars_before_hard: int = GameState.get_profile_statistics().stars_earned
 	GameState.mark_single_level_word_played("en", hard_index, 0, 1, false, true, -1, false, false)

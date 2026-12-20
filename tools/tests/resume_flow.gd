@@ -123,7 +123,7 @@ func run() -> void:
 	check(lost_hearts == hearts - 1, "Ordinary defeat charges exactly one heart")
 	await resume()
 	check(state.get_hearts() == lost_hearts, "Restart after ordinary defeat never charges a second heart")
-	await begin_level(4)
+	await begin_level(5)
 	check(main._quiz_screen_active and !main._quiz_hint_buttons[0].get("button_disabled"), "50/50 is available on the first quiz level")
 	main._on_quiz_fifty_fifty_pressed()
 	var hidden_indices: Array = main._quiz_fifty_fifty_hidden_indices.duplicate()

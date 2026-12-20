@@ -75,9 +75,10 @@ static func crossword_win_reward(remaining_attempts: int, bonus_level: bool) -> 
 		get_int("economy.rewards.crossword_win.base_stars") + remaining_attempts * get_int("economy.rewards.crossword_win.stars_per_attempt")
 	)
 
-static func level_crossword_word_count(level_number: int) -> int:
-	var count: int = _level_stage_range_value(level_number, "crossword_words")
-	if is_bonus_level(level_number):
+static func level_crossword_word_count(level_index: int) -> int:
+	# Opening grids include the tutorial, but hard levels follow the number on screen.
+	var count: int = _level_stage_range_value(level_index + 1, "crossword_words")
+	if is_bonus_level(level_index):
 		count += get_int("progression.bonus_level.extra_crossword_words")
 	return count
 
@@ -98,6 +99,7 @@ static func _level_stage_range_value(level_number: int, field: String) -> int:
 	# Unreachable after OS.crash(); parser-only return, not a runtime fallback.
 	return 0
 
+# Campaign indices match visible numbers after the tutorial at index zero.
 static func is_bonus_level(level_number: int) -> bool:
 	var every_levels: int = get_int("progression.bonus_level.every_levels")
 	return level_number > 0 and level_number % every_levels == 0

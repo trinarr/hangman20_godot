@@ -118,6 +118,7 @@ func run() -> void:
 		finish()
 		return
 	check_campaign_upgrade()
+	check_v9_level_numbers()
 	check_legacy_single_stage_loss()
 	check_ticket_surplus()
 	check_tutorial_chest_recovery()
@@ -126,8 +127,8 @@ func run() -> void:
 	reset()
 	var current_payload: Dictionary = {"save_version": state.SAVE_FORMAT_VERSION, "soft_currency": 321}
 	var funded_profile: Dictionary = state._migrate_save_payload({"save_version": 9, "soft_currency": 123, "stars": 73})
-	check(funded_profile.soft_currency == 123 and funded_profile.stars == 73 and !funded_profile.starting_reward_pending,
-		"Previously funded profiles retain their balances and cannot receive the starting chest")
+	check(funded_profile.soft_currency == 308 and funded_profile.stars == 73 and !funded_profile.starting_reward_pending,
+		"Previously funded profiles convert coins once and cannot receive the starting chest")
 	var migrated_profile: Dictionary = state._migrate_save_payload({"save_version":3, "player_name":"OldPlayer", "settings":[1,1,1,1,1,2], "stars":73})
 	check(migrated_profile.save_version == state.SAVE_FORMAT_VERSION and migrated_profile.player_frame_id == 4 and migrated_profile.settings[5] == 2 and migrated_profile.stars == 73, "Profile migration preserves character and progress and defaults to the orange frame")
 	var model = preload("res://scripts/core/tournament_model.gd")
@@ -142,11 +143,11 @@ func run() -> void:
 	check(migrated_tournament.tournament.opponents[0].events == old_tournament.opponents[0].events and JSON.stringify(old_tournament.opponents) == old_schedule, "Save migration preserves the frozen tournament and source payload")
 	for custom: bool in [false, true]:
 		var migrated_name: Dictionary = state._migrate_save_payload({"save_version":6, "player_name_is_custom":custom, "soft_currency":123})
-		check(migrated_name.save_version == state.SAVE_FORMAT_VERSION and migrated_name.player_name_free_change_used == custom and migrated_name.soft_currency == 123, "Migration records whether an existing player already chose a manual nickname")
+		check(migrated_name.save_version == state.SAVE_FORMAT_VERSION and migrated_name.player_name_free_change_used == custom and migrated_name.soft_currency == 308, "Migration records whether an existing player already chose a manual nickname")
 	var legacy_rewards: Dictionary = {"save_version":7, "soft_currency":123, "single_player":{"ru":{"unlocked_level":2,"levels":{"1":[1, 1]}}}}
 	var migrated_rewards: Dictionary = state._migrate_save_payload(legacy_rewards)
-	check(migrated_rewards.save_version == state.SAVE_FORMAT_VERSION and migrated_rewards.soft_currency == 123 and migrated_rewards.single_player.ru.stage_coin_rewards.is_empty(), "Stage-credit migration preserves balance and initializes an empty history")
-	check(migrated_rewards.single_player.ru.levels == legacy_rewards.single_player.ru.levels and !legacy_rewards.single_player.ru.has("stage_coin_rewards"), "Stage-credit migration preserves progress and leaves the legacy source unchanged")
+	check(migrated_rewards.save_version == state.SAVE_FORMAT_VERSION and migrated_rewards.soft_currency == 308 and migrated_rewards.single_player.ru.stage_coin_rewards.is_empty(), "Stage-credit migration converts coins and initializes an empty history")
+	check(migrated_rewards.single_player.ru.levels == {"2": [1, 1]} and legacy_rewards.single_player.ru.levels.has("1") and !legacy_rewards.single_player.ru.has("stage_coin_rewards"), "Stage-credit migration preserves progress and leaves the legacy source unchanged")
 	state.player_name = "Original"
 	state.player_name_free_change_used = false
 	state.soft_currency = 0
@@ -187,7 +188,7 @@ func run() -> void:
 	state._save_blocked_by_future_version = false
 	check(!state.update_player_profile("A", 1, 1) and !state.update_player_profile("Player", 7, 1) and !state.update_player_profile("Player", 1, 0), "Profile rejects invalid name and appearance IDs")
 	var v8: Dictionary = state._migrate_save_payload({"save_version": 8, "player_name": "BeforeCrash", "soft_currency": 125})
-	check(v8.save_version == state.SAVE_FORMAT_VERSION and v8.pending_profile_update.is_empty() and v8.soft_currency == 125, "Migration from 8 adds an empty profile transaction without changing balance")
+	check(v8.save_version == state.SAVE_FORMAT_VERSION and v8.pending_profile_update.is_empty() and v8.soft_currency == 313, "Migration from 8 initializes the profile transaction and converts coins once")
 	var transaction_profile: Dictionary = state.capture_player_profile_state()
 	var transaction_balance: int = state.soft_currency
 	var transaction_id: String = state.begin_player_profile_update("Pending name", 1, 1)
@@ -342,37 +343,98 @@ func check_campaign_upgrade() -> void:
 		var saved: Dictionary = state._read_save_dictionary(state.SAVE_PATH)
 		check(saved.save_version == state.SAVE_FORMAT_VERSION and saved.active_single_player_session.is_empty()
 			and saved.single_player_resume_states.is_empty(), "Upgrade resets both languages on load %d" % load_index)
-		check(saved.stars == 20 and saved.soft_currency == 125 and !saved.starting_reward_pending,
+		check(saved.stars == 20 and saved.soft_currency == 313 and !saved.starting_reward_pending,
 			"Duplicate stage snapshots credit one earned prize across reloads")
 		check(!saved.hint_counts.has("remove_wrong") and saved.hint_counts.open_letter == 3,
 			"Retired hints disappear without compensation")
 		for language in ["ru", "en"]:
 			var campaign: Dictionary = saved.single_player[language]
 			for field: String in state.LEVEL_HISTORY_FIELDS:
-				check(!campaign[field].has("3"), language + " reset " + field)
-			check(campaign.unlocked_level == 3 and campaign.levels["2"] == [1.0, 2.0]
-				and campaign.stage_coin_rewards["2"]["0"].amount == 4 and campaign.word_stats == bucket.word_stats
+				check(!campaign[field].has("4"), language + " reset " + field)
+			check(campaign.unlocked_level == 4 and campaign.levels["3"] == [1.0, 2.0]
+				and campaign.stage_coin_rewards["3"]["0"].amount == 4 and campaign.word_stats == bucket.word_stats
 				and campaign.completed_attempts == 3, language + " completed progress and history survive")
+		check(saved.profile_statistics.levels_completed == 6, "Missing statistics use the two original completed counts")
 	check(bucket.levels.has("3") and stage.data.reward_claimed == false, "Source fixture remains intact")
 	v9.single_player_resume_states.erase("ru")
 	stage.data = {"reward_currency": "coins", "reward_amount": 10, "reward_claimed": false}
 	v9.soft_currency = state.MAX_CURRENCY_BALANCE - 2
 	check(state._migrate_save_payload(v9).soft_currency == state.MAX_CURRENCY_BALANCE, "Global stage respects balance cap")
+	v9.soft_currency = 100
+	check(state._migrate_save_payload(v9).soft_currency == 260, "A pending stage pays its original amount after conversion")
 	stage.data.reward_claimed = true
-	check(state._migrate_save_payload(v9).soft_currency == v9.soft_currency, "Claimed stage cannot pay twice")
+	check(state._migrate_save_payload(v9).soft_currency == 250, "Claimed stage cannot pay twice")
 	stage.level_index = 2
 	v9.pending_single_player_reward = {"language": "ru", "level_index": 2, "word_count": 2, "amount": 20}
 	var completed: Dictionary = state._migrate_save_payload(v9)
-	check(completed.active_single_player_session == stage and completed.pending_single_player_reward == v9.pending_single_player_reward,
+	check(completed.active_single_player_session.level_index == 3 and completed.pending_single_player_reward.level_index == 3
+		and completed.pending_single_player_reward.amount == 20 and completed.active_single_player_session.data == stage.data,
 		"Completed level retains both prize screens")
 	for kind in ["word", "theme"]:
 		stage.kind = kind
 		stage.level_index = 3
 		var migrated: Dictionary = state._migrate_save_payload(v9)
-		check(migrated.active_single_player_session.is_empty() and !migrated.single_player.ru.levels.has("3")
+		check(migrated.active_single_player_session.is_empty() and !migrated.single_player.ru.levels.has("4")
 			and bucket.levels.has("3"), kind + " resets without mutating input")
 	v9.active_single_player_session = {}
-	check(!state._migrate_save_payload(v9).single_player.ru.levels.has("3"), "Attempt without a snapshot also resets")
+	check(!state._migrate_save_payload(v9).single_player.ru.levels.has("4"), "Attempt without a snapshot also resets")
+
+func check_v9_level_numbers() -> void:
+	reset()
+	var stage := {"kind": "next", "language": "ru", "level_index": 8, "word_slot": 0,
+		"data": {"result": {"single_player_level_index": 8}, "reward_currency": "coins",
+			"reward_amount": 15, "reward_claimed": true, "reward_ad_id": "stage:123:456", "reward_double_resolved": false}}
+	var pending := {"language": "en", "level_index": 3, "word_count": 2, "word_slot": 1,
+		"amount": 25, "claimed": true, "stars_amount": 7, "stars_claimed": false, "ad_reward_id": "final:7"}
+	var target := "stage_coin:ru:8:0:stage:123:456"
+	var source := {
+		"save_version": 9, "soft_currency": 250, "stars": 73, "word_language": "ru",
+		"profile_statistics": {"levels_completed": 13, "hard_levels_completed": 0, "words_solved": 22},
+		"single_player": {
+			"ru": {"unlocked_level": 9, "levels": {"0": [1], "7": [2], "8": [1], "9": [1, 0]},
+				"stage_coin_rewards": {"8": {"0": {"amount": 15, "target": target}}}},
+			"en": {"unlocked_level": 4, "levels": {"3": [1, 1]}, "level_question_ids": {"3": {"1": 262}}},
+		},
+		"active_single_player_session": stage,
+		"single_player_resume_states": {"ru": {"active_session": stage}, "en": {"pending_reward": pending}},
+		"rewarded_double_requests": {
+			"stage": {"context": "stage_coin", "target": target, "amount": 15},
+			"final": {"context": "final", "target": "final:en:3:1:final:7", "amount": 25}},
+		"rewarded_action_requests": {"action": {"action": "theme_reroll", "context": {"level_index": 9}}},
+	}
+	write_json(state.SAVE_PATH, source)
+	for attempt in range(2):
+		state.load_game()
+		var stats: Dictionary = state.get_profile_statistics()
+		check(stats.levels_completed == 13 and stats.hard_levels_completed == 0 and stats.words_solved == 22,
+			"Reserving the tutorial does not grant lifetime progress")
+		check(state.get_single_player_unlocked_level("ru") == 10 and state.get_single_player_unlocked_level("en") == 5
+			and state.single_player.ru.levels == {"1": [1.0], "8": [2.0], "9": [1.0]}
+			and state.single_player.en.level_question_ids["4"]["1"] == 262, "Both languages shift history without overwriting adjacent keys")
+		var active: Dictionary = state.get_active_single_player_session()
+		check(active.level_index == 9 and active.data.result.single_player_level_index == 9
+			and state.single_player_resume_states.en.pending_reward.level_index == 4
+			and state.rewarded_action_requests.action.context.level_index == 10, "Shift result, pending reward and ad context once")
+		check(state.soft_currency == 625 and state.stars == 73, "Only the old coin balance is scaled")
+	check(state.claim_rewarded_double_request("stage").get("is_current", false)
+		and state.get_single_level_coin_reward("ru", 9, 0, 0) == 30, "Stage receipt still matches the shifted credit history")
+	state.claim_rewarded_double_request("final")
+	state.load_game()
+	check(state.single_player_resume_states.en.pending_reward.double_claimed and state.soft_currency == 665
+		and state.claim_rewarded_double_request("final").is_empty(), "Inactive-language receipt remains payable exactly once")
+	for number in [1, 2, 5, 10, 11, 15, 20, 25, 30]:
+		var old := {"save_version": 9, "soft_currency": 0, "single_player": {"ru": {"unlocked_level": number - 1}}}
+		var upgraded: Dictionary = state._migrate_save_payload(old)
+		check(upgraded.single_player.ru.unlocked_level == number and upgraded.soft_currency == 0
+			and upgraded.profile_statistics.levels_completed == number - 1
+			and upgraded.profile_statistics.hard_levels_completed == floori(float(number - 1) / 10.0),
+			"Level %d retains its number and does not count the tutorial or the open level" % number)
+	var v10 := {"save_version": 10, "soft_currency": 125, "single_player": {"ru": {"unlocked_level": 10}}}
+	var current: Dictionary = state._migrate_save_payload(v10)
+	check(current.soft_currency == 125 and current.single_player == v10.single_player, "Version 10 already uses the new units and indices")
+	var interrupted := {"save_version": 9, "soft_currency": 50, "pending_profile_update": {
+		"version": 1, "id": "rename", "previous": state.capture_player_profile_state(), "refund": 100}}
+	check(state._migrate_save_payload(interrupted).soft_currency == 375, "Rollback a pending profile debit before conversion")
 
 func prepare_restart() -> void:
 	reset()
