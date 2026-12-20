@@ -846,6 +846,11 @@ func run() -> void:
 	check(is_equal_approx(main.settings_toggle_buttons[3].stage_rect.end.x, 450.0), "Settings toggle uses 30-unit right inset")
 	check(main.settings_word_language_buttons.has("ru") and main.settings_word_language_buttons.has("en"), "Full settings retains word-language controls")
 	check(is_instance_valid(main._settings_ad_consent_button), "Full settings retains personalized ad control")
+	var toggles: Array = main.settings_toggle_buttons.values() + main.settings_word_language_buttons.values()
+	toggles.append(main._settings_ad_consent_button)
+	for toggle: Control in toggles:
+		check(toggle.get("caption_font") == main.UI_FONTS.button_font() and !toggle.get("caption_regular_display"),
+			"Settings toggles use the standard button font and display effect")
 	var labels: Array[String] = []
 	for label in profile.settings_scroll.find_children("*", "Label", true, false):
 		labels.append(label.text)

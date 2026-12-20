@@ -2430,8 +2430,6 @@ func _stage_portrait_popup_coin_purchase_content(
 	}
 
 func _style_settings_compact_toggle_caption(button: Control) -> void:
-	button.set("caption_font", UI_FONTS.keyboard_font())
-	button.set("caption_regular_display", true)
 	# Compact settings selectors (ON/OFF, language, etc.) share one caption
 	# scale. This is 15% larger than the previous 0.80 ON/OFF treatment.
 	var resolved_font_size: int = int(button.get("button_font_size"))
