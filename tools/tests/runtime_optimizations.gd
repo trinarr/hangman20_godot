@@ -279,7 +279,7 @@ func test_crossword(selected: String) -> void:
 			var level_rect: Rect2 = level_title.get_global_rect()
 			check(!is_instance_valid(main._portrait_header_fill) and !is_instance_valid(main._portrait_currency_counter_visual) and !is_instance_valid(main._portrait_star_counter_visual), "Word header has no backdrop or resource counters")
 			var labels: Array[Node] = main.content.find_children("*", "Label", true, false)
-			check(labels.all(func(label: Label) -> bool: return label.text != tr("ATTEMPTS_LABEL")), "Word screen has no attempts block")
+			check(labels.all(func(label: Label) -> bool: return label.text.strip_edges().to_lower() not in ["попытки", "attempts"]), "Word screen has no attempts block")
 			var card := root.get_node("CrosswordField") as FlashStagePanel
 			var paper: ColorRect = root.get_node("CrosswordPaper")
 			var comment: Label = root._comment_label

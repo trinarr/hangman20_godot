@@ -129,7 +129,7 @@ func check_wrapped_status_toasts(main: Node) -> void:
 		get_window().size = dimensions
 		await settle()
 		for language: String in ["ru", "en"]:
-			var message: String = "Не удалось сохранить выбор. Попробуйте ещё раз." if language == "ru" else "Could not save your choice. Please try again."
+			var message: String = "Не удалось сохранить выбор. Попробуйте ещё раз." if language == "ru" else "Couldn't save your choice. Please try again"
 			main._show_portrait_status_toast(message)
 			await get_tree().create_timer(0.2).timeout
 			var toast: Control = main._portrait_ad_toast

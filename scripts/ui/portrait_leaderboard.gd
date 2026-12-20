@@ -181,7 +181,7 @@ func _failed() -> void:
 	_snapshot.clear()
 	_clear_global_rows()
 	_status.show()
-	_status.text = localized("LEADERBOARD_ERROR", "Не удалось загрузить рейтинг", "Couldn't load leaderboard")
+	_status.text = localized("LEADERBOARD_ERROR", "Не удалось загрузить рейтинг", "Couldn't load the leaderboard")
 	_retry.show()
 	_layout()
 

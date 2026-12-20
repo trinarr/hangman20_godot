@@ -151,7 +151,7 @@ func show_load_error() -> void:
 			retry_requested.emit()
 		)
 	_retry.show()
-	_show_portrait_status_toast(tr("STARTUP_LOAD_ERROR") if _localized else "Could not load the game. Please try again.")
+	_show_portrait_status_toast(tr("STARTUP_LOAD_ERROR") if _localized else "Couldn't load the game. Please try again")
 
 func _show_portrait_status_toast(message: String) -> void:
 	if _toast == null:

@@ -7,6 +7,9 @@ const TEXT_STYLE = preload("res://scripts/ui/button_text_style.gd")
 const POPUP = preload("res://scripts/ui/portrait_popup.gd")
 const HOLDER = preload("res://scripts/ui/flash_stage_control.gd")
 const LONG = preload("res://scripts/ui/stage_long_button.gd")
+const ROUND = preload("res://scripts/ui/stage_round_button.gd")
+const RANDOM_ICON = preload("res://flash_assets/custom_word_random_doodle.png")
+const NICKNAMES = preload("res://scripts/core/profile_nicknames.gd")
 const CHECK = preload("res://flash_assets/reward_status_check_wide.png")
 const OUTLINE = preload("res://scripts/ui/colored_icon_outline.gd")
 const AVATAR = preload("res://scripts/ui/profile_avatar_button.gd")
@@ -233,20 +236,42 @@ func _build_rename() -> void:
 	nickname.name = "ProfileNicknameInput"
 	nickname.stage_rect = Rect2(40, 53, 344, 62.4)
 	var marker := WORD_MARKER._stage_portrait_result_word_marker(Vector2(252, 42), true)
-	marker.position = Vector2(23.2, 6)
-	marker.scale = Vector2.ONE * 1.2
+	marker.scale = Vector2(1.2, 1.6)
+	marker.position = Vector2(23.2, (nickname.stage_rect.size.y - 42 * marker.scale.y) * 0.5)
 	nickname.add_child(marker)
 	nickname.set_marker_node(marker)
 	_rename_card.add_child(nickname)
 	nickname.set_marker_tint(PALETTE.MARKER_INFO)
 	_save_name_button.name = "SaveName"
 	_save_name_button.use_stage_layout = false
-	_save_name_button.stage_rect = _action_rect(229)
+	_save_name_button.stage_rect = Rect2(20, 229, 318, 56)
 	_save_name_button.configure(tr("COMMON_FREE"), FONTS.display_button_font_size(20))
 	_save_name_button.set_color_preset(LONG.ColorPreset.GREEN)
 	_save_name_button.drop_shadow_enabled = true
 	_save_name_button.pressed.connect(_save_draft.bind(true))
 	_rename_card.add_child(_save_name_button)
+	var random_button := ROUND.new()
+	random_button.name = "RandomizeName"
+	random_button.use_stage_layout = false
+	random_button.stage_rect = Rect2(348, 229, 56, 56)
+	random_button.configure_texture(RANDOM_ICON, Vector2(50, 50))
+	random_button.set_color_preset(ROUND.ColorPreset.BLUE)
+	random_button.drop_shadow_enabled = true
+	random_button.icon_shadow_enabled = true
+	random_button.tooltip_text = tr("PROFILE_RANDOM_NAME")
+	random_button.pressed.connect(_randomize_name)
+	_rename_card.add_child(random_button)
+
+func _randomize_name() -> void:
+	if _saving or _closing or !_rename_popup.popup_root.visible:
+		return
+	var edit: LineEdit = nickname.get_line_edit()
+	if edit.has_ime_text():
+		edit.cancel_ime()
+	_nickname_pending_space_after = ""
+	edit.text = NICKNAMES.random_name(Database.interface_language, edit.text)
+	edit.caret_column = edit.text.length()
+	_on_nickname_text_changed(edit.text)
 
 func _open_rename() -> void:
 	if _closing or _saving or _rename_popup.popup_root.visible:

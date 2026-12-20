@@ -13,6 +13,7 @@ const BLOCK_SIZE := Vector2(444, 125)
 const PENCIL_GAP := 10.0
 var host: Node
 var _nickname: Label
+var _name_hit: Button
 var _stars: COUNTER
 var _pencil: StageRoundButton
 var _avatar: Button
@@ -96,6 +97,17 @@ func build(owner_screen: Node, on_edit: Callable, editor := false) -> void:
 	_nickname.add_theme_color_override("font_color", PALETTE.TEXT_DARK)
 	_nickname.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	if editor:
+		_name_hit = Button.new()
+		_name_hit.name = "NicknameHitArea"
+		_name_hit.position = name_rect.position
+		_name_hit.size.y = name_rect.size.y
+		_name_hit.focus_mode = Control.FOCUS_NONE
+		_name_hit.mouse_default_cursor_shape = Control.CURSOR_POINTING_HAND
+		var empty := StyleBoxEmpty.new()
+		for state in ["normal", "hover", "pressed", "disabled", "focus"]:
+			_name_hit.add_theme_stylebox_override(state, empty)
+		_name_hit.pressed.connect(on_edit)
+		add_child(_name_hit)
 		return
 	_stars = COUNTER.new()
 	_stars.name = "PlayerCurrentStars"
@@ -119,6 +131,7 @@ func preview(value: String, character_id: int, frame_id: int) -> void:
 		nickname_size -= 1
 		width = nickname_font.get_string_size(_nickname.text, HORIZONTAL_ALIGNMENT_LEFT, -1, nickname_size).x
 	_nickname.add_theme_font_size_override("font_size", nickname_size)
-	if _pencil.get_parent() == self:
-		_pencil.stage_rect.position.x = _nickname.position.x + minf(width, _nickname.size.x) + PENCIL_GAP
+	if _name_hit != null:
+		_name_hit.size.x = minf(width, _nickname.size.x) + PENCIL_GAP
+		_pencil.stage_rect.position.x = _name_hit.get_rect().end.x
 	_avatar.set_portrait(character_id, frame_id)

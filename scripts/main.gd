@@ -623,7 +623,7 @@ func _settings_vibration_label() -> String:
 	return Database.tr_text(61, "Vibration")
 
 func _settings_word_base_label() -> String:
-	return Database.tr_text(12, "Database:")
+	return Database.tr_text(12, "Word language:")
 
 func _settings_on_label() -> String:
 	return Database.tr_text(73, "On")

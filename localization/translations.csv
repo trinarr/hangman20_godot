@@ -13,7 +13,7 @@ COMMON_FREE,Бесплатно,Free
 COMMON_AD,Реклама,Ad
 SETTINGS_TITLE,Настройки,Settings
 COMMON_EXIT,Выйти,Exit
-WORD_DATABASE_LABEL,База слов:,Database:
+WORD_DATABASE_LABEL,Язык слов:,Word language:
 VERSION_LABEL,Версия:,Version:
 YES,Да,Yes
 NO,Нет,No
@@ -46,7 +46,6 @@ CHOOSE_THEME,Выберите тему,Choose a category
 PLAY_GAME,Играть,Play
 EXIT_LEVEL_TICKET_WARNING,Вы потеряете один билет!,You will lose one ticket!
 EXIT_LEVEL_CONFIRM,Хотите выйти?,Exit level?
-ATTEMPTS_LABEL,Попытки,Attempts
 EXTRA_ATTEMPTS_TITLE,Продолжить?,Continue?
 EXTRA_ATTEMPTS_DESCRIPTION,"Добавьте %d попытки,
 чтобы продолжить игру","Add %d attempts
@@ -56,15 +55,12 @@ EXTRA_ATTEMPTS_DESCRIPTION_MANY,"Добавьте %d попыток,
 to continue the game"
 TICKET_REFILL_TITLE,НУЖНЫ БИЛЕТЫ?,MORE TICKETS!
 TICKET_NEXT,Следующий билет:,Next ticket:
-TICKET_GET_ONE,ПОЛУЧИТЬ 1,GET 1
-TICKET_REFILL,ВОСПОЛНИТЬ,REFILL
 HINT_REFILL_TITLE,Нет подсказок?,Out of hints?
 HINT_REFILL_REVEAL,Открывает случайную букву,Reveals a random correct letter
 HINT_REFILL_REPLACE,Заменяет текущий вопрос,Replaces the current question
 HINT_REFILL_FIFTY_FIFTY,Убирает 2 неверных ответа,Removes two wrong answers
 REFILL_BUY_AMOUNT,Купить x%d,Buy x%d
 TICKET_REFILL_ALL,Пополнить все,Refill all
-HINT_REFILL_BUY,Купить %d,Buy %d
 HINT_REFILL_INSUFFICIENT,Не хватает монет,Not enough coins
 REWARD_STAGE_COMPLETED,ЭТАП ПРОЙДЕН,STAGE COMPLETE
 REWARD_STAGE_FAILED,НЕУДАЧА!,FAILURE!
@@ -78,7 +74,7 @@ NEW_THEME_UNLOCKED,ТЕМА ОТКРЫТА!,CATEGORY UNLOCKED!
 LANGUAGE_RU_NAME,Русский,Russian
 LANGUAGE_EN_NAME,Английский,English
 WORD_LANGUAGE_CHANGE_CONFIRM_TITLE,Сменить язык?,Change language?
-WORD_LANGUAGE_CHANGE_CURRENT_LEVEL,Текущий уровень для языка %s: %d,Current level for language %s: %d
+WORD_LANGUAGE_CHANGE_CURRENT_LEVEL,%s — уровень %d,%s — Level %d
 LEGAL_PRIVACY_LINK,Конфиденциальность,Privacy
 LEGAL_TERMS_LINK,Условия,Terms
 LEGAL_CONSENT_TEXT,"[center]Пожалуйста, прочитайте и примите наши [url=terms][u][color=#%s]Условия обслуживания[/color][/u][/url] и [url=privacy][u][color=#%s]Политику[/color][/u][/url][/center]",[center]Please read and accept our [url=terms][u][color=#%s]Terms of Service[/color][/u][/url] and [url=privacy][u][color=#%s]Privacy Policy[/color][/u][/url][/center]
@@ -100,13 +96,13 @@ USER_CONSENT_DESCRIPTION,"Мы и наши рекламные партнёры �
 
 You can decline — the game will remain available, but the ads you see may be less personalized."
 SETTINGS_PERSONALIZED_ADS,Персонализированная реклама,Personalized Ads
-CONSENT_SAVE_ERROR,Не удалось сохранить выбор. Попробуйте ещё раз.,Could not save your choice. Please try again.
+CONSENT_SAVE_ERROR,Не удалось сохранить выбор. Попробуйте ещё раз.,Couldn't save your choice. Please try again
 LEADERBOARD_TITLE,Рейтинг игроков,Leaderboard
 LEADERBOARD_PLAYERS,Глобальный,Global
 LEADERBOARD_LOADING,Загрузка…,Loading…
-STARTUP_LOAD_ERROR,Не удалось загрузить игру. Попробуйте ещё раз,Could not load the game. Please try again
+STARTUP_LOAD_ERROR,Не удалось загрузить игру. Попробуйте ещё раз,Couldn't load the game. Please try again
 LEADERBOARD_RETRY,Повторить,Retry
-LEADERBOARD_ERROR,Не удалось загрузить рейтинг,Couldn't load leaderboard
+LEADERBOARD_ERROR,Не удалось загрузить рейтинг,Couldn't load the leaderboard
 LEADERBOARD_EMPTY,Пока нет участников,No players yet
 PROFILE_TITLE,Профиль,Profile
 PLAYER_TITLE,Игрок,Player
@@ -116,29 +112,29 @@ TOURNAMENT_PLACE_1,1 место,1ST PLACE
 TOURNAMENT_PLACE_2,2 место,2ND PLACE
 TOURNAMENT_PLACE_3,3 место,3RD PLACE
 TOURNAMENT_START_TITLE,Новый турнир,New Tournament
-TOURNAMENT_START_DESCRIPTION,"Зарабатывайте звёзды {star}, поднимайтесь в рейтинге и забирайте награды!","Earn stars {star}, climb the leaderboard and claim rewards!"
+TOURNAMENT_START_DESCRIPTION,"Собирайте звёзды {star}, поднимайтесь в рейтинге и выигрывайте награды!","Earn stars {star}, climb the leaderboard and claim rewards!"
 TOURNAMENT_START_GO,Погнали!,Let's go!
 TOURNAMENT_END_TITLE,Конец турнира,End of Tournament
 TOURNAMENT_FINISH_PROMPT,Турнир завершён! Заберите награду,The tournament has ended! Claim your reward
 TOURNAMENT_CLAIM_REWARD,Забрать награду,Claim
 TOURNAMENT_YOU,Вы,You
-TOURNAMENT_SAVE_ERROR,Не удалось сохранить. Попробуйте ещё раз,Couldn't save. Please try again
+TOURNAMENT_SAVE_ERROR,Не удалось сохранить. Попробуйте ещё раз,Couldn't save your progress. Please try again
 TOURNAMENT_HOME_LOCKED,Турнир откроется после уровня %d,Unlocks after level %d
 TOURNAMENT_HOME_LEVEL,Уровень %d,Level %d
 PROFILE_DEFAULT_NAME,Игрок,Player
-PROFILE_STAT_STARS_EARNED,Звёзд заработано,Stars earned
-PROFILE_STAT_LEVELS_COMPLETED,Уровней пройдено,Levels completed
-PROFILE_STAT_HARD_LEVELS_COMPLETED,Сложных уровней пройдено,Hard levels completed
+PROFILE_STAT_LEVELS_COMPLETED,Пройдено уровней,Levels completed
+PROFILE_STAT_HARD_LEVELS_COMPLETED,Пройдено сложных уровней,Hard levels completed
 PROFILE_STAT_QUIZZES_SOLVED,Верных ответов в викторине,Correct quiz answers
-PROFILE_STAT_WORDS_SOLVED,Слов отгадано,Words solved
+PROFILE_STAT_WORDS_SOLVED,Отгадано слов,Words solved
 PROFILE_SAVE,Сохранить,Save
 PROFILE_SAVING,Сохранение…,Saving…
 PROFILE_AVATARS,Аватар,Avatar
 PROFILE_FRAMES,Рамка,Frame
-PROFILE_RENAME,Сменить имя,Change name
+PROFILE_RENAME,Изменить имя,Edit name
+PROFILE_RANDOM_NAME,Случайное имя,Random name
 PROFILE_NAME_RULE,От 2 до 15 символов,2 to 15 characters
 PROFILE_NAME_CHARS,Буквы и цифры с пробелами,Letters and numbers with spaces
 PROFILE_EDIT_TITLE,Изменить профиль,Edit profile
-PROFILE_SAVE_FAILED,Не удалось сохранить,Could not save
+PROFILE_SAVE_FAILED,Не удалось сохранить,Couldn't save
 PROFILE_SAVE_SUCCESS,Профиль сохранён,Profile saved
 PROFILE_NAME_SAVED,Имя сохранено,Name saved

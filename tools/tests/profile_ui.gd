@@ -61,6 +61,21 @@ func check(value: bool, message: String) -> void:
 		failures += 1
 		push_error(message)
 
+func tap_at(point: Vector2) -> void:
+	var motion := InputEventMouseMotion.new()
+	motion.position = point
+	motion.global_position = point
+	get_viewport().push_input(motion, true)
+	await get_tree().process_frame
+	for down: bool in [true, false]:
+		var pointer := InputEventMouseButton.new()
+		pointer.position = point
+		pointer.global_position = point
+		pointer.button_index = MOUSE_BUTTON_LEFT
+		pointer.pressed = down
+		get_viewport().push_input(pointer, true)
+		await get_tree().process_frame
+
 func finish_animation(tween: Tween) -> void:
 	if tween != null and tween.is_valid():
 		tween.pause()
@@ -256,7 +271,12 @@ func run() -> void:
 	opening_transition._tween.custom_step(0.12)
 	await get_tree().process_frame
 	check(opening_surface.modulate.a > 0.0 and opening_surface.modulate.a < 1.0, "New screen itself fades in")
-	check(opening_home.visible and is_equal_approx(opening_home.modulate.a, 1.0), "Home stays opaque until the new screen covers it")
+	var home_frame: TextureRect = opening_transition.get("_home_frame")
+	var home_layer: Control = opening_home
+	if is_instance_valid(home_frame):
+		check(!opening_home.visible and home_frame.texture is Texture2DRD, "GPU snapshot replaces the paused Home during opening")
+		home_layer = home_frame
+	check(home_layer.is_visible_in_tree() and is_equal_approx(home_layer.modulate.a, 1.0), "Home stays opaque until the new screen covers it")
 	check(is_equal_approx(opening_logo.get("_reveal_progress"), opening_progress), "Opening freezes Home paper instead of folding it")
 	check(!opening_logo.material.get_shader_parameter("reverse_departure"), "Opening does not enable reverse paper shader")
 	await finish_animation(opening_transition._tween)
@@ -371,6 +391,8 @@ func run() -> void:
 		editor._preview.preview(sample, saved_identity.character_id, saved_identity.frame_id)
 		var text_width := draft_label.get_theme_font("font").get_string_size(sample, HORIZONTAL_ALIGNMENT_LEFT, -1, draft_label.get_theme_font_size("font_size")).x
 		var pencil_rect: Rect2 = editor._preview._pencil.get_rect()
+		var hit_rect: Rect2 = editor._preview._name_hit.get_rect()
+		check(hit_rect.position == draft_label.position and is_equal_approx(hit_rect.end.x, pencil_rect.position.x), "Name hit area follows text up to the pencil")
 		check(is_equal_approx(pencil_rect.position.x, draft_label.position.x + text_width + 10) and pencil_rect.end.x <= editor._preview.size.x, "Pencil follows fitted nickname and stays inside the preview")
 		if sample != saved_identity.nickname:
 			await capture_editor_offer("pencil-" + str(sample.length()))
@@ -393,21 +415,17 @@ func run() -> void:
 	var deadline := Time.get_ticks_msec() + 2500
 	while editor._root.has_node("PopupOpeningInputGuard") and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
-	var pencil_center: Vector2 = editor._preview._pencil.get_global_rect().get_center()
-	var motion := InputEventMouseMotion.new()
-	motion.position = pencil_center
-	motion.global_position = motion.position
-	get_viewport().push_input(motion, true)
-	await get_tree().process_frame
-	for down: bool in [true, false]:
-		var pointer := InputEventMouseButton.new()
-		pointer.position = motion.position
-		pointer.global_position = pointer.position
-		pointer.button_index = MOUSE_BUTTON_LEFT
-		pointer.pressed = down
-		get_viewport().push_input(pointer, true)
-		await get_tree().process_frame
+	await tap_at(editor._preview._pencil.get_global_rect().get_center())
 	check(editor.nickname.is_visible_in_tree() and editor._rename_popup.layer > editor.layer, "Rename popup blocks the underlying picker")
+	var random_button: StageRoundButton = editor._rename_card.get_node("RandomizeName")
+	check(random_button.stage_rect.position.x > editor._save_name_button.stage_rect.end.x and random_button.stage_rect.size == Vector2(56, 56), "Dice sit to the right of the rename action")
+	check(tr("PROFILE_RENAME") == ("Изменить имя" if Database.interface_language == "ru" else "Edit name"), "Rename heading is localized")
+	var before_roll := GameState.get_player_profile()
+	for roll in range(2):
+		var last_name := draft_edit.text
+		random_button.pressed.emit()
+		check(draft_edit.text != last_name and editor.PROFILE.valid_custom_name(draft_edit.text) and draft_edit.text == editor.nickname._visual_text, "Dice replace the draft with a valid local suggestion")
+		check(draft_edit.caret_column == draft_edit.text.length() and GameState.get_player_profile() == before_roll and !GameState.player_name_free_change_used, "Rolling moves the caret without committing or spending the free rename")
 	draft_edit.text = "UnsavedChoice"
 	draft_edit.text_changed.emit(draft_edit.text)
 	check(GameState.apply_server_player_id("456") and draft_edit.text == "UnsavedChoice", "Server suffix preserves edited input")
@@ -451,6 +469,8 @@ func run() -> void:
 	editor._save_name_button.pressed.emit()
 	editor._save_name_button.pressed.emit()
 	check(first_sync.calls == 1 and editor._saving and editor._rename_close.button_disabled, "First rename saves once and blocks closing")
+	random_button.pressed.emit()
+	check(random_button.button_disabled and draft_edit.text == free_name, "Pending rename blocks new suggestions")
 	first_sync.answered.emit(false)
 	check(!GameState.player_name_free_change_used and editor._rename_popup.popup_root.visible and draft_edit.text == free_name, "Rejected free rename retains input and free change")
 	editor._save_name_button.pressed.emit()
@@ -461,7 +481,9 @@ func run() -> void:
 	GameState.load_game()
 	check(GameState.player_name == free_name and GameState.player_name_free_change_used and GameState.soft_currency == initial_coins, "Free rename persists without appearance Save")
 	saved_identity = GameState.get_player_profile()
-	editor._open_rename()
+	await get_tree().create_timer(0.2).timeout
+	await tap_at(draft_label.get_global_transform_with_canvas() * Vector2(4, draft_label.size.y * 0.5))
+	check(editor._rename_popup.popup_root.visible, "First letter opens rename after saving a new nickname")
 	draft_edit.text = "Undo me"
 	draft_edit.text_changed.emit(draft_edit.text)
 	check(editor._displayed_save_cost == editor.DESIGN.get_int("economy.profile_name_change_cost") and editor._save_name_button.color_preset == editor.LONG.ColorPreset.ORANGE and editor._purchase_price.text == str(editor._displayed_save_cost), "Repeat rename has an orange Save and price")
@@ -510,11 +532,17 @@ func run() -> void:
 	check(editor._preview._avatar.frame_color == Color("#FFCC33"), "Sixth frame previews yellow")
 	check(editor._preview._avatar.solid_background_color == Color("#F598AA"), "Yellow frame preserves king background")
 	await capture_editor_offer("frames")
-	editor._preview._pencil.pressed.emit()
+	var last_letter := draft_label.get_theme_font("font").get_string_size(free_name, HORIZONTAL_ALIGNMENT_LEFT, -1, draft_label.get_theme_font_size("font_size")).x - 4
+	await tap_at(draft_label.get_global_transform_with_canvas() * Vector2(last_letter, draft_label.size.y * 0.5))
+	check(editor._rename_popup.popup_root.visible, "Last letter opens rename from the frame tab")
 	await finish_animation(editor._rename_popup.stage._open_tween)
 	await get_tree().create_timer(0.4).timeout
 	check(editor._rename_close.visible and editor._rename_card.get_node_or_null("CancelName") == null, "Standard rename shell uses the close cross for cancellation")
 	await capture_editor_offer("rename")
+	var draft_cat: int = editor.selected_character
+	var draft_frame: int = editor._selected_color_index
+	random_button.pressed.emit()
+	check(editor.selected_character == draft_cat and editor._selected_color_index == draft_frame and GameState.player_name == free_name and GameState.soft_currency == initial_coins, "Paid suggestion leaves appearance, name and balance unchanged")
 	var selected_swatch: Button = editor._swatches[1]
 	selected_swatch.button_down.emit()
 	await finish_animation(selected_swatch._press_tween)
