@@ -4,14 +4,14 @@ const PALETTE = preload("res://scripts/ui/ui_palette.gd")
 const FRAME_COLORS := [PALETTE.SUCCESS, PALETTE.CHALLENGE_NORMAL, PALETTE.BUTTON_BLUE, PALETTE.BUTTON_ORANGE, PALETTE.ERROR, PALETTE.YELLOW]
 # Picker order. Published keys stay contiguous and one-based. Empty region uses the tutorial cat.
 const AVATARS := {
-	6: {"background": Color("#FFDA91"), "region": Rect2()},
-	1: {"background": Color("#FFADB1"), "region": Rect2(4, 0, 504, 504)},
+	1: {"background": Color("#FFDA91"), "region": Rect2()},
+	6: {"background": Color("#FFADB1"), "region": Rect2(4, 0, 504, 504)},
 	2: {"background": Color("#A2EDC6"), "region": Rect2(516, 0, 504, 504)},
 	3: {"background": Color("#C3A2F6"), "region": Rect2(1028, 0, 504, 504)},
 	4: {"background": Color("#79C6FF"), "region": Rect2(4, 510, 504, 504)},
 	5: {"background": Color("#F598AA"), "region": Rect2(516, 510, 504, 504)},
 }
-const DEFAULT_AVATAR_ID := 6
+const DEFAULT_AVATAR_ID := 1
 const DEFAULT_FRAME_ID := 4
 const NAME_MAX_LENGTH := 15
 const STORED_NAME_MAX_LENGTH := 18 # Existing saves, rollback snapshots and server profiles.

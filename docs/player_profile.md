@@ -9,7 +9,7 @@ The editor shows the selected cat and nickname without the star counter.
 Avatar and Frame use matching grids and the same tab animation as Settings.
 Both views show the nickname left-aligned in dark blue directly on the paper.
 Tapping the draft nickname or the blue pencil beside it opens the Edit name dialog. The dice button suggests a localized nickname without changing the avatar, frame or balance. The first rename is free. Later changes show the coin price. Confirming a name commits it independently and keeps draft appearance changes in the editor. Save in the editor only commits the avatar and frame, free of charge. Six portraits
-share six frame colors, including yellow (ID 6). The calm tutorial cat (ID 6) is first and selected by default. The five costumed cats keep IDs 1–5. New names have a 15-character limit. Appearance edits preserve existing names up to 18 characters, including legacy punctuation and repeated spaces. Only actual renames use the current input rules.
+share six frame colors, including yellow (ID 6). The calm tutorial cat (ID 1) is first and selected by default. The pirate (ID 6) comes second, followed by IDs 2–5. New names have a 15-character limit. Appearance edits preserve existing names up to 18 characters, including legacy punctuation and repeated spaces. Only actual renames use the current input rules.
 
 Four rows show completed campaign chains,
 completed hard chains, correct quiz answers, and guessed words. Russian and

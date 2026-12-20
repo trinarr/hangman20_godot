@@ -22,12 +22,18 @@ const user = '00000000-0000-0000-0000-000000000001';
   await db.exec(migration);
   await db.exec(fillers);
   await db.exec(fillers);
+  const defaultCat = read('supabase/migrations/021_default_cat.sql');
+  await db.exec(defaultCat);
+  await db.exec(defaultCat);
   await db.query("select set_config('request.jwt.claim.sub',$1,false)", [user]);
   for (const suffix of ['', '_dev']) {
     const schema = 'leaderboard' + suffix + '_private';
     const call = (id, frame = id) => db.query("select public.leaderboard_sync" + suffix + "(90,true,'en',false,'Whiskers',$1,$2) as r", [id, frame]);
     await db.exec('set role authenticated');
     await assert.rejects(db.query('select * from ' + schema + '.profiles'));
+    const withoutProfile = (await db.query("select public.leaderboard_sync" + suffix + "(90,true) as r")).rows[0].r;
+    assert.equal(withoutProfile.me.avatar_id, 1);
+    assert.equal(withoutProfile.top[0].avatar_id, 1);
     for (const language of ['en', 'ru']) {
       const result = await db.query("select public.leaderboard_sync" + suffix + "(null,true,$1,true) as r", [language]);
       const rows = result.rows[0].r.fillers;

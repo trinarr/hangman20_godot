@@ -709,8 +709,11 @@ static func prize_amount_rect(prize_rect: Rect2, offset_y: float = -26.0) -> Rec
 static func payout_amount_rect(prize_rect: Rect2, offset_y: float = PAYOUT_AMOUNT_OFFSET_Y) -> Rect2:
 	return Rect2(prize_rect.position.x, prize_rect.end.y + offset_y, prize_rect.size.x, 44.0)
 
+func _reward_coin_caption(amount: int) -> String:
+	return "%s %d" % [tr("REWARD_GET"), amount]
+
 func _set_reward_coin_amount(button: Control, amount: int) -> void:
-	var caption := "%s %d" % [tr("REWARD_GET"), amount]
+	var caption := _reward_coin_caption(amount)
 	if str(button.get("button_text")) != caption.to_upper():
 		button.set("button_text", caption)
 

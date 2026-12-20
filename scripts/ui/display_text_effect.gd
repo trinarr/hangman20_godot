@@ -179,7 +179,7 @@ func _sync_all() -> void:
 		signature.append_array([
 			label.horizontal_alignment, label.vertical_alignment, label.autowrap_mode,
 			label.text_overrun_behavior, label.clip_text, label.max_lines_visible,
-			label.lines_skipped, label.text_direction, label.language,
+			label.lines_skipped, label.text_direction, label.language, label.tab_stops,
 		])
 	elif _target is Button:
 		var button := _target as Button
@@ -234,6 +234,7 @@ func _copy_text_layout(source: Control, destination: Label) -> void:
 		destination.lines_skipped = label_source.lines_skipped
 		destination.text_direction = label_source.text_direction
 		destination.language = label_source.language
+		destination.tab_stops = label_source.tab_stops
 		destination.text = label_source.text
 	elif source is Button:
 		var button_source := source as Button

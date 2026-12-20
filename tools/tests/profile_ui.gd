@@ -338,8 +338,10 @@ func run() -> void:
 	check(statistics_list.size.y == 276, "Statistics panel fits four rows without a blank fifth row")
 	for id in range(1, 7):
 		var tile := player_body.identity.AVATAR.portrait(id) as AtlasTexture
-		if id == 6:
+		if id == 1:
 			check(tile.atlas == preload("res://assets/tutorial_cat.png") and tile.region == Rect2(0, 0, tile.atlas.get_width() / 2.0, tile.atlas.get_height()), "Default portrait uses calm tutorial cat")
+		elif id == 6:
+			check(tile.atlas == preload("res://assets/profile/cats.png") and tile.region == Rect2(4, 0, 504, 504), "Avatar 6 uses the pirate")
 		else:
 			check(tile.region.size == Vector2(504, 504), "Costumed cat portrait has a square atlas region")
 	check(profile_avatar._image.texture == profile_avatar.avatar_texture, "Avatar shows its saved cat")
@@ -496,7 +498,7 @@ func run() -> void:
 	for index in range(6):
 		var tile: Button = editor._portraits[index]
 		tile.pressed.emit()
-		check(tile.visible and editor.selected_character == [6, 1, 2, 3, 4, 5][index] and editor._preview._avatar.avatar_texture == tile.avatar_texture, "Selecting a cat updates the shared preview")
+		check(tile.visible and editor.selected_character == [1, 6, 2, 3, 4, 5][index] and editor._preview._avatar.avatar_texture == tile.avatar_texture, "Selecting a cat updates the shared preview")
 		check(tile.solid_background_color != Color.WHITE and tile.get_theme_stylebox("normal").bg_color == editor._preview._avatar.get_theme_stylebox("normal").bg_color, "Preview and tile share the selected cat background")
 		var avatar_check: Control = tile.get_node("Selected")
 		check(avatar_check.visible and avatar_check.scale == Vector2.ONE and avatar_check.modulate.a == 1.0, "Avatar check appears immediately at full size")

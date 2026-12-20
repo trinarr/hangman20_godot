@@ -234,6 +234,7 @@ var text_horizontal_padding: float = 0.0:
 		_sync_content_layout()
 
 var _button_text_font: Font = UI_FONTS.button_font()
+var _reserved_text_width: float = 0.0
 var _label: Label = null
 var _icon_shadow_layers: Array[TextureRect] = []
 var _icon_shadow_material: ShaderMaterial = null
@@ -422,6 +423,9 @@ func _apply_color_palette(normal_color: Color, pressed_color: Color, selected_co
 func configure(text_value: String, font_size_value: int = 20, disabled_value: bool = false, disabled_overlay_alpha_value: float = 0.32, use_normal_texture_when_disabled: bool = false, selected_value: bool = false) -> void:
 	icon_texture = null
 	trailing_icon_texture = null
+	if _reserved_text_width > 0.0:
+		_reserved_text_width = 0.0
+		_label.tab_stops = PackedFloat32Array()
 	button_text = text_value
 	button_font_size = font_size_value
 	disabled_overlay_alpha = disabled_overlay_alpha_value
@@ -511,10 +515,29 @@ func _ensure_trailing_icon() -> void:
 	_trailing_icon_rect.z_index = 1
 	add_child(_trailing_icon_rect)
 
+func _caption_width(value: String) -> float:
+	return _button_text_font.get_string_size(value, HORIZONTAL_ALIGNMENT_LEFT, -1.0, button_font_size).x
+
+func reserve_centered_suffix(captions: PackedStringArray) -> void:
+	_reserved_text_width = 0.0
+	for caption in captions:
+		_reserved_text_width = maxf(_reserved_text_width, _caption_width(caption.to_upper()))
+	_sync_label()
+
 func _sync_label() -> void:
 	if _label == null or !is_instance_valid(_label):
 		return
-	_label.text = button_text
+	var separator := button_text.rfind(" ") if _reserved_text_width > 0.0 else -1
+	if separator >= 0:
+		# One tab positions the changing amount without moving the prefix or either icon.
+		var prefix := button_text.left(separator)
+		var suffix := button_text.substr(separator + 1)
+		var prefix_width := _caption_width(prefix + " ")
+		var center := (prefix_width + _reserved_text_width) * 0.5
+		_label.tab_stops = PackedFloat32Array([center - _caption_width(suffix) * 0.5])
+		_label.text = prefix + "\t" + suffix
+	else:
+		_label.text = button_text
 	_label.add_theme_font_override("font", _button_text_font)
 	_label.add_theme_font_size_override("font_size", button_font_size)
 	var label_color: Color = disabled_text_color if button_disabled else text_color
@@ -647,6 +670,7 @@ func _sync_content_layout() -> void:
 		-1.0,
 		button_font_size
 	).x
+	text_width = maxf(text_width, _reserved_text_width)
 	var group_width: float = text_width
 	if has_icon:
 		group_width += actual_icon_size.x + actual_gap

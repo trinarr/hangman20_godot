@@ -45,6 +45,11 @@ func reward_source(currency: String) -> Control:
 
 func _sync_final_reward_double_button_content(button: Control) -> void:
 	super._sync_final_reward_double_button_content(button)
+	if _meter_enabled:
+		var captions := PackedStringArray()
+		for multiplier in PORTRAIT_GAME_DESIGN.get_array("economy.rewards.stage_ad_multipliers"):
+			captions.append(_reward_coin_caption(roundi(base_amount * float(multiplier))))
+		button.reserve_centered_suffix(captions)
 	_set_reward_coin_amount(button, roundi(base_amount * selected_multiplier()))
 
 func stop() -> void:

@@ -102,6 +102,7 @@ func check_regular_crossword_reward() -> void:
 			get_window().min_size = dimensions
 			get_window().size = dimensions
 			main._clear()
+			await check_offer_update_work(language, dimensions.x)
 			GameSession.discard_current_round()
 			GameState.single_player = {}
 			GameState.single_player_resume_states = {}
@@ -439,7 +440,6 @@ func run() -> void:
 	GameState.ad_personalization_choice = GameState.AdPersonalizationChoice.ACCEPTED
 	main = TestUI.new()
 	add_child(main)
-	await check_offer_update_work()
 	await check_reward_policy_and_timing()
 	await check_regular_crossword_reward()
 	await check_legacy_prize_and_currency()
@@ -637,14 +637,38 @@ func check_legacy_completion_chest() -> void:
 		"Resuming a partial claim does not pay the coins twice")
 	check(GameState.claim_pending_single_player_level_stars() == 0, "Legacy stars are paid once")
 
-func check_offer_update_work() -> void:
+func check_offer_update_work(language: String, width: int) -> void:
 	var parent := Control.new()
 	parent.theme = main.ui.theme
 	add_child(parent)
 	var component := CountingOffer.new()
 	parent.add_child(component)
-	component.build(parent, 25, Rect2(180, 380, 120, 120), true, 5)
+	component.build(parent, 40, Rect2(180, 380, 120, 120), true, 5)
 	for _i in range(4): await get_tree().process_frame
+	var icon := component.action.get_node("Icon") as Control
+	var caption := component.action.find_child("Text", true, false) as Label
+	var coin := component.action.get_node("TrailingIcon") as Control
+	main.COMPOSITED_FADE.set_opacity(component.action, 1.0)
+	var positions := Vector3(icon.position.x, caption.global_position.x, coin.position.x)
+	var amount_center := -1.0
+	for cursor: float in [0.1, 0.3, 0.5, 0.1]:
+		component.multiplier_meter.set_cursor(cursor)
+		component._update_ad_amount()
+		var amount := roundi(40 * component.selected_multiplier())
+		check(caption.text.ends_with("\t%d" % amount) and caption.tab_stops.size() == 1,
+			"Offer displays the selected amount in its own column")
+		if !caption.tab_stops.is_empty():
+			var number_width := caption.get_theme_font("font").get_string_size(
+				str(amount), HORIZONTAL_ALIGNMENT_LEFT, -1.0, caption.get_theme_font_size("font_size")).x
+			var center := caption.tab_stops[0] + number_width * 0.5
+			if amount_center < 0.0:
+				amount_center = center
+			check(is_equal_approx(center, amount_center), "Offer amount stays centered at %d coins" % amount)
+		check(positions.is_equal_approx(Vector3(icon.position.x, caption.global_position.x, coin.position.x)),
+			"Offer icons and caption stay fixed at %d coins" % amount)
+		if !OS.get_environment("HANGMAN_UI_CAPTURE_DIR").is_empty() and DisplayServer.get_name() != "headless":
+			await RenderingServer.frame_post_draw
+			campaign_capture(main, "offer_%d" % amount, language, width)
 	var configurations: int = component.full_configurations
 	var nodes: int = parent.find_children("*", "", true, false).size()
 	for index in range(100):
