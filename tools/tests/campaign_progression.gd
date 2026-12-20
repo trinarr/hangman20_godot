@@ -1524,7 +1524,7 @@ func check_live_reward_cover(main: TestUI, old_screen: Control, source_visual: C
 	check(title_block.get("stage_rect") == main.PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_CENTER_RECT
 		and is_zero_approx(cover.coverage), "The settled completion banner holds before the move and backdrop fade")
 	if fade_quiz:
-		var old_background := old_screen.get_node("PortraitGameBackground") as Control
+		var old_background := main.content.get_node("PortraitGameBackground") as Control
 		check(is_zero_approx(main.COMPOSITED_FADE.get_opacity(source_visual))
 			and old_background.is_visible_in_tree() and is_equal_approx(old_background.modulate.a, 1.0),
 			"The quiz UI has faded by the hold while its background stays visible")

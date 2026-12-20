@@ -12355,6 +12355,9 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 	if !(is_level_summary or direct_single_stage_prize):
 		gameplay_source = null
 	var outgoing_quiz: Control = gameplay_source if _quiz_screen_active else null
+	var quiz_backdrop: FlashStageHorizontalFill = null
+	if outgoing_quiz != null and _quiz_selected_theme_index == reward_theme_index:
+		quiz_backdrop = outgoing_quiz.get_node_or_null("PortraitGameBackground") as FlashStageHorizontalFill
 	var retained_header: Dictionary = {}
 	if keep_header_static:
 		retained_header = _retain_level_reward_header(level_index)
@@ -12362,9 +12365,21 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 	if gameplay_source != null:
 		_clear(gameplay_source)
 		_portrait_create_top_bar_group()
-		live_reward_background = _stage_horizontal_fill(0.0, PORTRAIT_STAGE_SIZE.y, PORTRAIT_BLUE)
+		# Keep the quiz's moving pattern in place. Only the header needs to fade in.
+		var cover_height := PORTRAIT_HEADER_HEIGHT if quiz_backdrop != null else PORTRAIT_STAGE_SIZE.y
+		live_reward_background = _stage_horizontal_fill(0.0, cover_height, PORTRAIT_BLUE)
 		live_reward_background.name = "PortraitBlueBackground"
 		live_reward_background.z_index = -2
+		if quiz_backdrop != null:
+			outgoing_quiz.get_node("PortraitBlueBackground").hide()
+			quiz_backdrop.get_node("ScreenCoverTransition").queue_free()
+			quiz_backdrop.z_index = -3
+			# Reconnect the viewport resize handler after leaving the old screen.
+			quiz_backdrop.request_ready()
+			quiz_backdrop.reparent(content, false)
+			var pattern := quiz_backdrop.get_node_or_null("PortraitGameThemePattern")
+			if pattern != null:
+				pattern.name = "FinalRewardThemePattern"
 	else:
 		_clear(retained_header.get("content") as Control)
 		_portrait_screen()
@@ -12472,7 +12487,7 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 		final_reward_background_overlay = _stage_horizontal_fill(
 			PORTRAIT_HEADER_HEIGHT,
 			PORTRAIT_STAGE_SIZE.y - PORTRAIT_HEADER_HEIGHT,
-			PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_COLOR
+			Color.TRANSPARENT if quiz_backdrop != null else PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_COLOR
 		)
 		content = reward_screen_content
 		final_reward_background_overlay.name = "FinalRewardBackgroundOverlay"
@@ -12482,7 +12497,7 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 			final_reward_background_overlay.modulate.a = 1.0 if direct_single_stage_prize else 0.0
 			final_reward_background_overlay.z_index = -1
 		var final_reward_pattern_texture: Texture2D = _theme_icon_mono_texture(reward_theme_index)
-		if final_reward_pattern_texture != null:
+		if quiz_backdrop == null and final_reward_pattern_texture != null:
 			_add_multi_theme_pattern(
 				final_reward_background_overlay,
 				[final_reward_pattern_texture],
@@ -12494,12 +12509,13 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 				0.0,
 				0.70
 			)
-		_add_full_rect_gradient_overlay(
-			final_reward_background_overlay,
-			Color(PORTRAIT_DARK_BLUE.r, PORTRAIT_DARK_BLUE.g, PORTRAIT_DARK_BLUE.b, 0.0),
-			PORTRAIT_UI_PALETTE.with_alpha(PORTRAIT_DARK_BLUE, 0.7),
-			"FinalRewardBackgroundGradient"
-		)
+		if quiz_backdrop == null:
+			_add_full_rect_gradient_overlay(
+				final_reward_background_overlay,
+				Color(PORTRAIT_DARK_BLUE.r, PORTRAIT_DARK_BLUE.g, PORTRAIT_DARK_BLUE.b, 0.0),
+				PORTRAIT_UI_PALETTE.with_alpha(PORTRAIT_DARK_BLUE, 0.7),
+				"FinalRewardBackgroundGradient"
+			)
 		if gameplay_source != null:
 			gameplay_cover = SCREEN_COVER_TRANSITION.new()
 			final_reward_background_overlay.add_child(gameplay_cover)

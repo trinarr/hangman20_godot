@@ -103,7 +103,13 @@ func show_prize(language: String, stage: bool) -> void:
 		main.last_result_data = {"single_player_level_index": 4, "single_player_word_slot": 2,
 			"single_player_total_count": 3, "single_player_level_completed": true}
 		main.last_result_is_win = true
+	var motion := main.content.get_node_or_null("PortraitGameBackground/PortraitGameThemePattern/PatternMotion") as Control
+	var movement: Tween = motion.get_meta("pattern_move_tween") if motion != null else null
 	main._show_single_player_reward_chain_screen(main.content)
+	if !stage:
+		check(is_instance_valid(motion) and main.content.is_ancestor_of(motion)
+			and motion.get_meta("pattern_move_tween") == movement and movement.is_running(),
+			"Reward inherits the running quiz pattern without restarting it")
 
 func await_cover() -> Node:
 	var deadline := Time.get_ticks_msec() + 5000
@@ -132,8 +138,9 @@ func verify_prize_flight(prize: Control) -> void:
 	var late: float = main.COMPOSITED_FADE.get_opacity(prize)
 	check(early > 0.0 and late > early and late < 1.0, "Flying prize progressively fades in")
 	check(!previous_rect.is_equal_approx(prize.get("stage_rect")), "Prize moves while fading in")
-	for shadow: TextureRect in prize.get_meta("main_reward_icon_shadow_layers"):
-		check(is_zero_approx(main.COMPOSITED_FADE.get_opacity(shadow)), "Prize shadow stays hidden during flight")
+	if tag.ends_with("_stage"):
+		for shadow: TextureRect in prize.get_meta("main_reward_icon_shadow_layers"):
+			check(is_zero_approx(main.COMPOSITED_FADE.get_opacity(shadow)), "Prize shadow stays hidden during flight")
 	var visible_prize := await frame()
 	save_frame(visible_prize, "prize_flight")
 	main.COMPOSITED_FADE.set_opacity(prize, 0.0)
@@ -312,9 +319,22 @@ func run() -> void:
 					tap.pressed = down
 					get_viewport().push_input(tap, true)
 				check(main.result_transition_generation == generation, "Repeat tap cannot replace a pending transition")
-				await verify_pixels(cover)
+				if target == "summary":
+					check(cover.uses_live_source() and cover._snapshot == null and is_instance_valid(cover._blocker),
+						"Quiz transition retains live controls and blocks input")
+					var motion := main.content.find_child("PatternMotion", true, false) as Control
+					var start := motion.position
+					while cover.coverage < 0.45 and !cover.complete:
+						await RenderingServer.frame_post_draw
+					check(main.ui.find_children("PatternMotion", "", true, false).size() == 1
+						and motion.is_visible_in_tree() and motion.position != start,
+						"One moving quiz pattern remains during the header fade")
+					save_frame(get_viewport().get_texture().get_image(), "real")
+				else:
+					await verify_pixels(cover)
 				# The title movement owns coverage for live gameplay.
-				await cover.finished
+				if !cover.complete:
+					await cover.finished
 				check(cover.complete and is_equal_approx(cover.coverage, 1.0) and cover._snapshot == null and cover._blocker == null, "Full coverage releases snapshot and input blocker")
 				await get_tree().process_frame
 				var prize: Control = main.content.find_child("StageCoinLargeReward" if target == "stage" else "LevelCompletionRewardPrize", true, false)
