@@ -714,8 +714,14 @@ func test_crossword_scroll() -> void:
 		if DisplayServer.get_name() != "headless":
 			var edge_logical := Vector2(tile.get_global_rect().get_center().x, clip.position.y)
 			var edge := Vector2i((get_viewport().get_stretch_transform() * edge_logical).round())
+			# Simulate a clip rounded out beyond the fractional shader boundary.
+			var bounds: Vector2 = grid._edge_material.get_shader_parameter("edges")
+			# Sample one row inside the nominal last row so the GPU always draws it.
+			var bottom := roundi(bounds.y) - 2
+			grid._edge_material.set_shader_parameter("edges", Vector2(bounds.x, bottom + 0.25))
 			await RenderingServer.frame_post_draw
 			var masked: Image = get_viewport().get_texture().get_image()
+			grid._edge_material.set_shader_parameter("edges", bounds)
 			grid._edge_overlay.hide()
 			await RenderingServer.frame_post_draw
 			var unmasked: Image = get_viewport().get_texture().get_image()
@@ -728,6 +734,13 @@ func test_crossword_scroll() -> void:
 			var faded: Color = masked.get_pixelv(inside)
 			var full: Color = unmasked.get_pixelv(inside)
 			var background: Color = paper.get_pixelv(inside)
+			var seam := false
+			for x in range(edge.x - 32, edge.x + 33):
+				var point := Vector2i(x, bottom)
+				if masked.get_pixelv(point) == unmasked.get_pixelv(point) and masked.get_pixelv(point) != paper.get_pixelv(point):
+					seam = true
+					break
+			check(!seam, "The bottom fade covers the last clipped row at %s" % size)
 			check(masked.get_pixelv(edge - Vector2i(0, 12)) == paper.get_pixelv(edge - Vector2i(0, 12))
 				and faded != background and faded != full,
 				"The GPU blends at the rendered grid edge and clips outside at %s" % size)

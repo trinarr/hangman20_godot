@@ -282,8 +282,20 @@ func _open_rename() -> void:
 		host._play_popup_open_sound()
 	_rename_popup.present_prepared(false)
 	_layout()
-	edit.grab_focus()
+	# Finish dispatching the opening tap before starting the Android IME session.
+	_start_rename_input.call_deferred()
+
+func _start_rename_input() -> void:
+	if _closing or _saving or !nickname.is_visible_in_tree():
+		return
+	var edit: LineEdit = nickname.get_line_edit()
+	if edit.has_focus() or _nickname_filter_pending or _nickname_changed:
+		return
+	edit.deselect()
 	edit.caret_column = edit.text.length()
+	edit.grab_focus()
+	if !edit.is_editing():
+		edit.edit()
 
 func _close_rename() -> void:
 	if _saving or !_rename_popup.popup_root.visible:

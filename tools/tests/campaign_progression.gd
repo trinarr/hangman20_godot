@@ -183,9 +183,11 @@ func check_level_reward(main: TestUI, language: String, dimensions: Vector2i, le
 		if level_index == 3:
 			await check_fixed_coin_reward_actions(main, language, dimensions.x)
 		elif level_index == 4 and MATRIX.is_first(language, dimensions):
-			if await ready_when(func(): return !main._portrait_stage_reward.action.button_disabled, "The fifth completed round reaches Continue"):
+			if await ready_when(func(): return !main._portrait_stage_reward.action.button_disabled, "Level four reaches Continue"):
 				main._portrait_stage_reward.action.pressed.emit()
-				await check_level_five_store_review(main)
+				if await finish_review_test_home_entrance(main):
+					check(main._store_review_delay == null and main.store_review_requests.is_empty(),
+						"Level four does not schedule a store review")
 	else:
 		var prize: Node = main.content.find_child("LevelCompletionRewardPrize", true, false)
 		check(prize != null and prize.has_node("ChestClosedVisual"), "Quiz and hard crossword levels open a chest")
@@ -224,6 +226,8 @@ func check_level_reward(main: TestUI, language: String, dimensions: Vector2i, le
 				check(GameState.get_stars() == stars_before + int(pending.stars_amount), "The restored chest pays level stars once")
 				check(GameState.claim_pending_single_player_reward() == 0, "Claiming the chest again adds no coins")
 				check(GameState.claim_pending_single_player_level_stars() == 0, "Claiming the chest again adds no stars")
+				if level_index == 5:
+					await check_level_five_store_review(main)
 
 func check_level_five_store_review(main: TestUI) -> void:
 	check(main.store_review_requests.is_empty(), "The level prize does not launch a store review")

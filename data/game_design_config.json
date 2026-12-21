@@ -16,7 +16,7 @@
   },
   "progression": {
     "theme_options_per_level": 3,
-    "in_app_review": {"after_completed_levels": 5},
+    "in_app_review": {"after_completed_levels": 6},
     "hints": {"open_letter_unlocked_from_level": 1, "all_unlocked_from_level": 4, "quiz_fifty_fifty_unlocked_from_level": 3},
     "theme_unlocks": {
       "initial_theme_ids": [1, 9, 2],
@@ -361,7 +361,7 @@
     "debug_duration_seconds": 300,
     "opponent_start_delay_seconds": 30,
     "debug_opponent_stars": [40, 20, 0, 0, 0, 0, 0, 0, 0],
-    "unlock_completed_levels": 10,
+    "unlock_completed_levels": 11,
     "rewards_coins": [
       500,
       300,

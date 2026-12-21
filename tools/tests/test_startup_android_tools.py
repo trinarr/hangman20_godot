@@ -207,6 +207,19 @@ public class HomeStartupGateTest {
                 with zipfile.ZipFile(package, 'a') as archive:
                     archive.writestr(dex_prefix + 'classes3.dex', b'requestInAppReview cancelInAppReview')
                 verify_package(package, '')
+                optimized = package.with_name('optimized' + package.suffix)
+                shutil.copyfile(package, optimized)
+                with zipfile.ZipFile(optimized, 'a') as archive:
+                    archive.writestr(dex_prefix + 'classes4.dex', b'com.google.android.finsky.BIND_IN_APP_REVIEW_SERVICE')
+                with self.assertRaisesRegex(ValueError, 'store SDK'):
+                    verify_package(optimized, 'google_play')
+                with zipfile.ZipFile(optimized, 'a') as archive:
+                    archive.writestr(dex_prefix + 'classes5.dex',
+                                     b'com.google.android.play.core.inappreview.protocol.IInAppReviewServiceCallback')
+                verify_package(optimized, 'google_play')
+                for other_store in ('rustore', ''):
+                    with self.assertRaisesRegex(ValueError, 'store SDK'):
+                        verify_package(optimized, other_store)
                 with self.assertRaisesRegex(ValueError, 'store SDK'):
                     verify_package(package, 'rustore')
                 with zipfile.ZipFile(package, 'a') as archive:

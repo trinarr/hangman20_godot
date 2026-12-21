@@ -76,6 +76,15 @@ func tap_at(point: Vector2) -> void:
 		get_viewport().push_input(pointer, true)
 		await get_tree().process_frame
 
+func press_rename_key(code: Key, character := 0) -> void:
+	for pressed in [true, false]:
+		var event := InputEventKey.new()
+		event.keycode = code
+		event.unicode = character
+		event.pressed = pressed
+		get_viewport().push_input(event, true)
+	await get_tree().process_frame
+
 func finish_animation(tween: Tween) -> void:
 	if tween != null and tween.is_valid():
 		tween.pause()
@@ -419,6 +428,11 @@ func run() -> void:
 		await get_tree().process_frame
 	await tap_at(editor._preview._pencil.get_global_rect().get_center())
 	check(editor.nickname.is_visible_in_tree() and editor._rename_popup.layer > editor.layer, "Rename popup blocks the underlying picker")
+	var original_name := draft_edit.text
+	await press_rename_key(KEY_BACKSPACE)
+	check(draft_edit.text == original_name.left(-1), "Rename accepts Backspace without tapping the field")
+	await press_rename_key(KEY_A, "a".unicode_at(0))
+	check(draft_edit.text == original_name.left(-1) + "a" and editor.nickname._visual_text == draft_edit.text, "Rename shows typed letters without tapping the field")
 	var random_button: StageRoundButton = editor._rename_card.get_node("RandomizeName")
 	check(random_button.stage_rect.position.x > editor._save_name_button.stage_rect.end.x and random_button.stage_rect.size == Vector2(56, 56), "Dice sit to the right of the rename action")
 	check(tr("PROFILE_RENAME") == ("Изменить имя" if Database.interface_language == "ru" else "Edit name"), "Rename heading is localized")
@@ -486,6 +500,7 @@ func run() -> void:
 	await get_tree().create_timer(0.2).timeout
 	await tap_at(draft_label.get_global_transform_with_canvas() * Vector2(4, draft_label.size.y * 0.5))
 	check(editor._rename_popup.popup_root.visible, "First letter opens rename after saving a new nickname")
+	check(draft_edit.has_focus() and draft_edit.is_editing() and draft_edit.caret_column == free_name.length(), "Reopening starts editing at the end of the saved name")
 	draft_edit.text = "Undo me"
 	draft_edit.text_changed.emit(draft_edit.text)
 	check(editor._displayed_save_cost == editor.DESIGN.get_int("economy.profile_name_change_cost") and editor._save_name_button.color_preset == editor.LONG.ColorPreset.ORANGE and editor._purchase_price.text == str(editor._displayed_save_cost), "Repeat rename has an orange Save and price")

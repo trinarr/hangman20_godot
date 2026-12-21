@@ -284,15 +284,17 @@ func run() -> void:
 	GameState.tournament_state = {}
 	GameState.single_player = {}
 	var campaign := GameState._single_player_bucket("ru")
-	campaign["theme_unlock_completed_levels"] = 9
-	check(!GameState.get_tournament_snapshot().unlocked and !GameState.start_tournament(), "Tournament is locked after level nine")
+	# The tutorial counts as one completion before numbered levels.
 	campaign["theme_unlock_completed_levels"] = 10
+	check(GameState.get_tournament_snapshot().unlock_level == 10, "Tournament advertises level ten")
+	check(!GameState.get_tournament_snapshot().unlocked and !GameState.start_tournament(), "Tournament is locked after level nine")
+	campaign["theme_unlock_completed_levels"] = 11
 	check(GameState.start_tournament(), "Explicit join starts durable tournament")
 	var id := str(GameState.tournament_state.id)
-	campaign["theme_unlock_completed_levels"] = 9
+	campaign["theme_unlock_completed_levels"] = 10
 	check(GameState.get_tournament_snapshot().unlocked and !GameState.is_tournament_unlocked(),
 		"An existing active tournament is accessible below the threshold for a new tournament")
-	campaign["theme_unlock_completed_levels"] = 10
+	campaign["theme_unlock_completed_levels"] = 11
 	check(!GameState.start_tournament(), "Double join never replaces active tournament")
 	GameState.add_stars(100, false)
 	GameState.spend_stars(10, false)

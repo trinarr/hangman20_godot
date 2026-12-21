@@ -113,7 +113,7 @@ const PORTRAIT_BACK_ENTRANCE_GAP: float = 24.0
 var PORTRAIT_BACK_ENTRANCE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
 	"timings.animations.back_entrance_seconds"
 )
-const PORTRAIT_CROSSWORD_HEADER_GAP: float = 13.0
+const PORTRAIT_CROSSWORD_HEADER_GAP: float = 25.0
 const PORTRAIT_GAME_LEVEL_TITLE_FONT_SIZE: int = 20
 # Every top bar uses one shared resource-counter width. Home fits the same
 # plates into the area after the avatar; gameplay and rewards center their pair.
