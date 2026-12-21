@@ -220,6 +220,24 @@ public class HomeStartupGateTest {
                 for other_store in ('rustore', ''):
                     with self.assertRaisesRegex(ValueError, 'store SDK'):
                         verify_package(optimized, other_store)
+                ru_optimized = package.with_name('ru_optimized' + package.suffix)
+                shutil.copyfile(package, ru_optimized)
+                with zipfile.ZipFile(ru_optimized, 'a') as archive:
+                    archive.writestr(dex_prefix + 'classes4.dex',
+                                     b'ru.vk.store.provider.review.RemoteReviewFlowProvider '
+                                     b'ru.vk.store.provider.review.RequestReviewFlowCallback')
+                with self.assertRaisesRegex(ValueError, 'store SDK'):
+                    verify_package(ru_optimized, 'rustore')
+                with zipfile.ZipFile(ru_optimized, 'a') as archive:
+                    archive.writestr(dex_prefix + 'classes5.dex', b'ru.vk.store.provider.review.LaunchReviewFlowCallback')
+                verify_package(ru_optimized, 'rustore')
+                for other_store in ('google_play', ''):
+                    with self.assertRaisesRegex(ValueError, 'store SDK'):
+                        verify_package(ru_optimized, other_store)
+                with zipfile.ZipFile(ru_optimized, 'a') as archive:
+                    archive.writestr(dex_prefix + 'classes6.dex', REVIEW_SDK_MARKERS['google_play'])
+                with self.assertRaisesRegex(ValueError, 'store SDK'):
+                    verify_package(ru_optimized, 'rustore')
                 with self.assertRaisesRegex(ValueError, 'store SDK'):
                     verify_package(package, 'rustore')
                 with zipfile.ZipFile(package, 'a') as archive:

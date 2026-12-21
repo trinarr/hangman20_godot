@@ -86,6 +86,14 @@ func run() -> void:
             prepare(root, config, template, preset_name="DEV Debug")
             prepare(root, config, template, check=True, preset_name="DEV Debug")
             self.assertEqual(json.loads((template / "google-services.json").read_text()), payload)
+            settings = template / "settings.gradle"
+            current = settings.read_text(encoding="utf-8")
+            self.assertIn("version '4.6.0'", current)
+            settings.write_text(current.replace("4.6.0", "4.4.4"), encoding="utf-8")
+            with self.assertRaisesRegex(ValueError, "missing or outdated"):
+                prepare(root, config, template, check=True, preset_name="DEV Debug")
+            prepare(root, config, template, preset_name="DEV Debug")
+            self.assertEqual(settings.read_text(encoding="utf-8"), current)
             (template / "google-services.json").write_text("{}", encoding="utf-8")
             with self.assertRaisesRegex(ValueError, "missing or outdated"):
                 prepare(root, config, template, check=True, preset_name="DEV Debug")

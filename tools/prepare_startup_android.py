@@ -54,11 +54,18 @@ REVIEW_SDK_MARKERS = {
     "google_play": b"Lcom/google/android/play/core/review/ReviewManagerFactory;",
     "rustore": b"Lru/rustore/sdk/review/RuStoreReviewManagerFactory;",
 }
-# R8 can inline ReviewManagerFactory.create into StoreReview.prepare.
-# The Play Store IPC action and callback descriptor survive that optimization.
-PLAY_REVIEW_PROTOCOL = {
-    b"com.google.android.finsky.BIND_IN_APP_REVIEW_SERVICE",
-    b"com.google.android.play.core.inappreview.protocol.IInAppReviewServiceCallback",
+# R8 can inline both stores' factories into StoreReview.prepare.
+# Require the complete store-specific IPC signature when the factory is gone.
+REVIEW_PROTOCOLS = {
+    "google_play": {
+        b"com.google.android.finsky.BIND_IN_APP_REVIEW_SERVICE",
+        b"com.google.android.play.core.inappreview.protocol.IInAppReviewServiceCallback",
+    },
+    "rustore": {
+        b"ru.vk.store.provider.review.RemoteReviewFlowProvider",
+        b"ru.vk.store.provider.review.RequestReviewFlowCallback",
+        b"ru.vk.store.provider.review.LaunchReviewFlowCallback",
+    },
 }
 
 
@@ -67,7 +74,7 @@ def verify_package(path: Path, review_store: str | None = None) -> None:
     required = {b'finishHomeStartup', b'isHomeStartupSplashDismissed', b'HomeStartupGate'}
     review_bridge = {b'requestInAppReview', b'cancelInAppReview'}
     review_sdks = set()
-    missing_play_protocol = PLAY_REVIEW_PROTOCOL.copy()
+    missing_protocols = REVIEW_PROTOCOLS.copy()
     with zipfile.ZipFile(path) as archive:
         names = set(archive.namelist())
         for name in names:
@@ -77,12 +84,12 @@ def verify_package(path: Path, review_store: str | None = None) -> None:
                 if review_store is not None:
                     review_bridge = {marker for marker in review_bridge if marker not in data}
                     review_sdks.update(store for store, marker in REVIEW_SDK_MARKERS.items() if marker in data)
-                    missing_play_protocol = {marker for marker in missing_play_protocol if marker not in data}
+                    for store, markers in missing_protocols.items():
+                        missing_protocols[store] = {marker for marker in markers if marker not in data}
         if required:
             raise ValueError('Android package has no complete Home startup bridge; prepare and rebuild the Gradle template')
         if review_store is not None:
-            if not missing_play_protocol:
-                review_sdks.add("google_play")
+            review_sdks.update(store for store, missing in missing_protocols.items() if not missing)
             expected_sdks = {review_store} if review_store else set()
             if review_bridge or review_sdks != expected_sdks:
                 raise ValueError('Android package has an incorrect in-app review bridge or store SDK; prepare and rebuild the Gradle template')

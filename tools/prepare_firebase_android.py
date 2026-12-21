@@ -8,6 +8,7 @@ import re
 import shutil
 
 ROOT = Path(__file__).resolve().parents[1]
+GOOGLE_SERVICES_VERSION = "4.6.0"
 FIREBASE_APPLICATION_OVERLAY = """<manifest xmlns:android="http://schemas.android.com/apk/res/android"
     xmlns:tools="http://schemas.android.com/tools">
     <application android:name="com.trinarr.analytics.AnalyticsApplication"
@@ -59,7 +60,7 @@ def prepare(root: Path, config: Path, template: Path, check: bool = False,
     validate_config(root, config, preset_name)
     changes = {}
     for name, anchor, addition in [
-        ("settings.gradle", "    plugins {", "        id 'com.google.gms.google-services' version '4.4.4'"),
+        ("settings.gradle", "    plugins {", f"        id 'com.google.gms.google-services' version '{GOOGLE_SERVICES_VERSION}'"),
         ("build.gradle", "plugins {", "    id 'com.google.gms.google-services'"),
     ]:
         path = template / name
@@ -68,6 +69,14 @@ def prepare(root: Path, config: Path, template: Path, check: bool = False,
             if source.count(anchor) != 1:
                 raise ValueError("Unsupported Android template: " + name)
             changes[path] = source.replace(anchor, anchor + "\n" + addition, 1)
+        elif name == "settings.gradle":
+            updated, count = re.subn(
+                r"""(?m)^[ \t]*id +['"]com\.google\.gms\.google-services['"] +version +['"][\d.]+['"]""",
+                addition, source)
+            if count != 1:
+                raise ValueError("Unsupported Google Services plugin declaration in settings.gradle")
+            if updated != source:
+                changes[path] = updated
     # Godot 4.8 regenerates src/debug and src/release with its own Application.
     # A variant manifest takes priority and keeps the Firebase lifecycle bridge.
     for variant in ("standardDebug", "standardRelease"):

@@ -6,8 +6,8 @@ import re
 
 ROOT = Path(__file__).resolve().parents[1]
 AGP_VERSION = "8.13.2"
-GRADLE_VERSION = "8.14.7"
-GRADLE_SHA256 = "903bfc4bc7622323124054c10f509246212a1902948bdaf26c379cca8735e856"
+GRADLE_VERSION = "8.14.9"
+GRADLE_SHA256 = "a74b0d619ee5e00f660528209c00d653b176ff2bdd98f449573c5817c74cb8ff"
 
 
 def prepare(template: Path, check: bool = False) -> None:

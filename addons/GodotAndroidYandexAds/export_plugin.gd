@@ -17,7 +17,7 @@ class AndroidExportPlugin extends EditorExportPlugin:
 	const STORE_CONFIG = preload("store_config.gd")
 	const REVIEW_DEPENDENCIES := {
 		"google_play": "com.google.android.play:review:2.0.2",
-		"rustore": "ru.rustore.sdk:review:10.5.2",
+		"rustore": "ru.rustore.sdk:review:11.0.0",
 	}
 	const RUSTORE_MAVEN := "https://nexus-external.rustore.ru/repository/maven-rustore-exposed"
 	var _plugin_name = "GodotAndroidYandexAds"
