@@ -19,7 +19,7 @@ config/name="Word Trials"
 config/name_localized={
 "ru": "Word Trials"
 }
-config/version="4.2.1"
+config/version="4.2.2"
 run/main_scene="res://scenes/Startup.tscn"
 config/use_custom_user_dir=true
 config/custom_user_dir_name="godot/app_userdata/Hangman 2.0"
