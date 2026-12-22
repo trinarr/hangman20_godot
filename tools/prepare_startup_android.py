@@ -51,6 +51,7 @@ REVIEW_METHODS = """
     }
 """
 REVIEW_SDK_MARKERS = {
+    "appgallery": b"com.huawei.appmarket.intent.action.guidecomment",
     "google_play": b"Lcom/google/android/play/core/review/ReviewManagerFactory;",
     "rustore": b"Lru/rustore/sdk/review/RuStoreReviewManagerFactory;",
 }
@@ -106,6 +107,17 @@ def verify_package(path: Path, review_store: str | None = None) -> None:
                 raise ValueError(f"Android package is missing startup texture {texture}; import resources and rebuild")
 
 
+ASSET_PACK = '    assetPacks = [":assetPackInstallTime"]'
+ASSET_LAYOUT = """    // Godot 4.8 writes AAB assets here even when Play Asset Delivery is unavailable.
+    def appGalleryBundle = gradle.startParameter.taskNames.any { it == 'bundleStandardRelease' } &&
+        file('src/release/AndroidManifest.xml').getText('UTF-8').contains('<!-- godot-appgallery -->')
+    if (appGalleryBundle) {
+        sourceSets.main.assets.srcDirs = ['assetPackInstallTime/src/main/assets']
+    } else {
+        assetPacks = [":assetPackInstallTime"]
+    }"""
+
+
 def prepare(template: Path, check: bool = False) -> None:
     module = template / "dataLib"
     directory = module / "src/main/java/com/godot/game"
@@ -140,6 +152,10 @@ def prepare(template: Path, check: bool = False) -> None:
         raise ValueError("Duplicate release engine guard")
     if engine_apply not in updated_build:
         updated_build = updated_build.replace(anchor, anchor + "\n" + engine_apply, 1)
+    if ASSET_LAYOUT not in updated_build:
+        if updated_build.splitlines().count(ASSET_PACK) != 1:
+            raise ValueError("Unsupported Android asset pack configuration")
+        updated_build = updated_build.replace(ASSET_PACK, ASSET_LAYOUT, 1)
     review_build = module / "build.gradle"
     review_build_source = review_build.read_text(encoding="utf-8")
     review_apply = "apply from: 'android_review.gradle'"

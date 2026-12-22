@@ -207,6 +207,18 @@ public class HomeStartupGateTest {
                 with zipfile.ZipFile(package, 'a') as archive:
                     archive.writestr(dex_prefix + 'classes3.dex', b'requestInAppReview cancelInAppReview')
                 verify_package(package, '')
+                gallery = package.with_name('gallery' + package.suffix)
+                shutil.copyfile(package, gallery)
+                with zipfile.ZipFile(gallery, 'a') as archive:
+                    archive.writestr(dex_prefix + 'classes4.dex', b'com.huawei.appmarket.intent.action.guidecomment')
+                verify_package(gallery, 'appgallery')
+                for other in ('google_play', 'rustore', ''):
+                    with self.assertRaisesRegex(ValueError, 'store SDK'):
+                        verify_package(gallery, other)
+                with zipfile.ZipFile(gallery, 'a') as archive:
+                    archive.writestr(dex_prefix + 'classes5.dex', REVIEW_SDK_MARKERS['google_play'])
+                with self.assertRaisesRegex(ValueError, 'store SDK'):
+                    verify_package(gallery, 'appgallery')
                 optimized = package.with_name('optimized' + package.suffix)
                 shutil.copyfile(package, optimized)
                 with zipfile.ZipFile(optimized, 'a') as archive:
@@ -254,7 +266,8 @@ public class HomeStartupGateTest {
         directory.mkdir(parents=True)
         path = directory / "GodotApp.java"
         path.write_text("public class GodotApp {\n void onCreate() {\n" + ORIGINAL + "\n }\n}\n", encoding="utf-8")
-        (root / "build.gradle").write_text("apply from: 'config.gradle'\n", encoding="utf-8")
+        (root / "build.gradle").write_text(
+            "apply from: 'config.gradle'\nandroid {\n    assetPacks = [\":assetPackInstallTime\"]\n}\n", encoding="utf-8")
         (root / "dataLib/build.gradle").write_text("plugins { id 'com.android.library' }\n", encoding="utf-8")
         return path
 
@@ -305,6 +318,7 @@ public class HomeStartupGateTest {
             self.assertIn(hook, (root / "dataLib/build.gradle").read_text(encoding="utf-8"))
             self.assertNotIn(hook, (root / "build.gradle").read_text(encoding="utf-8"))
             self.assertTrue(activity.with_name("InAppReview.java").is_file())
+            self.assertTrue((root / "dataLib/review/appgallery/StoreReview.java").is_file())
             adapter = root / "dataLib/review/rustore/StoreReview.java"
             adapter.unlink()
             with self.assertRaisesRegex(ValueError, "in-app review preparation"):

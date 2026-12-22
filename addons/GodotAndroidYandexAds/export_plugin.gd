@@ -65,12 +65,18 @@ class AndroidExportPlugin extends EditorExportPlugin:
 		var features := PackedStringArray()
 		for feature: String in preset.get_custom_features().split(","):
 			features.append(feature.strip_edges())
-		return "" if features.has("dev") else STORE_CONFIG.store_from_features(features)
+		if features.has("dev"):
+			return ""
+		return "appgallery" if features.has("appgallery") else STORE_CONFIG.store_from_features(features)
 
 
 	func _get_android_manifest_element_contents(platform, debug):
+		# Gradle reads the generated manifest before building the bundle.
+		var marker := ""
+		if _review_store() == "appgallery":
+			marker = "<!-- godot-appgallery -->\n"
 		# MyTarget's MyTracker dependency adds Billing, but this game has no purchases.
-		return '<uses-permission xmlns:tools="http://schemas.android.com/tools" android:name="com.android.vending.BILLING" tools:node="remove" />'
+		return marker + '<uses-permission xmlns:tools="http://schemas.android.com/tools" android:name="com.android.vending.BILLING" tools:node="remove" />'
 
 
 	func _get_android_manifest_application_element_contents(platform, debug):

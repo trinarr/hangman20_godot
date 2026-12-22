@@ -2714,7 +2714,7 @@ func _finish_home_startup_checks() -> void:
 func _store_review_store() -> String:
 	if !OS.has_feature("android") or OS.has_feature("dev") or !Engine.has_singleton("AndroidRuntime"):
 		return ""
-	return ANDROID_STORE_CONFIG.runtime_store()
+	return "appgallery" if OS.has_feature("appgallery") else ANDROID_STORE_CONFIG.runtime_store()
 
 func _schedule_store_review(home: Control, store: String) -> void:
 	_store_review_delay = home.create_tween()

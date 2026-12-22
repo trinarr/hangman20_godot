@@ -74,9 +74,9 @@ Gradle property `hangman_python`. Debug/DEV не требуют облегчён
 
 Текущие значения определяет [export_presets.cfg](../export_presets.cfg):
 
-- Release-пресет — `Hangman 2.0 RuStore`, формат AAB; отладочный — `Hangman 2.0 RuStore Debug`, формат APK. Для Google Play предусмотрены `Hangman 2.0 Google Play` (AAB) и `Hangman 2.0 Google Play Debug` (APK). Пятый пресет `Hangman 2.0 DEV Debug` экспортирует APK с консолью для параллельной установки. Во всех пяти включён Gradle. Расширение выходного файла должно соответствовать формату выбранного пресета. При изменении общих Android-параметров обновляйте все пять пресетов; DEV отличается package ID, названием и feature `dev`.
-- Package ID четырёх store-пресетов — `com.trinarr.Hangman20`; не меняйте его для очередной версии приложения. DEV использует `com.trinarr.Hangman20.dev`, отдельные сохранения и launcher-имя с `DEV` в EN/RU. Однокнопочный запуск Android из редактора направлен на DEV. Версии и Android version code сверяйте в пресете перед релизом; для обновления нужен новый version code.
-- Все пять пресетов задают minimum SDK 24 и target SDK 36. Target SDK берётся из пресета, compile SDK — из Gradle-шаблона; сверяйте их отдельно. Перед публикацией отдельно сверяйте требования выбранного магазина.
+- Release-пресет — `Hangman 2.0 RuStore`, формат AAB; отладочный — `Hangman 2.0 RuStore Debug`, формат APK. Для Google Play предусмотрены `Hangman 2.0 Google Play` (AAB) и `Hangman 2.0 Google Play Debug` (APK). Пятый пресет `Hangman 2.0 DEV Debug` экспортирует APK с консолью для параллельной установки. Шестой пресет `Hangman 2.0 AppGallery` экспортирует релизный AAB без Play Asset Delivery. Во всех шести включён Gradle. Расширение выходного файла должно соответствовать формату выбранного пресета. При изменении общих Android-параметров обновляйте все шесть пресетов; DEV отличается package ID, названием и feature `dev`.
+- Package ID пяти store-пресетов — `com.trinarr.Hangman20`; не меняйте его для очередной версии приложения. DEV использует `com.trinarr.Hangman20.dev`, отдельные сохранения и launcher-имя с `DEV` в EN/RU. Однокнопочный запуск Android из редактора направлен на DEV. Версии и Android version code сверяйте в пресете перед релизом; для обновления нужен новый version code.
+- Все шесть пресетов задают minimum SDK 24 и target SDK 36. Target SDK берётся из пресета, compile SDK — из Gradle-шаблона; сверяйте их отдельно. Перед публикацией отдельно сверяйте требования выбранного магазина.
 - Включены четыре ABI и Internet, Android backup выключен. Выбор ABI меняйте осознанно под канал распространения.
 - Пути `export_path` ведут в игнорируемый `builds/` и различаются по магазину и типу сборки.
 
@@ -103,7 +103,9 @@ python tools/export_android.py --preset 'Hangman 2.0 Google Play' --check-only
 
 ### Нативный запрос оценки
 
-В экспорт с `google_play` попадает Play In-App Review, в экспорт с `rustore` — RuStore SDK «Отзывы и оценки». Пресет с `dev` собирается без обоих SDK оценки. Игра вызывает запрос на свободном главном экране после выхода с награды за 5-й уровень. Номер уровня задаёт `progression.in_app_review.after_completed_levels` в `data/game_design_config.json`. Попытка запуска сохраняется на установке отдельно для каждого магазина. Решение о фактическом показе принимает магазин с учётом доступности и квоты.
+В Google Play без признака `appgallery` попадает Play In-App Review, в экспорт с `rustore` — RuStore SDK «Отзывы и оценки». Пресет с `dev` собирается без обоих SDK оценки. Игра вызывает запрос на свободном главном экране через две секунды после появления логотипа при возврате с награды за шестой пройденный уровень. Номер уровня задаёт `progression.in_app_review.after_completed_levels` в `data/game_design_config.json`. Попытка запуска сохраняется на установке отдельно для каждого магазина. Решение о фактическом показе принимает магазин с учётом доступности и квоты.
+
+В AppGallery адаптер вызывает [нативное окно Huawei](https://developer.huawei.com/consumer/en/doc/AppGallery-connect-Guides/agc-comments-develop-0000001062858332) через `com.huawei.appmarket.intent.action.guidecomment` с явным пакетом `com.huawei.appmarket`. Отдельный SDK оценки не нужен. При отсутствии обработчика игра остаётся на главном экране. Проверяйте опубликованную или открытую тестовую версию с AppGallery 11.3.2.302 или новее и авторизованным HUAWEI ID. Для повторной проверки используйте чистую тестовую установку.
 
 Google Play проверяйте на устройстве с учётной записью, получившей приложение из внутреннего трека. Для RuStore используйте устройство с Android 8+, актуальным RuStore и авторизованной учётной записью. Проверьте опубликованный пакет с релизной подписью. [Тестирование Google Play](https://developer.android.com/guide/playcore/in-app-review/test), [условия RuStore](https://www.rustore.ru/help/guides/sdk-reviews-ratings).
 
@@ -118,7 +120,7 @@ python tools/prepare_startup_android.py
 python tools/prepare_startup_android.py --check
 ```
 
-`prepare_startup_android.py` устанавливает мост загрузки `HomeStartupGate` и мост нативной оценки в `android/build/dataLib/src/main/java/com/godot/game/GodotApp.java`. Модуль `dataLib` компилирует адаптер выбранного магазина, а Godot включает его SDK в пакет через `fusedDepsLib`. Повторите команду после правок мостов или замены Android-шаблона. `export_android.py` проверяет исходники перед экспортом, затем методы мостов и состав SDK оценки в DEX готового APK/AAB. Режим `--check-only` проверяет настройки магазина и выбранного Firebase-клиента без SDK. Для прямого экспорта из редактора подготовьте шаблон заранее.
+`prepare_startup_android.py` устанавливает мост загрузки `HomeStartupGate` и мост нативной оценки в `android/build/dataLib/src/main/java/com/godot/game/GodotApp.java`. Модуль `dataLib` компилирует адаптер выбранного магазина, а Godot включает SDK оценки Google Play или RuStore в соответствующий пакет через `fusedDepsLib`. Повторите команду после правок мостов или замены Android-шаблона. `export_android.py` проверяет исходники перед экспортом, затем методы мостов и состав SDK оценки в DEX готового APK/AAB. Режим `--check-only` проверяет настройки магазина и выбранного Firebase-клиента без SDK. Для прямого экспорта из редактора подготовьте шаблон заранее.
 
 После правок запуска проверьте на DEV APK холодный старт и возврат в приложение во время загрузки, включая выключение и включение экрана. Поиск `[Startup] phase=` в `adb logcat` показывает, на каком этапе остановился загрузчик. Проверьте снятие Android-сплеша, появление обязательного попапа на чистом профиле и восстановление существующей партии. Контракт фаз описан в [архитектуре загрузчика](../docs/ARCHITECTURE.md#контент-и-ресурсы).
 
@@ -165,7 +167,11 @@ adb shell setprop debug.firebase.analytics.app .none.
 
 Google Analytics доступен без оплаты в Spark; экономить общий объём событий ради отдельного Spark-пакета не требуется. Сохраняйте небольшой фиксированный набор имён, значения режима/исхода/назначения передавайте параметрами, не регистрируйте ID и seed как измерения. Основные лимиты сбора: 500 различных имён событий на пользователя приложения, 25 параметров на событие и 100 000 событий на пользователя в сутки; это ограничения Analytics, а не квота платных записей Firestore. Дедупликация UI и объединение одинаковых экономических операций одного сохранения сокращают шум без выборочного удаления результатов/дохода. Актуальные условия: [Firebase Analytics](https://firebase.google.com/products/analytics), [лимиты сбора GA4](https://support.google.com/analytics/answer/9267744).
 
-После изменения `project.godot`, плагинов или `export_presets.cfg` закройте и заново откройте Godot: уже открытый редактор может экспортировать прежние настройки и перезаписать обновлённый пресет. Включите плагин Release Guard и убедитесь, что доступны пять пресетов, а runnable Android указывает на `Hangman 2.0 DEV Debug`. Выполните нужные [проверки проекта](TESTS.md) и разберите ошибки. Затем импортируйте ресурсы и создайте каталог сборок:
+**AppGallery из редактора.** После установки или замены Android-шаблона выполните обычную подготовку выше, включая `python tools/prepare_startup_android.py`. Откройте Project → Export → `Hangman 2.0 AppGallery`, проверьте version code и локальную подпись, выберите Export Project и снимите Export With Debug. Путь по умолчанию — `builds/wordtrials_appgallery.aab`. Эквивалентная команда для подготовленного проекта — `python tools/export_android.py --godot $godotExe --preset "Hangman 2.0 AppGallery" --output builds/wordtrials_appgallery.aab`.
+
+Сохраните обе features `google_play,appgallery`. Первая сохраняет рекламный профиль Google Play. Вторая выбирает оценку Huawei. По второй плагин GodotAndroidYandexAds отмечает исходный release-манифест комментарием `godot-appgallery`. При сборке `bundleStandardRelease` подготовленный Gradle-шаблон переносит ресурсы в `base/assets/` без модуля `assetPackInstallTime`. Имя файла не влияет на выбор упаковки. Проверяйте AAB через `verify_release_export.py` с `--check-presets` и bundletool.
+
+После изменения `project.godot`, плагинов или `export_presets.cfg` закройте и заново откройте Godot: уже открытый редактор может экспортировать прежние настройки и перезаписать обновлённый пресет. Включите плагин Release Guard и убедитесь, что доступны шесть пресетов, а runnable Android указывает на `Hangman 2.0 DEV Debug`. Выполните нужные [проверки проекта](TESTS.md) и разберите ошибки. Затем импортируйте ресурсы и создайте каталог сборок:
 
 ```powershell
 $godotExe = 'C:/path/to/Godot.exe'
@@ -211,7 +217,7 @@ python tools/verify_release_export.py 'builds/Hangman20_release_resources.zip' -
 if ($LASTEXITCODE -ne 0) { throw 'Release resource verification failed' }
 ```
 
-Флаг `--check-presets` проверяет общие Android options четырёх store-пресетов, их release-фильтры и отсутствие dev-features в release; для DEV — отдельный package ID/имя/APK, сохранение консоли и совпадение остальных options с Debug. Формат экспорта проверяется отдельно: AAB для release и APK для debug.
+Флаг `--check-presets` проверяет общие Android options пяти store-пресетов, их release-фильтры и отсутствие dev-features в release; для DEV — отдельный package ID/имя/APK, сохранение консоли и совпадение остальных options с Debug. Формат экспорта проверяется отдельно: AAB для release и APK для debug.
 
 ZIP/PCK не заменяет APK/AAB и не подтверждает подключение Android SDK или рекламы. `verify_release_export.py` поддерживает ZIP ресурсов, APK и AAB, включая Godot assets в `assetPackInstallTime`. Для AAB укажите `--bundletool 'C:/path/to/bundletool-all.jar' --java 'C:/path/to/java.exe'`: проверяются ресурсы, структура bundle и базовый release-манифест без ранних providers. Подпись AAB и установку/запуск APK, полученных из него, проверяйте отдельно. Несколько `project.binary` в разных модулях отклоняются как неоднозначный пакет.
 

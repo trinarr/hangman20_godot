@@ -85,6 +85,17 @@ class ReleaseExportChecks(unittest.TestCase):
         with self.assertRaisesRegex(ValueError, 'exactly one'):
             self.verify(files)
 
+    def test_appgallery_requires_base_assets_without_play_delivery(self):
+        files = self.fixture({"_custom_features": string_variant("google_play,appgallery")})
+        base = {"base/assets/" + name: data for name, data in files.items()}
+        self.assertGreater(self.verify(base), 0)
+        with self.assertRaisesRegex(ValueError, "Play Asset Delivery"):
+            self.verify({"assetPackInstallTime/assets/" + name: data for name, data in files.items()})
+        with self.assertRaisesRegex(ValueError, "Play Asset Delivery"):
+            self.verify({**base, "assetPackInstallTime/manifest/AndroidManifest.xml": b""})
+        with self.assertRaisesRegex(ValueError, "AppGallery features"):
+            self.verify_modified_preset("preset.5", "custom_features", '"google_play"')
+
     def test_bundle_manifest_rejects_early_providers_and_debug(self):
         xml = '<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="com.trinarr.Hangman20"><application><meta-data android:name="com.my.target.autoInitMode" android:value="0"/></application></manifest>'
         verify_bundle_manifest(xml)

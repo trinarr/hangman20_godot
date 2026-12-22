@@ -67,6 +67,16 @@ def verify_presets(root: Path = ROOT) -> None:
             require(options == release_options, f"Shared Android options differ for {name}{suffix}")
             require(presets[section]["exclude_filter"] == presets[f"preset.{offset}"]["exclude_filter"],
                     "Store resource filters differ")
+    gallery = presets["preset.5"]
+    require(gallery["name"] == '"Hangman 2.0 AppGallery"', "AppGallery preset is missing")
+    require(gallery["custom_features"] == '"google_play,appgallery"', "AppGallery features changed")
+    require(gallery["export_path"].strip('"').endswith(".aab") and
+            gallery["export_path"] not in {presets[f"preset.{i}"]["export_path"] for i in (0, 2)},
+            "AppGallery needs a separate AAB export path")
+    require(dict(presets["preset.5.options"]) == dict(presets["preset.2.options"]),
+            "AppGallery Android options differ from Google Play")
+    for key in ("export_filter", "include_filter", "exclude_filter"):
+        require(gallery[key] == presets["preset.2"][key], "AppGallery resource filters differ")
     dev = presets["preset.4"]
     require(dev["name"] == '"Hangman 2.0 DEV Debug"', "DEV debug preset is missing")
     require(dev["custom_features"] == '"rustore,dev"', "DEV must select RuStore and dev features")
@@ -170,7 +180,11 @@ def verify_archive(archive: zipfile.ZipFile, root: Path = ROOT) -> int:
             "Release entry point must be res://scenes/Startup.tscn")
     verify_properties(properties, root)
     require("_custom_features" in properties, "Release store feature is missing")
-    stores = STORES.intersection(variant_string(properties["_custom_features"]).split(","))
+    features = variant_string(properties["_custom_features"]).split(",")
+    if "appgallery" in features:
+        require(prefix == "base/assets/" and not any(name.startswith("assetPackInstallTime/") for name in names),
+                "AppGallery requires AAB resources in base without Play Asset Delivery")
+    stores = STORES.intersection(features)
     require(len(stores) == 1, "Release must select exactly one store")
     validate_profile(json.loads(read("data/ad_store_profiles.json")), stores.pop())
     for key, value in properties.items():

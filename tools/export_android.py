@@ -104,8 +104,9 @@ def main() -> int:
                            args.preset, str(output)], cwd=ROOT, check=False)
     if result.returncode == 0:
         try:
-            is_dev = args.debug and "dev" in preset_features(get_android_preset(ROOT, args.preset))
-            verify_package(output, "" if is_dev else store)
+            features = preset_features(get_android_preset(ROOT, args.preset))
+            review_store = "appgallery" if "appgallery" in features else store
+            verify_package(output, "" if "dev" in features else review_store)
         except (OSError, ValueError) as error:
             parser.error(str(error))
     return result.returncode
