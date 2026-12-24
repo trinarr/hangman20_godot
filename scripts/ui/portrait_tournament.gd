@@ -194,6 +194,9 @@ func _layout() -> void:
 		_entrance_pending = false
 		_list_entrance.play(rows, scroll)
 
+func standings_ready() -> bool:
+	return is_instance_valid(own_row) and (!entrance_enabled or !_entrance_pending) and !_list_entrance.is_playing()
+
 func _on_visibility_changed() -> void:
 	if PAGE_TRANSFER.active(self):
 		return

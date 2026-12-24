@@ -6,6 +6,7 @@ var _tabbed_header_tween: Tween
 var _tabbed_closing := false
 
 const PROFILE_SCREEN = preload("res://scripts/ui/portrait_profile.gd")
+const PROFILE_EDITOR = preload("res://scripts/ui/profile_editor_popup.gd")
 const AVATAR_BUTTON = preload("res://scripts/ui/profile_avatar_button.gd")
 const RESOURCE_COUNTER_STYLE = preload("res://scripts/ui/resource_counter_style.gd")
 var _portrait_profile: Control
@@ -2575,6 +2576,8 @@ func _show_menu_after_campaign_reward(completed_level_index: int = -1) -> void:
 		bool(presented_reward.get("presentation_started", false))
 		and int(presented_reward.get("level_index", -2)) + 1 == PORTRAIT_GAME_DESIGN.get_int("tournament.unlock_completed_levels")
 	)
+	introduce_tournament = introduce_tournament or (GameState.is_tournament_unlocked() \
+		and !GameState.tournament_intro_completed and !GameState.tournament_state.is_empty())
 	# A completed level must never return to Home as resumable after the player has
 	# already reached its main-reward screen. If navigation interrupts that screen,
 	# settle the still-pending base reward/stars and consider the optional x2 skipped.
@@ -2670,7 +2673,7 @@ func _show_menu_screen(completed_level_index: int = -1) -> void:
 	tournament_button.initial_snapshot = tournament
 	content.add_child(tournament_button)
 	var has_prize: bool = tournament.phase == "finished" and int(tournament.reward) > 0
-	if tournament.unlocked and tournament.phase != "active" and !has_prize:
+	if tournament.unlocked and !has_prize and (tournament.phase != "active" or !GameState.tournament_intro_completed):
 		_intro_art.prepare(TOURNAMENT_START_POPUP.ART)
 	else:
 		_intro_art.release()
@@ -12989,7 +12992,7 @@ func show_tournament() -> void:
 			"TOURNAMENT_HOME_LOCKED", "Турнир откроется после уровня %d",
 			"Unlocks after level %d") % int(snapshot.unlock_level))
 		return
-	if str(snapshot.phase) != "active":
+	if str(snapshot.phase) != "active" or !GameState.tournament_intro_completed:
 		if str(snapshot.phase) == "finished" and int(snapshot.reward) > 0:
 			var prompt := content.get_node_or_null("TournamentFinishPrompt")
 			if prompt != null:
@@ -12997,6 +13000,9 @@ func show_tournament() -> void:
 		else:
 			TOURNAMENT_START_POPUP.present(self, snapshot)
 		return
+	_open_tournament_page()
+
+func _open_tournament_page() -> void:
 	_reward_art.prepare([CHEST_CLOSED, REWARD_PRIZE_COMPONENT.COIN_PACK_PATH])
 	_open_tabbed_page(Callable(self, "_show_leaderboard_screen").bind(true))
 
@@ -13023,11 +13029,36 @@ func _show_leaderboard_screen(tournament: bool = false, retained: Control = null
 	_portrait_leaderboard.service = Leaderboard
 	_portrait_leaderboard.score_formatter = Callable(self, "_grouped_counter_text")
 	_portrait_leaderboard.profile_requested.connect(show_profile)
+	_portrait_leaderboard.tournament_opened.connect(_show_first_tournament_rename.bind(weakref(_portrait_leaderboard)))
 	_portrait_leaderboard.tournament_finished.connect(
 		_on_leaderboard_tournament_finished.bind(weakref(_portrait_leaderboard)), CONNECT_DEFERRED)
 	content.add_child(_portrait_leaderboard)
 	_portrait_leaderboard._select_tab(tournament)
 	_reward_art.release()
+	if tournament and !GameState.tournament_intro_completed:
+		var open_rename := _show_first_tournament_rename.bind(weakref(_portrait_leaderboard))
+		if _is_tabbed_page_opening():
+			_home_transition.finished.connect(open_rename, CONNECT_ONE_SHOT)
+		else:
+			open_rename.call()
+
+func _show_first_tournament_rename(source: WeakRef) -> void:
+	var screen: Control = source.get_ref()
+	if !is_instance_valid(screen) or screen != _portrait_leaderboard or !screen._tournament_selected \
+		or GameState.tournament_intro_completed or GameState.tournament_state.is_empty():
+		return
+	if !get_tree().get_nodes_in_group(PORTRAIT_MODAL_POPUP_GROUP).is_empty():
+		return
+	if !await screen.wait_for_tournament_entrance():
+		return
+	if screen != _portrait_leaderboard or GameState.tournament_intro_completed:
+		return
+	var editor := PROFILE_EDITOR.new()
+	editor.host = self
+	editor.popup_style = _portrait_popup_style()
+	editor.popup_style["dim_alpha"] = PORTRAIT_POPUP_DIM_ALPHA
+	editor.rename_only = true
+	screen.add_child(editor)
 
 func _on_leaderboard_tournament_finished(source: WeakRef) -> void:
 	if source.get_ref() == null or source.get_ref() != _portrait_leaderboard:

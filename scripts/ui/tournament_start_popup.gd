@@ -15,6 +15,7 @@ var action: Control
 var countdown: Label
 var _sparkles: Control
 var _closed := false
+var _first_intro := false
 
 static func present_after_home_return(target: Node, generation: int) -> void:
 	while true:
@@ -51,6 +52,7 @@ static func present(target: Node, snapshot: Dictionary = {}) -> bool:
 		return false
 	var prompt: Node = load("res://scripts/ui/tournament_start_popup.gd").new()
 	prompt.host = target
+	prompt._first_intro = !GameState.tournament_intro_completed
 	prompt.name = "TournamentStartPrompt"
 	target.content.add_child(prompt)
 	prompt._build()
@@ -68,7 +70,7 @@ func _build() -> void:
 	var stage: Control = host.content
 	popup = stage.get_parent().get_parent() as CanvasLayer
 	host._portrait_popup_shell(rect, tr("TOURNAMENT_START_TITLE"), _go, 28,
-		host.PORTRAIT_BLUE, host.PORTRAIT_DARK_BLUE, host.PORTRAIT_ORANGE, "", true)
+		host.PORTRAIT_BLUE, host.PORTRAIT_DARK_BLUE, host.PORTRAIT_ORANGE, "", !_first_intro)
 	var panel: Control = host._stage_panel(panel_rect,
 		host.PORTRAIT_UI_PALETTE.THEME_CARD, host.PORTRAIT_REFILL_STATUS_CORNER_RADIUS)
 	panel.name = "TournamentStartDescriptionPanel"
@@ -166,17 +168,29 @@ func _update_countdown() -> void:
 		return
 	var remaining: int = GameState.tournament_remaining_seconds()
 	countdown.text = "%02d:%02d:%02d" % [remaining / 3600, (remaining % 3600) / 60, remaining % 60]
-	if remaining <= 0:
+	if remaining <= 0 and !_first_intro:
 		# Defer because the initial countdown also runs while the popup is built.
 		_go.call_deferred()
 
 func _play() -> void:
 	if _closed or !is_instance_valid(host):
 		return
-	_go()
-	host._play_single_player_from_home()
+	if _first_intro:
+		var snapshot := GameState.get_tournament_snapshot()
+		if snapshot.phase != "active" and int(snapshot.reward) == 0 and !GameState.start_tournament():
+			host._show_portrait_status_toast(tr("TOURNAMENT_SAVE_ERROR"))
+			return
+		_close()
+		host._open_tournament_page()
+	else:
+		_close()
+		host._play_single_player_from_home()
 
 func _go() -> void:
+	if !_first_intro:
+		_close()
+
+func _close() -> void:
 	if _closed:
 		return
 	_closed = true

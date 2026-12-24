@@ -3,6 +3,7 @@ signal window_ready
 signal profile_requested
 const PAGE_TRANSFER = preload("res://scripts/ui/tabbed_page_transfer.gd")
 signal tournament_finished
+signal tournament_opened
 ## Native scrolling children share one stage transform; rows never map twice.
 const TOURNAMENT_PAGE = preload("res://scripts/ui/portrait_tournament.gd")
 const TABS = preload("res://scripts/ui/tabbed_page_style.gd")
@@ -425,11 +426,32 @@ func _select_tab(tournament: bool) -> void:
 	_sync_tab_visibility()
 	if tournament:
 		_tournament.refresh()
+		tournament_opened.emit()
 	elif was_tournament:
 		_load(true)
 		_reveal_global_rows()
 	else:
 		_update_pin.call_deferred()
+
+func wait_for_tournament_entrance() -> bool:
+	# Keep navigation blocked between the page transition and the last row.
+	var guard := Control.new()
+	guard.name = "TournamentEntranceGuard"
+	guard.mouse_filter = Control.MOUSE_FILTER_STOP
+	guard.add_to_group(&"portrait_modal_popup")
+	add_child(guard)
+	guard.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var tab_tween: Tween = _weekly.get_meta("tab_release_tween") if _weekly.has_meta("tab_release_tween") else null
+	var ready_to_show := false
+	await get_tree().process_frame
+	while _live and _tournament_selected and is_visible_in_tree() and !_expiry_sent:
+		if _tournament.standings_ready() and (tab_tween == null or !tab_tween.is_running()):
+			ready_to_show = true
+			break
+		await get_tree().process_frame
+	guard.remove_from_group(&"portrait_modal_popup")
+	guard.queue_free()
+	return ready_to_show
 
 func _sync_tab_visibility() -> void:
 	scroll.visible = !_tournament_selected and !_has_error
@@ -486,6 +508,9 @@ func _tick_tournament() -> void:
 
 func _check_tournament_expiry(advance: bool = true) -> void:
 	if !_live or _suspended_for_profile or _expiry_sent or _watched_tournament_id.is_empty():
+		return
+	# Let a required choice finish, including an in-flight profile save.
+	if has_node("TournamentEntranceGuard") or has_node("ProfileEditorPopup"):
 		return
 	if advance:
 		GameState.tournament_remaining_seconds()

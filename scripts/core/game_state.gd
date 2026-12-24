@@ -33,7 +33,7 @@ const LEVEL_HISTORY_FIELDS := [
 	"level_question_ids",
 	"level_word_assignments",
 ]
-const SAVE_FORMAT_VERSION: int = 11
+const SAVE_FORMAT_VERSION: int = 12
 const PLAYER_PROFILE = preload("res://scripts/core/player_profile.gd")
 const PROFILE_NICKNAMES = preload("res://scripts/core/profile_nicknames.gd")
 const SAVE_MIGRATION_BASE_VERSION: int = 2
@@ -248,6 +248,7 @@ var single_player_resume_states: Dictionary = {}
 var active_single_player_session: Dictionary = {}
 var pending_single_player_reward: Dictionary = {}
 var tournament_state: Dictionary = {}
+var tournament_intro_completed := false
 var tournament_time_source: Callable
 var _tournament_clock_utc := 0
 var _tournament_clock_ticks := 0
@@ -483,6 +484,7 @@ func load_game() -> void:
 	player_name_server_id = str(parsed.get("player_name_server_id", ""))
 	profile_statistics = PROFILE_STATISTICS.normalize(parsed["profile_statistics"]) if parsed.get("profile_statistics") is Dictionary else {}
 	tournament_state = TOURNAMENT_MODEL.normalize(parsed.get("tournament", {}))
+	tournament_intro_completed = bool(parsed.get("tournament_intro_completed", false))
 	_tournament_clock_utc = 0
 	starting_reward_pending = bool(parsed.get("starting_reward_pending", false))
 	soft_currency = clampi(int(parsed.get("soft_currency", 0 if starting_reward_pending else STARTING_COINS)), 0, MAX_CURRENCY_BALANCE)
@@ -638,6 +640,11 @@ func _apply_save_migration_step(_payload: Dictionary, from_version: int) -> bool
 		10:
 			# IDs 1 and 2 keep their slots. Older clients cannot read avatars 3–6.
 			_payload["save_version"] = 11
+			return true
+		11:
+			# Existing tournaments predate mandatory first-entry onboarding.
+			_payload["tournament_intro_completed"] = !TOURNAMENT_MODEL.normalize(_payload.get("tournament", {})).is_empty()
+			_payload["save_version"] = 12
 			return true
 		_:
 			push_error("Missing save migration step from version %d" % from_version)
@@ -967,6 +974,7 @@ func _save_payload() -> Dictionary:
 		"stars": stars,
 		"starting_reward_pending": starting_reward_pending,
 		"tournament": tournament_state,
+		"tournament_intro_completed": tournament_intro_completed,
 		"hearts": hearts,
 		"heart_recovery_at": heart_recovery_at,
 		"coin_refill_ad_views_remaining": coin_refill_ad_views_remaining,
@@ -1106,13 +1114,16 @@ func restore_player_profile_state(previous: Dictionary, refund: int) -> void:
 	profile_changed.emit()
 
 # Owns the durable operation, payment and owner lifetime; UI only supplies a draft.
-func begin_player_profile_update(nickname: String, character_id: int, frame_id: int, nickname_changed: bool = true) -> String:
+func begin_player_profile_update(nickname: String, character_id: int, frame_id: int,
+	nickname_changed: bool = true, first_tournament_name: bool = false) -> String:
 	if !_pending_profile_update.is_empty():
+		return ""
+	if first_tournament_name and (tournament_intro_completed or tournament_state.is_empty()):
 		return ""
 	var identifier := "%d_%d" % [Time.get_ticks_usec(), randi()]
 	_pending_profile_update = {"version": 1, "id": identifier,
-		"previous": capture_player_profile_state(), "refund": get_player_name_change_cost(nickname)}
-	if !_commit_player_profile(nickname, character_id, frame_id, nickname_changed):
+		"previous": capture_player_profile_state(), "refund": 0 if first_tournament_name else get_player_name_change_cost(nickname)}
+	if !_commit_player_profile(nickname, character_id, frame_id, nickname_changed, first_tournament_name):
 		_pending_profile_update = {}
 		return ""
 	return identifier
@@ -1124,24 +1135,39 @@ func cancel_player_profile_update(identifier: String) -> void:
 	_pending_profile_update = {}
 	restore_player_profile_state(operation.previous, int(operation.refund))
 
-func complete_player_profile_update(identifier: String, success: bool) -> bool:
+func complete_player_profile_update(identifier: String, success: bool, first_tournament_name: bool = false) -> bool:
 	if _pending_profile_update.get("id", "") != identifier or identifier.is_empty():
 		return false
 	if success:
 		var operation := _pending_profile_update
 		_pending_profile_update = {}
+		if first_tournament_name:
+			tournament_intro_completed = true
 		if save_game():
 			return true
+		if first_tournament_name:
+			tournament_intro_completed = false
 		_pending_profile_update = operation
 	cancel_player_profile_update(identifier)
 	return false
 
 func save_player_profile_and_wait(nickname: String, character_id: int, frame_id: int,
-	nickname_changed: bool, service: Node, owner: Node) -> bool:
+	nickname_changed: bool, service: Node, owner: Node, first_tournament_name: bool = false) -> bool:
 	var current := get_player_profile()
-	if PLAYER_PROFILE.trim_name_spaces(nickname) == current.nickname and character_id == int(current.character_id) and frame_id == int(current.frame_id):
+	var unchanged: bool = PLAYER_PROFILE.trim_name_spaces(nickname) == current.nickname \
+		and character_id == int(current.character_id) and frame_id == int(current.frame_id)
+	if unchanged and !first_tournament_name:
 		return await service.sync_profile_and_wait()
-	var identifier := begin_player_profile_update(nickname, character_id, frame_id, nickname_changed)
+	if unchanged:
+		# Accept the suggested identity locally in a single durable write.
+		if tournament_intro_completed or tournament_state.is_empty() or !_pending_profile_update.is_empty():
+			return false
+		tournament_intro_completed = true
+		if _commit_player_profile(nickname, character_id, frame_id, true, true):
+			return true
+		tournament_intro_completed = false
+		return false
+	var identifier := begin_player_profile_update(nickname, character_id, frame_id, nickname_changed, first_tournament_name)
 	if identifier.is_empty():
 		return false
 	var owner_ref: WeakRef = weakref(owner)
@@ -1155,7 +1181,7 @@ func save_player_profile_and_wait(nickname: String, character_id: int, frame_id:
 	var surviving_owner: Node = owner_ref.get_ref()
 	if is_instance_valid(surviving_owner) and surviving_owner.tree_exiting.is_connected(cancel):
 		surviving_owner.tree_exiting.disconnect(cancel)
-	return complete_player_profile_update(identifier, success)
+	return complete_player_profile_update(identifier, success, first_tournament_name)
 
 func _recover_pending_profile_update(payload: Dictionary) -> bool:
 	var raw: Variant = payload.get("pending_profile_update", {})
@@ -1198,12 +1224,13 @@ func update_player_profile(nickname: String, character_id: int, frame_id: int, n
 		return false
 	return _commit_player_profile(nickname, character_id, frame_id, nickname_changed)
 
-func _commit_player_profile(nickname: String, character_id: int, frame_id: int, nickname_changed: bool = true) -> bool:
+func _commit_player_profile(nickname: String, character_id: int, frame_id: int,
+	nickname_changed: bool = true, first_tournament_name: bool = false) -> bool:
 	nickname = PLAYER_PROFILE.trim_name_spaces(nickname)
 	var name_valid := PLAYER_PROFILE.valid_name(nickname) if nickname == player_name else PLAYER_PROFILE.valid_custom_name(nickname)
 	if !name_valid or character_id < 1 or character_id > PLAYER_PROFILE.AVATARS.size() or frame_id < 1 or frame_id > PLAYER_PROFILE.FRAME_COLORS.size() or _save_batch_depth > 0:
 		return false
-	var cost := get_player_name_change_cost(nickname)
+	var cost := 0 if first_tournament_name else get_player_name_change_cost(nickname)
 	if get_soft_currency() < cost:
 		return false
 	var previous_name := player_name
@@ -1212,7 +1239,7 @@ func _commit_player_profile(nickname: String, character_id: int, frame_id: int, 
 	var previous_custom := player_name_is_custom
 	var previous_free_change_used := player_name_free_change_used
 	var previous_balance := soft_currency
-	player_name_free_change_used = player_name_free_change_used or nickname != player_name
+	player_name_free_change_used = first_tournament_name or player_name_free_change_used or nickname != player_name
 	soft_currency -= cost
 	player_name = nickname
 	settings[5] = character_id

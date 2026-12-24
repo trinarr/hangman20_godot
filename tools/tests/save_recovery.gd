@@ -141,6 +141,9 @@ func run() -> void:
 	var migrated_tournament: Dictionary = state._migrate_save_payload({"save_version":5, "tournament":old_tournament, "stars":73})
 	check(migrated_tournament.save_version == state.SAVE_FORMAT_VERSION and migrated_tournament.tournament.version == 2 and migrated_tournament.stars == 73, "Save migration preserves progress and upgrades tournament profiles")
 	check(migrated_tournament.tournament.opponents[0].events == old_tournament.opponents[0].events and JSON.stringify(old_tournament.opponents) == old_schedule, "Save migration preserves the frozen tournament and source payload")
+	check(migrated_tournament.tournament_intro_completed, "Previously saved tournaments are exempt from first-entry onboarding")
+	var fresh_tournament: Dictionary = state._migrate_save_payload({"save_version": 11, "tournament": {}})
+	check(!fresh_tournament.tournament_intro_completed, "Existing players without a tournament retain first-entry onboarding")
 	for custom: bool in [false, true]:
 		var migrated_name: Dictionary = state._migrate_save_payload({"save_version":6, "player_name_is_custom":custom, "soft_currency":123})
 		check(migrated_name.save_version == state.SAVE_FORMAT_VERSION and migrated_name.player_name_free_change_used == custom and migrated_name.soft_currency == 308, "Migration records whether an existing player already chose a manual nickname")

@@ -136,12 +136,15 @@ func run() -> void:
 	main.show_menu()
 	main.show_tournament()
 	check(GameState.get_tournament_snapshot().phase == "active", "Home starts a durable tournament before the standings open")
-	main.content.get_node("TournamentStartPrompt")._go()
-	await settle()
-	main.show_tournament()
-	await get_tree().create_timer(0.5).timeout
+	main.content.get_node("TournamentStartPrompt")._play()
+	await get_tree().create_timer(1.0).timeout
 	await settle()
 	view = main._portrait_leaderboard
+	var editor: Node = view.get_node_or_null("ProfileEditorPopup")
+	check(is_instance_valid(editor) and editor.rename_only, "First tournament opens the nickname editor")
+	if is_instance_valid(editor):
+		editor._save_name_button.pressed.emit()
+		await settle()
 	page = view._tournament
 	check(page.visible and page.scroll.visible, "Home opens existing active standings with real participants")
 	check(page._snapshot.phase == "active" and page.find_child("TournamentAction", true, false) == null, "Active standings have no tournament action")

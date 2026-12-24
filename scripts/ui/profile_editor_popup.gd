@@ -48,6 +48,7 @@ class NickInput extends "res://scripts/ui/stage_word_input.gd":
 
 var popup_style: Dictionary = {}
 var host: Node
+var rename_only := false
 var selected_character := PROFILE.DEFAULT_AVATAR_ID
 var frame_color := PALETTE.BUTTON_ORANGE
 var nickname: Control
@@ -65,8 +66,8 @@ var _shown_name := ""
 var _root: Control
 var _dimmer: ColorRect
 var _stage: PopupStageCenter
-var _form := HOLDER.new()
-var _preview := IDENTITY.new()
+var _form: HOLDER
+var _preview: IDENTITY
 var _tabs: Array[Button] = []
 var _portraits: Array[Button] = []
 const RENAME_GROUP := &"profile_rename_popup"
@@ -84,14 +85,20 @@ var close_button: Control
 func _ready() -> void:
 	name = "ProfileEditorPopup"
 	layer = 150
-	add_to_group("portrait_modal_popup")
 	_root = Control.new()
 	add_child(_root)
 	_root.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	GameState.soft_currency_changed.connect(_on_balance_changed)
+	if rename_only:
+		_root.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_build_rename()
+		_initialize_nickname()
+		_open_rename()
+		return
+	add_to_group("portrait_modal_popup")
 	_dimmer = POPUP.add_backdrop(_root, close, float(popup_style["dim_alpha"]))
 	if is_instance_valid(host):
 		host._play_popup_open_sound()
-	GameState.soft_currency_changed.connect(_on_balance_changed)
 	var current := GameState.get_player_profile()
 	selected_character = current.character_id
 	frame_color = COLORS[int(current.frame_id) - 1]
@@ -103,6 +110,8 @@ func _ready() -> void:
 	_stage.open_bounce_finished.connect(POPUP.set_close_ready_from_ref.bind(weakref(_dimmer), true), CONNECT_ONE_SHOT)
 	close_button = POPUP.build_shell(_stage, popup_style, bounds, tr("PROFILE_EDIT_TITLE"), close)
 	close_button.name = "ProfileEditorClose"
+	_form = HOLDER.new()
+	_preview = IDENTITY.new()
 	_form.stage_rect = Rect2(bounds.position + Vector2(0, inset), FORM_SIZE)
 	_stage.add_child(_form)
 	_build_form()
@@ -156,17 +165,7 @@ func _build_form() -> void:
 		swatch.pressed.connect(_select_color.bind(index))
 		_swatches.append(swatch)
 	_build_rename()
-	var initial_name := GameState.player_name if !GameState.player_name.is_empty() else tr("PROFILE_DEFAULT_NAME")
-	_shown_name = initial_name
-	# Opening a legacy profile must not turn an appearance edit into a rename.
-	nickname.configure(initial_name, maxi(initial_name.length(), NICKNAME_MAX_LENGTH), roundi(26 * 1.2))
-	var edit: LineEdit = nickname.get_line_edit()
-	# Filter before limiting length, so discarded pasted characters use no slots.
-	edit.max_length = 0
-	edit.text_changed.connect(_on_nickname_text_changed)
-	edit.gui_input.connect(_on_nickname_navigation)
-	edit.focus_exited.connect(func(): _nickname_pending_space_after = "")
-	GameState.profile_changed.connect(_refresh_automatic_nickname)
+	_initialize_nickname()
 	save_button = LONG.new()
 	save_button.name = "SaveProfileDraft"
 	save_button.use_stage_layout = false
@@ -178,7 +177,20 @@ func _build_form() -> void:
 	_form.add_child(save_button)
 	_select_page(Page.AVATARS)
 	_select_color(maxi(COLORS.find(frame_color), 0))
-	_update_name_action(edit.text)
+	_update_name_action(nickname.get_line_edit().text)
+
+func _initialize_nickname() -> void:
+	var initial_name: String = GameState.get_player_profile().nickname
+	_shown_name = initial_name
+	# Opening a legacy profile must not turn an appearance edit into a rename.
+	nickname.configure(initial_name, maxi(initial_name.length(), NICKNAME_MAX_LENGTH), roundi(26 * 1.2))
+	var edit: LineEdit = nickname.get_line_edit()
+	# Filter before limiting length, so discarded pasted characters use no slots.
+	edit.max_length = 0
+	edit.text_changed.connect(_on_nickname_text_changed)
+	edit.gui_input.connect(_on_nickname_navigation)
+	edit.focus_exited.connect(func(): _nickname_pending_space_after = "")
+	GameState.profile_changed.connect(_refresh_automatic_nickname)
 
 func _make_tile(index: int, badge_name: String, border := Color.WHITE) -> Button:
 	var tile := AVATAR.new()
@@ -207,14 +219,17 @@ func _action_rect(y: float) -> Rect2:
 func _build_rename() -> void:
 	set_process(false)
 	var bounds := Rect2(28, 180, FORM_SIZE.x, float(popup_style["top_trim"]) + 310)
-	var bottom := bounds.end.y + float(popup_style["close_gap"]) + float(popup_style["close_size"])
-	var cancel := _close_rename
+	var bottom := bounds.end.y
+	if !rename_only:
+		bottom += float(popup_style["close_gap"]) + float(popup_style["close_size"])
+	var cancel := Callable() if rename_only else _close_rename
 	_rename_popup = POPUP.open(self, "RenamePopup", RENAME_GROUP, &"portrait_modal_popup",
 		layer + 1, cancel, bounds.position.y, bottom, _root.theme, FONTS.regular_font(),
 		float(popup_style["dim_alpha"]), 0.18, false, Callable(), true)
-	if is_instance_valid(host):
+	if !rename_only and is_instance_valid(host):
 		host._stage_popup_coin_balance_above_dimmer(_rename_popup.popup_root, Callable(), _return_from_coin_store, true)
-	_rename_close = POPUP.build_shell(_rename_popup.stage, popup_style, bounds, tr("PROFILE_RENAME"), cancel)
+	_rename_close = POPUP.build_shell(_rename_popup.stage, popup_style, bounds, tr("PROFILE_RENAME"), cancel,
+		28, PALETTE.UI_BLUE, PALETTE.UI_BLUE_DARK, PALETTE.ACCENT_ORANGE, "", !rename_only)
 	_rename_popup.set_prepared_close_button(_rename_close, popup_style)
 	_rename_popup.stage.open_bounce_finished.connect(_layout)
 	_rename_card.stage_rect = Rect2(28, bounds.end.y - 310, FORM_SIZE.x, 310)
@@ -246,7 +261,7 @@ func _build_rename() -> void:
 	_save_name_button.name = "SaveName"
 	_save_name_button.use_stage_layout = false
 	_save_name_button.stage_rect = Rect2(20, 229, 318, 56)
-	_save_name_button.configure(tr("COMMON_FREE"), FONTS.display_button_font_size(20))
+	_save_name_button.configure(tr("PROFILE_SAVE"), FONTS.display_button_font_size(20))
 	_save_name_button.set_color_preset(LONG.ColorPreset.GREEN)
 	_save_name_button.drop_shadow_enabled = true
 	_save_name_button.pressed.connect(_save_draft.bind(true))
@@ -273,6 +288,7 @@ func _randomize_name() -> void:
 	edit.text = NICKNAMES.random_name(Database.interface_language, edit.text)
 	edit.caret_column = edit.text.length()
 	_on_nickname_text_changed(edit.text)
+	_sync_android_keyboard(edit)
 
 func _open_rename() -> void:
 	if _closing or _saving or _rename_popup.popup_root.visible:
@@ -281,7 +297,7 @@ func _open_rename() -> void:
 	_update_name_action(edit.text)
 	if is_instance_valid(host):
 		host._play_popup_open_sound()
-	_rename_popup.present_prepared(false)
+	_rename_popup.present_prepared(false, !rename_only, !rename_only)
 	set_process(true)
 	_layout()
 	# Finish dispatching the opening tap before starting the Android IME session.
@@ -298,14 +314,27 @@ func _start_rename_input() -> void:
 	edit.grab_focus()
 	if !edit.is_editing():
 		edit.edit()
+	_sync_android_keyboard(edit)
+
+func _sync_android_keyboard(edit: LineEdit) -> void:
+	# Android sends Backspace only while its own input buffer has text before the caret.
+	if OS.get_name() != "Android" or !edit.has_focus() or !edit.is_editing():
+		return
+	DisplayServer.virtual_keyboard_show(edit.text, edit.get_global_rect(),
+		DisplayServer.KEYBOARD_TYPE_DEFAULT, -1, edit.caret_column)
 
 func _close_rename() -> void:
-	if _saving or !_rename_popup.popup_root.visible:
+	if _saving or !_rename_popup.popup_root.visible or (rename_only and !GameState.tournament_intro_completed):
 		return
 	var edit: LineEdit = nickname.get_line_edit()
 	edit.release_focus()
 	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
 		DisplayServer.virtual_keyboard_hide()
+	if rename_only:
+		_closing = true
+		POPUP.remove_group(get_parent(), RENAME_GROUP, 0.14)
+		queue_free()
+		return
 	POPUP.remove_group(self, RENAME_GROUP, 0.14)
 	set_process(false)
 	_nickname_pending_space_after = ""
@@ -332,12 +361,19 @@ func _select_avatar(id: int) -> void:
 func _refresh_automatic_nickname() -> void:
 	_update_appearance()
 	var edit: LineEdit = nickname.get_line_edit()
-	if _rename_popup.popup_root.visible and (_nickname_changed or edit.text != _shown_name):
+	if _rename_popup.popup_root.visible and (_nickname_changed or edit.text != _shown_name or _nickname_has_ime_text()):
 		_update_name_action(edit.text)
 		return
 	_shown_name = GameState.get_player_profile().nickname
 	_nickname_pending_space_after = ""
-	edit.text = _shown_name
+	if edit.text != _shown_name:
+		# A late server suffix can arrive after the keyboard has opened.
+		# Assigning LineEdit.text resets the caret to the beginning.
+		var caret := edit.caret_column
+		var at_end := caret == edit.text.length()
+		edit.text = _shown_name
+		edit.caret_column = _shown_name.length() if at_end else mini(caret, _shown_name.length())
+		_sync_android_keyboard(edit)
 	nickname.set_display_text(_shown_name)
 	_update_name_action(_shown_name)
 
@@ -383,7 +419,8 @@ func _update_name_action(value: String) -> void:
 		return
 	var current := GameState.get_player_profile()
 	var candidate := PROFILE.trim_name_spaces(value)
-	_save_name_button.button_disabled = candidate == current.nickname or _nickname_has_ime_text() or !PROFILE.valid_custom_name(candidate)
+	var allowed: bool = rename_only if candidate == current.nickname else PROFILE.valid_custom_name(candidate)
+	_save_name_button.button_disabled = !allowed or _nickname_has_ime_text()
 	_refresh_name_offer()
 
 func _update_appearance() -> void:
@@ -403,14 +440,14 @@ func _update_appearance() -> void:
 		save_button.button_disabled = selected_character == int(current.character_id) and _selected_color_index + 1 == int(current.frame_id)
 
 func _refresh_name_offer() -> void:
-	var cost := DESIGN.get_int("economy.profile_name_change_cost") if GameState.player_name_free_change_used else 0
+	var cost := DESIGN.get_int("economy.profile_name_change_cost") if GameState.player_name_free_change_used and !rename_only else 0
 	if cost != _displayed_save_cost:
 		_displayed_save_cost = cost
 		if is_instance_valid(_purchase_content):
 			_purchase_content.free()
 		_purchase_price = null
 		_save_name_button.set_color_preset(LONG.ColorPreset.GREEN if cost == 0 else LONG.ColorPreset.ORANGE)
-		_save_name_button.button_text = tr("COMMON_FREE") if cost == 0 else ""
+		_save_name_button.button_text = tr("PROFILE_SAVE") if cost == 0 else ""
 		if cost > 0 and is_instance_valid(host):
 			_purchase_content = Control.new()
 			_purchase_content.name = "ProfileSavePrice"
@@ -441,7 +478,7 @@ func _save_draft(rename: bool) -> void:
 	if (_save_name_button if rename else save_button).button_disabled:
 		return
 	var current := GameState.get_player_profile()
-	if rename and GameState.get_player_name_change_cost(value) > GameState.get_soft_currency():
+	if rename and !rename_only and GameState.get_player_name_change_cost(value) > GameState.get_soft_currency():
 		if is_instance_valid(host):
 			nickname.get_line_edit().release_focus()
 			if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
@@ -460,7 +497,7 @@ func _save_draft(rename: bool) -> void:
 static func _wait_for_profile_sync(editor_ref: WeakRef, service: Node, value: String,
 	character_id: int, frame_id: int, nickname_changed: bool) -> void:
 	var success: bool = await GameState.save_player_profile_and_wait(value, character_id,
-		frame_id, nickname_changed, service, editor_ref.get_ref())
+		frame_id, nickname_changed, service, editor_ref.get_ref(), editor_ref.get_ref().rename_only)
 	var editor: Node = editor_ref.get_ref()
 	if is_instance_valid(editor) and editor.is_inside_tree() and !editor.is_queued_for_deletion() and !editor._closing:
 		editor._finish_save(success, nickname_changed)
@@ -478,7 +515,8 @@ func _set_saving(value: bool) -> void:
 		action.button_text = tr("PROFILE_SAVING")
 	else:
 		_restore_save_inputs()
-		save_button.button_text = tr("PROFILE_SAVE")
+		if is_instance_valid(save_button):
+			save_button.button_text = tr("PROFILE_SAVE")
 		_displayed_save_cost = -1
 		_update_appearance()
 		_update_name_action(nickname.get_line_edit().text)
@@ -557,6 +595,8 @@ func close() -> void:
 		return
 	if _rename_popup.popup_root.visible:
 		_close_rename()
+		return
+	if rename_only:
 		return
 	_closing = true
 	_stage.cancel_open_bounce()

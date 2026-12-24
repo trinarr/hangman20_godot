@@ -204,7 +204,14 @@ func test_exit_edges(unlock_level: int) -> void:
 	check(is_instance_valid(main._home_logo_reveal) and get_tree().get_nodes_in_group(main.TOURNAMENT_START_POPUP.GROUP).size() == 1, "Interrupted presented reward resumes Home with the tournament intro")
 	check(GameState.get_soft_currency() == coins and GameState.get_stars() == stars
 		and GameState.get_pending_single_player_reward().is_empty(), "Recovery cannot pay level coins or stars twice")
-	main.content.get_node("TournamentStartPrompt")._go()
+	main.content.get_node("TournamentStartPrompt")._play()
+	await get_tree().create_timer(1.0).timeout
+	await settle()
+	var editor: Node = main._portrait_leaderboard.get_node_or_null("ProfileEditorPopup")
+	check(is_instance_valid(editor) and editor.rename_only, "First mandatory introduction opens tournament and nickname editor")
+	if is_instance_valid(editor):
+		editor._save_name_button.pressed.emit()
+		await settle()
 	main.show_menu()
 	await get_tree().process_frame
 	check(get_tree().get_nodes_in_group(main.TOURNAMENT_START_POPUP.GROUP).is_empty(), "A later Home visit does not repeat the resolved introduction")

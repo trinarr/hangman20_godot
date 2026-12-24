@@ -87,7 +87,7 @@ def main() -> None:
     project = read("project.godot")
 
     for token in (
-        "SAVE_FORMAT_VERSION: int = 11",
+        "SAVE_FORMAT_VERSION: int = 12",
         '"player_frame_id": player_frame_id',
         '_payload["save_version"] = 4',
         '_payload["save_version"] = 5',
@@ -97,6 +97,8 @@ def main() -> None:
         '_payload["save_version"] = 9',
         '_payload["save_version"] = 10',
         '_payload["save_version"] = 11',
+        '_payload["save_version"] = 12',
+        '"tournament_intro_completed": tournament_intro_completed',
         '_reset_legacy_campaign_attempts(_payload)',
         '_payload["starting_reward_pending"] = false',
         '"starting_reward_pending": starting_reward_pending',

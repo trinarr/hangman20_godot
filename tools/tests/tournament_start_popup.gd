@@ -3,6 +3,13 @@ extends Node
 const MATRIX = preload("res://tools/tests/test_matrix.gd")
 const INTRO = preload("res://scripts/ui/tournament_start_popup.gd")
 const MODEL = preload("res://scripts/core/tournament_model.gd")
+class ProfileSync extends Node:
+	var accepted := false
+	func sync_profile_and_wait() -> bool:
+		return accepted
+	func has_pending_profile_sync() -> bool:
+		return false
+
 class TestUI extends "res://scripts/main_portrait.gd":
 	func _ready() -> void:
 		_build_root()
@@ -60,6 +67,7 @@ func check_clock_motion(clock: Control) -> void:
 	probe.free()
 
 func run() -> void:
+	GameState.ensure_initial_player_profile()
 	GameState.tournament_time_source = func(): return now
 	GameState.accepted_legal_documents_version = GameState.LEGAL_DOCUMENTS_VERSION
 	GameState.guided_onboarding_completed = true
@@ -78,6 +86,96 @@ func run() -> void:
 		for language: String in MATRIX.languages():
 			Database.interface_language = language
 			TranslationServer.set_locale(language)
+			GameState.player_name_base = "Луг" if language == "ru" else "Meadow"
+			GameState.player_name = GameState.player_name_base
+			GameState.player_name_server_id = ""
+			GameState.player_name_is_custom = false
+			GameState.tournament_intro_completed = false
+			GameState.tournament_state = {}
+			main.show_menu()
+			await settle()
+			main.show_tournament()
+			var first: Node = main.content.get_node("TournamentStartPrompt")
+			await get_tree().create_timer(0.4).timeout
+			var first_id: String = GameState.tournament_state.id
+			var first_buttons := 0
+			for child: Node in first.popup.stage.get_children():
+				if child is Control and child.has_signal("pressed"):
+					first_buttons += 1
+			check(first_buttons == 1 and first._first_intro, "First introduction has only the mandatory action")
+			check(main._portrait_handle_modal_back_request(), "Back is consumed by mandatory introduction")
+			first._go()
+			check(get_tree().get_nodes_in_group(INTRO.GROUP).size() == 1, "First introduction cannot be dismissed")
+			GameState.load_game()
+			main.show_menu()
+			await settle()
+			first = main.content.get_node("TournamentStartPrompt")
+			check(first._first_intro and GameState.tournament_state.id == first_id, "Reload preserves the mandatory introduction and running tournament")
+			await get_tree().create_timer(0.4).timeout
+			first.action.pressed.emit()
+			var standings: Control = main._portrait_leaderboard._tournament
+			var cascade: Tween = standings._list_entrance._tween
+			cascade.set_speed_scale(0.1)
+			await main._home_transition.finished
+			await settle()
+			check(cascade.is_running() and get_tree().get_nodes_in_group(&"profile_rename_popup").is_empty(), "The nickname editor waits for the last moving row after the screen transition")
+			main._portrait_handle_back_request()
+			cascade.set_speed_scale(2.0)
+			await cascade.finished
+			await settle()
+			check(is_instance_valid(main._portrait_leaderboard) and main._portrait_leaderboard._tournament_selected, "First action opens the tournament standings")
+			check(get_tree().get_nodes_in_group(INTRO.GROUP).is_empty(), "First action removes the announcement")
+			var editor: Node = main._portrait_leaderboard.get_node_or_null("ProfileEditorPopup")
+			check(is_instance_valid(editor) and editor.rename_only and editor._rename_popup.popup_root.visible, "First standings show the standalone nickname editor")
+			check(!GameState.tournament_intro_completed and !GameState._read_save_dictionary(GameState.SAVE_PATH).tournament_intro_completed, "Opening the required dialog cannot complete onboarding")
+			if is_instance_valid(editor):
+				await get_tree().create_timer(0.5).timeout
+				var edit: LineEdit = editor.nickname.get_line_edit()
+				check(edit.has_focus() and edit.is_editing() and edit.caret_column == edit.text.length(), "Tournament rename starts editing at the end without a tap")
+				check(GameState.apply_server_player_id("1386"), "Server suffix arrives after keyboard opens")
+				var chosen: String = GameState.player_name
+				var coins := GameState.get_soft_currency()
+				var save: Control = editor._save_name_button
+				check(!is_instance_valid(editor._rename_close) and !editor._rename_popup.dimmer.get_meta("modal_close_allowed"), "Mandatory rename hides the close button and blocks background taps")
+				check(!save.button_disabled and !save.disabled and save.color_preset == main.LONG_BUTTON_COLOR_GREEN
+					and save.button_text == tr("PROFILE_SAVE").to_upper(), "Suggested name has an enabled green Save action")
+				editor.close()
+				editor._close_rename()
+				main._portrait_handle_back_request()
+				await settle()
+				check(is_instance_valid(editor) and editor._rename_popup.popup_root.visible, "Back and cancel cannot dismiss the required name choice")
+				for down: bool in [true, false]:
+					var key := InputEventKey.new()
+					key.keycode = KEY_BACKSPACE
+					key.pressed = down
+					get_viewport().push_input(key, true)
+				await settle()
+				check(edit.text == chosen.left(-1) and editor.nickname._visual_text == edit.text, "First Backspace removes the final digit after a delayed server suffix without tapping")
+				edit.text = "X"
+				edit.text_changed.emit(edit.text)
+				check(save.button_disabled, "An invalid draft cannot finish the name choice")
+				if language == "en":
+					chosen = "Player" + str(dimensions.x)
+					var sync := ProfileSync.new()
+					editor.add_child(sync)
+					editor.profile_service = sync
+					edit.text = chosen
+					edit.text_changed.emit(chosen)
+					save.pressed.emit()
+					check(!GameState.tournament_intro_completed and GameState.get_soft_currency() == coins and edit.text == chosen and !save.button_disabled, "Rejected nickname keeps a free retry and the draft")
+					check(save.button_text == tr("PROFILE_SAVE").to_upper(), "Retry restores the Save caption")
+					sync.accepted = true
+				edit.text = chosen
+				edit.text_changed.emit(chosen)
+				save.pressed.emit()
+				await settle()
+				check(!is_instance_valid(editor) and GameState.player_name == chosen and GameState.get_soft_currency() == coins, "Accepting a suggested or edited name closes the editor for free")
+				check(GameState.tournament_intro_completed and GameState._read_save_dictionary(GameState.SAVE_PATH).tournament_intro_completed, "Confirmed onboarding is durable")
+			main.show_menu()
+			main.show_tournament()
+			await get_tree().create_timer(0.5).timeout
+			await settle()
+			check(is_instance_valid(main._portrait_leaderboard) and main._portrait_leaderboard.get_node_or_null("ProfileEditorPopup") == null, "Subsequent tournament entry does not show nickname editor")
 			GameState.tournament_state = {}
 			main.show_menu()
 			await settle()

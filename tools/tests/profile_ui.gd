@@ -458,7 +458,7 @@ func run() -> void:
 	editor.profile_service = first_sync
 	var initial_coins := GameState.soft_currency
 	check(editor.save_button.button_disabled and !editor._save_name_button.button_disabled, "Typing a name enables only name saving")
-	check(editor._displayed_save_cost == 0 and editor._save_name_button.button_text == tr("COMMON_FREE").to_upper() and editor._save_name_button.color_preset == editor.LONG.ColorPreset.GREEN, "First rename has a green Free action")
+	check(editor._displayed_save_cost == 0 and editor._save_name_button.button_text == tr("PROFILE_SAVE").to_upper() and editor._save_name_button.color_preset == editor.LONG.ColorPreset.GREEN, "Free rename has a green Save action")
 	await finish_animation(editor._rename_popup.stage._open_tween)
 	await get_tree().create_timer(0.4).timeout
 	check(draft_edit.has_focus() and draft_edit.get_theme_color("caret_color").a > 0 and draft_edit.alignment == HORIZONTAL_ALIGNMENT_CENTER, "Rename starts with a visible centered input caret")
