@@ -75,6 +75,7 @@ func check_input_profiles() -> void:
 			image.save_png(directory.path_join("input_profile_%s_%d_%dx%d.png" % [OS.get_environment("HANGMAN_PROFILE_PREVIEW_LANGUAGE"), index, get_window().size.x, get_window().size.y]))
 		var native_text := input.get_line_edit().text
 		input.set_display_text("А-Б—C")
+		check(input._display_label == label, "Editing reuses the display label")
 		check(input._display_label.text == "А−Б−C", "Both dash forms render as a minus")
 		check(input.get_line_edit().text == native_text, "Updating the caption preserves the native IME buffer")
 		input.set_display_text("")

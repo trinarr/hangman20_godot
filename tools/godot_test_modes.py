@@ -51,7 +51,7 @@ def plan(parser, args, suites):
     runs = []
     for name in names:
         case = args.case or ""
-        matrix = MATRICES.get(name) if case not in ("saves", "leaks") else None
+        matrix = MATRICES.get(name) if case not in ("saves", "leaks", "direct") else None
         if not matrix and (args.lang or args.size):
             parser.error(f"{name} {case} has no selectable UI matrix")
         if args.size and args.size not in matrix:

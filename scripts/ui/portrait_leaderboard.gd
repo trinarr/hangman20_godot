@@ -32,6 +32,7 @@ const CARD_SIDE_MARGIN = ROW.CARD_SIDE_MARGIN
 const CARD_WIDTH = ROW.CARD_WIDTH
 const ROW_WIDTH = ROW.ROW_WIDTH
 var initial_tournament := false
+var reward_art := preload("res://scripts/core/event_texture_queue.gd").new()
 var service: Node
 var score_formatter: Callable
 var scroll: ScrollContainer
@@ -113,16 +114,16 @@ func _ready() -> void:
 	_tournament.portraits = _portraits
 	_tournament.score_formatter = score_formatter
 	_tournament.profile_requested.connect(func(): profile_requested.emit())
+	_tournament.visible = _tournament_selected
+	_tournament.reward_art = reward_art
 	add_child(_tournament)
 	# Keep the clock visible with either body and inherit the Tournament tab press.
 	_tournament.countdown.reparent(_weekly, false)
-	_tournament.visible = _tournament_selected
-	var tournament_snapshot := GameState.get_tournament_snapshot()
-	if str(tournament_snapshot.phase) == "active":
+	if !GameState.tournament_state.is_empty() and !GameState.tournament_state.finished:
 		_watched_tournament_id = str(GameState.tournament_state.id)
 	_expiry_timer = Timer.new()
 	_expiry_timer.wait_time = 1.0
-	_expiry_timer.timeout.connect(_check_tournament_expiry)
+	_expiry_timer.timeout.connect(_tick_tournament)
 	add_child(_expiry_timer)
 	_expiry_timer.start()
 	get_viewport().size_changed.connect(_layout)
@@ -237,7 +238,7 @@ func _sync_pinned_entry() -> void:
 			pinned.z_index = 10
 			add_child(pinned)
 		elif pinned.get_meta("leaderboard_entry") != me or pinned.get_meta("rank_change", 0) != rank_change:
-			ROW.update(pinned, me, true, _portraits, score_formatter, rank_change)
+			ROW.update(pinned, me, true, score_formatter, rank_change)
 	elif is_instance_valid(pinned):
 		pinned.free()
 		pinned = null
@@ -304,7 +305,7 @@ func _sync_window(build: bool = false) -> void:
 			else:
 				continue
 		if row.get_meta("leaderboard_entry") != entry or row.get_meta("leaderboard_mine") != mine or row.get_meta("rank_change") != change:
-			ROW.update(row, entry, mine, _portraits, score_formatter, change)
+			ROW.update(row, entry, mine, score_formatter, change)
 		row.modulate.a = 1.0
 		next[id] = row
 		if row.get_index() != next.size():
@@ -479,13 +480,18 @@ func _update_pin() -> void:
 	shadow.position.x = face.position.x
 	pinned.get_node("PlayerPress").stage_rect = Rect2(face.position, face.size)
 
-func _check_tournament_expiry() -> void:
+func _tick_tournament() -> void:
+	_tournament.refresh()
+	_check_tournament_expiry(false)
+
+func _check_tournament_expiry(advance: bool = true) -> void:
 	if !_live or _suspended_for_profile or _expiry_sent or _watched_tournament_id.is_empty():
 		return
-	var snapshot := GameState.get_tournament_snapshot()
+	if advance:
+		GameState.tournament_remaining_seconds()
 	if str(GameState.tournament_state.get("id", "")) != _watched_tournament_id:
 		return
-	if str(snapshot.phase) == "finished":
+	if GameState.tournament_state.finished and !GameState.tournament_state.claimed:
 		_expiry_sent = true
 		_expiry_timer.stop()
 		tournament_finished.emit()

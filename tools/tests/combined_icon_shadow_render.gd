@@ -74,6 +74,7 @@ func run() -> void:
 	await check_button_pivots(vp,textures[0])
 	await check_material_reset(textures[0])
 	await check_viewport_reentry(textures[0])
+	await check_bounce_reservation(textures[0])
 	# Sharing, independent materials, tween updates and release on reparent/exit.
 	var holder:=Control.new();vp.add_child(holder)
 	var layers:=EXTRUSION._create_portrait_icon_extrusion_layers(holder,textures[0],"Shared",0,.5)
@@ -173,6 +174,33 @@ func check_viewport_reentry(texture: Texture2D) -> void:
 		check(cache.get_child_count() == 1 and cache.entries.size() == 1 and cache.allocated_bytes == cache.entries[0].bytes,"Viewport reentry retains exactly one accounted mask")
 		check(layers[0]._entry.users == 1 and layers[0].material.get_shader_parameter("use_mask") == true,"Reentered consumer reacquires its mask")
 		check(image_error(baseline,viewport.get_texture().get_image()) < .001,"Viewport reentry restores shadow pixels")
+	viewport.free()
+
+func check_bounce_reservation(texture: Texture2D) -> void:
+	var viewport := SubViewport.new()
+	viewport.size = Vector2i(320, 320)
+	viewport.render_target_update_mode = SubViewport.UPDATE_ALWAYS
+	add_child(viewport)
+	var holder := Control.new()
+	viewport.add_child(holder)
+	var layers := EXTRUSION._create_portrait_icon_extrusion_layers(holder, texture, "Bounce", 0, .5)
+	EXTRUSION.set_shadow_material(layers, MATERIALS.icon_shadow(Color.BLACK, 5))
+	EXTRUSION._layout_portrait_icon_extrusion_layers(layers, Vector2.ZERO, Vector2.ONE * 160)
+	layers[0].set("peak_parent_scale", 1.25)
+	var target_id := 0
+	for zoom: float in [.8, 1.0, 1.25, 1.05, 1.0]:
+		holder.scale = Vector2.ONE * zoom
+		await frames()
+		var entry: Dictionary = layers[0].get("_entry")
+		if target_id == 0:
+			target_id = entry.viewport.get_instance_id()
+		check(entry.viewport.get_instance_id() == target_id, "Bounce reuses the initial mask buffer")
+		check(entry.key[1] == Vector2.ONE * 160 * zoom, "Bounce retains exact mask dimensions")
+	var cache: Node = layers[0].get("_cache")
+	check(cache.entries.size() == 1, "One buffer covers the full bounce")
+	var small: Dictionary = cache.acquire(texture, Vector2.ONE * 64, 5, Vector2.ONE * 4096)
+	check(!small.is_empty(), "Oversize reservation still allows the current mask")
+	cache.release(small)
 	viewport.free()
 
 func check_button_pivots(viewport: SubViewport, texture: Texture2D) -> void:

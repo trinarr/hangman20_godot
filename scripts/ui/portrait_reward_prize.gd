@@ -18,10 +18,10 @@ const UI_MATERIALS: GDScript = preload("res://scripts/ui/ui_materials.gd")
 
 const PORTRAIT_STAGE_LAYOUT: GDScript = preload("res://scripts/ui/portrait_stage_layout.gd")
 
-const COIN_PACK_04_TEXTURE: Texture2D = preload("res://flash_assets/coin_pack_04.png")
+const COIN_PACK_PATH := "res://flash_assets/coin_pack_04.png"
 const REWARD_CHEST_FLASH_SHADER: Shader = preload("res://shaders/reward_chest_flash.gdshader")
 const REWARD_CONFETTI_SCRIPT: GDScript = preload("res://scripts/ui/reward_confetti.gd")
-const CHEST_STARS_TEXTURE: Texture2D = preload("res://flash_assets/chest_stars_reward.png")
+const CHEST_STARS_PATH := "res://flash_assets/chest_stars_reward.png"
 
 const WATCH_AD_ICON_TEXTURE: Texture2D = preload("res://flash_assets/watch_ad_icon.png")
 
@@ -62,6 +62,7 @@ const REWARD_GLOW_Z_INDEX: int = 10
 const REWARD_CONTINUE_COLOR: int = 0
 
 var prize_scale: float = 1.0
+var reward_art := preload("res://scripts/core/event_texture_queue.gd").new()
 
 var PORTRAIT_FINAL_REWARD_GLOW_ROTATION_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
 	"timings.animations.final_reward.glow_rotation_seconds"
@@ -259,7 +260,7 @@ func _enable_final_reward_continue_attention(button: Control) -> void:
 	button.set("attention_bounce_enabled", true)
 
 func _stage_main_reward_coin_pack_transition(rect: Rect2, outline_units: float = LARGE_REWARD_OUTLINE_UNITS) -> Control:
-	return _stage_main_reward_resource_transition(rect, COIN_PACK_04_TEXTURE, outline_units)
+	return _stage_main_reward_resource_transition(rect, reward_art.consume(COIN_PACK_PATH), outline_units)
 
 func _stage_main_reward_resource_transition(rect: Rect2, texture: Texture2D, outline_units: float = LARGE_REWARD_OUTLINE_UNITS) -> Control:
 	# FlashStageTexture draws its image on the parent CanvasItem itself, so negative-z
@@ -269,15 +270,18 @@ func _stage_main_reward_resource_transition(rect: Rect2, texture: Texture2D, out
 	var holder := _stage_holder(rect, Control.MOUSE_FILTER_IGNORE)
 	holder.name = "SingleStageLevelCoinReward"
 	holder.z_index = 20
-	_build_reward_resource_visual(holder, texture, outline_units)
+	_build_reward_resource_visual(holder, texture, outline_units, PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SCALE)
 	return holder
 
-func _build_reward_resource_visual(holder: Control, texture: Texture2D, outline_units: float = LARGE_REWARD_OUTLINE_UNITS) -> void:
+func _build_reward_resource_visual(holder: Control, texture: Texture2D, outline_units: float = LARGE_REWARD_OUTLINE_UNITS,
+		peak_scale: float = 0.0) -> void:
 	var shadows := _attach_main_reward_icon_shadow(
 		holder,
 		texture,
 		"SingleStageLevelCoinRewardShadow"
 	)
+	for shadow in shadows:
+		shadow.set("peak_parent_scale", peak_scale)
 	var visual := TextureRect.new()
 	visual.name = "CoinPackVisual"
 	visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -530,11 +534,11 @@ func prepare_payouts(parent: Control, payouts: Array[Control], center: Vector2, 
 func stage_chest_payout(center: Vector2, coins: int, stars: int) -> Array[Control]:
 	var offset: float = CHEST_PAYOUT_HORIZONTAL_OFFSET if stars > 0 else 0.0
 	var amount_offset_y: float = PAYOUT_AMOUNT_OFFSET_Y if stars > 0 else 4.0
-	var coin_prize := _stage_payout_resource(center - Vector2(offset, 0.0), COIN_PACK_04_TEXTURE,
+	var coin_prize := _stage_payout_resource(center - Vector2(offset, 0.0), reward_art.consume(COIN_PACK_PATH),
 		coins, "ChestCoinPayout", amount_offset_y)
 	var rewards: Array[Control] = [coin_prize]
 	if stars > 0:
-		rewards.append(_stage_payout_resource(center + Vector2(offset, 0.0), CHEST_STARS_TEXTURE, stars, "ChestStarPayout"))
+		rewards.append(_stage_payout_resource(center + Vector2(offset, 0.0), reward_art.consume(CHEST_STARS_PATH), stars, "ChestStarPayout"))
 	return rewards
 
 func _stage_payout_resource(center: Vector2, texture: Texture2D, amount: int, reward_name: String,
@@ -557,7 +561,7 @@ func _stage_payout_resource(center: Vector2, texture: Texture2D, amount: int, re
 	visual.size = rect.size
 	visual.pivot_offset = rect.size * 0.5
 	reward.add_child(visual)
-	_build_reward_resource_visual(visual, texture)
+	_build_reward_resource_visual(visual, texture, LARGE_REWARD_OUTLINE_UNITS, PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SCALE)
 	var label := Label.new()
 	label.name = "PayoutAmount"
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE

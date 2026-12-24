@@ -183,7 +183,11 @@ func check_leaderboard_profile_return() -> void:
 		check(view.own_row == global_row and view._tournament.own_row == tournament_row, "Profile changes preserve global and tournament row instances")
 		check(transport.calls.size() == requests + 2, "Profile back makes no additional leaderboard request")
 		check(!view._list_entrance.is_playing() and !view._tournament._list_entrance.is_playing(), "Profile back does not replay either leaderboard entrance")
-		var restored_rows: Array = [view.pinned, tournament_row]
+		var restored_rows: Array = [view.pinned]
+		if tournament:
+			restored_rows.append(tournament_row)
+		else:
+			check(tournament_row == null and view._tournament.rows.get_child_count() == 0, "Global ranking leaves tournament rows unbuilt")
 		if global_row == null:
 			view.scroll.scroll_vertical = int(view._own_index * view.ROW_HEIGHT)
 			await settle()
@@ -348,7 +352,7 @@ func run() -> void:
 	for id in range(1, 7):
 		var tile := player_body.identity.AVATAR.portrait(id) as AtlasTexture
 		if id == 1:
-			check(tile.atlas == preload("res://assets/tutorial_cat.png") and tile.region == Rect2(0, 0, tile.atlas.get_width() / 2.0, tile.atlas.get_height()), "Default portrait uses calm tutorial cat")
+			check(tile.atlas == preload("res://assets/profile/default_avatar.res") and tile.region == Rect2(0, 0, 504, 504), "Default portrait uses calm tutorial cat")
 		elif id == 6:
 			check(tile.atlas == preload("res://assets/profile/cats.png") and tile.region == Rect2(4, 0, 504, 504), "Avatar 6 uses the pirate")
 		else:

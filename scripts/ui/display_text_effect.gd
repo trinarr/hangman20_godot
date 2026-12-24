@@ -39,6 +39,7 @@ var _outline_scale: float = 1.0
 var _shadow_spread_scale: float = 1.0
 var _sync_queued: bool = false
 var _last_signature: Array = []
+var _front_color: Color
 
 static func attach(
 	target: Control,
@@ -55,7 +56,6 @@ static func attach(
 	if effect == null:
 		effect = DisplayTextEffect.new()
 		effect.name = EFFECT_NODE_NAME
-		target.add_child(effect)
 	effect.configure(
 		target,
 		outline_color,
@@ -64,6 +64,9 @@ static func attach(
 		outline_scale,
 		shadow_spread_scale
 	)
+	if effect.get_parent() == null:
+		# Enter the tree with the final materials and metrics on all five labels.
+		target.add_child(effect)
 
 func configure(
 	target: Control,
@@ -89,9 +92,7 @@ func configure(
 	for signal_name: StringName in [&"resized", &"minimum_size_changed", &"theme_changed", &"draw", &"visibility_changed"]:
 		if !_target.is_connected(signal_name, _queue_sync):
 			_target.connect(signal_name, _queue_sync)
-	# The signature already includes text, layout and every effect parameter.
 	# Reapplying an unchanged style must not rebuild all five text layers.
-	_ensure_nodes()
 	_sync_all()
 	if is_inside_tree():
 		_queue_sync()
@@ -115,7 +116,6 @@ func _ready() -> void:
 	show_behind_parent = false
 	z_index = 1
 	set_process(false)
-	_ensure_nodes()
 	_sync_all()
 
 func _queue_sync() -> void:
@@ -168,9 +168,9 @@ func _ensure_nodes() -> void:
 func _sync_all() -> void:
 	if !is_instance_valid(_target):
 		return
+	# Text, tint and bounds can change independently of the shared type style.
 	var signature: Array = [
-		_target_text(), _target.size, _target.get_theme_font("font"),
-		_target.get_theme_font_size("font_size"), _target_font_color(),
+		_target.get_theme_font("font"), _target.get_theme_font_size("font_size"),
 		_outline_color, _shadow_color, _shadow_offset_scale,
 		_outline_scale, _shadow_spread_scale,
 	]
@@ -186,12 +186,23 @@ func _sync_all() -> void:
 		signature.append_array([
 			button.alignment, button.clip_text, button.text_direction, button.language,
 		])
-	if signature == _last_signature:
-		_sync_layer_sizes()
-		return
-	_last_signature = signature
-	_sync_effect_metrics()
-	_sync_from_target()
+	var text := _target_text()
+	var tint := _target_font_color()
+	if signature != _last_signature:
+		_last_signature = signature
+		_front_color = tint
+		_sync_effect_metrics()
+		_sync_from_target()
+	else:
+		if tint != _front_color:
+			_front_color = tint
+			_main_label.add_theme_color_override("font_color", tint)
+		if _main_label.text != text:
+			for shadow: Label in _shadow_labels:
+				shadow.text = text
+			_main_label.text = text
+		_sync_bounds()
+	_sync_layer_sizes()
 
 func _sync_layer_sizes() -> void:
 	# Wrapped Labels update their minimum height after shaping. The first size
@@ -221,8 +232,8 @@ func _target_font_color() -> Color:
 	return _target.get_theme_color("font_color")
 
 func _copy_text_layout(source: Control, destination: Label) -> void:
-	destination.add_theme_font_override("font", source.get_theme_font("font"))
-	destination.add_theme_font_size_override("font_size", source.get_theme_font_size("font_size"))
+	destination.add_theme_font_override("font", _last_signature[0])
+	destination.add_theme_font_size_override("font_size", _last_signature[1])
 	if source is Label:
 		var label_source := source as Label
 		destination.horizontal_alignment = label_source.horizontal_alignment
@@ -251,8 +262,6 @@ func _copy_text_layout(source: Control, destination: Label) -> void:
 func _sync_from_target() -> void:
 	if _target == null or !is_instance_valid(_target):
 		return
-	_ensure_nodes()
-
 	_shadow_material = UI_MATERIALS.text_shadow(_shadow_color)
 	var base_position := Vector2.ONE * _effect_margin
 	for index: int in range(_shadow_labels.size()):
@@ -275,17 +284,13 @@ func _sync_from_target() -> void:
 			_shadow_offset_x * layer_t,
 			_shadow_depth * layer_t
 		)
-		shadow_label.size = _target.size
-		shadow_label.custom_minimum_size = Vector2.ZERO
 		shadow_label.add_theme_constant_override("outline_size", _shadow_spread)
 		shadow_label.end_bulk_theme_override()
 
 	_main_label.begin_bulk_theme_override()
 	_copy_text_layout(_target, _main_label)
 	_main_label.position = base_position
-	_main_label.size = _target.size
-	_main_label.custom_minimum_size = Vector2.ZERO
-	_main_label.add_theme_color_override("font_color", _target_font_color())
+	_main_label.add_theme_color_override("font_color", _front_color)
 	_main_label.add_theme_color_override("font_outline_color", _outline_color)
 	_main_label.add_theme_constant_override("outline_size", _outline_size)
 	_main_label.end_bulk_theme_override()
@@ -330,8 +335,12 @@ func _sync_effect_metrics() -> void:
 	)
 
 	position = -Vector2.ONE * _effect_margin
-	size = Vector2(
+	_sync_bounds()
+
+func _sync_bounds() -> void:
+	var bounds := Vector2(
 		maxf(_target.size.x + _effect_margin * 2.0, 2.0),
 		maxf(_target.size.y + _effect_margin * 2.0, 2.0)
 	)
-	custom_minimum_size = Vector2.ZERO
+	if size != bounds:
+		size = bounds

@@ -2,8 +2,8 @@ extends "res://scripts/ui/mascot_control.gd"
 
 signal pose_settled
 
-const ART := preload("res://assets/tutorial_cat.png")
-const PAW := preload("res://assets/tutorial_cat_paw.png")
+var art_texture := load("res://assets/tutorial_cat.png")
+var paw_texture := load("res://assets/tutorial_cat_paw.png")
 const EYES := preload("res://scripts/ui/tutorial_cat.gdshader")
 const PALETTE := preload("res://scripts/ui/ui_palette.gd")
 const ICON_EXTRUSION := preload("res://scripts/ui/portrait_icon_extrusion.gd")
@@ -28,7 +28,7 @@ func _ready() -> void:
 	_eyes.set_shader_parameter("gaze", _gaze)
 	_eyes.set_shader_parameter("rest_gaze", REST_GAZE)
 	_body.material = _eyes
-	_body.texture = ART
+	_body.texture = art_texture
 	_body.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_body.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	for layer: Control in [_body, _paws]:
@@ -45,7 +45,7 @@ func _add_paw(center: Vector2, angle: float) -> void:
 	var paw := TextureRect.new()
 	paw.mouse_filter = MOUSE_FILTER_IGNORE
 	paw.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-	paw.texture = PAW
+	paw.texture = paw_texture
 	paw.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	_paws.add_child(paw)
 	paw.anchor_left = center.x - 0.154
@@ -53,7 +53,7 @@ func _add_paw(center: Vector2, angle: float) -> void:
 	paw.anchor_top = center.y - 0.154
 	paw.anchor_bottom = center.y + 0.154
 	var shadows := ICON_EXTRUSION._create_portrait_icon_extrusion_layers(
-		paw, PAW, "PawShadow", 0, PAW_SHADOW_LAYER_ALPHA
+		paw, paw_texture, "PawShadow", 0, PAW_SHADOW_LAYER_ALPHA
 	)
 	for shadow: TextureRect in shadows:
 		shadow.show_behind_parent = true

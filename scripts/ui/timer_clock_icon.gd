@@ -12,11 +12,18 @@ var _elapsed: float = 0.0
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
+	visibility_changed.connect(_sync_visibility)
+	_sync_visibility()
+
+func _sync_visibility() -> void:
+	set_process(is_visible_in_tree())
 
 func _process(delta: float) -> void:
 	_elapsed = fposmod(_elapsed + delta, 4.0 * (quarter_turn_seconds + pause_seconds))
-	hand_angle = _angle_at_time(_elapsed)
-	queue_redraw()
+	var angle := _angle_at_time(_elapsed)
+	if angle != hand_angle:
+		hand_angle = angle
+		queue_redraw()
 
 func _angle_at_time(elapsed: float) -> float:
 	var step_seconds := quarter_turn_seconds + pause_seconds

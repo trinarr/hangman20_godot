@@ -472,6 +472,11 @@ func prewarm_quiz() -> void:
 		_quiz_workers[language] = worker
 		set_process(true)
 
+func get_quiz_load_status() -> Error:
+	if _loaded_quiz_language == current_language:
+		return OK
+	return ERR_BUSY if _quiz_workers.has(current_language) else ERR_CANT_OPEN
+
 func _finish_quiz_worker(language: String) -> void:
 	var worker: Thread = _quiz_workers[language]
 	var bundle: Dictionary = worker.wait_to_finish()
@@ -551,6 +556,8 @@ static func _build_quiz_bundle(quiz_language: String) -> Dictionary:
 		var question_id: int = int(question.get("id", -1))
 		if question_id >= 0 and !by_id.has(question_id):
 			by_id[question_id] = cached_question
+	for pool: Array in by_theme.values():
+		pool.make_read_only()
 	return {"by_theme": by_theme, "ids": ids}
 
 func get_quiz_answer_explanation(question_id: int) -> String:
@@ -578,6 +585,9 @@ func get_quiz_answer_explanation(question_id: int) -> String:
 	return explanation.strip_edges() if explanation is String else ""
 
 func get_quiz_questions_by_theme_index(theme_index: int) -> Array:
+	return quiz_pool(theme_index).duplicate()
+
+func quiz_pool(theme_index: int) -> Array:
 	_ensure_quiz_data_loaded()
 	var theme_id: int = get_theme_id(theme_index)
 	if theme_id <= 0:
@@ -585,9 +595,7 @@ func get_quiz_questions_by_theme_index(theme_index: int) -> Array:
 	var cached: Variant = _quiz_questions_by_theme_cache.get(theme_id, [])
 	if !(cached is Array):
 		return []
-	# Keep the outer list private to the caller; its immutable entries can be
-	# shared without copying all four answers of every question in the theme.
-	return Array(cached).duplicate()
+	return cached
 
 func get_quiz_question_by_id(theme_index: int, question_id: int) -> Dictionary:
 	if question_id < 0:

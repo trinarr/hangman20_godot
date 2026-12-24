@@ -134,4 +134,5 @@ func preview(value: String, character_id: int, frame_id: int) -> void:
 	if _name_hit != null:
 		_name_hit.size.x = minf(width, _nickname.size.x) + PENCIL_GAP
 		_pencil.stage_rect.position.x = _name_hit.get_rect().end.x
-	_avatar.set_portrait(character_id, frame_id)
+	if _avatar.get_meta("character_id", -1) != character_id or _avatar.get_meta("frame_id", -1) != frame_id:
+		_avatar.set_portrait(character_id, frame_id)

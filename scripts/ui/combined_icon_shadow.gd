@@ -3,6 +3,7 @@ extends TextureRect
 const SHADER = preload("res://shaders/combined_icon_shadow.gdshader")
 const CACHE = preload("res://scripts/ui/icon_outline_mask_cache.gd")
 var offset_step := Vector2.ZERO
+var peak_parent_scale := 0.0
 var _cache: Node
 var _entry: Dictionary = {}
 var _key: Array = []
@@ -89,7 +90,17 @@ func _sync_mask() -> void:
 	if key != _key or _entry.is_empty():
 		_release()
 		_cache = CACHE.for_control(self)
-		_entry = _cache.acquire(texture, physical_size, width)
+		var reserve := Vector2.ZERO
+		if peak_parent_scale > 0.0:
+			# Payout visuals tween their uniform scale. Keep viewport stretch and
+			# ancestor transforms, replacing only the immediate parent's zoom.
+			var parent := get_parent() as Control
+			var zoom := absf(parent.scale.x)
+			if parent is FlashStageControl:
+				zoom /= FlashStageControl.PORTRAIT_LAYOUT.fit_scale(get_viewport_rect().size)
+			if zoom > 0.0:
+				reserve = (fitted * pixels * (peak_parent_scale / zoom) * 64.0).round() / 64.0
+		_entry = _cache.acquire(texture, physical_size, width, reserve)
 		_key = key
 		_state = state
 	material.set_shader_parameter("use_mask", !_entry.is_empty())

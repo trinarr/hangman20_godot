@@ -258,15 +258,35 @@ func run() -> void:
 	state.save_letter_checkpoint()
 	state.progress.checkpoint[0] = 2
 	check(state._read_save_dictionary(state.SAVE_PATH).progress.checkpoint[0] == 1, "Writer owns an isolated nested snapshot")
+	# Simulate disk latency independently of the test machine's filesystem.
+	state._checkpoint_writer = Thread.new()
+	state._checkpoint_writer.start(func() -> bool:
+		OS.delay_msec(150)
+		return true)
+	var busy: Thread = state._checkpoint_writer
 	state.save_letter_checkpoint()
 	state.progress.checkpoint[0] = 3
 	state.save_letter_checkpoint()
+	check(state._checkpoint_writer == busy and !state._queued_checkpoint.is_empty(), "Rapid letters queue one replacement without joining a busy writer")
+	state.progress.checkpoint[0] = 4
 	state.load_game()
 	check(state.progress.checkpoint[0] == 3, "Reload waits for the latest rapid checkpoint")
 	state.save_letter_checkpoint()
+	state.progress.checkpoint[0] = 5
+	state.save_letter_checkpoint()
+	var checkpoint_deadline := Time.get_ticks_msec() + 5000
+	while !state._queued_checkpoint.is_empty() and Time.get_ticks_msec() < checkpoint_deadline:
+		await process_frame
+	check(state._queued_checkpoint.is_empty() and state._read_save_dictionary(state.SAVE_PATH).progress.checkpoint[0] == 5,
+		"The latest checkpoint drains without another guess or a reload")
+	state.save_letter_checkpoint()
+	state.progress.checkpoint[0] = 6
+	state.save_letter_checkpoint()
 	state.soft_currency = 888
 	state._notification(Node.NOTIFICATION_APPLICATION_PAUSED)
-	check(state._checkpoint_writer == null and state._read_save_dictionary(state.SAVE_PATH).soft_currency == 888, "Pause commits newer critical state after the worker")
+	var paused_save: Dictionary = state._read_save_dictionary(state.SAVE_PATH)
+	check(state._checkpoint_writer == null and state._queued_checkpoint.is_empty() and paused_save.soft_currency == 888
+		and paused_save.progress.checkpoint[0] == 6, "Pause commits newer critical state and the latest letter after the worker")
 	state._notification(Node.NOTIFICATION_APPLICATION_RESUMED)
 	state.progress = {}
 	check(state.save_game(), "Initial save")

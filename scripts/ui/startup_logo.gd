@@ -4,7 +4,7 @@ const SHADER: Shader = preload("res://shaders/startup_logo.gdshader")
 const PAPER: Texture2D = preload("res://flash_assets/word_paper_torn.png")
 const PALETTE = preload("res://scripts/ui/ui_palette.gd")
 
-var logo_texture: Texture2D = preload("res://flash_assets/main_menu_logo_word_trials.png")
+var logo_texture: Texture2D = preload("res://flash_assets/wordmark_strip.res")
 var logo_rect: Rect2
 
 func _ready() -> void:

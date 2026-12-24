@@ -50,10 +50,13 @@ const STAGE_TOAST_SCRIPT: GDScript = preload("res://scripts/ui/stage_toast.gd")
 const ROUNDED_RECT_TEXTURE_MASK_SHADER: Shader = preload(
 	"res://scripts/ui/rounded_rect_texture_mask.gdshader"
 )
-var _reward_chest_closed_texture_cache: Texture2D = null
-var _reward_chest_open_texture_cache: Texture2D = null
+const EVENT_ART = preload("res://scripts/core/event_texture_queue.gd")
+const CHEST_CLOSED := "res://flash_assets/reward_chest_closed.png"
+const CHEST_OPEN := "res://flash_assets/reward_chest_open.png"
+var _reward_art := EVENT_ART.new()
+var _intro_art := EVENT_ART.new()
 const WATCH_AD_ICON_TEXTURE: Texture2D = preload("res://flash_assets/watch_ad_icon.png")
-const MAIN_MENU_LOGO_TEXTURE: Texture2D = preload("res://flash_assets/main_menu_logo_word_trials.png")
+const MAIN_MENU_LOGO_TEXTURE: Texture2D = preload("res://flash_assets/wordmark_strip.res")
 const FINAL_REWARD_ROTATING_GLOW_TEXTURE: Texture2D = preload(
 	"res://flash_assets/final_reward_rotating_glow.png"
 )
@@ -74,28 +77,16 @@ const HOME_LOGO_PAPER_REVEAL_SCRIPT: GDScript = preload(
 	"res://scripts/ui/home_logo_paper_reveal.gd"
 )
 
-func _load_runtime_png_texture(path: String) -> Texture2D:
-	# Use Godot's resource loader instead of Image.load_from_file(). In exported
-	# builds PNG sources are remapped to imported Texture2D resources inside the
-	# PCK/APK, so treating res:// as a raw filesystem path returns an empty image.
-	var texture := ResourceLoader.load(path) as Texture2D
-	if texture == null:
-		push_warning("Failed to load runtime texture resource: %s" % path)
-	return texture
-
 func _reward_chest_closed_texture() -> Texture2D:
-	if _reward_chest_closed_texture_cache == null:
-		_reward_chest_closed_texture_cache = _load_runtime_png_texture(
-			"res://flash_assets/reward_chest_closed.png"
-		)
-	return _reward_chest_closed_texture_cache
+	return _reward_art.consume(CHEST_CLOSED)
 
 func _reward_chest_open_texture() -> Texture2D:
-	if _reward_chest_open_texture_cache == null:
-		_reward_chest_open_texture_cache = _load_runtime_png_texture(
-			"res://flash_assets/reward_chest_open.png"
-		)
-	return _reward_chest_open_texture_cache
+	return _reward_art.consume(CHEST_OPEN)
+
+func _prepare_completion_chest(level_index: int) -> void:
+	if level_index >= 0 and (PORTRAIT_GAME_DESIGN.is_quiz_level(level_index) or _single_player_is_bonus_level(level_index)):
+		_reward_art.prepare([CHEST_CLOSED, CHEST_OPEN])
+
 
 const PORTRAIT_STAGE_SIZE = PORTRAIT_STAGE_LAYOUT.PORTRAIT_STAGE_SIZE
 const PORTRAIT_HEADER_HEIGHT: float = 80.0
@@ -424,7 +415,7 @@ const PORTRAIT_REFILL_STATUS_CORNER_RADIUS: float = 22.0
 const PORTRAIT_REFILL_STATUS_GLOW_DIAMETER: float = 144.0
 const LIFE_TICKET_ICON_TEXTURE: Texture2D = RESOURCE_COUNTER_PRESENTATION.LIFE_TICKET_ICON_TEXTURE
 const TORN_TICKET_ICON_TEXTURE: Texture2D = preload("res://flash_assets/torn_ticket_icon.png")
-const EXTRA_ATTEMPTS_ICON_TEXTURE: Texture2D = preload("res://flash_assets/extra_attempts_icon.png")
+const EXTRA_ATTEMPTS_PATH := "res://flash_assets/extra_attempts_icon.png"
 const PORTRAIT_POPUP_TICKET_ICON_SIZE := Vector2(118.0, 118.0)
 const PORTRAIT_POPUP_TICKET_CENTER_X: float = 126.5
 const PORTRAIT_SINGLE_PLAYER_REFRESH_BUTTON_SCALE: float = 1.10
@@ -1042,7 +1033,9 @@ func _on_portrait_interstitial_closed() -> void:
 func _on_portrait_interstitial_failed_to_show(_message: String) -> void:
 	_finish_portrait_interstitial()
 
-func _clear(preserved_content: Control = null) -> void:
+func _clear(preserved_content: Control = null, keep_intro_art: bool = false) -> void:
+	if !keep_intro_art:
+		_intro_art.release()
 	_cancel_store_review()
 	for presentation: Node in [_theme_unlock_presentation]:
 		if is_instance_valid(presentation):
@@ -1191,11 +1184,15 @@ func _portrait_screen(
 	_header_height: float = PORTRAIT_HEADER_HEIGHT,
 	footer_y: float = -1.0,
 	header_color: Color = PORTRAIT_BLUE,
-	header_backdrop: bool = true
+	header_backdrop: bool = true,
+	base_height: float = PORTRAIT_STAGE_SIZE.y
 ) -> void:
-	var blue_background := _stage_horizontal_fill(0.0, PORTRAIT_STAGE_SIZE.y, header_color)
-	blue_background.name = "PortraitBlueBackground"
-	blue_background.z_index = -2
+	# An opaque full-screen overlay needs no second solid fill underneath.
+	# Keep the base where an incoming background fades in (notably quizzes).
+	if base_height > 0.0:
+		var blue_background := _stage_horizontal_fill(0.0, base_height, header_color)
+		blue_background.name = "PortraitBlueBackground"
+		blue_background.z_index = -2
 	var screen_content: Control = content
 	content = _portrait_create_top_bar_group()
 	_portrait_header_fill = _stage_horizontal_fill(0.0, PORTRAIT_HEADER_HEIGHT, header_color) if header_backdrop else null
@@ -2027,8 +2024,8 @@ func _stage_portrait_game_header(level_index: int, theme_index: int, with_attemp
 		content = screen_content
 	return _stage_menu_settings_button()
 
-func _stage_portrait_game_background(pattern_texture: Texture2D = null) -> Control:
-	_portrait_screen(0.0, -1.0, PORTRAIT_BLUE, false)
+func _stage_portrait_game_background(pattern_texture: Texture2D = null, fade_in: bool = false) -> Control:
+	_portrait_screen(0.0, -1.0, PORTRAIT_BLUE, false, PORTRAIT_STAGE_SIZE.y if fade_in else 0.0)
 	var background := _stage_horizontal_fill(0.0, PORTRAIT_STAGE_SIZE.y, PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_COLOR)
 	background.name = "PortraitGameBackground"
 	background.z_index = -1
@@ -2621,6 +2618,7 @@ func _show_menu_after_campaign_reward(completed_level_index: int = -1) -> void:
 			TOURNAMENT_START_POPUP.present_after_home_return.call_deferred(self, result_transition_generation)
 
 func _show_menu_screen(completed_level_index: int = -1) -> void:
+	_reward_art.release()
 	Analytics.screen("home")
 	_capture_campaign_reward_origins()
 	GameSession.discard_current_round()
@@ -2628,9 +2626,10 @@ func _show_menu_screen(completed_level_index: int = -1) -> void:
 	single_player_active_word_slot = -1
 	single_player_retry_after_loss = false
 	coin_store_return_action = Callable()
-	_clear()
+	# The prize screen already prepared the next introduction.
+	_clear(null, true)
 
-	_portrait_screen(0.0, -1.0, PORTRAIT_BLUE, false)
+	_portrait_screen(0.0, -1.0, PORTRAIT_BLUE, false, 0.0)
 	_stage_home_pattern_background()
 	UI_FONTS.prepare_gameplay_fonts()
 	_stage_home_resource_counters(Callable(self, "show_menu"))
@@ -2642,7 +2641,7 @@ func _show_menu_screen(completed_level_index: int = -1) -> void:
 	# Make the logo 32% larger than the authored source size and place it closer
 	# to the visual center of the Home screen while preserving its aspect ratio.
 	var main_menu_logo_bounds := Rect2(-13.44, 142.8, 506.88, 304.128)
-	var main_menu_logo_rect: Rect2 = _fit_stage_rect_keep_aspect(main_menu_logo_bounds, main_menu_logo_texture.get_size())
+	var main_menu_logo_rect: Rect2 = _fit_stage_rect_keep_aspect(main_menu_logo_bounds, PORTRAIT_STAGE_LAYOUT.WORDMARK_CANVAS)
 	# Keep the former logo transform as a layout anchor. The foreground texture
 	# is composited over a full-width paper layer without scaling the lettering.
 	var main_menu_logo_anchor: Control = _stage_holder(main_menu_logo_rect, Control.MOUSE_FILTER_IGNORE)
@@ -2667,7 +2666,16 @@ func _show_menu_screen(completed_level_index: int = -1) -> void:
 	# Render over the paper reveal without modifying its logo or tear geometry.
 	tournament_button.z_index = 1
 	_connect_stage_button_action(tournament_button, Callable(self, "show_tournament"))
+	var tournament := GameState.get_tournament_snapshot()
+	tournament_button.initial_snapshot = tournament
 	content.add_child(tournament_button)
+	var has_prize: bool = tournament.phase == "finished" and int(tournament.reward) > 0
+	if tournament.unlocked and tournament.phase != "active" and !has_prize:
+		_intro_art.prepare(TOURNAMENT_START_POPUP.ART)
+	else:
+		_intro_art.release()
+	if has_prize and int(tournament.rank) == 1:
+		_reward_art.prepare([CHEST_CLOSED, CHEST_OPEN])
 	var home_buttons: Array[Control] = [single_player_button, tournament_button]
 	single_player_button.name = "HomeSinglePlayerButton"
 	single_player_button.set("drop_shadow_enabled", true)
@@ -2700,16 +2708,17 @@ func _show_menu_screen(completed_level_index: int = -1) -> void:
 	tournament_prompt.name = "TournamentFinishPrompt"
 	tournament_prompt.host = self
 	content.add_child(tournament_prompt)
+	tournament_button.standings_updated.connect(tournament_prompt.present_if_needed, CONNECT_DEFERRED)
 	if startup == null or !bool(startup.get("preparing")):
-		_finish_home_startup_checks()
+		_finish_home_startup_checks(tournament)
 
-func _finish_home_startup_checks() -> void:
+func _finish_home_startup_checks(tournament: Dictionary = {}) -> void:
 	if _portrait_pending_home_reward != Vector2i.ZERO:
 		call_deferred("_play_pending_home_reward_animation", result_transition_generation)
 	if !GameState.has_accepted_legal_documents():
 		call_deferred("_show_legal_consent_popup")
 	else:
-		_check_startup_guided_resume()
+		_check_startup_guided_resume(tournament)
 
 func _store_review_store() -> String:
 	if !OS.has_feature("android") or OS.has_feature("dev") or !Engine.has_singleton("AndroidRuntime"):
@@ -3352,11 +3361,11 @@ func _resolve_user_consent_popup(accepted: bool, from_settings: bool = false) ->
 	_refresh_settings_ad_consent_button()
 	_remove_user_consent_popup()
 
-func _check_startup_guided_resume() -> void:
+func _check_startup_guided_resume(tournament: Dictionary = {}) -> void:
 	if !GameState.has_accepted_legal_documents():
 		return
 	var tournament_prompt := content.get_node_or_null("TournamentFinishPrompt")
-	if tournament_prompt != null and tournament_prompt.present_if_needed():
+	if tournament_prompt != null and tournament_prompt.present_if_needed(tournament):
 		return
 	if !_startup_guided_resume_checked:
 		_startup_guided_resume_checked = true
@@ -3558,7 +3567,7 @@ func _refresh_home_after_word_language_change() -> void:
 	_show_menu_screen()
 
 func _start_quiz_theme(theme_index: int) -> void:
-	var questions: Array = Database.get_quiz_questions_by_theme_index(theme_index)
+	var questions: Array = Database.quiz_pool(theme_index)
 	if questions.is_empty():
 		show_menu()
 		return
@@ -5118,7 +5127,7 @@ func _on_quiz_continue_pressed(generation: int = -1) -> void:
 			_quiz_single_player_embedded = false
 			_quiz_mode_active = false
 		return
-	var questions: Array = Database.get_quiz_questions_by_theme_index(_quiz_selected_theme_index)
+	var questions: Array = Database.quiz_pool(_quiz_selected_theme_index)
 	if questions.is_empty():
 		_show_quiz_continue_retry()
 		return
@@ -5308,9 +5317,9 @@ func _quiz_replacement_question() -> Dictionary:
 	if _quiz_single_player_embedded:
 		var excluded: Array = _single_player_reserved_quiz_ids(single_player_active_level_index, single_player_active_word_slot)
 		excluded.append(current_id)
-		var queue: Array = _campaign_quiz_queue(_quiz_selected_theme_index, excluded)
+		var queue: Array = _campaign_quiz_queue(_quiz_selected_theme_index, excluded, 1)
 		return {} if queue.is_empty() else queue[0].duplicate(true)
-	var questions: Array = Database.get_quiz_questions_by_theme_index(_quiz_selected_theme_index)
+	var questions: Array = Database.quiz_pool(_quiz_selected_theme_index)
 	var difficulty: float = clampf(float(_quiz_current_question.get("difficulty", 0.5)), 0.0, 1.0)
 	var rng := RandomNumberGenerator.new()
 	rng.randomize()
@@ -5466,7 +5475,7 @@ func _start_quiz_advance_slide_out() -> void:
 		):
 			return
 	else:
-		var questions: Array = Database.get_quiz_questions_by_theme_index(_quiz_selected_theme_index)
+		var questions: Array = Database.quiz_pool(_quiz_selected_theme_index)
 		if questions.is_empty() or !questions.all(_can_swap_quiz_question_in_place):
 			return
 	_quiz_advance_slide_out = _play_quiz_question_slide_out(maxf(get_viewport_rect().size.x, 480.0))
@@ -5912,6 +5921,7 @@ func _play_quiz_screen_entrance(
 	_mark_quiz_question_ready()
 
 func _show_quiz_game_screen() -> void:
+	_prepare_completion_chest(single_player_active_level_index)
 	_home_profile_show_quiz_game_screen()
 
 func _stage_portrait_question_card(rect: Rect2) -> Array[FlashStagePanel]:
@@ -5936,7 +5946,7 @@ func _home_profile_show_quiz_game_screen() -> void:
 	_clear()
 	_quiz_mode_active = true
 	_quiz_screen_active = true
-	var quiz_background := _stage_portrait_game_background(_theme_icon_mono_texture(_quiz_selected_theme_index))
+	var quiz_background := _stage_portrait_game_background(_theme_icon_mono_texture(_quiz_selected_theme_index), true)
 
 	var quiz_cover := SCREEN_COVER_TRANSITION.new()
 	quiz_background.add_child(quiz_cover)
@@ -6164,8 +6174,8 @@ func _show_single_player_last_chance_popup(advance_offer_cost: bool = true) -> v
 	var attempt_icon_spin_visual := TextureRect.new()
 	attempt_icon_spin_visual.name = "ExtraAttemptsSpinVisual"
 	attempt_icon_spin_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	attempt_icon_spin_visual.texture = EXTRA_ATTEMPTS_ICON_TEXTURE
-	UI_MATERIALS.OUTLINE.apply(attempt_icon_spin_visual, EXTRA_ATTEMPTS_ICON_TEXTURE, UI_MATERIALS.OUTLINE.POPUP_UNITS)
+	attempt_icon_spin_visual.texture = load(EXTRA_ATTEMPTS_PATH)
+	UI_MATERIALS.OUTLINE.apply(attempt_icon_spin_visual, attempt_icon_spin_visual.texture, UI_MATERIALS.OUTLINE.POPUP_UNITS)
 	attempt_icon_spin_visual.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	attempt_icon_spin_visual.stretch_mode = TextureRect.STRETCH_SCALE
 	attempt_icon_spin_visual.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -6917,6 +6927,8 @@ func _home_profile_show_single_player_level_popup(
 	retry_after_loss: bool = false,
 	return_to_menu_on_close: bool = false
 ) -> void:
+	# A quiz can show its progress chest on the very first question.
+	_prepare_completion_chest(level_index)
 	if is_instance_valid(_home_logo_reveal):
 		return_to_menu_on_close = true
 	# The final-reward screen stays visible as the dimmed backdrop while the next
@@ -7568,7 +7580,8 @@ func _reroll_single_player_theme_options(level_index: int, previous_options: Arr
 			changed = changed or !previous_options.has(option)
 		if changed and (!require_fully_new_options or _single_player_theme_options_are_fully_new(previous_options, next_options)):
 			break
-	GameState.end_save_batch()
+	if !GameState.end_save_batch():
+		_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
 	return next_options
 
 func _single_player_theme_options_are_fully_new(
@@ -8930,6 +8943,7 @@ func _on_hearts_changed(heart_count: int, recovery_seconds: int) -> void:
 		_crossword_exit_counter.update_heart_counter(heart_count, recovery_seconds)
 
 func show_game_screen() -> void:
+	_prepare_completion_chest(single_player_active_level_index)
 	_home_profile_show_game_screen()
 
 func _home_profile_show_game_screen() -> void:
@@ -9464,6 +9478,9 @@ func _advance_portrait_word_feedback() -> void:
 	if _portrait_crossword_victory_pending:
 		_portrait_crossword_victory_pending = false
 		_play_result_sound_once(true, last_result_data)
+		_reward_art.prepare([REWARD_PRIZE_COMPONENT.COIN_PACK_PATH])
+		if int(last_result_data.get("remaining_attempt_star_reward_amount", 0)) > 0:
+			_reward_art.prepare([REWARD_PRIZE_COMPONENT.CHEST_STARS_PATH])
 		_portrait_crossword.play_victory_wave(_finish_crossword_victory.bind(result_transition_generation))
 	elif GameSession.is_active:
 		_portrait_crossword.play_next_word_wave()
@@ -12049,16 +12066,20 @@ func _play_early_final_reward_coin_claim(
 		previous_balance, credited_reward_amount, finished_callback)
 
 func _play_chest_level_reward_claim(payouts: Array[Control]) -> void:
-	_play_early_final_reward_coin_claim(payouts[0])
-	if payouts.size() > 1:
-		var previous_balance: int = GameState.get_stars()
-		var credited_stars: int = GameState.claim_pending_single_player_level_stars(true)
-		if credited_stars < 0:
-			_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
-		if credited_stars > 0 and !_queue_campaign_reward_on_home(
-			_reward_level_index(), GameState.STAGE_REWARD_STARS, credited_stars
-		):
-			_play_level_reward_collection(payouts[1], GameState.STAGE_REWARD_STARS, previous_balance, credited_stars)
+	if payouts.size() == 1:
+		_play_early_final_reward_coin_claim(payouts[0])
+		return
+	var before := Vector2i(GameState.get_soft_currency(), GameState.get_stars())
+	var credited := GameState.claim_pending_chest_reward()
+	if !bool(credited.get("ok", true)):
+		_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
+		return
+	var coins := int(credited.get("coins", 0))
+	var stars := int(credited.get("stars", 0))
+	if coins > 0 and !_queue_campaign_reward_on_home(_reward_level_index(), GameState.STAGE_REWARD_COINS, coins):
+		_play_level_reward_collection(payouts[0], GameState.STAGE_REWARD_COINS, before.x, coins)
+	if stars > 0 and !_queue_campaign_reward_on_home(_reward_level_index(), GameState.STAGE_REWARD_STARS, stars):
+		_play_level_reward_collection(payouts[1], GameState.STAGE_REWARD_STARS, before.y, stars)
 
 func _play_level_reward_collection(
 	source_visual: Control,
@@ -12307,6 +12328,8 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 		int(pending_level_reward.get("stars_amount", 0)),
 		0
 	)
+	if is_final_reward and level_star_reward_amount > 0:
+		_reward_art.prepare([CHEST_CLOSED, CHEST_OPEN, REWARD_PRIZE_COMPONENT.CHEST_STARS_PATH])
 	var active_stage_reward: Dictionary = GameState.get_active_single_player_stage_reward()
 	var prize_currency: String = str(active_stage_reward.get("currency", ""))
 	var stage_double_pending: bool = (
@@ -12385,6 +12408,8 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 		_portrait_screen()
 	if !retained_header.is_empty():
 		_restore_level_reward_header(retained_header)
+	if is_level_summary and level_index + 1 == PORTRAIT_GAME_DESIGN.get_int("tournament.unlock_completed_levels"):
+		_intro_art.prepare(TOURNAMENT_START_POPUP.ART)
 	var reward_screen_content: Control = content
 	reward_screen_content.set_meta(&"single_player_reward_level_index", level_index)
 	var title_block: Control
@@ -12890,6 +12915,7 @@ func _dispose_reward_components() -> void:
 func _ensure_reward_prize_visuals() -> Node:
 	if !is_instance_valid(_portrait_reward_prize_visuals):
 		_portrait_reward_prize_visuals = REWARD_PRIZE_COMPONENT.new()
+		_portrait_reward_prize_visuals.reward_art = _reward_art
 		_portrait_reward_prize_visuals.prize_scale = PORTRAIT_CAMPAIGN_REWARD_SCALE
 		_portrait_reward_prize_visuals.name = "PortraitRewardPrizeVisuals"
 		content.add_child(_portrait_reward_prize_visuals)
@@ -12899,6 +12925,7 @@ func _ensure_reward_prize_visuals() -> Node:
 
 func _create_stage_reward_component(parent: Control, amount: int, source_rect: Rect2, currency: String = GameState.STAGE_REWARD_COINS, offer_double: bool = true, additional_stars: int = 0) -> Node:
 	_portrait_stage_reward = STAGE_REWARD_COMPONENT.new()
+	_portrait_stage_reward.reward_art = _reward_art
 	_portrait_stage_reward.prize_scale = PORTRAIT_CAMPAIGN_REWARD_SCALE
 	_portrait_stage_reward.name = "PortraitStageReward"
 	parent.add_child(_portrait_stage_reward)
@@ -12966,17 +12993,18 @@ func show_tournament() -> void:
 		if str(snapshot.phase) == "finished" and int(snapshot.reward) > 0:
 			var prompt := content.get_node_or_null("TournamentFinishPrompt")
 			if prompt != null:
-				prompt.present_if_needed()
+				prompt.present_if_needed(snapshot)
 		else:
-			TOURNAMENT_START_POPUP.present(self)
+			TOURNAMENT_START_POPUP.present(self, snapshot)
 		return
+	_reward_art.prepare([CHEST_CLOSED, REWARD_PRIZE_COMPONENT.COIN_PACK_PATH])
 	_open_tabbed_page(Callable(self, "_show_leaderboard_screen").bind(true))
 
 func _show_leaderboard_screen(tournament: bool = false, retained: Control = null) -> void:
 	Analytics.screen("leaderboard")
 	var header_from: Color = _portrait_header_fill.get("fill_color") if is_instance_valid(_portrait_header_fill) else PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_COLOR
 	_clear()
-	_portrait_screen(0.0)
+	_portrait_screen(0.0, -1.0, PORTRAIT_BLUE, true, TABBED_PAGE_STYLE.CONTENT_Y)
 	_animate_tabbed_header(header_from, PORTRAIT_DARK_BLUE)
 	_stage_tabbed_page_background()
 	_stage_titled_navigation_header(
@@ -12991,6 +13019,7 @@ func _show_leaderboard_screen(tournament: bool = false, retained: Control = null
 		return
 	_portrait_leaderboard = LEADERBOARD_SCREEN.new()
 	_portrait_leaderboard.initial_tournament = tournament
+	_portrait_leaderboard.reward_art = _reward_art
 	_portrait_leaderboard.service = Leaderboard
 	_portrait_leaderboard.score_formatter = Callable(self, "_grouped_counter_text")
 	_portrait_leaderboard.profile_requested.connect(show_profile)
@@ -12998,6 +13027,7 @@ func _show_leaderboard_screen(tournament: bool = false, retained: Control = null
 		_on_leaderboard_tournament_finished.bind(weakref(_portrait_leaderboard)), CONNECT_DEFERRED)
 	content.add_child(_portrait_leaderboard)
 	_portrait_leaderboard._select_tab(tournament)
+	_reward_art.release()
 
 func _on_leaderboard_tournament_finished(source: WeakRef) -> void:
 	if source.get_ref() == null or source.get_ref() != _portrait_leaderboard:
@@ -13009,16 +13039,18 @@ func _on_leaderboard_tournament_finished(source: WeakRef) -> void:
 	if int(snapshot.reward) > 0:
 		var prompt := content.get_node_or_null("TournamentFinishPrompt")
 		if prompt != null:
-			prompt.present_if_needed()
+			prompt.present_if_needed(snapshot)
 	else:
-		TOURNAMENT_START_POPUP.present(self)
+		TOURNAMENT_START_POPUP.present(self, snapshot)
 
 func _show_tournament_reward(award: Dictionary, prepared: Node = null) -> void:
 	_clear()
-	_portrait_screen(0.0)
+	_intro_art.prepare(TOURNAMENT_START_POPUP.ART)
+	_portrait_screen(0.0, -1.0, PORTRAIT_BLUE, true, 0.0)
 	_stage_home_pattern_background()
 	var return_action := Callable(self, "_show_next_tournament")
 	_portrait_tournament_reward = prepared if prepared != null else TOURNAMENT_REWARD_COMPONENT.new()
+	_portrait_tournament_reward.reward_art = _reward_art
 	_portrait_tournament_reward.name = "TournamentReward"
 	_portrait_tournament_reward.attach_to(content)
 	_portrait_tournament_reward.click_requested.connect(_play_ui_click_sound)
@@ -13086,7 +13118,7 @@ func _show_profile_screen(tab: String = "profile", return_action: Callable = Cal
 	_clear()
 	_profile_leaderboard = retained
 	_profile_return_action = return_action
-	_portrait_screen(0.0)
+	_portrait_screen(0.0, -1.0, PORTRAIT_BLUE, true, TABBED_PAGE_STYLE.CONTENT_Y)
 	_animate_tabbed_header(header_from, PORTRAIT_DARK_BLUE)
 	_stage_tabbed_page_background()
 	_stage_titled_navigation_header(

@@ -747,13 +747,16 @@ func test_crossword_scroll() -> void:
 			var directory: String = OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 			if !directory.is_empty():
 				masked.save_png(directory.path_join("crossword_scroll_mask_%d.png" % size.x))
-		await drag_crossword(clip.get_center(), Vector2(0.0, -clip.size.y))
+		# A tall board can scroll farther than one viewport. Drag past the
+		# bottom in screen units to exercise clamping at every aspect ratio.
+		var to_bottom := Vector2(0.0, -(grid._grid_scroll_limit + grid.GRID_VERTICAL_PADDING) * fit)
+		await drag_crossword(clip.get_center(), to_bottom)
 		check(is_equal_approx(grid._grid_scroll, grid._grid_scroll_limit) and clip.encloses(grid._tiles[last].get_global_rect()),
 			"The grid stops when the last cell is fully visible")
 		main._press_letter(GameSession.letters[selected])
 		check(GameSession.revealed[selected] and clip.encloses(grid._tiles[grid.selected_cell].get_global_rect()),
 			"Typing after panning brings the current word back into view and advances selection")
-		await drag_crossword(clip.get_center(), Vector2(0.0, -clip.size.y))
+		await drag_crossword(clip.get_center(), to_bottom)
 		await click_control(grid._tiles[last])
 		check(grid.selected_cell == last, "A tap selects the visible cell after the grid has scrolled")
 		main._clear()

@@ -944,14 +944,9 @@ func _campaign_word_queue(theme_index: int, used: Dictionary, candidates: Varian
 		func(word: Dictionary) -> bool: return !used.has(_campaign_word_key(word.text))
 	)
 
-func _campaign_quiz_queue(theme_index: int, excluded_ids: Array = []) -> Array:
-	var history: Dictionary = GameState.get_single_player_question_history(Database.current_language, theme_index)
-	var seen: Dictionary = history.get("seen_count", {})
-	return _campaign_content_queue(Database.get_quiz_questions_by_theme_index(theme_index)).filter(
-		func(question: Dictionary) -> bool:
-			var id: int = int(question.id)
-			return int(seen.get(str(id), 0)) == 0 and !excluded_ids.has(id)
-	)
+func _campaign_quiz_queue(theme_index: int, excluded_ids: Array = [], limit: int = -1) -> Array:
+	var ordered := _campaign_content_queue(Database.quiz_pool(theme_index))
+	return GameState.unseen_quiz_questions(Database.current_language, theme_index, ordered, excluded_ids, limit)
 
 func _single_player_quiz_theme_indices(question_count: int) -> Array:
 	var available_ids: Array[int] = GameState.get_unlocked_theme_ids(Database.current_language)
@@ -959,15 +954,9 @@ func _single_player_quiz_theme_indices(question_count: int) -> Array:
 	for theme_index: int in range(Database.get_theme_count()):
 		if !available_ids.has(Database.get_theme_id(theme_index)):
 			continue
-		var history: Dictionary = GameState.get_single_player_question_history(Database.current_language, theme_index)
-		var seen: Dictionary = history.get("seen_count", {})
-		var remaining: int = 0
-		for question: Dictionary in Database.get_quiz_questions_by_theme_index(theme_index):
-			if int(seen.get(str(int(question.id)), 0)) == 0:
-				remaining += 1
-				if remaining == question_count:
-					eligible.append(theme_index)
-					break
+		var pool := Database.quiz_pool(theme_index)
+		if GameState.unseen_quiz_questions(Database.current_language, theme_index, pool, [], question_count).size() == question_count:
+			eligible.append(theme_index)
 	return eligible
 
 func _single_player_available_theme_indices(word_count: int = 1, level_index: int = -1) -> Array:
@@ -1131,7 +1120,7 @@ func _single_player_pick_level_question(
 		if !saved_question.is_empty():
 			return saved_question
 
-	var queue: Array = _campaign_quiz_queue(theme_index, excluded_ids)
+	var queue: Array = _campaign_quiz_queue(theme_index, excluded_ids, 1)
 	if queue.is_empty():
 		return {}
 	var picked_question: Dictionary = queue[0]
@@ -1592,14 +1581,22 @@ func _clear_single_player_popup_theme_cards() -> void:
 
 func _confirm_single_player_theme_selection(level_index: int, theme_index: int) -> void:
 	_remove_single_player_theme_popup()
+	var language: String = Database.current_language
+	var existing_theme: int = GameState.get_single_level_selected_theme(language, level_index)
+	# Looking up the options can allocate the first seed. Keep it in the
+	# same commit as the selected theme, reserved questions and first board.
+	if existing_theme != theme_index:
+		GameState.begin_save_batch()
+	_start_selected_theme(level_index, theme_index, existing_theme, language)
+	if existing_theme != theme_index and !GameState.end_save_batch():
+		_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
+
+func _start_selected_theme(level_index: int, theme_index: int, existing_theme: int, language: String) -> void:
 	var options: Array = _single_player_level_theme_options(level_index)
 	if !options.has(theme_index):
 		return
-	var language: String = Database.current_language
-	var existing_theme: int = GameState.get_single_level_selected_theme(language, level_index)
 	var retry_entries: Array = []
 	if existing_theme != theme_index:
-		GameState.begin_save_batch()
 		if existing_theme >= 0:
 			# A saved choice identifies the current chain, not a permanent UI lock.
 			# Keep the offered cards stable while replacing that chain with the
@@ -1607,8 +1604,8 @@ func _confirm_single_player_theme_selection(level_index: int, theme_index: int) 
 			GameState.reset_single_level_attempt(language, level_index, false, true, false)
 		var word_count: int = 1
 		if GAME_DESIGN.is_quiz_level(level_index):
-			var queue: Array = _campaign_quiz_queue(theme_index)
 			var quiz_count: int = GAME_DESIGN.level_stage_count(level_index)
+			var queue: Array = _campaign_quiz_queue(theme_index, [], quiz_count)
 			var slots: Array = []
 			if queue.size() >= quiz_count:
 				word_count = quiz_count
@@ -1627,8 +1624,6 @@ func _confirm_single_player_theme_selection(level_index: int, theme_index: int) 
 	single_player_active_level_index = level_index
 	single_player_active_word_slot = -1
 	_start_next_single_player_word(level_index, retry_entries)
-	if existing_theme != theme_index and !GameState.end_save_batch():
-		_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
 
 func _start_single_player_popup_level(level_index: int) -> void:
 	if level_index != single_player_popup_level_index or single_player_popup_selected_theme < 0:

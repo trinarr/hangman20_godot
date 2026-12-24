@@ -220,6 +220,7 @@ func check_crossword_opening(language: String, size: Vector2i) -> void:
 		await frame()
 		return
 	var opening: Tween = actual_transition.get("_tween")
+	check(!is_instance_valid(hud) and !is_instance_valid(actual_transition.get("_header_viewport")), "Opening releases the faded HUD surface")
 	# A process tick may already have advanced the tween before this coroutine
 	# resumes. Sample absolute positions from the same origin on every GPU.
 	opening.stop()
@@ -229,7 +230,7 @@ func check_crossword_opening(language: String, size: Vector2i) -> void:
 	for entry: Dictionary in main._portrait_game_keyboard_buttons:
 		var key: StageLetterButton = entry.button
 		check(key.is_visible_in_tree() and key.letter_state == StageLetterButton.LetterState.NORMAL
-			and !key._count_badge.visible and key.visual_scale.is_equal_approx(Vector2.ONE)
+			and key._count_badge == null and key.visual_scale.is_equal_approx(Vector2.ONE)
 			and is_equal_approx(main.COMPOSITED_FADE.get_opacity(key), 1.0) and key.disabled,
 			"Each key is white, unanimated and disabled at the start of the split in " + scenario)
 		if entry.letter == hinted_letter:
@@ -246,7 +247,7 @@ func check_crossword_opening(language: String, size: Vector2i) -> void:
 	var foreground: Array[Control] = [grid._field, grid._comment_fade, grid._comment_backdrop]
 	for control: Control in foreground:
 		check(control != null and !control.is_visible_in_tree(), "Crossword foreground waits for the split in " + scenario)
-	check(main._portrait_game_hint_buttons.is_empty() and hint_key != null and !hint_key._count_badge.visible,
+	check(main._portrait_game_hint_buttons.is_empty() and hint_key != null and hint_key._count_badge == null,
 		"Neither hint buttons nor orange keyboard markers appear during the split in " + scenario)
 	check(grid._paper.is_visible_in_tree() and grid._pattern_clip.is_visible_in_tree(),
 		"Paper and theme pattern are visible during the split in " + scenario)

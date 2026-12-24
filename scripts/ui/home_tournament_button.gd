@@ -17,7 +17,10 @@ const LOCK_SIZE := Vector2(22, 26) * 1.3 * 1.2
 const LOCK_RECT := Rect2(Vector2(ICON_RECT.end.x - LOCK_SIZE.x + 3, ICON_RECT.position.y - 10), LOCK_SIZE)
 var _lock_shadows: Array[TextureRect] = []
 var caption: Label
+signal standings_updated(snapshot: Dictionary)
 var _timer: Timer
+var initial_snapshot: Dictionary
+var _last_lock_state := -1
 var _lock: TextureRect
 var _rank: Label
 var _caption_marker: Node2D
@@ -119,39 +122,47 @@ func _ready() -> void:
 	add_child(_timer)
 	_timer.start()
 	GameState.tournament_changed.connect(refresh)
-	refresh()
+	refresh(initial_snapshot)
+	initial_snapshot = {}
 	_sync_visual_child_scales()
 
-func refresh() -> void:
-	var snapshot := GameState.get_tournament_snapshot()
+func refresh(snapshot: Dictionary = {}) -> void:
+	if snapshot.is_empty():
+		snapshot = GameState.get_tournament_snapshot()
 	_lock.visible = !bool(snapshot.unlocked)
 	_rank.visible = !_lock.visible and snapshot.phase == "active"
-	if _rank.visible:
+	if _rank.visible and _rank.text != "#%d" % int(snapshot.rank):
 		_rank.text = "#%d" % int(snapshot.rank)
 		var rank_width := maxf(LOCK_RECT.size.x, ceilf(_rank.get_theme_font("font").get_string_size(
 			_rank.text, HORIZONTAL_ALIGNMENT_LEFT, -1, _rank.get_theme_font_size("font_size")).x) + 4.0)
 		_rank.size = Vector2(rank_width, LOCK_RECT.size.y)
 		_rank.position = LOCK_RECT.get_center() + Vector2(0, 5) - _rank.size * 0.5
-	var marker_color: Color = PALETTE.DISABLED if _lock.visible else PALETTE.CHALLENGE_NORMAL
-	var base_layer := _caption_marker.get_node("BaseLayer") as CanvasGroup
-	base_layer.self_modulate = PALETTE.with_alpha(marker_color, WORD_INPUT.MARKER_BASE_ALPHA)
-	var detail_layer := _caption_marker.get_node("DetailLayer") as CanvasGroup
-	detail_layer.self_modulate = PALETTE.with_alpha(marker_color.darkened(0.10), WORD_INPUT.MARKER_DETAIL_ALPHA)
-	for layer: TextureRect in _lock_shadows:
-		layer.visible = _lock.visible
+	if _last_lock_state != int(_lock.visible):
+		_last_lock_state = int(_lock.visible)
+		var marker_color: Color = PALETTE.DISABLED if _lock.visible else PALETTE.CHALLENGE_NORMAL
+		var base_layer := _caption_marker.get_node("BaseLayer") as CanvasGroup
+		base_layer.self_modulate = PALETTE.with_alpha(marker_color, WORD_INPUT.MARKER_BASE_ALPHA)
+		var detail_layer := _caption_marker.get_node("DetailLayer") as CanvasGroup
+		detail_layer.self_modulate = PALETTE.with_alpha(marker_color.darkened(0.10), WORD_INPUT.MARKER_DETAIL_ALPHA)
+		for layer: TextureRect in _lock_shadows:
+			layer.visible = _lock.visible
+	var next_caption: String
 	if _lock.visible:
 		var level_text := TranslationServer.translate("TOURNAMENT_HOME_LEVEL")
 		if level_text == "TOURNAMENT_HOME_LEVEL":
 			level_text = "Уровень %d" if Database.interface_language == "ru" else "Level %d"
-		caption.text = level_text % int(snapshot.unlock_level)
+		next_caption = level_text % int(snapshot.unlock_level)
 	elif snapshot.phase == "active":
 		var seconds := int(snapshot.remaining)
-		caption.text = "%02d:%02d:%02d" % [seconds / 3600, (seconds / 60) % 60, seconds % 60]
+		next_caption = "%02d:%02d:%02d" % [seconds / 3600, (seconds / 60) % 60, seconds % 60]
 	else:
 		var translated := TranslationServer.translate("TOURNAMENT_TITLE")
-		caption.text = translated if translated != "TOURNAMENT_TITLE" else ("Турнир" if Database.interface_language == "ru" else "Tournament")
-	caption.text = caption.text.to_upper()
-	_layout_caption()
+		next_caption = translated if translated != "TOURNAMENT_TITLE" else ("Турнир" if Database.interface_language == "ru" else "Tournament")
+	next_caption = next_caption.to_upper()
+	if caption.text != next_caption:
+		caption.text = next_caption
+		_layout_caption()
+	standings_updated.emit(snapshot)
 
 func _layout_caption() -> void:
 	var font := caption.get_theme_font("font")

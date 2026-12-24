@@ -193,8 +193,11 @@ func run() -> void:
 			continue
 		var snapshot: TextureRect = transition.get_node("ClosingPageSnapshot")
 		var frame_ref: WeakRef = weakref(snapshot.texture)
+		var frame_rid := RID()
 		if gpu_copy:
 			check(snapshot.texture is Texture2DRD, page + ": snapshot remains on the GPU")
+			if snapshot.texture is Texture2DRD:
+				frame_rid = (snapshot.texture as Texture2DRD).texture_rd_rid
 		var captured: Image = snapshot.texture.get_image()
 		# The native window exposes RGB8, its rendering-device texture RGBA8.
 		captured.convert(before.get_format())
@@ -224,6 +227,12 @@ func run() -> void:
 		tween.custom_step(transition.CLOSE_SECONDS)
 		await rendered_frame()
 		check(!is_instance_valid(old_page) and frame_ref.get_ref() == null, page + ": outgoing page and texture released")
+		# A dead wrapper alone does not prove the device allocation was released.
+		# Allow in-flight frames to retire before sampling the global counter.
+		for _frame in range(6):
+			await RenderingServer.frame_post_draw
+		if frame_rid.is_valid():
+			check(!RenderingServer.get_rendering_device().texture_is_valid(frame_rid), page + ": snapshot RID released")
 		print("PAGE_MEMORY ",page," ",before.get_size()," before/during/after ",memory_before," ",memory_during," ",RenderingServer.get_rendering_info(RenderingServer.RENDERING_INFO_TEXTURE_MEM_USED))
 		check(!is_instance_valid(transition), page + ": overlay is released after fading")
 		check(!main._tabbed_closing, page + ": input gate is released after closing")

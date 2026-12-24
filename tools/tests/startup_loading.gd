@@ -5,7 +5,7 @@ const MATRIX = preload("res://tools/tests/test_matrix.gd")
 const LOADER = preload("res://scripts/ui/startup_loader.gd")
 const VERSION = preload("res://scripts/ui/application_version.gd")
 const PALETTE = preload("res://scripts/ui/ui_palette.gd")
-const WORD_TRIALS_LOGO: Texture2D = preload("res://flash_assets/main_menu_logo_word_trials.png")
+const WORD_TRIALS_LOGO: Texture2D = preload("res://flash_assets/wordmark_strip.res")
 var checks: int = 0
 var failures: Array[String] = []
 var baseline: String
@@ -65,6 +65,7 @@ class WaitingLoader extends RefCounted:
 
 class WaitingDatabase extends RefCounted:
 	var released: bool = false
+	var quiz_released := true
 	var failed: bool = false
 	var starts: int = 0
 	func load_languages(interface_lang: String, word_lang: String) -> void:
@@ -74,6 +75,10 @@ class WaitingDatabase extends RefCounted:
 		if failed:
 			return ERR_CANT_OPEN
 		return Database.get_word_language_load_status() if released else ERR_BUSY
+	func prewarm_quiz() -> void:
+		Database.prewarm_quiz()
+	func get_quiz_load_status() -> Error:
+		return Database.get_quiz_load_status() if quiz_released else ERR_BUSY
 
 func check(value: bool, message: String) -> void:
 	checks += 1
@@ -513,6 +518,9 @@ func check_cold_database_startup(language: String, cancel: bool = false, word_la
 	Database.current_language = "ru"
 	TranslationServer.set_locale(language)
 	var delayed := WaitingDatabase.new()
+	if existing and language == "en":
+		GameState.active_single_player_session = {"kind": "quiz", "language": words}
+		delayed.quiz_released = false
 	var loader := LOADER.new()
 	loader._database = delayed
 	var native := NativeSplash.new()
@@ -562,6 +570,14 @@ func check_cold_database_startup(language: String, cancel: bool = false, word_la
 	check(delayed.starts == 2 and loader._packed != null, "Retry restarts Database without discarding the loaded Main resource")
 	delayed.released = true
 	deadline = Time.get_ticks_msec() + 10000
+	if !delayed.quiz_released:
+		while Database.get_word_language_load_status() == ERR_BUSY and Time.get_ticks_msec() < deadline:
+			await get_tree().process_frame
+		await get_tree().process_frame
+		await get_tree().process_frame
+		check(!loader._database_ready and loader.runtime == null, "Saved quiz waits for its catalog even after words and Main are ready")
+		GameState.active_single_player_session = {}
+		delayed.quiz_released = true
 	while (!loader._database_ready or (!existing and !is_instance_valid(loader._legal_popup))) and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
 	check(loader._database_ready and Database.is_language_ready(language, words), "Startup waits for the actual words/hints worker and independent selected interface language")
@@ -704,13 +720,15 @@ func check_stalled_resource_keeps_request() -> void:
 	loader.finished.connect(func(main: Node): completed.append(main))
 	add_child(loader)
 	await wait_for_phase(loader, &"main_resource")
+	var pending := waiting.requests
 	loader._deadline = Time.get_ticks_msec() - 1
 	await get_tree().process_frame
 	await get_tree().process_frame
 	check(loader.screen._retry != null and loader.screen._retry.visible, "An unfinished resource request times out into Retry")
 	if is_instance_valid(loader.screen._retry):
 		loader.screen._retry.pressed.emit()
-	check(loader._loads.pending_count() == 1 and waiting.requests == 1, "Retry retains the original threaded request while it is outstanding")
+	check(pending > 0 and loader._loads.pending_count() == pending and waiting.requests == pending,
+		"Retry retains the original batch without duplicating outstanding requests")
 	waiting.released = true
 	var deadline: int = Time.get_ticks_msec() + 10000
 	while completed.is_empty() and Time.get_ticks_msec() < deadline:
@@ -742,6 +760,35 @@ func check_unprepared_runtime_retries_once() -> void:
 	loader.queue_free()
 	await get_tree().process_frame
 
+func check_startup_release() -> void:
+	check(!ResourceLoader.has_cached(LOADER.RUNTIME_PATH), "Startup probe starts cold")
+	var queue := LOADER.STARTUP_QUEUE.new()
+	var results: Array[Resource] = []
+	var error := queue.start(func(_path: String, resource: Resource): results.append(resource))
+	check(error == OK, "Startup asset preparation accepted")
+	var deadline := Time.get_ticks_msec() + 20000
+	while error == OK and results.is_empty() and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	check(results.size() == 1 and results[0] is PackedScene, "Startup loads Main once without instantiation")
+	if results.is_empty() or results[0] == null:
+		queue.cancel()
+		return
+	check(queue.pending_count() == 0 and queue._held.is_empty(), "Completed queue releases all assets")
+	for path: String in [
+		"res://flash_assets/main_menu_logo_word_trials.png",
+		"res://assets/tutorial_cat.png", "res://assets/tutorial_cat_paw.png", "res://assets/tutorial_pointer.png",
+		"res://assets/profile/cats.png", "res://flash_assets/reward_status_check_wide.png",
+		"res://flash_assets/coin_pack_04.png", "res://flash_assets/chest_stars_reward.png", "res://flash_assets/extra_attempts_icon.png",
+		"res://flash_assets/reward_chest_closed.png", "res://flash_assets/reward_chest_open.png",
+		"res://assets/tournament/red_curtain.png", "res://assets/tournament/start_pedestal.png",
+		"res://assets/tournament/start_trophy_low.png",
+	]:
+		check(!ResourceLoader.has_cached(path), "Cold Main leaves optional texture unloaded: " + path)
+	var reference: WeakRef = weakref(results[0])
+	results.clear()
+	await get_tree().process_frame
+	check(reference.get_ref() == null, "Released Main scene is no longer retained")
+
 func check_threaded_release() -> void:
 	var path: String = LOADER.RUNTIME_PATH
 	check(!ResourceLoader.has_cached(path), "Threaded probe starts cold")
@@ -765,6 +812,8 @@ func check_threaded_release() -> void:
 func run() -> void:
 	var selected := OS.get_environment("HANGMAN_TEST_CASE")
 	if selected == "leaks":
+		await check_startup_release()
+	elif selected == "direct":
 		await check_threaded_release()
 	else:
 		await check_startup(selected)

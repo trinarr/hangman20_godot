@@ -41,6 +41,7 @@ var remaining_count: int = 0
 
 var _key_visual: FADE
 var _face: Panel
+static var _key_style: StyleBoxFlat
 var _counted_face_material: ShaderMaterial
 var _label: Label
 var _count_badge: Panel
@@ -61,9 +62,10 @@ func _ready() -> void:
 	press_scale_enabled = true
 	pressed_scale = LETTER_PRESSED_SCALE
 	disabled_overlay_alpha = 0.0
+	# Establish the button size before adding children to avoid repeated layout.
+	super._ready()
 	_build_key_visual()
 	resized.connect(_sync_layout)
-	super._ready()
 	_sync_visuals()
 	_sync_layout()
 	if _feedback_pending:
@@ -109,6 +111,7 @@ func configure(
 			_last_count_during_feedback = remaining_count
 		if is_instance_valid(_label):
 			_label.scale = Vector2.ONE
+		if _count_badge != null:
 			_count_badge.scale = Vector2.ONE
 	letter_text = next_letter
 	letter_state = state_value
@@ -130,13 +133,12 @@ func _build_key_visual() -> void:
 	_key_visual = FADE.new()
 	_key_visual.name = "KeyVisual"
 	_key_visual.enable_opaque_bypass()
-	add_child(_key_visual)
-
-	var style := CARD_STYLE.face_style()
-	style.set_corner_radius_all(PORTRAIT_LAYOUT.CROSSWORD_CELL_CORNER_RADIUS)
+	if _key_style == null:
+		_key_style = CARD_STYLE.face_style()
+		_key_style.set_corner_radius_all(PORTRAIT_LAYOUT.CROSSWORD_CELL_CORNER_RADIUS)
 	_face = Panel.new()
 	_face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	_face.add_theme_stylebox_override("panel", style)
+	_face.add_theme_stylebox_override("panel", _key_style)
 	_key_visual.add_visual(_face)
 
 	_label = Label.new()
@@ -146,7 +148,9 @@ func _build_key_visual() -> void:
 	_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_label.add_theme_font_override("font", UI_FONTS.gameplay_letter_font())
 	_key_visual.add_visual(_label)
+	add_child(_key_visual)
 
+func _build_count_badge() -> void:
 	var badge_style := StyleBoxFlat.new()
 	badge_style.bg_color = UI_PALETTE.BUTTON_ORANGE_PRESSED
 	badge_style.set_corner_radius_all(roundi(COUNT_BADGE_DIAMETER * 0.5))
@@ -156,7 +160,7 @@ func _build_key_visual() -> void:
 	_count_badge.size = Vector2.ONE * COUNT_BADGE_DIAMETER
 	_count_badge.pivot_offset = _count_badge.size * 0.5
 	_count_badge.add_theme_stylebox_override("panel", badge_style)
-	_key_visual.add_visual(_count_badge)
+	_position_count_badge()
 
 	_count_label = Label.new()
 	_count_label.name = "RemainingCount"
@@ -168,6 +172,10 @@ func _build_key_visual() -> void:
 	_count_label.add_theme_color_override("font_color", Color.WHITE)
 	_count_badge.add_child(_count_label)
 	_count_label.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	_key_visual.add_visual(_count_badge)
+
+func _position_count_badge() -> void:
+	_count_badge.position = Vector2(size.x - COUNT_BADGE_DIAMETER * 0.82, -COUNT_BADGE_DIAMETER * 0.18)
 
 func _sync_visuals() -> void:
 	_label.text = letter_text
@@ -188,6 +196,10 @@ func _sync_key_mark(show_feedback: bool = false) -> void:
 	_label.add_theme_color_override("font_color", glyph_color)
 	var visible_count: int = maxi(remaining_count, _last_count_during_feedback)
 	var has_count: bool = visible_count > 0
+	if _count_badge == null:
+		if !has_count:
+			return
+		_build_count_badge()
 	_count_label.visible = has_count and !_count_badge_pending
 	_count_badge.visible = _count_label.visible
 	_count_label.text = str(visible_count) if has_count else ""
@@ -203,7 +215,8 @@ func _sync_key_mark(show_feedback: bool = false) -> void:
 
 func add_overlay_below_count(overlay: Control) -> void:
 	_key_visual.add_visual(overlay)
-	overlay.get_parent().move_child(overlay, _count_badge.get_index())
+	if _count_badge != null:
+		overlay.get_parent().move_child(overlay, _count_badge.get_index())
 	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
 
 func _rest_opacity() -> float:
@@ -216,7 +229,8 @@ func _sync_layout() -> void:
 		_counted_face_material.set_shader_parameter("face_size", size)
 	_label.size = size
 	_label.pivot_offset = size * 0.5
-	_count_badge.position = Vector2(size.x - COUNT_BADGE_DIAMETER * 0.82, -COUNT_BADGE_DIAMETER * 0.18)
+	if _count_badge != null:
+		_position_count_badge()
 	_sync_visual_child_scales()
 
 func feedback_bounce_time_left() -> float:

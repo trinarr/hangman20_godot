@@ -128,7 +128,7 @@ func _build_reward_prize(source_rect: Rect2, additional_stars: int = 0) -> void:
 	if additional_stars > 0:
 		var star_source := source_rect
 		star_source.position.x += CHEST_PAYOUT_HORIZONTAL_OFFSET
-		_additional_star_prize = _stage_large_reward_transition(star_source, CHEST_STARS_TEXTURE, "StageStarLargeReward")
+		_additional_star_prize = _stage_large_reward_transition(star_source, reward_art.consume(CHEST_STARS_PATH), "StageStarLargeReward")
 		source_rect.position.x -= CHEST_PAYOUT_HORIZONTAL_OFFSET
 	var target_coin_rect := _primary_prize_rect()
 	var reward_glow_size: Vector2 = CHEST_PAYOUT_GLOW_SIZE if additional_stars > 0 else PORTRAIT_FINAL_REWARD_GLOW_SIZE * 1.30
@@ -139,7 +139,7 @@ func _build_reward_prize(source_rect: Rect2, additional_stars: int = 0) -> void:
 	var glow := _stage_final_reward_glow(target_glow_rect)
 	FADE.set_opacity(glow, 0.0)
 	var transition_pack := _stage_large_reward_transition(
-		source_rect, STAR_TEXTURE if reward_currency == "stars" else COIN_PACK_04_TEXTURE, "StageCoinLargeReward"
+		source_rect, STAR_TEXTURE if reward_currency == "stars" else reward_art.consume(COIN_PACK_PATH), "StageCoinLargeReward"
 	)
 	var amount_rect := prize_amount_rect(target_coin_rect)
 	var amount_font_size := PORTRAIT_FINAL_REWARD_AMOUNT_FONT_SIZE

@@ -4,6 +4,7 @@ import argparse
 from pathlib import Path
 import re
 import zipfile
+from generate_startup_assets import prepare_assets
 
 ROOT = Path(__file__).resolve().parents[1]
 STARTUP_TEXTURES = ("flash_assets/life_ticket_icon.png", "flash_assets/torn_ticket_icon.png")
@@ -119,6 +120,8 @@ ASSET_LAYOUT = """    // Godot 4.8 writes AAB assets here even when Play Asset D
 
 
 def prepare(template: Path, check: bool = False) -> None:
+    if template.resolve() == (ROOT / "android/build").resolve():
+        prepare_assets(check)
     module = template / "dataLib"
     directory = module / "src/main/java/com/godot/game"
     activity = directory / "GodotApp.java"

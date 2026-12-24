@@ -46,6 +46,7 @@ func _ready() -> void:
 	run.call_deferred()
 
 func run() -> void:
+	WARMUP._completed.clear()
 	WARMUP._warmed.clear()
 	check_imported_glyphs()
 	var save_before: Dictionary = GameState.get_active_single_player_session()
@@ -95,7 +96,7 @@ func run() -> void:
 		holder.add_child(repeat)
 		repeat.start()
 		repeat.set_process(false)
-		check(repeat._jobs.is_empty(), "Repeated Home entry reuses warmed glyphs")
+		check(repeat.is_queued_for_deletion() and repeat._jobs.is_empty(), "Repeated Home entry reuses warmed glyphs")
 		repeat._process(.016)
 		await get_tree().process_frame
 		holder.free()
@@ -155,7 +156,7 @@ func check_home_lifecycle() -> void:
 			var main := TestUI.new()
 			add_child(main)
 			main.show_menu()
-			check(main._home_logo_reveal.logo_texture == preload("res://flash_assets/main_menu_logo_word_trials.png"),
+			check(main._home_logo_reveal.logo_texture == preload("res://flash_assets/wordmark_strip.res"),
 				"Real Home uses the shared Word Trials wordmark in %s" % language)
 			var controller: Node = main.content.find_child("HomeFontWarmup",true,false)
 			check(controller._language.is_empty() and !controller.is_processing(), "Real Home leaves glyphs untouched during entrance")
@@ -186,6 +187,7 @@ func check_startup_lifecycle() -> void:
 	for language: String in ["ru", "en"]:
 		Database.load_languages(language, language)
 		for size: Vector2i in [Vector2i(960,1600),Vector2i(690,1536)]:
+			WARMUP._completed.clear()
 			WARMUP._warmed.clear()
 			var needs_consent: bool = language == "en" and size.x == 690
 			GameState.accepted_legal_documents_version = 0 if needs_consent else GameState.LEGAL_DOCUMENTS_VERSION

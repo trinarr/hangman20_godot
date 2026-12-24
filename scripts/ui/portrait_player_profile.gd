@@ -37,13 +37,16 @@ func _ready() -> void:
 	panel.name = "ProfileStatisticsList"
 	panel.custom_minimum_size = panel_size
 	panel.size_flags_horizontal = Control.SIZE_EXPAND_FILL
-	statistics_scroll.set_list(panel)
 	for index in range(STAT_KEYS.size()):
 		_stat_row(panel, STAT_KEYS[index], index)
+	# Build all five text layers once, with final alignment, values and sizes.
+	refresh()
+	for value: Label in _values.values():
+		TEXT_STYLE.apply_regular_display(value)
+	statistics_scroll.set_list(panel)
 	resized.connect(_layout)
 	visibility_changed.connect(_close_editor_if_hidden)
 	GameState.profile_changed.connect(refresh)
-	refresh()
 	_layout()
 
 func _add_identity_paper() -> void:
@@ -69,7 +72,8 @@ func _stat_row(parent: Control, key: String, index: int) -> void:
 	var description := _label(row, Rect2(60, 4, 274, 56), tr("PROFILE_STAT_" + key.to_upper()), 20)
 	description.name = "StatDescription"
 	description.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
-	var value := _label(row, Rect2(344, 4, 82, 56), "0", 26)
+	TEXT_STYLE.apply_regular_display(description)
+	var value := _label(row, Rect2(344, 4, 82, 56), "", 26)
 	value.name = "StatValue"
 	value.horizontal_alignment = HORIZONTAL_ALIGNMENT_RIGHT
 	_values[key] = value
@@ -83,18 +87,22 @@ func _stat_row(parent: Control, key: String, index: int) -> void:
 		row.add_child(rule)
 
 func refresh() -> void:
-	if !is_node_ready():
+	if identity == null:
 		return
 	identity.preview(GameState.player_name, int(GameState.settings[5]), GameState.player_frame_id)
 	var totals := GameState.get_profile_statistics()
 	for key: String in _values:
 		var label: Label = _values[key]
-		label.text = str(totals.get(key, 0))
+		var text := str(totals.get(key, 0))
+		if label.text == text:
+			continue
+		label.text = text
 		var font := label.get_theme_font("font")
 		var font_size := 26
 		while font_size > 12 and font.get_string_size(label.text, HORIZONTAL_ALIGNMENT_LEFT, -1, font_size).x > label.size.x:
 			font_size -= 1
-		label.add_theme_font_size_override("font_size", font_size)
+		if label.get_theme_font_size("font_size") != font_size:
+			label.add_theme_font_size_override("font_size", font_size)
 
 func _layout() -> void:
 	statistics_scroll.size = Vector2(444, maxf(40, size.y - statistics_scroll.position.y))
@@ -135,7 +143,6 @@ func _label(parent: Control, rect: Rect2, text: String, font_size: int) -> Label
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", Color.WHITE)
 	parent.add_child(label)
-	TEXT_STYLE.apply_regular_display(label)
 	return label
 
 func _vector_icon(parent: Control, kind: String, rect: Rect2) -> void:

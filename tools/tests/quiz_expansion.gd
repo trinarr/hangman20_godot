@@ -24,6 +24,7 @@ func run() -> void:
 	Database.prewarm_quiz()
 	Database.load_languages("en", "en")
 	Database.prewarm_quiz()
+	check(Database.get_quiz_load_status() == ERR_BUSY, "Polling never joins the pending quiz worker")
 	var direct := Database.get_quiz_questions_by_theme_index(0)
 	check(!direct.is_empty() and Database._loaded_quiz_language == "en", "Direct resume joins the requested language")
 	while !Database._quiz_workers.is_empty():
@@ -33,7 +34,7 @@ func run() -> void:
 	Database.prewarm_quiz()
 	while !Database._quiz_workers.is_empty():
 		await get_tree().process_frame
-	check(Database._loaded_quiz_language == "ru", "Prewarm publishes without a question lookup")
+	check(Database.get_quiz_load_status() == OK and Database._loaded_quiz_language == "ru", "Prewarm publishes without a question lookup")
 	# Use an isolated XDG_DATA_HOME: campaign fixtures deliberately write saves.
 	var main: Node = load("res://scenes/Main.tscn").instantiate()
 	add_child(main)
@@ -74,12 +75,14 @@ func run() -> void:
 					)
 
 		var theme_id: int = Database.get_theme_id(0)
-		var level_index: int = 304
+		var level_index: int = 305
 		GameState._single_player_bucket(language)["unlocked_level"] = level_index
 		GameState.select_single_level_theme(language, level_index, 0, main._single_player_level_word_target(level_index))
 		main._invalidate_single_player_level_cache()
 		var level: Dictionary = main._single_player_level_data(level_index)
-		check(level.question_slots[0] >= 0 and !level.questions[str(level.question_slots[0])].is_empty(), "Missing campaign quiz fixture")
+		if level.question_slots.is_empty() or level.questions.get(str(level.question_slots[0]), {}).is_empty():
+			check(false, "Missing campaign quiz fixture")
+			continue
 		check(GameState.get_single_level_word_assignments(language, level_index).is_empty(),
 			"A quiz level does not preselect crossword words: " + language)
 		var snapshot: Dictionary = {"question": level.questions[str(level.question_slots[0])], "target_difficulty": .84,

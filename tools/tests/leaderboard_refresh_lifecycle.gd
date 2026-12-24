@@ -91,7 +91,7 @@ func run() -> void:
 			check_native(ui)
 			for handler: Callable in resize_handlers:
 				check(ui.get_viewport().size_changed.is_connected(handler), "Every page widget reconnects its viewport resize handler")
-			check(view._live and view._tournament._live and !view._tournament._timer.is_stopped(), "Viewport handoff preserves live page and tournament timer")
+			check(view._live and view._tournament._live and !view._expiry_timer.is_stopped(), "Viewport handoff preserves live page and tournament timer")
 			check(Leaderboard.leaderboard_ready.is_connected(view._received), "Viewport handoff preserves the service subscription")
 			check(view._list_entrance.is_playing(), "Viewport handoff does not cancel the first list entrance")
 			await get_tree().create_timer(0.8).timeout
@@ -100,7 +100,8 @@ func run() -> void:
 			var label: Label = original.get_node("CardFace/PlayerName")
 			var own: Control = view.own_row
 			var pinned: Control = view.pinned
-			view.scroll.scroll_vertical = 500
+			# Keep p0 in the overscan window while checking in-place updates.
+			view.scroll.scroll_vertical = int(view.ROW_HEIGHT)
 			await frames()
 			var scroll_y: int = view.scroll.scroll_vertical
 			view.set_snapshot(data.duplicate(true))
@@ -124,17 +125,24 @@ func run() -> void:
 			check(original.get_node("CardFace/PlayerAvatar").get_meta("character_id") == appearance.character_id, "Avatar appearance updates without rebuilding the row")
 			check(view.pinned == pinned and view.own_row == own and pinned.get_node("CardFace/PlayerScore").value == ui._grouped_counter_text(777), "Own and pinned scores update in place")
 			check(view.scroll.scroll_vertical == scroll_y, "Data updates preserve scroll position")
+			view.scroll.scroll_vertical = int(49 * view.ROW_HEIGHT)
+			await frames()
+			own = view.own_row
+			var pool: Array = view._pool.duplicate()
 			changed.top.reverse()
 			changed.top.pop_back()
 			changed.top.append({"player_id":"new", "nickname":"New player", "rank":100, "stars":1})
 			view.set_snapshot(changed)
 			await frames()
-			check(!is_instance_valid(original) and view._row_by_id.size() == 100 and view._row_by_id.has("new"), "Only removed and newly added players release/create rows")
-			check(view._row_by_id.p50 == own and own.get_index() == 50, "Reordering preserves surviving rows and own-row tracking")
-			changed.me = changed.top[5].duplicate(true)
+			check(view._pool == pool and !view._row_by_id.has("p0") and view._row_by_id.size() < 100, "Reorder reuses the bounded row pool")
+			check(is_instance_valid(own) and view._row_by_id.get("p50") == own and view._own_index == 49, "Reordering preserves surviving rows and own-row tracking")
+			changed.me = changed.top[50].duplicate(true)
 			view.set_snapshot(changed)
 			await frames()
-			check(is_equal_approx(own.modulate.a, 1.0) and view.own_row != own, "Changing own-player identity restores the previously pinned row")
+			check(is_instance_valid(own) and is_equal_approx(own.modulate.a, 1.0) and view.own_row != own, "Changing own-player identity restores the previous row")
+			view.scroll.scroll_vertical = 100000
+			await frames()
+			check(view._row_by_id.has("new") and view._pool == pool, "The new last player appears in a recycled card")
 			await capture("leaderboard_refresh_%dx%d_%s" % [dimensions.x, dimensions.y, language])
 			view._select_tab(true)
 			await get_tree().create_timer(0.12).timeout

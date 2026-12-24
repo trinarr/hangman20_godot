@@ -1,9 +1,10 @@
 extends Node
 ## A durable tournament starts with this introduction; Play shares the Home action.
 const GROUP: StringName = &"tournament_start_popup"
-const TROPHY = preload("res://assets/tournament/start_trophy_low.png")
-const PEDESTAL = preload("res://assets/tournament/start_pedestal.png")
-const CURTAIN = preload("res://assets/tournament/red_curtain.png")
+const TROPHY := "res://assets/tournament/start_trophy_low.png"
+const PEDESTAL := "res://assets/tournament/start_pedestal.png"
+const CURTAIN := "res://assets/tournament/red_curtain.png"
+const ART := [CURTAIN, PEDESTAL, TROPHY]
 const MASK = preload("res://scripts/ui/rounded_rect_texture_mask.gdshader")
 const FONTS = preload("res://scripts/ui/ui_fonts.gd")
 const RICH_TEXT_STYLE = preload("res://scripts/ui/rich_text_style.gd")
@@ -34,16 +35,17 @@ static func present_after_home_return(target: Node, generation: int) -> void:
 	# The previous tournament's mandatory prize takes precedence over a new intro.
 	if str(snapshot.phase) == "finished" and int(snapshot.reward) > 0:
 		return
-	present(target)
+	present(target, snapshot)
 
-static func present(target: Node) -> bool:
+static func present(target: Node, snapshot: Dictionary = {}) -> bool:
 	if !target.get_tree().get_nodes_in_group(GROUP).is_empty():
 		return true
 	if !target.get_tree().get_nodes_in_group(target.PORTRAIT_MODAL_POPUP_GROUP).is_empty():
 		return false
 	if !GameState.is_tournament_unlocked():
 		return false
-	var snapshot: Dictionary = GameState.get_tournament_snapshot()
+	if snapshot.is_empty():
+		snapshot = GameState.get_tournament_snapshot()
 	if str(snapshot.phase) != "active" and !GameState.start_tournament():
 		target._show_portrait_status_toast(TranslationServer.translate("TOURNAMENT_SAVE_ERROR"))
 		return false
@@ -74,7 +76,7 @@ func _build() -> void:
 	var curtain := TextureRect.new()
 	curtain.name = "TournamentStartCurtain"
 	curtain.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	curtain.texture = CURTAIN
+	curtain.texture = host._intro_art.consume(CURTAIN)
 	curtain.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	curtain.stretch_mode = TextureRect.STRETCH_SCALE
 	curtain.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
@@ -136,8 +138,8 @@ func _build_reward_art(panel_rect: Rect2) -> void:
 	rain.name = "TournamentStartCoinRain"
 	rain.size = panel_rect.size
 	art.add_child(rain)
-	_reward_texture(art, "TournamentStartPedestal", PEDESTAL, Rect2(127, 135, 130, 52))
-	_reward_texture(art, "TournamentStartTrophy", TROPHY, Rect2(122, 19, 140, 136))
+	_reward_texture(art, "TournamentStartPedestal", host._intro_art.consume(PEDESTAL), Rect2(127, 135, 130, 52))
+	_reward_texture(art, "TournamentStartTrophy", host._intro_art.consume(TROPHY), Rect2(122, 19, 140, 136))
 	_sparkles = Control.new()
 	_sparkles.name = "TournamentStartTrophySparkles"
 	_sparkles.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -162,7 +164,7 @@ func _reward_texture(parent: Control, node_name: String, texture: Texture2D, rec
 func _update_countdown() -> void:
 	if _closed or !is_instance_valid(countdown):
 		return
-	var remaining: int = int(GameState.get_tournament_snapshot().get("remaining", 0))
+	var remaining: int = GameState.tournament_remaining_seconds()
 	countdown.text = "%02d:%02d:%02d" % [remaining / 3600, (remaining % 3600) / 60, remaining % 60]
 	if remaining <= 0:
 		# Defer because the initial countdown also runs while the popup is built.

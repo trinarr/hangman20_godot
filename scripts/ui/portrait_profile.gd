@@ -43,7 +43,7 @@ func select_tab(tab: String) -> void:
 		player_profile.editor_style = host._portrait_popup_style()
 		player_profile.editor_style["dim_alpha"] = host.PORTRAIT_POPUP_DIM_ALPHA
 		add_child(player_profile)
-	if is_instance_valid(player_profile):
+	elif is_instance_valid(player_profile):
 		player_profile.visible = tab == "profile"
 		if tab == "profile":
 			player_profile.refresh()

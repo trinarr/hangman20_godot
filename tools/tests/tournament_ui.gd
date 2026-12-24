@@ -23,6 +23,8 @@ func settle() -> void:
 func _process(_delta: float) -> void:
 	if DisplayServer.get_name() == "headless":
 		RenderingServer.frame_post_draw.emit()
+	elif OS.get_environment("HANGMAN_TEST_HIDE_WINDOW") == "1":
+		RenderingServer.force_draw(false)
 func _ready() -> void:
 	call_deferred("run")
 
@@ -63,7 +65,7 @@ func inspect_rows(main: Node, view: Control, page: Control) -> void:
 				var nickname: Label = face.get_node("PlayerName")
 				check(card.get_meta("rank") == rank and avatar.size.is_equal_approx(Vector2.ONE * SCREEN.ROW.AVATAR_SIZE) and card.custom_minimum_size.y == SCREEN.ROW.ROW_HEIGHT, "Prize ranks use ordinary list rows in 1-2-3 order")
 				check(face.get_node("PlayerRankMedal").texture == SCREEN.ROW.RANK_MEDALS[rank - 1], "Top ranks use the same medals as the finish popup")
-				check(prize.texture == (page.GIFT if rank == 1 else page.COIN_PACK) and prize.get_rect().end.x < counter.position.x and nickname.get_rect().end.x < prize.position.x, "Reward sits between nickname and score without overlap")
+				check(prize.texture == (load(page.GIFT_PATH) if rank == 1 else load(page.COIN_PACK_PATH)) and prize.get_rect().end.x < counter.position.x and nickname.get_rect().end.x < prize.position.x, "Reward sits between nickname and score without overlap")
 				check(is_equal_approx(counter.position.x - prize.get_rect().end.x, 4.0) and face.find_children("TournamentRewardShadow*", "TextureRect", false, false).size() == 1, "Reward uses the same light icon-shadow style as the star and sits close to its counter")
 				check(face.get_node("TournamentRewardShadowExtrusion01").material.get_shader_parameter("shadow_color") == counter.get_node("ScoreStarShadowExtrusion01").material.get_shader_parameter("shadow_color") and prize.z_index == 1, "Reward and star share the exact shadow colour and artwork depth")
 				if rank != 1:
@@ -170,10 +172,14 @@ func run() -> void:
 		GameState.tournament_state.opponents[index].events = [{"at": elapsed, "stars": 20 + index}]
 	GameState.tournament_state.opponents[0].merge({"nickname":"PublicSnapshot", "profile_id":"player:501", "character_id":2, "frame_id":5, "is_real":true}, true)
 	# Keep the progress inspection inside the configured tournament duration.
+	var first_slot: int = page.rows.get_child(0).get_instance_id()
+	var first_portrait: int = page.rows.get_child(0).get_node("CardFace/PlayerAvatar").get_instance_id()
 	now += elapsed
 	page.refresh()
 	await settle()
 	check(int(page._snapshot.rank) > 3, "Independent opponent progression moves player out of podium")
+	check(page.rows.get_child(0).get_instance_id() == first_slot, "Rank slot survives a change of occupant")
+	check(page.rows.get_child(0).get_node("CardFace/PlayerAvatar").get_instance_id() == first_portrait, "Rank slot reuses its portrait")
 	await inspect_rows(main, view, page)
 	check(page.find_child("TournamentPinnedPlayer", true, false) == null, "Tournament has no pinned player strip")
 	check(is_equal_approx(page.own_row.modulate.a, 1), "Own row remains visible in the regular list")
@@ -190,9 +196,11 @@ func run() -> void:
 	view._players.pressed.emit()
 	await settle()
 	check(page.countdown.is_visible_in_tree() and is_equal_approx(view.scroll.position.y, page.position.y + page.scroll.position.y), "Countdown remains visible on Global and both scroll masks share the same top gap")
+	var frozen_rows: Dictionary = page._snapshot
 	var countdown_before: String = page.countdown.digits.text
 	now += 1
 	await get_tree().create_timer(1.1).timeout
+	check(is_same(frozen_rows, page._snapshot), "Hidden standings only tick the clock")
 	check(page.countdown.is_visible_in_tree() and page.countdown.digits.text != countdown_before, "Countdown continues ticking while Tournament body is hidden")
 	check(!page.visible and view._status.visible and view._retry.visible and !view.scroll.visible, "Global tab remains available and reports its offline read instead of showing cached rows")
 	view._weekly.pressed.emit()
@@ -263,7 +271,7 @@ func run() -> void:
 		page.refresh()
 		check(page.countdown.digits.text.count(":") == 2 and page.find_child("TournamentAction", true, false) == null, "Localized active standings have a timer without a next-tournament action")
 	main.show_menu()
-	check(!page._live and page._timer.is_stopped(), "Close stops tournament timer immediately")
+	check(!page._live and view._expiry_timer.is_stopped(), "Close stops tournament timer immediately")
 	check(!GameState.tournament_changed.is_connected(page.refresh), "Close removes tournament subscription")
 	await settle()
 	main.queue_free()

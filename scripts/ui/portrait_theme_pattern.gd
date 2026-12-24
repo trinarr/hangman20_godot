@@ -90,12 +90,12 @@ static func _layout_multi_theme_pattern(clip_root: Control, motion: Control, the
 			else:
 				icon = TextureRect.new()
 				icon.material = material
-				motion.add_child(icon)
+				icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
+				icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+				icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
+				icon.rotation = ICON_ROTATION
 			icon_count += 1
-			icon.mouse_filter = Control.MOUSE_FILTER_IGNORE
 			icon.texture = theme_textures[(row * row_stride + col) % texture_count] as Texture2D
-			icon.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-			icon.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 			icon.size = icon_size
 			icon.position = icon_position
 			var icon_center_y: float = icon.position.y + icon.size.y * 0.5
@@ -115,7 +115,8 @@ static func _layout_multi_theme_pattern(clip_root: Control, motion: Control, the
 				else:
 					icon_alpha = lerpf(top_alpha, effective_bottom_alpha, screen_y_ratio)
 			icon.modulate = Color(icon_modulate.r, icon_modulate.g, icon_modulate.b, icon_alpha)
-			icon.rotation = ICON_ROTATION
+			if icon.get_parent() == null:
+				motion.add_child(icon)
 	# Keep the existing prefix on resize; allocate/release only the difference.
 	while motion.get_child_count() > icon_count:
 		motion.get_child(motion.get_child_count() - 1).free()

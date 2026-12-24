@@ -3,26 +3,28 @@ extends Button
 const PALETTE = preload("res://scripts/ui/ui_palette.gd")
 const MASK = preload("res://scripts/ui/rounded_rect_texture_mask.gdshader")
 const PROFILE = preload("res://scripts/core/player_profile.gd")
-const CATS = preload("res://assets/profile/cats.png")
-const TUTORIAL_CAT = preload("res://assets/tutorial_cat.png")
+const CATS_PATH := "res://assets/profile/cats.png"
+const TUTORIAL_CAT = preload("res://assets/profile/default_avatar.res")
 static var _portraits: Dictionary = {}
 static var _silhouette: ImageTexture
 
 static func portrait(id: int) -> AtlasTexture:
 	id = clampi(id, 1, PROFILE.AVATARS.size())
-	if !_portraits.has(id):
-		var tile := AtlasTexture.new()
+	# Share tiles while visible without pinning the costume atlas after leaving.
+	var tile: AtlasTexture = _portraits[id].get_ref() if _portraits.has(id) else null
+	if tile == null:
+		tile = AtlasTexture.new()
 		var region: Rect2 = PROFILE.AVATARS[id].region
 		if !region.has_area():
 			tile.atlas = TUTORIAL_CAT
 			var side := TUTORIAL_CAT.get_height()
 			tile.region = Rect2(0, 0, side, side)
 		else:
-			tile.atlas = CATS
+			tile.atlas = load(CATS_PATH)
 			tile.region = region
 		tile.filter_clip = true
-		_portraits[id] = tile
-	return _portraits[id]
+		_portraits[id] = weakref(tile)
+	return tile
 
 const PROFILE_SIZE := 117.0
 const SMALL_OUTLINE_WIDTH := 1
@@ -145,7 +147,7 @@ func _has_point(point: Vector2) -> bool:
 
 func _sync_silhouette() -> void:
 	var tile := avatar_texture as AtlasTexture
-	var costumed := tile != null and tile.atlas == CATS
+	var costumed := tile != null and tile.atlas != null and tile.atlas.resource_path == CATS_PATH
 	if costumed and _silhouette == null:
 		_silhouette = ImageTexture.create_from_image(preload("res://assets/profile/cats_mask.res"))
 	(_image.material as ShaderMaterial).set_shader_parameter("silhouette", _silhouette if costumed else null)

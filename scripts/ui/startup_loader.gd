@@ -2,7 +2,8 @@ extends Node
 ## Keep the initial scene resource out of this script's preload graph.
 signal finished(runtime: Node)
 signal fade_started
-const RUNTIME_PATH: String = "res://scenes/Main.tscn"
+const STARTUP_QUEUE = preload("res://scripts/core/startup_resource_queue.gd")
+const RUNTIME_PATH: String = STARTUP_QUEUE.MAIN
 const SCREEN = preload("res://scripts/ui/startup_screen.gd")
 const DRAW_TIMEOUT_MS: int = 750
 const LOAD_TIMEOUT_MS: int = 15000
@@ -13,7 +14,7 @@ var _native: Object
 var _loading: bool = false
 var _installing: bool = false
 var _overlay: CanvasLayer
-var _loads = preload("res://scripts/core/threaded_resource_queue.gd").new()
+var _loads := STARTUP_QUEUE.new()
 var _packed: PackedScene
 var _legal_popup: CanvasLayer
 var _transition: CanvasLayer
@@ -22,6 +23,7 @@ var _legal_close_pending: int = 0
 var _legal_fades: Array[CanvasLayer] = []
 var _database: Object = Database
 var _database_loading: bool = false
+var _resume_quiz: bool = false
 var _database_ready: bool = false
 var _keep_fallback: bool = false
 var _splash_dismissed: bool = false
@@ -97,7 +99,8 @@ func _poll_native_splash() -> void:
 func _start_database() -> void:
 	_database_loading = true
 	_database.load_languages(GameState.interface_language, GameState.word_language)
-	if GameState.active_single_player_session.get("kind") == "quiz" and _database.has_method("prewarm_quiz"):
+	_resume_quiz = GameState.active_single_player_session.get("kind") == "quiz"
+	if _resume_quiz:
 		_database.prewarm_quiz()
 	set_process(true)
 
@@ -140,7 +143,7 @@ func _request_debug_summary() -> void:
 func _request() -> void:
 	if _loading:
 		return
-	var error: Error = _loads.request(RUNTIME_PATH, "PackedScene", _on_resource_ready)
+	var error: Error = _loads.start(_on_resource_ready)
 	if error != OK:
 		_show_load_error(&"main_resource", error)
 		return
@@ -158,6 +161,8 @@ func _process(_delta: float) -> void:
 	_poll_native_splash()
 	if _database_loading:
 		var status: Error = _database.get_word_language_load_status()
+		if status == OK and _resume_quiz:
+			status = _database.get_quiz_load_status()
 		if status == OK:
 			_database_loading = false
 			_database_ready = true
@@ -171,10 +176,7 @@ func _process(_delta: float) -> void:
 	_check_startup_deadline()
 	if !_loading or _installing or _packed != null:
 		return
-	var progress: Array = []
-	_loads.loader.load_threaded_get_status(RUNTIME_PATH, progress)
-	if !progress.is_empty():
-		screen.set_progress(0.05 + float(progress[0]) * 0.80)
+	screen.set_progress(0.05 + _loads.progress() * 0.80)
 
 func _on_resource_ready(_path: String, resource: Resource) -> void:
 	if !is_inside_tree() or is_queued_for_deletion():
@@ -345,6 +347,7 @@ func _finish_loading() -> void:
 	finished.emit(runtime)
 
 func _exit_tree() -> void:
+	_loads.cancel()
 	_loading = false
 	set_process(false)
 	if RenderingServer.frame_post_draw.is_connected(_on_frame_drawn):

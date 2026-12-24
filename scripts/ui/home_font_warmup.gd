@@ -8,7 +8,10 @@ const COMMON_KEYS: Array[StringName] = [
 	&"COMMON_CONTINUE", &"SETTINGS", &"PROFILE_TITLE", &"LEADERBOARD_TITLE",
 	&"REWARD_GET", &"YES", &"NO",
 ]
+static var _completed: Dictionary = {}
+var _profile: Array
 static var _warmed: Dictionary = {}
+static var _characters_by_translation: Dictionary = {}
 
 var _language: String = ""
 var _jobs: Array[Dictionary] = []
@@ -22,28 +25,38 @@ func start() -> void:
 		return
 	_language = Database.interface_language
 	var translation: Translation = TranslationServer.get_translation_object(_language)
-	var texts := PackedStringArray()
-	if translation != null:
-		texts = translation.get_translated_message_list()
+	var fonts: Array[Font] = []
+	_profile = [_language, translation]
+	for font: Font in [FONTS.display_font(), FONTS.button_font()]:
+		_profile.append(font.get_instance_id())
+		if font is FontVariation and font.base_font is FontFile and font.base_font.multichannel_signed_distance_field:
+			fonts.append(font)
+	if _completed.has(_profile):
+		finished.emit()
+		queue_free()
+		return
+	for character: String in _characters_for(translation):
+		for font: Font in fonts:
+			var key: Array = [font.get_instance_id(), character]
+			if !_warmed.has(key) and font.has_char(character.unicode_at(0)):
+				_jobs.append({"font": font, "character": character, "key": key})
+	set_process(true)
+
+func _characters_for(translation: Translation) -> Dictionary:
+	if translation != null and _characters_by_translation.has(translation):
+		return _characters_by_translation[translation]
 	var characters: Dictionary = {}
 	_add_characters(characters, "0123456789 +−×%/.,:!?()")
 	for key: StringName in COMMON_KEYS:
 		var translated: String = tr(key)
 		if translated != String(key):
 			_add_characters(characters, translated.to_upper())
-	for text: String in texts:
-		_add_characters(characters, text.to_upper())
-		_add_characters(characters, text)
-	var fonts: Array[Font] = []
-	for font: Font in [FONTS.display_font(), FONTS.button_font()]:
-		if font is FontVariation and font.base_font is FontFile and font.base_font.multichannel_signed_distance_field:
-			fonts.append(font)
-	for character: String in characters:
-		for font: Font in fonts:
-			var key: Array = [font.get_instance_id(), character]
-			if !_warmed.has(key) and font.has_char(character.unicode_at(0)):
-				_jobs.append({"font": font, "character": character, "key": key})
-	set_process(true)
+	if translation != null:
+		for text: String in translation.get_translated_message_list():
+			_add_characters(characters, text.to_upper())
+			_add_characters(characters, text)
+		_characters_by_translation[translation] = characters
+	return characters
 
 func _add_characters(characters: Dictionary, text: String) -> void:
 	for index in text.length():
@@ -70,6 +83,7 @@ func _process(delta: float) -> void:
 		_prepare_glyph(job.font, job.character)
 		_warmed[job.key] = true
 		return
+	_completed[_profile] = true
 	finished.emit()
 	queue_free()
 

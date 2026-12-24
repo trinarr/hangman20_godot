@@ -12,7 +12,7 @@ const EXTRA_COMMENT_AREA_HEIGHT: float = 32.0
 const BUBBLE_COLOR := Color.WHITE
 const DIM_ALPHA := 0.64
 const BUBBLE_TAIL_TIP := Vector2(-15.16, 43.7)
-const POINTER := preload("res://assets/tutorial_pointer.png")
+const POINTER_PATH := "res://assets/tutorial_pointer.png"
 const POINTER_SHADER := preload("res://scripts/ui/tutorial_pointer.gdshader")
 const PAW_TIP := Vector2(0.397, 0.865)
 const EXAMPLE_CELL := 1
@@ -123,7 +123,7 @@ func prepare(grid: Control, keys: Array, keyboard: Control) -> void:
 	_wave.draw_center = false
 	_decorate(_paw)
 	_paw.z_index = 3
-	_paw.texture = POINTER
+	_paw.texture = load(POINTER_PATH)
 	_paw.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	_paw.texture_filter = TEXTURE_FILTER_LINEAR_WITH_MIPMAPS
 	var paw_material := ShaderMaterial.new()

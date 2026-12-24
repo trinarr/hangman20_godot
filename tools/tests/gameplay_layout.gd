@@ -373,6 +373,24 @@ func check_crossword_paper(frame: Image, stage_scale: float, key_top: float) -> 
 	var bare_paper: Color = get_viewport().get_texture().get_image().get_pixelv(shadow_pixel)
 	shadow_layer.show()
 	check(bare_paper.r > frame.get_pixelv(shadow_pixel).r + 0.03, "Cell shadow darkens the paper just below the tile")
+	for index in range(8):
+		await RenderingServer.frame_post_draw
+	var cached := get_viewport().get_texture().get_image()
+	check(grid._paper_material.get_shader_parameter("use_grain_cache") == true
+		and grid._edge_paper.material == paper.material, "Stable paper and scroll edges share native grain")
+	# Compare both scroll edges and the full width of the clear grain band.
+	var difference := 0.0
+	for x in range(3, frame.get_width() - 3, 3):
+		var delta := cached.get_pixel(x, clear_row) - frame.get_pixel(x, clear_row)
+		difference = maxf(difference, maxf(absf(delta.r), maxf(absf(delta.g), absf(delta.b))))
+	for x in [3, frame.get_width() - 4]:
+		for y in range(ceili(main.PORTRAIT_HEADER_HEIGHT * stage_scale) + 8, band_top - 10, 3):
+			difference = maxf(difference, absf(cached.get_pixel(x, y).r - frame.get_pixel(x, y).r))
+	check(difference <= 1.01 / 255.0, "Cached grain matches live paper, max error %s" % difference)
+	grid.set_keyboard_offset(20.0)
+	await RenderingServer.frame_post_draw
+	check(grid._paper_material.get_shader_parameter("use_grain_cache") == false, "Moving edge restores live grain")
+	grid.set_keyboard_offset(0.0)
 	main.COMPOSITED_FADE.set_opacity(grid, 0.5)
 	await RenderingServer.frame_post_draw
 	var half: Color = get_viewport().get_texture().get_image().get_pixelv(middle)

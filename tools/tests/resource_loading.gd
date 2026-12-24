@@ -1,5 +1,6 @@
 extends Node
 const QUEUE = preload("res://scripts/core/threaded_resource_queue.gd")
+const STARTUP_QUEUE = preload("res://scripts/core/startup_resource_queue.gd")
 @export var quit_with_requests := false
 var checks := 0
 var failures := 0
@@ -34,6 +35,63 @@ func completed(path: String, resource: Resource) -> void:
 func _ready() -> void:
 	run.call_deferred()
 
+func check_event_textures() -> void:
+	var queue := preload("res://scripts/core/event_texture_queue.gd").new()
+	var fake := FakeLoader.new()
+	queue.loader = fake
+	var path := "res://assets/tournament/start_pedestal.png"
+	queue.prepare([path, path])
+	queue.poll()
+	check(queue.pending_count() == 1 and fake.gets.is_empty(), "Warmup shares one request without blocking")
+	queue.release()
+	fake.statuses[path] = ResourceLoader.THREAD_LOAD_LOADED
+	queue.poll()
+	check(queue._reserved.is_empty() and fake.gets.size() == 1, "Late results cannot retain art after leaving")
+	queue.prepare([path])
+	fake.statuses[path] = ResourceLoader.THREAD_LOAD_LOADED
+	queue.poll()
+	var texture := queue.consume(path)
+	check(texture is GradientTexture2D and queue._reserved.is_empty(), "Only the view retains the consumed texture")
+	queue.prepare([path])
+	var owner := weakref(queue) as WeakRef
+	queue = null
+	fake.statuses[path] = ResourceLoader.THREAD_LOAD_LOADED
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(owner.get_ref() == null and fake.gets.size() == 3, "Pending art drains after host deletion")
+
+func check_startup_queue() -> void:
+	var queue := STARTUP_QUEUE.new()
+	var fake := FakeLoader.new()
+	queue.loader = fake
+	var callback := Callable(self, "completed")
+	check(queue.start(callback) == OK, "Startup begins with cold dependencies")
+	var batch := fake.statuses.keys()
+	check(batch.size() > 1 and batch.size() <= queue.MAX_PENDING and !batch.has(queue.MAIN),
+		"Includes are requested before the main scene")
+	if batch.is_empty():
+		return
+	fake.statuses[batch[0]] = ResourceLoader.THREAD_LOAD_FAILED
+	queue.poll()
+	check(received.is_empty() and queue.start(callback) == ERR_BUSY, "A failed batch drains before retry")
+	for path in fake.statuses.keys():
+		fake.statuses[path] = ResourceLoader.THREAD_LOAD_LOADED
+	queue.poll()
+	check(received == [[queue.MAIN, null]] and queue._held.is_empty() and fake.gets.size() == batch.size(),
+		"One failure releases every result and reports once")
+	received.clear()
+	check(queue.start(callback) == OK, "Retry after failure starts fresh")
+	var pending := queue.pending_count()
+	var owner: WeakRef = weakref(queue)
+	queue.cancel()
+	queue = null
+	for path in fake.statuses.keys():
+		fake.statuses[path] = ResourceLoader.THREAD_LOAD_LOADED
+	await get_tree().process_frame
+	await get_tree().process_frame
+	check(owner.get_ref() == null and received.is_empty() and fake.statuses.is_empty()
+		and fake.gets.size() == batch.size() + pending, "Cancellation drains once without retaining the owner")
+
 func run() -> void:
 	if quit_with_requests:
 		ThemeAssetCache.prewarm()
@@ -41,6 +99,8 @@ func run() -> void:
 		print("RESOURCE_LOADING checks=%d failures=%d" % [checks, failures])
 		get_tree().quit(1 if failures else 0)
 		return
+	await check_event_textures()
+	await check_startup_queue()
 	var queue := QUEUE.new()
 	var fake := FakeLoader.new()
 	queue.loader = fake

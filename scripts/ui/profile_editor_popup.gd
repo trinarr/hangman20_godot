@@ -10,7 +10,7 @@ const LONG = preload("res://scripts/ui/stage_long_button.gd")
 const ROUND = preload("res://scripts/ui/stage_round_button.gd")
 const RANDOM_ICON = preload("res://flash_assets/custom_word_random_doodle.png")
 const NICKNAMES = preload("res://scripts/core/profile_nicknames.gd")
-const CHECK = preload("res://flash_assets/reward_status_check_wide.png")
+const CHECK_PATH := "res://flash_assets/reward_status_check_wide.png"
 const OUTLINE = preload("res://scripts/ui/colored_icon_outline.gd")
 const AVATAR = preload("res://scripts/ui/profile_avatar_button.gd")
 const IDENTITY = preload("res://scripts/ui/profile_identity.gd")
@@ -190,13 +190,13 @@ func _make_tile(index: int, badge_name: String, border := Color.WHITE) -> Button
 	_form.add_child(tile)
 	var badge := TextureRect.new()
 	badge.name = badge_name
-	badge.texture = CHECK
+	badge.texture = load(CHECK_PATH)
 	badge.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
 	badge.stretch_mode = TextureRect.STRETCH_KEEP_ASPECT_CENTERED
 	badge.position = Vector2(65, 65)
 	badge.size = Vector2(34, 34)
 	badge.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	OUTLINE.apply(badge, CHECK)
+	OUTLINE.apply(badge, badge.texture)
 	tile.add_child(badge)
 	return tile
 
@@ -205,6 +205,7 @@ func _action_rect(y: float) -> Rect2:
 	return Rect2((FORM_SIZE.x - width) * 0.5, y, width, 56)
 
 func _build_rename() -> void:
+	set_process(false)
 	var bounds := Rect2(28, 180, FORM_SIZE.x, float(popup_style["top_trim"]) + 310)
 	var bottom := bounds.end.y + float(popup_style["close_gap"]) + float(popup_style["close_size"])
 	var cancel := _close_rename
@@ -281,6 +282,7 @@ func _open_rename() -> void:
 	if is_instance_valid(host):
 		host._play_popup_open_sound()
 	_rename_popup.present_prepared(false)
+	set_process(true)
 	_layout()
 	# Finish dispatching the opening tap before starting the Android IME session.
 	_start_rename_input.call_deferred()
@@ -305,6 +307,7 @@ func _close_rename() -> void:
 	if DisplayServer.has_feature(DisplayServer.FEATURE_VIRTUAL_KEYBOARD):
 		DisplayServer.virtual_keyboard_hide()
 	POPUP.remove_group(self, RENAME_GROUP, 0.14)
+	set_process(false)
 	_nickname_pending_space_after = ""
 	_nickname_filter_pending = false
 	_nickname_changed = false

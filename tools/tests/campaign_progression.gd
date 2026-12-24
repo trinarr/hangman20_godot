@@ -305,7 +305,13 @@ func check_opening_sequence(language: String, width: int) -> void:
 				and main.content.find_child("ThemeUnlockProgress", true, false) == null,
 				"The tutorial chest offers only Continue")
 			await capture_tutorial(width, "victory")
+			var commits: Array[bool] = []
+			var on_commit := func(): commits.append(GameState.has_single_level_seed(language, 1))
+			GameState.save_committed.connect(on_commit)
 			main._portrait_final_reward_continue_button.emit_signal("pressed")
+			GameState.save_committed.disconnect(on_commit)
+			check(commits.size() <= 2 and !commits.is_empty() and commits.back()
+				and GameState._save_batch_depth == 0, "Continue commits the new seed with the first board after settling the chest")
 			continue
 		var component: Node = main._portrait_stage_reward
 		if !is_instance_valid(component):

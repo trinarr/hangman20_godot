@@ -12,19 +12,7 @@ var _tournament_id := ""
 var _claiming := false
 var _prepared_reward: Node
 
-func _ready() -> void:
-	var timer := Timer.new()
-	timer.wait_time = 1.0
-	timer.timeout.connect(present_if_needed)
-	add_child(timer)
-	timer.start()
-	GameState.tournament_changed.connect(_refresh)
-
-func _refresh() -> void:
-	# A score or claim signal may fire during another screen's construction.
-	present_if_needed.call_deferred()
-
-func present_if_needed() -> bool:
+func present_if_needed(snapshot: Dictionary = {}) -> bool:
 	if !is_inside_tree() or is_queued_for_deletion() or !is_instance_valid(host):
 		return false
 	if is_instance_valid(popup):
@@ -36,8 +24,11 @@ func present_if_needed() -> bool:
 		return false
 	if !get_tree().get_nodes_in_group(host.PORTRAIT_MODAL_POPUP_GROUP).is_empty():
 		return false
-	var snapshot := GameState.get_tournament_snapshot()
+	if snapshot.is_empty():
+		snapshot = GameState.get_tournament_snapshot()
 	if str(snapshot.phase) != "finished" or int(snapshot.reward) <= 0:
+		return false
+	if snapshot.id != GameState.tournament_state.get("id") or GameState.tournament_state.claimed:
 		return false
 	_tournament_id = str(GameState.tournament_state.id)
 	_build(snapshot)
@@ -78,7 +69,7 @@ func _build(snapshot: Dictionary) -> void:
 	timer_holder.add_child(timer_pill)
 	timer_pill.set_remaining(0)
 	var gift := int(snapshot.rank) == 1
-	var reward_texture: Texture2D = TOURNAMENT.GIFT if gift else TOURNAMENT.COIN_PACK
+	var reward_texture: Texture2D = host._reward_chest_closed_texture() if gift else host._reward_art.consume(TOURNAMENT.COIN_PACK_PATH)
 	var reward_size := Vector2.ONE * (115.2 * 0.95 if gift else 108.0 * 0.97)
 	var reward_bounds := Rect2(Vector2(139, panel_rect.get_center().y) - reward_size * 0.5, reward_size)
 	var reward_rect: Rect2 = host._fit_stage_rect_keep_aspect(reward_bounds, reward_texture.get_size())
@@ -196,6 +187,4 @@ func _remove_popup() -> void:
 	popup = null
 
 func _exit_tree() -> void:
-	if GameState.tournament_changed.is_connected(_refresh):
-		GameState.tournament_changed.disconnect(_refresh)
 	_remove_popup()

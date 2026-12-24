@@ -140,7 +140,8 @@ func _sync_layout() -> void:
 	if is_instance_valid(_header_overlay):
 		_header_overlay.size = viewport_size
 	_input_blocker.size = viewport_size
-	_foreground.scale = viewport_size / _source_size
+	if is_instance_valid(_foreground):
+		_foreground.scale = viewport_size / _source_size
 	var rect := Rect2(_normalized_logo_rect.position * viewport_size, _normalized_logo_rect.size * viewport_size)
 	PAPER_STYLE.configure_material(_material, viewport_size)
 	_material.set_shader_parameter("canvas_size", viewport_size)
@@ -192,8 +193,13 @@ func _start_gather() -> void:
 
 func _at_gather_peak() -> void:
 	_foreground.hide()
+	_foreground.queue_free()
+	_buttons.clear()
 	if is_instance_valid(_header_overlay):
 		_header_overlay.hide()
+		_header_overlay.texture = null
+		_header_overlay.queue_free()
+		_header_viewport.queue_free()
 	# Present maximum inward displacement before constructing the destination.
 	RenderingServer.frame_post_draw.connect(_queue_navigation, CONNECT_ONE_SHOT)
 

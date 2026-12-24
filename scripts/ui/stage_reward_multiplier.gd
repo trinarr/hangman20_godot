@@ -19,7 +19,13 @@ static var _pointer_texture: Texture2D
 
 var action: Control
 var cursor: float = CURSOR_MIN
-var running: bool = false
+var running: bool = false:
+	set(value):
+		running = value
+		set_process(value)
+var _duration := CONFIG.get_float("timings.animations.stage_reward_multiplier.traverse_seconds") * (CURSOR_MAX - CURSOR_MIN)
+var _pause := CONFIG.get_float("timings.animations.stage_reward_multiplier.endpoint_pause_seconds")
+var _acceleration := CONFIG.get_float("timings.animations.stage_reward_multiplier.acceleration_fraction")
 var _elapsed: float = 0.0
 var _labels: Array[Label] = []
 var _multipliers: Array = []
@@ -50,6 +56,7 @@ static func _material_for_size(dimensions: Vector2) -> ShaderMaterial:
 	return _track_material
 
 func build(button: Control) -> void:
+	set_process(running)
 	action = button
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
 	var values: Array = CONFIG.get_array("economy.rewards.stage_ad_multipliers")
@@ -135,8 +142,8 @@ func _process(delta: float) -> void:
 		return
 	_elapsed += delta
 	# A longer braking phase starts before the midpoint and eases into the edge.
-	var duration: float = CONFIG.get_float("timings.animations.stage_reward_multiplier.traverse_seconds") * (CURSOR_MAX - CURSOR_MIN)
-	var pause: float = CONFIG.get_float("timings.animations.stage_reward_multiplier.endpoint_pause_seconds")
+	var duration := _duration
+	var pause := _pause
 	var phase: float = fmod(_elapsed, 2.0 * (duration + pause))
 	if phase < pause:
 		set_cursor(CURSOR_MIN)
@@ -148,7 +155,7 @@ func _process(delta: float) -> void:
 		set_cursor(lerpf(CURSOR_MAX, CURSOR_MIN, _travel_progress((phase - 2.0 * pause - duration) / duration)))
 
 func _travel_progress(progress: float) -> float:
-	var acceleration: float = CONFIG.get_float("timings.animations.stage_reward_multiplier.acceleration_fraction")
+	var acceleration := _acceleration
 	if progress < acceleration:
 		return progress * progress * progress / (acceleration * acceleration)
 	var remaining: float = 1.0 - progress
@@ -156,7 +163,10 @@ func _travel_progress(progress: float) -> float:
 	return 1.0 - remaining * remaining * remaining / (braking * braking)
 
 func set_cursor(value: float) -> void:
-	cursor = clampf(value, CURSOR_MIN, CURSOR_MAX)
+	var next := clampf(value, CURSOR_MIN, CURSOR_MAX)
+	if cursor == next and _active_zone >= 0:
+		return
+	cursor = next
 	var zone: int = mini(int(cursor * 5.0), 4)
 	if zone != _active_zone:
 		_active_zone = zone

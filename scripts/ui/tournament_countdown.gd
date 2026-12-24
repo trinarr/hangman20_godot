@@ -6,6 +6,7 @@ const TEXT_STYLE = preload("res://scripts/ui/button_text_style.gd")
 const CLOCK = preload("res://scripts/ui/timer_clock_icon.gd")
 const PILL_SIZE := Vector2(144, 34) * 0.85
 var digits: Label
+var _remaining := -1
 
 func _ready() -> void:
 	size = PILL_SIZE
@@ -38,4 +39,7 @@ func _ready() -> void:
 
 func set_remaining(seconds: int) -> void:
 	var remaining := maxi(0, seconds)
+	if _remaining == remaining:
+		return
+	_remaining = remaining
 	digits.text = "%02d:%02d:%02d" % [remaining / 3600, (remaining / 60) % 60, remaining % 60]

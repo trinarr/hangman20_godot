@@ -60,7 +60,7 @@ SUITES = {
 CASES = {
     "gameplay_layout": ("keyboard", "quiz", "refills"),
     "campaign_progression": ("tutorial", "cat", "levels", "rewards"),
-    "startup_loading": ("normal", "errors", "leaks"),
+    "startup_loading": ("normal", "errors", "leaks", "direct"),
 }
 
 
@@ -84,7 +84,7 @@ def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--godot", default="godot")
     parser.add_argument("--suite", choices=["all", *SUITES], default="all")
-    parser.add_argument("--gpu", action="store_true", help="Use the project renderer with a background window (automatic for startup_loading, gameplay_layout, campaign_progression and transition render suites)")
+    parser.add_argument("--gpu", action="store_true", help="Use the project renderer with a background window (automatic for startup_loading, first_word_startup, gameplay_layout, campaign_progression and transition render suites)")
     parser.add_argument("--case", help="Run one scenario. " + " | ".join(f"{k}: {', '.join(v)}" for k, v in CASES.items()))
     add_modes(parser)
     args = parser.parse_args()
@@ -97,7 +97,7 @@ def main():
         parser.error("Godot executable not found")
     failed = []
     for name, settings in runs:
-        auto_gpu = name in ("startup_loading", "gameplay_layout", "campaign_progression",
+        auto_gpu = name in ("startup_loading", "first_word_startup", "gameplay_layout", "campaign_progression",
                             "stage_screen_cover_render", "tabbed_page_transition_render", "home_paper_transition_render")
         visual = name in MATRICES or name in ("level_reward_navigation", "startup_last_chance")
         use_gpu = args.gpu or auto_gpu or (visual and bool(args.mode or args.lang or args.size))
@@ -124,7 +124,7 @@ def main():
         print(result.stdout, end="", flush=True)
         ok = (result.returncode == 0 and has_successful_summary(name, summary, result.stdout)
               and not has_engine_errors(result.stdout))
-        if name in ("resource_loading", "resource_loading_shutdown") or args.case == "leaks":
+        if name in ("resource_loading", "resource_loading_shutdown") or args.case in ("leaks", "direct"):
             ok = ok and "ObjectDB instances" not in result.stdout
         print(f"{'PASS' if ok else 'FAIL'} {name}", flush=True)
         if not ok:

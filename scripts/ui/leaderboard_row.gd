@@ -20,24 +20,34 @@ const ROW_WIDTH := CARD_WIDTH + 16.0
 
 const PLAYER_PRESS = preload("res://scripts/ui/leaderboard_player_press.gd")
 
+# Press and entrance animations transform the panels, never their styles.
+static var _shadow: StyleBoxFlat
+static var _faces: Dictionary = {}
+
+static func _face_style(mine: bool) -> StyleBoxFlat:
+	if !_faces.has(mine):
+		var style := CARD.face_style(PALETTE.BUTTON_SELECTED_ACCENT if mine else PALETTE.PRESS_HIGHLIGHT)
+		style.set_corner_radius_all(CARD_CORNER_RADIUS)
+		_faces[mine] = style
+	return _faces[mine]
+
 static func populate(row: Control, entry: Dictionary, mine: bool, portraits: Node, score_formatter: Callable, card_position: Vector2, rank_change: int = 0) -> void:
 	var shadow := Panel.new()
 	shadow.name = "CardShadow"
 	shadow.position = card_position + Vector2(0, CARD.LONG_BUTTON.BUTTON_DROP_SHADOW_OFFSET_Y)
 	shadow.size = Vector2(CARD_WIDTH, 68)
 	shadow.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var shadow_style := CARD.shadow_style()
-	shadow_style.set_corner_radius_all(CARD_CORNER_RADIUS)
-	shadow.add_theme_stylebox_override("panel", shadow_style)
+	if _shadow == null:
+		_shadow = CARD.shadow_style()
+		_shadow.set_corner_radius_all(CARD_CORNER_RADIUS)
+	shadow.add_theme_stylebox_override("panel", _shadow)
 	row.add_child(shadow)
 	var face := Panel.new()
 	face.name = "CardFace"
 	face.position = card_position
 	face.size = Vector2(CARD_WIDTH, 68)
 	face.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var style := CARD.face_style(PALETTE.BUTTON_SELECTED_ACCENT if mine else PALETTE.PRESS_HIGHLIGHT)
-	style.set_corner_radius_all(CARD_CORNER_RADIUS)
-	face.add_theme_stylebox_override("panel", style)
+	face.add_theme_stylebox_override("panel", _face_style(mine))
 	row.add_child(face)
 	var card_content: Control = face
 	var rank_value := int(entry.get("rank", 0)) if entry.get("rank") != null else 0
@@ -51,7 +61,6 @@ static func populate(row: Control, entry: Dictionary, mine: bool, portraits: Nod
 	var name_x := avatar.get_rect().end.x + 13.5
 	var player_label := _label(card_content, Rect2(name_x, 0, CARD_WIDTH - counter_width - 20 - name_x, 68), name_text, 22)
 	player_label.name = "PlayerName"
-	player_label.add_theme_font_override("font", FONTS.button_font())
 	player_label.text_overrun_behavior = TextServer.OVERRUN_TRIM_ELLIPSIS
 	var score := str(entry.get("stars", 0))
 	if score_formatter.is_valid():
@@ -95,7 +104,6 @@ static func _add_rank(parent: Control, rank_value: int, rank_area_width: float, 
 		var rank_label := _label(parent, Rect2(0, 0, rank_area_width, 68), rank, 25)
 		rank_label.name = "PlayerRank"
 		rank_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		rank_label.add_theme_font_override("font", FONTS.button_font())
 	if change != 0:
 		var arrow := RANK_DIRECTION.new()
 		arrow.name = "PlayerRankDirection"
@@ -106,22 +114,16 @@ static func _add_rank(parent: Control, rank_value: int, rank_area_width: float, 
 		parent.add_child(arrow)
 
 # Preserve the row, text effects and score plate when only its data changes.
-static func update(row: Control, entry: Dictionary, mine: bool, portraits: Node, score_formatter: Callable, rank_change: int = 0) -> void:
+static func update(row: Control, entry: Dictionary, mine: bool, score_formatter: Callable, rank_change: int = 0) -> void:
 	row.get_node("PlayerPress").active = mine
 	var previous: Dictionary = row.get_meta("leaderboard_entry", {})
 	var face: Panel = row.get_node("CardFace")
 	if row.get_meta("leaderboard_mine", false) != mine:
-		var style := CARD.face_style(PALETTE.BUTTON_SELECTED_ACCENT if mine else PALETTE.PRESS_HIGHLIGHT)
-		style.set_corner_radius_all(CARD_CORNER_RADIUS)
-		face.add_theme_stylebox_override("panel", style)
+		face.add_theme_stylebox_override("panel", _face_style(mine))
 	var appearance: Dictionary = preload("res://scripts/core/player_profile.gd").resolve_appearance(entry)
 	var avatar: Button = face.get_node("PlayerAvatar")
 	if avatar.get_meta("character_id") != appearance.character_id or avatar.get_meta("frame_id") != appearance.frame_id:
-		var position := avatar.position
-		avatar.free()
-		avatar = portraits.create_avatar(entry, AVATAR_SIZE)
-		avatar.position = position
-		face.add_child(avatar)
+		avatar.set_portrait(appearance.character_id, appearance.frame_id)
 	if previous.get("rank") != entry.get("rank") or row.get_meta("rank_change", 0) != rank_change:
 		var old_rank := face.get_node_or_null("PlayerRankMedal")
 		if old_rank == null:
@@ -158,7 +160,7 @@ static func _label(parent: Control, rect: Rect2, text: String, font_size: int, c
 	label.clip_text = true
 	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	label.add_theme_font_override("font", FONTS.regular_font())
+	label.add_theme_font_override("font", FONTS.button_font())
 	label.add_theme_font_size_override("font_size", font_size)
 	label.add_theme_color_override("font_color", color)
 	parent.add_child(label)

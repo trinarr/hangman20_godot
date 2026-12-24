@@ -186,7 +186,7 @@ func _layout() -> void:
 	var adaptive: float = LAYOUT.adaptive_ui_scale(size)
 	var logo_scale: float = fit * adaptive
 	var bounds := Vector2(506.88, 304.128)
-	var texture_size: Vector2 = _logo.logo_texture.get_size()
+	var texture_size: Vector2 = LAYOUT.WORDMARK_CANVAS
 	var logo_size: Vector2 = texture_size * minf(bounds.x / texture_size.x, bounds.y / texture_size.y) * logo_scale
 	var logo_position := Vector2(size.x * 0.5, 294.864 * fit) - logo_size * 0.5
 	_logo.set_geometry(size, Rect2(logo_position, logo_size))

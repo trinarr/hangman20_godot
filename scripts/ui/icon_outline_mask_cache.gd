@@ -17,16 +17,29 @@ static func for_control(control: Control) -> Node:
 		owner_viewport.add_child(service)
 	return service
 
-func acquire(texture: Texture2D, physical_size: Vector2, width: float) -> Dictionary:
+static func _buffer_size(physical_size: Vector2, width: float) -> Vector2i:
+	var extent := (physical_size + Vector2.ONE * (width + 1.0) * 2.0) * 2.0
+	return Vector2i(ceili(extent.x / 32.0) * 32, ceili(extent.y / 32.0) * 32).max(Vector2i.ONE * 32)
+
+func acquire(texture: Texture2D, physical_size: Vector2, width: float, reserve: Vector2 = Vector2.ZERO) -> Dictionary:
 	var key := [texture.get_instance_id(), physical_size, width]
 	for entry in entries:
 		if entry.key == key:
 			entry.users += 1
 			entry.used = Engine.get_frames_drawn()
 			return entry
-	var extent := (physical_size + Vector2.ONE * (width + 1.0) * 2.0) * 2.0
-	var required := Vector2i(ceili(extent.x), ceili(extent.y)).max(Vector2i.ONE)
-	required = Vector2i(ceili(required.x / 32.0) * 32, ceili(required.y / 32.0) * 32)
+	var required := _buffer_size(physical_size, width)
+	if reserve != Vector2.ZERO:
+		# Only the render target grows. The key, draw rect and sampling scale
+		# still describe this exact frame. Leave room for the other payout.
+		var peak := _buffer_size(reserve, width).max(required)
+		var peak_bytes := peak.x * peak.y * 4
+		var available := MAX_BYTES
+		for entry in entries:
+			if entry.users > 0:
+				available -= entry.bytes
+		if peak.x <= MAX_SIDE and peak.y <= MAX_SIDE and peak_bytes <= mini(MAX_BYTES / 2, available):
+			required = peak
 	var bytes := required.x * required.y * 4
 	if required.x > MAX_SIDE or required.y > MAX_SIDE or bytes > MAX_BYTES:
 		return {}

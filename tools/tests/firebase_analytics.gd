@@ -34,7 +34,7 @@ class LegalAcceptanceUI extends "res://scripts/main_portrait.gd":
 		legal_saved_before_init = GameState.has_accepted_legal_documents()
 		calls.append("initialize")
 		return true
-	func _check_startup_guided_resume() -> void:
+	func _check_startup_guided_resume(_tournament: Dictionary = {}) -> void:
 		pass
 
 var checks: int = 0

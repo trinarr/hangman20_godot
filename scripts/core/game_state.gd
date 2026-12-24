@@ -265,6 +265,7 @@ var current_mode: int = GameMode.SINGLE_PLAYER
 # Only ordinary letter checkpoints are asynchronous. A later write or read
 # joins the sole writer first, so no older snapshot can replace a newer save.
 var _checkpoint_writer: Thread
+var _queued_checkpoint: Dictionary = {}
 var _save_write_in_progress: bool = false
 var _save_blocked_by_future_version: bool = false
 
@@ -410,7 +411,7 @@ func _normalize_game_design_values() -> void:
 	)
 
 func _on_heart_tick() -> void:
-	if _checkpoint_writer != null and !_checkpoint_writer.is_alive():
+	if _checkpoint_writer != null and _queued_checkpoint.is_empty() and !_checkpoint_writer.is_alive():
 		_finish_checkpoint()
 	if _save_retry_pending and _save_batch_depth == 0:
 		save_game()
@@ -869,6 +870,8 @@ func cancel_rewarded_action_request(request_id: String) -> void:
 func save_game() -> bool:
 	if _save_batch_depth > 0:
 		return true
+	# The synchronous payload already includes the latest ordinary letters.
+	_queued_checkpoint = {}
 	_finish_checkpoint()
 	var profile_result: bool = _home_profile_save_game()
 	_save_retry_pending = !profile_result
@@ -884,6 +887,10 @@ func _finish_checkpoint() -> void:
 		return
 	var success: bool = _checkpoint_writer.wait_to_finish()
 	_checkpoint_writer = null
+	# Reads, reload and exit must also observe the last queued letter.
+	if !_queued_checkpoint.is_empty():
+		success = _write_save_file(_queued_checkpoint)
+		_queued_checkpoint = {}
 	# No economy receipt belongs to a plain letter. Only a synchronous
 	# commit may acknowledge purchases/rewards made after this snapshot.
 	if !success:
@@ -892,13 +899,28 @@ func _finish_checkpoint() -> void:
 func save_letter_checkpoint() -> void:
 	if _save_batch_depth > 0:
 		return
-	_finish_checkpoint()
 	if _save_blocked_by_future_version or _save_write_in_progress or _save_retry_pending:
 		save_game()
 		return
 	# Transfer exclusive ownership of the deep copy. Never let a worker
 	# traverse live dictionaries or touch gameplay nodes and signals.
-	var snapshot := _save_payload().duplicate(true)
+	_queued_checkpoint = _save_payload().duplicate(true)
+	_submit_checkpoint()
+
+func _submit_checkpoint() -> void:
+	if _queued_checkpoint.is_empty():
+		return
+	if _checkpoint_writer != null and _checkpoint_writer.is_alive():
+		# Coalesce rapid guesses without waiting for disk I/O on the input frame.
+		if !get_tree().process_frame.is_connected(_submit_checkpoint):
+			get_tree().process_frame.connect(_submit_checkpoint, CONNECT_ONE_SHOT)
+		return
+	var snapshot := _queued_checkpoint
+	_queued_checkpoint = {}
+	_finish_checkpoint()
+	if _save_retry_pending:
+		save_game()
+		return
 	var writer := Thread.new()
 	if writer.start(_write_save_file.bind(snapshot)) == OK:
 		_checkpoint_writer = writer
@@ -1769,7 +1791,16 @@ func settle_presented_pending_single_player_reward(persist: bool = true) -> Dict
 	return settle_pending_single_player_reward(persist)
 
 func settle_pending_single_player_reward(persist: bool = true) -> Dictionary:
+	return _commit_pending_base_reward(true, persist)
+
+# Pay both currencies together, retaining the pending offer for a later x2.
+func claim_pending_chest_reward() -> Dictionary:
+	return _commit_pending_base_reward(false, true)
+
+func _commit_pending_base_reward(settle: bool, persist: bool) -> Dictionary:
 	if pending_single_player_reward.is_empty():
+		return {}
+	if !settle and pending_single_player_reward.get("claimed", false) and pending_single_player_reward.get("stars_claimed", false):
 		return {}
 	var reward := pending_single_player_reward.duplicate(true)
 	var session := active_single_player_session
@@ -1777,8 +1808,9 @@ func settle_pending_single_player_reward(persist: bool = true) -> Dictionary:
 	_credit_pending_reward_coins()
 	_credit_pending_reward_stars()
 	var credited := Vector2i(soft_currency, stars) - before
-	pending_single_player_reward = {}
-	active_single_player_session = {}
+	if settle:
+		pending_single_player_reward = {}
+		active_single_player_session = {}
 	if !_save_campaign_reward_balances(before, "level_reward", persist):
 		pending_single_player_reward = reward
 		active_single_player_session = session
@@ -2912,6 +2944,17 @@ func _single_player_question_theme_stats(lang: String, theme_index: int) -> Dict
 func get_single_player_question_history(lang: String, theme_index: int) -> Dictionary:
 	return _single_player_question_theme_stats(lang, theme_index).duplicate(true)
 
+func unseen_quiz_questions(lang: String, theme_index: int, pool: Array, excluded: Array, limit: int) -> Array:
+	var seen: Dictionary = _single_player_question_theme_stats(lang, theme_index).get("seen_count", {})
+	var result: Array = []
+	for question: Dictionary in pool:
+		var id := int(question.id)
+		if int(seen.get(str(id), 0)) == 0 and !excluded.has(id):
+			result.append(question)
+			if result.size() == limit:
+				break
+	return result
+
 func mark_single_player_question_seen(lang: String, theme_index: int, question_id: int, persist: bool = true) -> void:
 	if theme_index < 0 or question_id < 0:
 		return
@@ -3384,11 +3427,21 @@ func is_tournament_unlocked() -> bool:
 	var completed := maxi(get_theme_unlock_completed_levels("ru"), get_theme_unlock_completed_levels("en"))
 	return completed >= GAME_DESIGN.get_int("tournament.unlock_completed_levels")
 
-func get_tournament_snapshot() -> Dictionary:
+func _advance_tournament_clock() -> int:
 	var now := _tournament_now()
 	if TOURNAMENT_MODEL.advance(tournament_state, now):
 		save_game()
 		_tournament_log("finished")
+	return now
+
+func tournament_remaining_seconds() -> int:
+	_advance_tournament_clock()
+	if tournament_state.is_empty() or tournament_state.finished:
+		return 0
+	return maxi(0, int(tournament_state.ends_at) - int(tournament_state.last_seen))
+
+func get_tournament_snapshot() -> Dictionary:
+	var now := _advance_tournament_clock()
 	var snapshot: Dictionary = TOURNAMENT_MODEL.snapshot(tournament_state, now)
 	snapshot["unlocked"] = (is_tournament_unlocked() or snapshot.phase == "active"
 		or (snapshot.phase == "finished" and int(snapshot.reward) > 0))

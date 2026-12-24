@@ -184,6 +184,7 @@ func run() -> void:
 	await test_quiz_coin_table()
 	await test_mixed_stage_completion()
 	await test_level_rewards()
+	await test_chest_commit()
 	await test_stage_rewards_and_ad_receipts()
 	await test_campaign_claim_save_failure()
 	await test_presentation_lifecycle()
@@ -306,6 +307,35 @@ func test_level_rewards() -> void:
 	check(GameState.claim_pending_single_player_reward(2) == 0, "Capped x2 exceeded limit")
 	check(GameState.claim_pending_single_player_level_stars() == 2, "Capped stars did not report actual credit")
 	check(GameState.claim_pending_single_player_level_stars() == 0, "Capped stars repeated")
+
+func test_chest_commit() -> void:
+	await setup_level(4, [true])
+	record_stage(true)
+	GameState.mark_pending_single_player_reward_presented()
+	var reward := GameState.get_pending_single_player_reward()
+	var writes: Array[int] = []
+	var count_write := func(): writes.append(1)
+	GameState.save_committed.connect(count_write)
+	GameState._save_blocked_by_future_version = true
+	check(!GameState.claim_pending_chest_reward().ok and GameState.get_pending_single_player_reward() == reward
+		and GameState.get_soft_currency() == 100 and GameState.get_stars() == 100, "Chest rolls back both currencies")
+	GameState._save_blocked_by_future_version = false
+	var paid := GameState.claim_pending_chest_reward()
+	check(paid.coins == reward.amount and paid.stars == reward.stars_amount, "Chest pays both base rewards")
+	check(GameState.claim_pending_chest_reward().is_empty() and writes.size() == 1, "Chest commits once including retries")
+	GameState.save_committed.disconnect(count_write)
+	reload_save()
+	check(GameState.claim_pending_chest_reward().is_empty() and GameState.get_soft_currency() == 100 + int(reward.amount)
+		and GameState.get_stars() == 100 + int(reward.stars_amount), "Chest survives reload without replay")
+	check(GameState.claim_pending_single_player_reward(2) == reward.amount and GameState.claim_pending_single_player_reward(2) == 0,
+		"Chest preserves exactly one x2 bonus")
+	await setup_level(4, [true])
+	record_stage(true)
+	GameState.soft_currency = GameState.MAX_CURRENCY_BALANCE - 1
+	GameState.stars = GameState.MAX_CURRENCY_BALANCE - 2
+	check(GameState.claim_pending_single_player_reward() == 1, "Legacy partial payout caps coins")
+	paid = GameState.claim_pending_chest_reward()
+	check(paid.coins == 0 and paid.stars == 2, "Chest completes only the unpaid capped currency")
 
 func test_campaign_claim_save_failure() -> void:
 	await setup_level(2, [])

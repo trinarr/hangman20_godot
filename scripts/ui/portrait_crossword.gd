@@ -182,6 +182,7 @@ func build(
 	_edge_overlay.add_child(overlay_root)
 	_edge_paper = _paper.duplicate() as ColorRect
 	overlay_root.add_child(_edge_paper)
+	_paper.add_child(preload("res://scripts/ui/crossword_paper_cache.gd").new())
 	if pattern_texture != null:
 		_edge_pattern = PATTERN.add_screen_pattern(overlay_root, [pattern_texture], "CrosswordEdgePattern", _pattern_material, 0, false)
 		_edge_pattern.clip_contents = false
@@ -218,12 +219,12 @@ func build(
 		var offset: Vector2i = point - board.bounds.position
 		tile.position = Vector2(offset.y, offset.x) * PITCH if transpose else Vector2(offset) * PITCH
 		tile.size = Vector2.ONE * TILE_SIZE
-		_grid.add_child(tile)
 		_tiles[index] = tile
 		if WORD_CROSSWORD.is_separator(letter):
 			tile.add_theme_stylebox_override("panel", separator_style)
 			if letter != " ":
 				_add_separator(tile, letter, letter_font)
+			_grid.add_child(tile)
 			continue
 		if !numbers.has(letter):
 			numbers[letter] = numbers.size() + 1
@@ -241,6 +242,7 @@ func build(
 		glyph.vertical_alignment = VERTICAL_ALIGNMENT_BOTTOM
 		glyph.hide()
 		_glyphs[index] = glyph
+		_grid.add_child(tile)
 	for word_index: int in range(board.entries.size()):
 		_word_cells.append(board.word_cell_indices(word_index))
 	get_viewport().size_changed.connect(_layout)
@@ -321,7 +323,9 @@ func refresh(revealed: Array, bounce: Callable = Callable(), reveal_solution: bo
 		var glyph: Label = _glyphs[index]
 		if glyph == null:
 			continue
-		_number_labels[index].visible = hidden_letters.has(model.letters[index])
+		var number_visible := hidden_letters.has(model.letters[index])
+		if _number_labels[index].visible != number_visible:
+			_number_labels[index].visible = number_visible
 		var found: bool = revealed[index]
 		var show_letter: bool = found or reveal_solution
 		if show_letter == glyph.visible:
@@ -459,6 +463,9 @@ func play_victory_wave(on_finished: Callable) -> void:
 	var step: float = minf(_wave_step, _wave_max_travel / maxf((last - first) / PITCH, 1.0))
 	var normal := _styles[0]
 	var green := _styles[4]
+	# Cells at the same wave offset with the same starting style change together.
+	# Glyph bounces still belong to individual cells.
+	var wave_styles: Dictionary = {}
 	_victory_wave = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel(true)
 	for index: int in range(_tiles.size()):
 		var glyph := _glyphs[index]
@@ -466,9 +473,15 @@ func play_victory_wave(on_finished: Callable) -> void:
 			continue
 		var tile := _tiles[index]
 		var delay := step * (tile.position.dot(axis) - first) / PITCH
-		var style := tile.get_theme_stylebox("panel").duplicate() as StyleBoxFlat
-		tile.add_theme_stylebox_override("panel", style)
 		add_letter_bounce(_victory_wave, glyph, Vector2.ONE, delay)
+		var source := tile.get_theme_stylebox("panel")
+		var key := [source, delay]
+		if wave_styles.has(key):
+			tile.add_theme_stylebox_override("panel", wave_styles[key])
+			continue
+		var style := source.duplicate() as StyleBoxFlat
+		wave_styles[key] = style
+		tile.add_theme_stylebox_override("panel", style)
 		_victory_wave.tween_property(style, "bg_color", green.bg_color, _bounce_grow).set_delay(delay)
 		_victory_wave.tween_property(style, "border_color", green.border_color, _bounce_grow).set_delay(delay)
 		var settle_delay := delay + _bounce_grow
@@ -628,9 +641,12 @@ func _sync_tile_styles() -> void:
 		elif active_word.has(index):
 			style_index = 3
 		var tile: Panel = _tiles[index]
-		var style: StyleBoxFlat = tile.get_theme_stylebox("panel") if _victory_wave != null else _styles[style_index]
-		if tile.get_theme_stylebox("panel") != style:
+		var current := tile.get_theme_stylebox("panel") as StyleBoxFlat
+		var style: StyleBoxFlat = current if _victory_wave != null else _styles[style_index]
+		if current != style:
 			tile.add_theme_stylebox_override("panel", style)
+		elif glyph.size.x == _letter_block_width:
+			continue
 		var border_width: float = style.get_border_width(SIDE_RIGHT)
 		var letter_edge: Vector2 = tile.size - Vector2.ONE * border_width - CELL_LETTER_INSET
 		var letter_size := Vector2(_letter_block_width, letter_edge.y)

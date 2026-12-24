@@ -7,8 +7,8 @@ const PORTRAITS = preload("res://scripts/ui/leaderboard_portraits.gd")
 const PALETTE = preload("res://scripts/ui/ui_palette.gd")
 const FONTS = preload("res://scripts/ui/ui_fonts.gd")
 const TEXT_STYLE = preload("res://scripts/ui/button_text_style.gd")
-const COIN_PACK = preload("res://flash_assets/coin_pack_04.png")
-const GIFT = preload("res://flash_assets/reward_chest_closed.png")
+const COIN_PACK_PATH := "res://flash_assets/coin_pack_04.png"
+const GIFT_PATH := "res://flash_assets/reward_chest_closed.png"
 const COUNTDOWN = preload("res://scripts/ui/tournament_countdown.gd")
 const ICON_SHADOW = preload("res://scripts/ui/portrait_icon_extrusion.gd")
 const LIST_TOP_GAP := 24.0
@@ -23,9 +23,8 @@ var scroll: ScrollContainer
 var rows: VBoxContainer
 var own_row: Control
 var countdown: Control
-var _timer: Timer
+var reward_art := preload("res://scripts/core/event_texture_queue.gd").new()
 var _snapshot: Dictionary = {}
-var _rows_key := ""
 var _live := true
 
 func _tr(key: String, ru: String, en: String) -> String:
@@ -54,11 +53,6 @@ func _ready() -> void:
 	rows.add_theme_constant_override("separation", 0)
 	rows.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	scroll.set_list(rows)
-	_timer = Timer.new()
-	_timer.wait_time = 1.0
-	_timer.timeout.connect(refresh)
-	add_child(_timer)
-	_timer.start()
 	GameState.tournament_changed.connect(refresh)
 	resized.connect(_layout)
 	refresh()
@@ -66,45 +60,54 @@ func _ready() -> void:
 func refresh() -> void:
 	if !_live:
 		return
+	if !visible:
+		countdown.visible = !GameState.tournament_state.is_empty()
+		if countdown.visible:
+			countdown.set_remaining(GameState.tournament_remaining_seconds())
+		return
+	var previous := _snapshot
 	_snapshot = GameState.get_tournament_snapshot()
-	var phase := str(_snapshot.phase)
-	# A deadline can pass before the host's next timer tick. Keep the frozen
-	# standings visible until navigation, without exposing legacy actions.
-	var has_standings := phase != "idle"
+	var has_standings: bool = _snapshot.phase != "idle"
 	countdown.visible = has_standings
 	scroll.visible = has_standings
 	countdown.set_remaining(int(_snapshot.get("remaining", 0)))
-	# Rebuild only on score/state changes: ticking seconds never reset the scroll.
-	var key := JSON.stringify(_snapshot.get("rows", [])) + phase
-	if key != _rows_key:
-		_rows_key = key
-		_rebuild()
-	if is_instance_valid(own_row):
-		var entry: Dictionary = own_row.get_meta("leaderboard_entry").duplicate(true)
-		entry.merge(GameState.get_player_profile(), true)
+	if previous.get("rows") != _snapshot.get("rows") or previous.get("rewards") != _snapshot.get("rewards"):
+		_sync_rows()
+	elif is_instance_valid(own_row):
+		var entry: Dictionary = _display_entry(_snapshot.rows[int(own_row.get_meta("rank")) - 1])
 		if entry != own_row.get_meta("leaderboard_entry"):
-			ROW.update(own_row, entry, true, portraits, score_formatter)
-	_layout()
+			ROW.update(own_row, entry, true, score_formatter)
 
-func _rebuild() -> void:
-	_entrance_pending = _entrance_pending or _list_entrance.is_playing()
-	_list_entrance.stop()
-	var previous_scroll := scroll.scroll_vertical
-	own_row = null
-	for child in rows.get_children():
-		child.free()
+func _sync_rows() -> void:
+	# The prize and rank belong to the slot. Only its occupant changes.
 	var entries: Array = _snapshot.get("rows", [])
-	if entries.is_empty():
-		return
-	var rewards: Array = _snapshot.get("rewards", GameState.GAME_DESIGN.get_array("tournament.rewards_coins"))
-	for entry: Dictionary in entries:
-		var rank := int(entry.rank)
-		var reward := int(rewards[rank - 1]) if rank >= 1 and rank <= mini(3, rewards.size()) else 0
-		var card := _row_card(entry, reward)
-		rows.add_child(card)
-		if bool(entry.mine):
+	var rewards: Array = _snapshot.get("rewards", [])
+	var resized_list := entries.size() != rows.get_child_count()
+	if resized_list:
+		_list_entrance.stop()
+		while rows.get_child_count() > entries.size():
+			rows.get_child(-1).free()
+	own_row = null
+	for index in range(entries.size()):
+		var entry: Dictionary = entries[index]
+		var reward := int(rewards[index]) if index < mini(3, rewards.size()) else 0
+		var card := rows.get_child(index) as Control if index < rows.get_child_count() else null
+		if card != null and card.get_meta("reward") != reward:
+			card.free()
+			card = null
+		if card == null:
+			card = _row_card(entry, reward)
+			card.set_meta("reward", reward)
+			rows.add_child(card)
+			rows.move_child(card, index)
+		else:
+			var display := _display_entry(entry)
+			if display != card.get_meta("leaderboard_entry"):
+				ROW.update(card, display, bool(entry.mine), score_formatter)
+		if entry.mine:
 			own_row = card
-	scroll.scroll_vertical = previous_scroll
+	if resized_list:
+		_layout()
 
 func _name(entry: Dictionary) -> String:
 	if bool(entry.mine):
@@ -123,7 +126,7 @@ func _row_card(entry: Dictionary, reward: int = 0) -> Control:
 		var face: Control = row.get_node("CardFace")
 		var counter: Control = face.get_node("PlayerScore")
 		var reward_rect := Rect2(counter.position.x - 52, 10 if int(entry.rank) == 1 else 4, 48, 48)
-		var reward_texture: Texture2D = GIFT if int(entry.rank) == 1 else COIN_PACK
+		var reward_texture := reward_art.consume(GIFT_PATH if int(entry.rank) == 1 else COIN_PACK_PATH)
 		var shadows := ICON_SHADOW._create_portrait_icon_extrusion_layers(face, reward_texture, "TournamentRewardShadow", 0, ROW.SCORE_PLATE.STYLE.ICON_SHADOW_ALPHA)
 		ICON_SHADOW._layout_portrait_icon_extrusion_layers(shadows, reward_rect.position, reward_rect.size)
 		var prize := _icon(face, reward_rect, reward_texture)
@@ -205,7 +208,6 @@ func dispose() -> void:
 		return
 	_live = false
 	_list_entrance.stop()
-	_timer.stop()
 	if is_instance_valid(countdown):
 		countdown.hide()
 	if GameState.tournament_changed.is_connected(refresh):

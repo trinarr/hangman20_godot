@@ -20,7 +20,9 @@ vec4 sample_title(vec2 uv) {
 	// Scale the wordmark about its center, independently of the paper.
 	uv = TITLE_CENTER + (uv - TITLE_CENTER) / 1.089;
 	if (all(greaterThanEqual(uv, vec2(0.0))) && all(lessThanEqual(uv, vec2(1.0)))) {
-		return texture(logo_texture, uv);
+		// Keep the animation in the original 1254-square canvas. The strip
+		// has transparent padding for bilinear sampling outside the ink.
+		return texture(logo_texture, (uv * 1254.0 - vec2(24.0, 580.0)) / vec2(1206.0, 196.0));
 	}
 	return vec4(0.0);
 }

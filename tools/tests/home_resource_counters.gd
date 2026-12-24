@@ -88,7 +88,35 @@ func check_ticket_counter(main: TestUI, suffix: String) -> void:
 	check(count.text == "%d / %d" % [limit - 1, limit] and timer.visible and !timer.text.is_empty(), "Spending below the limit starts the countdown")
 	check(!bindings.heart_counter_button.disabled and bindings.heart_add_badge_visual.visible, "Refill re-enables on the same HUD")
 
+func check_counter_text_updates() -> void:
+	var label := Label.new()
+	label.size = Vector2(180, 48)
+	label.text = "11"
+	add_child(label)
+	DisplayTextEffect.attach(label, Color.BLUE, Color.BLACK)
+	var effect := label.get_node("DisplayTextShaderEffect") as DisplayTextEffect
+	await settle()
+	var invalidations := [0]
+	for shadow: Label in effect._shadow_labels:
+		shadow.theme_changed.connect(func(): invalidations[0] += 1)
+	label.text = "22"
+	label.size.x += 16.0
+	label.add_theme_color_override("font_color", Color.YELLOW)
+	await settle()
+	check(effect._main_label.text == "22" and effect._main_label.get_theme_color("font_color") == Color.YELLOW,
+		"Counter updates the front glyphs and tint")
+	check(effect._shadow_labels.size() == 4 and invalidations[0] == 0,
+		"Changing a counter value, width and tint preserves all shadow styles")
+	for shadow: Label in effect._shadow_labels:
+		check(shadow.text == "22" and shadow.size == label.size, "Shadow text and bounds follow the counter")
+	label.add_theme_font_size_override("font_size", 24)
+	await settle()
+	check(effect._shadow_labels[0].get_theme_font_size("font_size") == 24,
+		"Font changes still update the shadow style")
+	label.free()
+
 func run() -> void:
+	await check_counter_text_updates()
 	GameState.accepted_legal_documents_version = GameState.LEGAL_DOCUMENTS_VERSION
 	GameState.guided_onboarding_completed = false
 	for language: String in ["ru", "en"]:

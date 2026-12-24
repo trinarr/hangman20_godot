@@ -68,7 +68,10 @@ func set_display_text(value: String) -> void:
 	# Android IMEs can keep an active composition range inside LineEdit; rewriting
 	# its text/caret from text_changed can invalidate that composition and leave
 	# the keyboard visible while subsequent key presses stop reaching the field.
-	_visual_text = value.substr(0, max_input_length)
+	var next := value.substr(0, max_input_length)
+	if next == _visual_text:
+		return
+	_visual_text = next
 	_rebuild_visuals()
 
 func _ready() -> void:
@@ -194,19 +197,17 @@ func _move_caret_to_end() -> void:
 func _rebuild_visuals() -> void:
 	if _visual_root == null or !is_instance_valid(_visual_root):
 		return
-	if is_instance_valid(_display_label):
-		_visual_root.remove_child(_display_label)
-		_display_label.queue_free()
-		_display_label = null
-	if size.x <= 0.0 or size.y <= 0.0:
+	if size.x <= 0.0 or size.y <= 0.0 or _visual_text.is_empty():
+		if is_instance_valid(_display_label):
+			_visual_root.remove_child(_display_label)
+			_display_label.queue_free()
+			_display_label = null
 		return
 
 	# The editor draws its own text:
 	# one centered display label over a hand-drawn marker. The native LineEdit
 	# remains transparent above it so Android/iOS IME composition is untouched.
 	var display_value: String = _visual_text.replace("—", "−").replace("-", "−")
-	if display_value.is_empty():
-		return
 
 	var text_area_width := maxf(size.x - INPUT_TEXT_SIDE_PADDING * 2.0, 1.0)
 	# Fit against authored geometry, never Label.size: an unwrapped Label may
@@ -214,25 +215,25 @@ func _rebuild_visuals() -> void:
 	var fit: Dictionary = _resolved_display_font(
 		display_value, maxf(text_area_width - INPUT_TEXT_EFFECT_PADDING, 1.0)
 	)
-	var label := Label.new()
-	label.name = "InputText"
-	label.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	# A fixed, clipped layout box prevents native minimum-size growth. The full
-	# text is already fitted with room for outline/shadow; clipping is only a guard.
-	label.clip_text = true
-	label.add_theme_font_override("font", fit["font"] as Font)
-	label.add_theme_font_size_override("font_size", int(fit["font_size"]))
+	if !is_instance_valid(_display_label):
+		_display_label = Label.new()
+		_display_label.name = "InputText"
+		_display_label.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_display_label.clip_text = true
+		_display_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+		_display_label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+		_display_label.autowrap_mode = TextServer.AUTOWRAP_OFF
+		_display_label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
+		_visual_root.add_child(_display_label)
+		_apply_display_text_style()
+	var label := _display_label
+	if label.get_theme_font("font") != fit.font:
+		label.add_theme_font_override("font", fit.font)
+	if label.get_theme_font_size("font_size") != fit.font_size:
+		label.add_theme_font_size_override("font_size", fit.font_size)
 	label.position = Vector2((size.x - text_area_width) * 0.5, 0.0)
 	label.size = Vector2(text_area_width, size.y)
 	label.text = display_value
-	label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-	label.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-	label.autowrap_mode = TextServer.AUTOWRAP_OFF
-	label.text_overrun_behavior = TextServer.OVERRUN_NO_TRIMMING
-	label.add_theme_color_override("font_color", text_color)
-	_visual_root.add_child(label)
-	_display_label = label
-	_apply_display_text_style()
 
 func _resolved_display_font(value: String, available_width: float) -> Dictionary:
 	var resolved_size: int = maxi(input_font_size, MIN_FONT_SIZE)
