@@ -67,7 +67,7 @@ class AndroidExportPlugin extends EditorExportPlugin:
 			features.append(feature.strip_edges())
 		if features.has("dev"):
 			return ""
-		return "appgallery" if features.has("appgallery") else STORE_CONFIG.store_from_features(features)
+		return STORE_CONFIG.store_from_features(features)
 
 
 	func _get_android_manifest_element_contents(platform, debug):

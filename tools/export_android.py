@@ -13,7 +13,7 @@ from prepare_yandex_android import prepare as prepare_yandex
 from build_godot_android_release import verify_installed
 
 ROOT = Path(__file__).resolve().parents[1]
-STORES = {"rustore", "google_play"}
+STORES = {"rustore", "google_play", "appgallery"}
 
 
 def get_android_preset(root: Path, preset_name: str) -> SectionProxy:
@@ -47,6 +47,9 @@ def validate_store(root: Path, preset_name: str, debug: bool = False) -> str:
 
 
 def validate_profile(profiles: dict, store: str, debug: bool = False) -> None:
+    # Keep in sync with store_config.gd until AppGallery has dedicated ad units.
+    if store == "appgallery":
+        store = "google_play"
     profile = profiles[store]
     for key in ("rewarded_id", "interstitial_id"):
         if not debug and not re.fullmatch(r"R-M-\d+-\d+", profile.get(key, "")):
@@ -105,8 +108,7 @@ def main() -> int:
     if result.returncode == 0:
         try:
             features = preset_features(get_android_preset(ROOT, args.preset))
-            review_store = "appgallery" if "appgallery" in features else store
-            verify_package(output, "" if "dev" in features else review_store)
+            verify_package(output, "" if "dev" in features else store)
         except (OSError, ValueError) as error:
             parser.error(str(error))
     return result.returncode

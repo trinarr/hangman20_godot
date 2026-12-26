@@ -69,7 +69,7 @@ def verify_presets(root: Path = ROOT) -> None:
                     "Store resource filters differ")
     gallery = presets["preset.5"]
     require(gallery["name"] == '"Hangman 2.0 AppGallery"', "AppGallery preset is missing")
-    require(gallery["custom_features"] == '"google_play,appgallery"', "AppGallery features changed")
+    require(gallery["custom_features"] == '"appgallery"', "AppGallery features changed")
     require(gallery["export_path"].strip('"').endswith(".aab") and
             gallery["export_path"] not in {presets[f"preset.{i}"]["export_path"] for i in (0, 2)},
             "AppGallery needs a separate AAB export path")

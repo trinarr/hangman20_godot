@@ -1,9 +1,9 @@
 @tool
 extends RefCounted
-## Public store-specific ad configuration; never fall back to another store.
+## Public store-specific ad configuration; AppGallery explicitly shares the Google Play ad profile.
 
 const PROFILE_PATH := "res://data/ad_store_profiles.json"
-const STORES: Array[String] = ["rustore", "google_play"]
+const STORES: Array[String] = ["rustore", "google_play", "appgallery"]
 
 static func store_from_features(features: PackedStringArray) -> String:
 	var selected: String = ""
@@ -24,6 +24,8 @@ static func runtime_store() -> String:
 static func profile(store: String) -> Dictionary:
 	if !STORES.has(store):
 		return {}
+	if store == "appgallery":
+		store = "google_play"
 	var profiles: Variant = JSON.parse_string(FileAccess.get_file_as_string(PROFILE_PATH))
 	if profiles is Dictionary and profiles.get(store) is Dictionary:
 		return profiles[store]

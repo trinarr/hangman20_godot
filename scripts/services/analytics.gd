@@ -1,6 +1,7 @@
 extends Node
 ## Analytics is optional: events never own gameplay, rewards, saves or navigation.
 
+const STORE_CONFIG = preload("res://addons/GodotAndroidYandexAds/store_config.gd")
 const EVENTS: Array[String] = [
 	"screen_view", "store_open", "tutorial_begin", "tutorial_complete", "level_start", "level_end",
 	"stage_start", "stage_resumed", "stage_complete", "quiz_answered", "hint_used", "theme_rerolled", "reward_granted", "currency_spent",
@@ -48,6 +49,9 @@ func sync_collection() -> void:
 	_enabled = allowed and _native != null
 	if _native != null:
 		_native.setCollectionEnabled(_enabled)
+		if _enabled:
+			var store: String = STORE_CONFIG.runtime_store()
+			_native.setDistributionStore(store if !store.is_empty() else "unknown")
 	if !_enabled:
 		_screen = ""
 		_pending_stage.clear()

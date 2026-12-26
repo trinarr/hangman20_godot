@@ -2,6 +2,8 @@ extends Node
 
 const SERVICE = preload("res://scripts/services/analytics.gd")
 class Native extends RefCounted:
+	var stores: Array[String] = []
+	func setDistributionStore(store: String) -> void: stores.append(store)
 	var enabled: bool = false
 	var events: Array[Dictionary] = []
 	func setCollectionEnabled(value: bool) -> void: enabled = value
@@ -62,6 +64,7 @@ func run() -> void:
 	service.track("level_start")
 	service.screen("home")
 	service.screen("profile")
+	check(native.stores.is_empty(), "no store property before acceptance")
 	check(!native.enabled and native.events.is_empty(), "old document acceptance cannot enable collection")
 	GameState.ad_personalization_choice = GameState.AdPersonalizationChoice.ACCEPTED
 	GameState.ad_personalization_choice_at = 123
@@ -82,6 +85,7 @@ func run() -> void:
 	check(GameState.ad_personalization_choice == GameState.AdPersonalizationChoice.DENIED and GameState.ad_personalization_choice_at == 456 and GameState.ad_personalization_choice_source == "user_settings", "mediation policy preserves refusal and metadata")
 	_check_legal_acceptance_restarts_ads()
 	service.sync_collection()
+	check(native.stores == ["unknown"], "desktop has no Android distribution store")
 	check(native.enabled, "current documents enable measurement independently of Yandex personalization")
 	check(native.events.size() == 1 and native.events[0].event == "screen_view" and native.events[0].parameters.screen_name == "profile", "acceptance logs only the currently visible screen without replaying earlier views")
 	service.sync_collection()

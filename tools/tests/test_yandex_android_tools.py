@@ -152,6 +152,7 @@ public class FullscreenAdShowTest {
 
     def test_store_exports_reject_missing_or_reused_production_units(self):
         self.assertEqual(validate_store(ROOT, "Hangman 2.0 RuStore"), "rustore")
+        self.assertEqual(validate_store(ROOT, "Hangman 2.0 AppGallery"), "appgallery")
         self.assertEqual(validate_store(ROOT, "Hangman 2.0 Google Play Debug", debug=True), "google_play")
         with tempfile.TemporaryDirectory() as directory:
             root = Path(directory)

@@ -40,6 +40,14 @@ public final class HangmanFirebase extends GodotPlugin {
         });
     }
 
+    @UsedByGodot public void setDistributionStore(String store) {
+        getActivity().runOnUiThread(() -> {
+            if (collectionEnabled && analytics != null) {
+                analytics.setUserProperty("distribution_store", store);
+            }
+        });
+    }
+
     @UsedByGodot public void logEvent(String name, Dictionary parameters) {
         final Bundle bundle = new Bundle();
         for (String key : parameters.keySet()) {
