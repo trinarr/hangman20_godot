@@ -86,9 +86,12 @@ class ReleaseExportChecks(unittest.TestCase):
             self.verify(files)
 
     def test_appgallery_requires_base_assets_without_play_delivery(self):
-        files = self.fixture({"_custom_features": string_variant("google_play,appgallery")})
+        files = self.fixture({"_custom_features": string_variant("appgallery")})
         base = {"base/assets/" + name: data for name, data in files.items()}
         self.assertGreater(self.verify(base), 0)
+        mixed = self.fixture({"_custom_features": string_variant("google_play,appgallery")})
+        with self.assertRaisesRegex(ValueError, "exactly one store"):
+            self.verify({"base/assets/" + name: data for name, data in mixed.items()})
         with self.assertRaisesRegex(ValueError, "Play Asset Delivery"):
             self.verify({"assetPackInstallTime/assets/" + name: data for name, data in files.items()})
         with self.assertRaisesRegex(ValueError, "Play Asset Delivery"):

@@ -86,7 +86,7 @@ Gradle property `hangman_python`. Debug/DEV не требуют облегчён
 
 ## Магазины и рекламные ID
 
-Ответ поддержки «Простой монетизации» от 03.11.2026: для каждого магазина приложение добавляется отдельно. Пресеты задают ровно один custom feature: `rustore` либо `google_play`. Runtime выбирает соответствующий профиль из `data/ad_store_profiles.json`; отсутствие или конфликт меток не подставляет ID другого магазина. Редактор и debug-сборки используют demo-ID независимо от магазина.
+Ответ поддержки «Простой монетизации» от 03.11.2026: для каждого магазина приложение добавляется отдельно. Пресеты задают ровно одну метку магазина (`rustore`, `google_play` или `appgallery`). AppGallery сохраняет общий с Google Play рекламный профиль. Runtime выбирает профиль из `data/ad_store_profiles.json`; отсутствие или конфликт меток не подставляет ID другого магазина. Редактор и debug-сборки используют demo-ID независимо от магазина.
 
 Боевые ID обоих магазинов настроены раздельно в `data/ad_store_profiles.json`. Для Google Play по письму «Простой монетизации» подключены AdMob, Pangle и Bigo; профиль содержит выданные отдельные блоки Rewarded и Interstitial, `google_ads_enabled=true` и AdMob App ID. Экспортный плагин добавляет `com.google.android.gms.ads.APPLICATION_ID` в Android manifest только выбранного магазина. RuStore сохраняет собственные блоки без Google App ID. Firebase `google-services.json` и рекламный Google Application ID — разные настройки.
 
@@ -171,7 +171,7 @@ Google Analytics доступен без оплаты в Spark; экономит
 
 **AppGallery из редактора.** После установки или замены Android-шаблона выполните обычную подготовку выше, включая `python tools/prepare_startup_android.py`. Откройте Project → Export → `Hangman 2.0 AppGallery`, проверьте version code и локальную подпись, выберите Export Project и снимите Export With Debug. Путь по умолчанию — `builds/wordtrials_appgallery.aab`. Эквивалентная команда для подготовленного проекта — `python tools/export_android.py --godot $godotExe --preset "Hangman 2.0 AppGallery" --output builds/wordtrials_appgallery.aab`.
 
-Сохраните обе features `google_play,appgallery`. Первая сохраняет рекламный профиль Google Play. Вторая выбирает оценку Huawei. По второй плагин GodotAndroidYandexAds отмечает исходный release-манифест комментарием `godot-appgallery`. При сборке `bundleStandardRelease` подготовленный Gradle-шаблон переносит ресурсы в `base/assets/` без модуля `assetPackInstallTime`. Имя файла не влияет на выбор упаковки. Проверяйте AAB через `verify_release_export.py` с `--check-presets` и bundletool.
+Оставьте только `appgallery`. Эта метка выбирает оценку Huawei и канал сборки для аналитики. По ней плагин GodotAndroidYandexAds отмечает исходный release-манифест комментарием `godot-appgallery`. При сборке `bundleStandardRelease` подготовленный Gradle-шаблон переносит ресурсы в `base/assets/` без модуля `assetPackInstallTime`. Имя файла не влияет на выбор упаковки. Проверяйте AAB через `verify_release_export.py` с `--check-presets` и bundletool.
 
 После изменения `project.godot`, плагинов или `export_presets.cfg` закройте и заново откройте Godot: уже открытый редактор может экспортировать прежние настройки и перезаписать обновлённый пресет. Включите плагин Release Guard и убедитесь, что доступны шесть пресетов, а runnable Android указывает на `Hangman 2.0 DEV Debug`. Выполните нужные [проверки проекта](TESTS.md) и разберите ошибки. Затем импортируйте ресурсы и создайте каталог сборок:
 

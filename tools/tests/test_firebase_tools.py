@@ -151,7 +151,8 @@ func run() -> void:
     def test_shipped_bridges_have_analytics_apis_and_safe_startup(self):
         for variant in ("debug", "release"):
             for addon, tokens in [
-                ("HangmanFirebase", [b"setCollectionEnabled", b"logEvent"]),
+                ("HangmanFirebase", [b"setCollectionEnabled", b"logEvent", b"setDistributionStore",
+                                     b"setUserProperty", b"distribution_store"]),
                 ("GodotAndroidYandexAds", [b"_on_ad_impression", b"showInterstitialForRequest",
                                           b"_on_rewarded_shown_for_request",
                                           b"_on_interstitial_shown_for_request", b"_on_interstitial_failed_for_request",

@@ -1,7 +1,7 @@
 # Hangman Firebase Analytics
 
 Android-only Godot v2 bridge, Firebase Analytics 24.0.0, JDK 17 and Godot 4.7.2.
-The native singleton exposes `setCollectionEnabled(bool)` and
+The native singleton exposes `setCollectionEnabled(bool)`, `setDistributionStore(String)` and
 `logEvent(String, Dictionary)`. Game code uses `Analytics`, never the singleton.
 
 `FirebaseInitProvider` is removed during manifest merge. Firebase is initialized
@@ -24,6 +24,14 @@ does not duplicate that view.
 Editor/desktop tests never send Firebase events. Android debug collection is
 also off unless `firebase_analytics/debug_enabled=true` is explicitly configured
 before exporting a debug build. Release collection uses the legal gate.
+
+## Distribution
+
+Register `distribution_store` as a user-scoped custom dimension in GA4.
+After consent, each sync sets the current build channel (`rustore`, `google_play`,
+`appgallery` or `unknown`) before manual screen events. Compare it with the
+automatic **App store** dimension in Explore. Sideloads and cross-store
+updates can differ. Never overwrite the SDK's installer attribution.
 
 ## Build
 
