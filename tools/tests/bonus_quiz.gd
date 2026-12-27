@@ -30,6 +30,14 @@ func run() -> void:
 		Database.load_languages(language, language)
 		main._invalidate_single_player_level_cache()
 		check_new_levels(main, language)
+		for theme_id: int in Database.THEME_IDS:
+			var theme := Database.get_theme_index_by_id(theme_id)
+			var keys := Database.theme_word_keys(theme_id).map(func(value): return int(value))
+			var ids := Database.theme_question_ids(theme_id).map(func(value): return int(value))
+			check(keys == Database.get_words_by_index(theme).map(func(word): return word.text.hash()),
+				"Picker keys match the playable answers for %s/%d" % [language, theme_id])
+			check(ids == Database.quiz_pool(theme).map(func(question): return int(question.id)),
+				"Picker IDs match the questions for %s/%d" % [language, theme_id])
 		await check_queue_and_fallback(main, language)
 		check_completed_quiz_reservations(main, language)
 		await check_late_crossword_fallback(main, language, true)
@@ -73,6 +81,11 @@ func check_queue_and_fallback(main: Node, language: String) -> void:
 	GameState._single_player_bucket(language)["unlocked_level"] = quiz_level
 	var initial_history: Dictionary = GameState.get_single_player_question_history(language, theme)
 	check(main._single_player_level_theme_options(quiz_level) == [theme], "Only themes with full chains are offered: " + language)
+	var pool: Array = main._eligible_themes
+	var copy: Array = main._single_player_available_theme_indices(3, quiz_level)
+	copy.clear()
+	main._single_player_can_reroll_themes(quiz_level)
+	check(is_same(pool, main._eligible_themes) and pool == [theme], "Picker reuses eligibility and shuffles a copy: " + language)
 	check(GameState.get_single_player_question_history(language, theme) == initial_history, "Preview does not mark a question as seen: " + language)
 	main._confirm_single_player_theme_selection(quiz_level, theme)
 	check(int(main._quiz_current_question.get("id", -1)) == 20001, "The wave starts with its first unseen question: " + language)
@@ -82,7 +95,11 @@ func check_queue_and_fallback(main: Node, language: String) -> void:
 	GameState.load_game()
 	main._invalidate_single_player_level_cache()
 	check(reserved_quiz_ids(language, quiz_level) == [20001, 20005, 20002], "Whole chain survives reload: " + language)
+	main._ensure_theme_pool(fallback_level)
+	var before_seen: Array = main._eligible_themes
 	GameState.mark_single_player_question_seen(language, theme, 20006, false)
+	main._ensure_theme_pool(fallback_level)
+	check(!is_same(before_seen, main._eligible_themes), "New history invalidates cached eligibility: " + language)
 	GameState.mark_single_player_question_seen(language, theme, 20004, false)
 	check(main._quiz_replacement_question().is_empty(), "No replacement remains beyond the assigned chain: " + language)
 	var hints_before: int = int(GameState.hint_counts.get(GameState.HINT_QUIZ_REPLACE_QUESTION, 0))

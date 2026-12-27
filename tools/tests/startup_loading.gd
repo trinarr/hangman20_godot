@@ -65,7 +65,7 @@ class WaitingLoader extends RefCounted:
 
 class WaitingDatabase extends RefCounted:
 	var released: bool = false
-	var quiz_released := true
+	var quiz_requests := 0
 	var failed: bool = false
 	var starts: int = 0
 	func load_languages(interface_lang: String, word_lang: String) -> void:
@@ -76,9 +76,10 @@ class WaitingDatabase extends RefCounted:
 			return ERR_CANT_OPEN
 		return Database.get_word_language_load_status() if released else ERR_BUSY
 	func prewarm_quiz() -> void:
+		quiz_requests += 1
 		Database.prewarm_quiz()
 	func get_quiz_load_status() -> Error:
-		return Database.get_quiz_load_status() if quiz_released else ERR_BUSY
+		return Database.get_quiz_load_status()
 
 func check(value: bool, message: String) -> void:
 	checks += 1
@@ -259,6 +260,20 @@ func check_loading_fade(loader: Node, language: String, width: int, existing: bo
 	var tween: Tween = transition._tween
 	tween.pause()
 	var snapshot: TextureRect = transition._snapshot
+	if existing:
+		var grid: Control = loader.screen.pattern_motion
+		var home: Control = loader.runtime.find_child("HomeThemePattern", true, false).get_node("PatternMotion")
+		var movement: Tween = home.get_meta("pattern_move_tween")
+		check(!movement.is_running() and grid.global_position.is_equal_approx(home.global_position),
+			"Home stays at the loading grid origin throughout the snapshot fade")
+		var matching := grid.get_child_count() > 0
+		var by_position := {}
+		for icon: TextureRect in home.get_children():
+			by_position[icon.global_position] = icon
+		for icon: TextureRect in grid.get_children():
+			var target: TextureRect = by_position.get(icon.global_position)
+			matching = matching and target != null and icon.texture == target.texture and icon.modulate == target.modulate
+		check(matching, "All visible startup icons match Home positions, textures and opacity")
 	check(loader.screen.progress == 1.0 and is_equal_approx(snapshot.modulate.a, 1.0), "Fade starts from the fully opaque 100 percent frame")
 	check(!loader._overlay.visible and snapshot.texture != null, "A single composited snapshot replaces the live loading page")
 	check(transition._blocker.mouse_filter == Control.MOUSE_FILTER_STOP and transition._blocker.size == get_viewport().get_visible_rect().size, "Pointer input is blocked across the whole fade")
@@ -518,9 +533,10 @@ func check_cold_database_startup(language: String, cancel: bool = false, word_la
 	Database.current_language = "ru"
 	TranslationServer.set_locale(language)
 	var delayed := WaitingDatabase.new()
+	if existing and language == "ru":
+		GameState._single_player_bucket(words)["unlocked_level"] = 3
 	if existing and language == "en":
-		GameState.active_single_player_session = {"kind": "quiz", "language": words}
-		delayed.quiz_released = false
+		GameState.active_single_player_session = {"kind": "quiz", "language": words, "level_index": 5}
 	var loader := LOADER.new()
 	loader._database = delayed
 	var native := NativeSplash.new()
@@ -531,6 +547,41 @@ func check_cold_database_startup(language: String, cancel: bool = false, word_la
 	var diagnostics_before: bool = Database._debug_summary_requested
 	add_child(loader)
 	await wait_for_release(native)
+	if existing:
+		native.dismissed = true
+		var home_deadline := Time.get_ticks_msec() + 20000
+		while is_instance_valid(loader.screen) and Time.get_ticks_msec() < home_deadline:
+			await get_tree().process_frame
+		check(loader._database_ready and is_instance_valid(loader.runtime) and !is_instance_valid(loader.screen),
+			"Home completes without waiting on the blocked level database")
+		check(delayed.starts == 0 and delayed.quiz_requests == 0 and Database._word_load_thread == null
+			and Database._loaded_word_language.is_empty(), "Neither saved quiz nor word data loads on Home")
+		check(Database.current_language == words and Database.interface_language == language,
+			"Home selects both languages without reading level content")
+		check(loader.runtime._about_version_text() == VERSION.text() and !is_instance_valid(loader._legal_popup),
+			"Accepted profile opens localized Home without consent")
+		if language == "ru":
+			var home: Node = loader.runtime
+			var prepared: CanvasLayer = home._prepared_theme_popup.popup
+			check(is_instance_valid(prepared) and !prepared.popup_root.visible and !GameState.has_single_level_seed(words, 3)
+				and !get_tree().has_group("single_player_theme_popup"), "Hidden picker reserves no campaign seed or input")
+			home._play_single_player_from_home()
+			check(!is_instance_valid(home._home_transition) and home.single_player_popup_level_index == 3
+				and get_tree().get_first_node_in_group("single_player_theme_popup") == prepared,
+				"Home immediately presents the already built picker")
+			check(Database._word_load_thread == null and Database._loaded_word_language.is_empty()
+				and home._reward_art.pending_count() == 0, "Picker opens without loading a crossword or payout")
+			home._start_single_player_popup_level(3)
+			check(is_instance_valid(home._home_transition), "Only popup Play starts the cold crossword")
+			while is_instance_valid(home._home_transition) and Time.get_ticks_msec() < home_deadline:
+				await get_tree().process_frame
+			check(Database.is_language_ready(language, words) and home.game_screen_visible
+				and !is_instance_valid(home._home_transition), "Play starts the crossword with words ready")
+			check(home._reward_art.ready_count([home.REWARD_PRIZE_COMPONENT.COIN_PACK_PATH,
+				home.REWARD_PRIZE_COMPONENT.CHEST_STARS_PATH]) == 2, "Both payout textures join the crossword load")
+		loader.queue_free()
+		await get_tree().process_frame
+		return
 	check(delayed.starts == 1 and !loader._database_ready and loader._loading, "Cold Database and Main loading start during native splash fade")
 	check(loader.screen._logo.logo_texture == WORD_TRIALS_LOGO and loader.screen._version.text.begins_with("Version:"), "Cold loading uses the shared wordmark and fallback version text")
 	check(native.diagnostics_requested == diagnostics_before, "Cold splash cannot request database diagnostics")
@@ -552,7 +603,7 @@ func check_cold_database_startup(language: String, cancel: bool = false, word_la
 		await get_tree().create_timer(0.3).timeout
 		check(!is_instance_valid(loader) and get_tree().get_nodes_in_group("legal_consent_popup").is_empty(), "Leaving during Database loading cannot create a late popup")
 		return
-	if existing and language == "ru":
+	if language == "ru":
 		await wait_for_phase(loader, &"database")
 		loader._deadline = Time.get_ticks_msec() - 1
 		await get_tree().process_frame
@@ -570,30 +621,15 @@ func check_cold_database_startup(language: String, cancel: bool = false, word_la
 	check(delayed.starts == 2 and loader._packed != null, "Retry restarts Database without discarding the loaded Main resource")
 	delayed.released = true
 	deadline = Time.get_ticks_msec() + 10000
-	if !delayed.quiz_released:
-		while Database.get_word_language_load_status() == ERR_BUSY and Time.get_ticks_msec() < deadline:
-			await get_tree().process_frame
-		await get_tree().process_frame
-		await get_tree().process_frame
-		check(!loader._database_ready and loader.runtime == null, "Saved quiz waits for its catalog even after words and Main are ready")
-		GameState.active_single_player_session = {}
-		delayed.quiz_released = true
-	while (!loader._database_ready or (!existing and !is_instance_valid(loader._legal_popup))) and Time.get_ticks_msec() < deadline:
+	while (!loader._database_ready or !is_instance_valid(loader._legal_popup)) and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
 	check(loader._database_ready and Database.is_language_ready(language, words), "Startup waits for the actual words/hints worker and independent selected interface language")
-	if existing:
-		check(loader.screen._version.text == VERSION.text(), "Returning players receive the localized version text after Database readiness")
-		check(loader.screen._logo == initial_logo and initial_logo.logo_texture == WORD_TRIALS_LOGO, "Database readiness preserves the returning player's shared wordmark")
-	else:
-		check(loader.screen._logo == initial_logo and initial_logo.logo_texture == WORD_TRIALS_LOGO and loader.screen._version == initial_version and initial_version.text == initial_version_text and !loader.screen._localized, "First Database completion preserves the shared wordmark and fallback version text")
+	check(loader.screen._logo == initial_logo and initial_logo.logo_texture == WORD_TRIALS_LOGO and loader.screen._version == initial_version and initial_version.text == initial_version_text and !loader.screen._localized, "First Database completion preserves the shared wordmark and fallback version text")
 	check(!loader.screen._retry.visible and !loader.screen._toast.visible, "Successful Database retry clears obsolete errors")
 	var documents: GDScript = load("res://scripts/ui/legal_consent_popup.gd")
 	var suffix: String = "_en" if language == "en" else ""
 	check(documents.document_url("terms") == ProjectSettings.get_setting("legal/terms_of_service_url" + suffix) and documents.document_url("privacy") == ProjectSettings.get_setting("legal/privacy_policy_url" + suffix), "Both document links use the ready interface language")
-	if existing:
-		check(!is_instance_valid(loader._legal_popup), "Accepted documents never open another popup after Database readiness")
-	else:
-		check(loader.runtime == null, "Database readiness alone cannot bypass mandatory consent")
+	check(loader.runtime == null, "Database readiness alone cannot bypass mandatory consent")
 	await capture("database_ready_%s.png" % language)
 	loader.queue_free()
 	await get_tree().process_frame
@@ -821,6 +857,12 @@ func run() -> void:
 	get_tree().quit(0 if failures.is_empty() else 1)
 
 func check_startup(selected: String) -> void:
+	var shell := preload("res://scripts/ui/startup_screen.gd").new()
+	var cached_before := ThemeAssetCache._cache.size()
+	add_child(shell)
+	check(shell.pattern_motion == null and shell._track != null and ThemeAssetCache._cache.size() == cached_before,
+		"First shell needs no synchronous background icons")
+	shell.free()
 	check(ProjectSettings.get_setting("application/run/main_scene") == "res://scenes/Startup.tscn", "Normal launch enters the lightweight loader")
 	check(!ResourceLoader.has_cached(LOADER.RUNTIME_PATH), "Loading screen does not preload Main")
 	check(!ResourceLoader.has_cached("res://scripts/ui/home_logo_paper_reveal.gd") and !ResourceLoader.has_cached("res://shaders/home_logo_paper_reveal.gdshader") and !ResourceLoader.has_cached("res://flash_assets/word_paper_backside.png"), "Cold startup excludes the reveal controller, shader and back-face texture")
@@ -831,11 +873,63 @@ func check_startup(selected: String) -> void:
 		await check_first_profile_startup()
 	GameState.save_game()
 	baseline = FileAccess.get_file_as_string(GameState.SAVE_PATH)
+	check_campaign_progress()
 	if selected != "normal":
 		await check_load_failures()
 	await check_startup_matrix(selected)
 	if selected != "normal":
 		await check_cancellation_and_retry()
+
+class DelayedArt:
+	var ready := false
+	var attempts := 0
+	func prepare(_paths: Array) -> void:
+		attempts += 1
+	func pending_count() -> int:
+		return int(!ready)
+	func ready_count(paths: Array) -> int:
+		return paths.size() if ready else 0
+
+func check_campaign_progress() -> void:
+	const PLAN = preload("res://scripts/core/startup_campaign.gd")
+	var pending := DelayedArt.new()
+	var plan := PLAN.new()
+	check(plan.configure([], ["intro"], DelayedArt.new(), pending), "Cold intro needs a plan")
+	plan.begin()
+	plan._deadline = 0
+	check(plan.progress(self) < 0 and plan.error == ERR_TIMEOUT, "Stalled plan exposes retry")
+	plan.begin()
+	pending.ready = true
+	check(plan.progress(self) == 1.0 and plan.error == OK and pending.attempts == 2, "Retry completes the same plan")
+	reset_profile("ru", false)
+	GameState.starting_reward_pending = true
+	GameState.active_single_player_session = {"kind": "word", "level_index": 0}
+	var tutorial := PLAN.new()
+	tutorial.select_progress()
+	check(tutorial.textures.has(PLAN.CAT) and tutorial.textures.has(PLAN.CHEST_OPEN)
+		and !tutorial.textures.has(PLAN.ATTEMPTS) and tutorial.through_level == 0, "Resume prepares only tutorial and chest")
+	GameState.active_single_player_session = {"kind": "word", "level_index": 1}
+	var regular := PLAN.new()
+	regular.select_progress()
+	check(regular.through_level == 1 and regular.textures.size() == 3 and !regular.textures.has(PLAN.CAT),
+		"Resume one crossword without tutorial assets")
+	GameState.active_single_player_session = {"kind": "theme", "level_index": 5}
+	var quiz := PLAN.new()
+	quiz.select_progress()
+	check(quiz.quiz and quiz.textures.has(PLAN.CHEST_CLOSED), "Quiz theme selection needs the catalog and chest")
+	GameState.pending_single_player_reward = {"level_index": 0, "tutorial_reward": true}
+	var payout := PLAN.new()
+	payout.select_progress()
+	check(payout.reward_only and payout.textures.size() == 4 and payout.textures.has(PLAN.CHEST_OPEN),
+		"Pending tutorial payout takes priority over saved game")
+	GameState.pending_single_player_reward = {}
+	GameState.active_single_player_session = {"kind": "next", "level_index": 5,
+		"data": {"reward_currency": "coins", "reward_amount": 10}}
+	var stage := PLAN.new()
+	stage.select_progress()
+	check(stage.reward_only and !stage.quiz and stage.textures.keys() == [PLAN.COINS],
+		"Intermediate payout skips quiz catalog and completion chest")
+	GameState.load_game()
 
 func check_load_failures() -> void:
 	await check_cold_database_startup("en")
@@ -854,6 +948,8 @@ func check_startup_matrix(selected: String) -> void:
 			get_window().size = dimensions
 			for existing: bool in ([false] if selected == "errors" else [false, true]):
 				reset_profile(language, existing)
+				if existing:
+					GameState._single_player_bucket(language)["unlocked_level"] = 5
 				var muted: bool = dimensions.x == 690
 				GameState.settings[3] = 1 if muted else 2
 				var loader := LOADER.new()
@@ -872,7 +968,12 @@ func check_startup_matrix(selected: String) -> void:
 				var final_progress: Array[float] = []
 				var fade_ready: Array[bool] = [false]
 				var warmed := [false]
+				var campaign_draw := [false]
 				var observe_warmup := func():
+					if is_instance_valid(loader.runtime):
+						var probe := loader.runtime.get_node_or_null("StartupPreparation/CampaignWarmup")
+						if probe != null:
+							campaign_draw[0] = probe.get_child_count() > 5 and loader._overlay.visible
 					if existing or warmed[0] or !is_instance_valid(loader.runtime) or !is_instance_valid(loader._overlay) or !loader._overlay.visible:
 						return
 					var tutorial = loader.runtime._tutorial
@@ -986,6 +1087,7 @@ func check_startup_matrix(selected: String) -> void:
 						await check_loading_fade(loader, language, dimensions.x, existing)
 					await get_tree().process_frame
 				RenderingServer.frame_pre_draw.disconnect(observe_warmup)
+				check(campaign_draw[0] == !existing, "Only mandatory play warms effects at launch")
 				check(existing or warmed[0], "Tutorial renders under the opaque loader without advancing the cat")
 				check(fade_checked, "Every completed startup uses the smooth page fade")
 				check(completed.size() == 1 and is_instance_valid(loader.runtime), "Loading finishes exactly once")
@@ -993,6 +1095,21 @@ func check_startup_matrix(selected: String) -> void:
 				await get_tree().process_frame
 				check(!is_instance_valid(loader.screen), "Loading overlay releases all visuals after completion")
 				var main: Node = loader.runtime
+				var preparation := main.get_node("StartupPreparation")
+				var plan = preparation.campaign
+				check(!preparation.has_node("CampaignWarmup"), "Temporary render target released")
+				check(plan.textures.has(plan.CAT) == !existing and plan.textures.has(plan.CHEST_OPEN) == !existing,
+					"Only the new profile reserves tutorial and starting chest")
+				if existing:
+					check(plan.level < 0 and plan.textures.is_empty(), "Home reserves no campaign textures")
+				else:
+					for path: String in [plan.COINS, plan.STARS, plan.ATTEMPTS]:
+						check(plan.textures.get(path) is Texture2D and ResourceLoader.has_cached(path), "Ready before reveal: " + path)
+					plan.enter_level(1)
+					plan.enter_level(2)
+					check(plan.textures.size() == 3 and plan.textures.has(plan.STARS), "Opening payouts survive both levels")
+					plan.enter_level(3)
+					check(plan.textures.is_empty(), "Opening reservation ends after level two")
 				check(main._about_version_text() == VERSION.text(), "Runtime Settings uses the same version source")
 				check(main.game_screen_visible != existing, "Fresh profile enters a crossword; existing profile enters Home")
 				if !existing:
@@ -1001,7 +1118,50 @@ func check_startup_matrix(selected: String) -> void:
 					check(get_tree().get_nodes_in_group(main.PORTRAIT_LEGAL_POPUP_GROUP).is_empty(), "Prepared first word never asks for the accepted documents again")
 				else:
 					var home_icon: Control = main.content.find_child("HomeThemePattern", true, false).get_child(0).get_child(0)
+					check(home_icon.get_parent().get_meta("pattern_move_tween").is_running(), "Home starts moving after the loading fade")
 					check(home_icon.size.is_equal_approx(pattern_size), "Loading pattern has exactly Home's icon dimensions")
+					var picker: CanvasLayer = main._prepared_theme_popup.popup
+					check(is_instance_valid(picker) and !picker.popup_root.visible and !GameState.has_single_level_seed(language, 5),
+						"Quiz picker is prepared without spending the first roll")
+					if dimensions.x == 960:
+						# Interrupt mobile preparation with a tap before the third card.
+						main._discard_prepared_theme_popup()
+						await get_tree().process_frame
+						main._prepare_home_theme_popup(true)
+						picker = main._prepared_theme_popup.popup
+						await get_tree().process_frame
+						check(main._prepared_theme_popup.visuals.size() == 1, "Only one hidden card is built per frame")
+					main._play_single_player_from_home()
+					await get_tree().process_frame
+					check(!is_instance_valid(main._home_transition) and get_tree().get_first_node_in_group("single_player_theme_popup") == picker
+						and main.single_player_popup_theme_panels.size() == 3, "Prepared quiz picker opens immediately")
+					var roll_deadline := Time.get_ticks_msec() + 8000
+					while main.single_player_popup_selected_theme < 0 and Time.get_ticks_msec() < roll_deadline:
+						await get_tree().process_frame
+					var selection: int = main.single_player_popup_selected_theme
+					var cards: Array = main.single_player_popup_theme_panels.keys()
+					var panels: Array = main.single_player_popup_theme_panels.values()
+					check(selection >= 0 and cards.has(selection), "The prepared picker finishes its first roll")
+					check(main._picker.visuals.size() == cards.size() and main._picker._pending_cards.is_empty(),
+						"Opening cancels queued card work without duplicates")
+					await capture("picker_%s_%d.png" % [language, dimensions.x])
+					main._close_single_player_theme_popup_to_menu()
+					await get_tree().process_frame
+					main._play_single_player_from_home()
+					check(get_tree().get_first_node_in_group("single_player_theme_popup") == picker
+						and main.single_player_popup_theme_panels.values() == panels, "Reopen keeps the picker and its three panels")
+					check(main.single_player_popup_theme_panels.keys() == cards and main.single_player_popup_selected_theme == selection
+						and !is_instance_valid(main._home_transition)
+						and main._reward_art._reserved.is_empty(), "Reopening the same cards requests no level textures")
+					var reordered := cards.duplicate()
+					reordered.reverse()
+					main._picker.update_cards(reordered)
+					var first: Dictionary = main._picker.visuals[0]
+					check(first.card == panels[0], "Rebinding keeps the same card")
+					check(first.theme_label.text == Database.get_theme_name(reordered[0]).to_upper(), "Rebinding updates the label")
+					check(first.theme_icon.texture == main._theme_icon_texture(reordered[0]), "Rebinding updates the icon")
+					main._picker._select(0)
+					check(main.single_player_popup_selected_theme == reordered[0], "Reused button selects the new theme")
 				loader.queue_free()
 				await get_tree().process_frame
 	if selected == "errors":

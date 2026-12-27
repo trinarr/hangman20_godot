@@ -86,6 +86,13 @@ def main() -> None:
         if args.write:
             path.write_text(serialize(payload), encoding="utf-8")
         require(json.loads(path.read_text(encoding="utf-8")) == payload, f"Catalog/runtime mismatch: {path.name}; run --write")
+        index = {}
+        for q in questions:
+            index.setdefault(str(q["theme_id"]), []).append(q["id"])
+        path = ROOT / f"data/theme_questions_{language}.json"
+        if args.write:
+            path.write_text(json.dumps(index, separators=(",", ":")) + "\n", encoding="utf-8", newline="\n")
+        require(json.loads(path.read_text(encoding="utf-8")) == index, f"Stale {path.name}; run --write")
         counts = Counter(q["theme_id"] for q in questions)
         print(f"{language}: {len(questions)} questions; per theme: {dict(sorted(counts.items()))}")
         # Report actual gaps rather than silently claiming a window is populated.

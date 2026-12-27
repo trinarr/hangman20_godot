@@ -17,9 +17,15 @@ static func create(now: int, language: String, config: Dictionary, seed_value: i
 	var opponents: Array = []
 	for index in range(9):
 		if debug_build:
-			# Store fixed scores in the same schedule format, visible from the first frame.
 			var debug_opponent: Dictionary = pool[index].duplicate(true)
-			debug_opponent.merge({"id": "rival_%d" % index, "events": [{"at": 0, "stars": int(config.debug_opponent_stars[index])}]})
+			var score := int(config.debug_opponent_stars[index])
+			var schedule := [{"at": 0, "stars": score}]
+			var next_at := rng.randi_range(start_delay, start_delay * 2)
+			while next_at < duration and schedule.size() < 100 and score < 100000:
+				score += 1
+				schedule.append({"at": next_at, "stars": score})
+				next_at += rng.randi_range(start_delay, start_delay * 2)
+			debug_opponent.merge({"id": "rival_%d" % index, "events": schedule})
 			opponents.append(debug_opponent)
 			continue
 		var bounds: Array = config.opponent_star_ranges[index]

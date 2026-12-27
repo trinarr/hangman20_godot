@@ -39,7 +39,8 @@ func _exit_tree() -> void:
 		get_viewport().size_changed.disconnect(_sync_to_stage)
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), fill_color)
+	if fill_color.a > 0.0:
+		draw_rect(Rect2(Vector2.ZERO, size), fill_color)
 
 func _sync_to_stage() -> void:
 	if !is_inside_tree():

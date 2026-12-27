@@ -25,7 +25,13 @@ var own_row: Control
 var countdown: Control
 var reward_art := preload("res://scripts/core/event_texture_queue.gd").new()
 var _snapshot: Dictionary = {}
+# Keep only the last displayed standings across visits in this session.
+static var _last_id := ""
+static var _last_ranks: Dictionary = {}
+var _visit_ranks: Dictionary = {}
 var _live := true
+var _building_rows := false
+const ROWS_PER_FRAME := 3
 
 func _tr(key: String, ru: String, en: String) -> String:
 	var translated := TranslationServer.translate(key)
@@ -71,14 +77,31 @@ func refresh() -> void:
 	countdown.visible = has_standings
 	scroll.visible = has_standings
 	countdown.set_remaining(int(_snapshot.get("remaining", 0)))
-	if previous.get("rows") != _snapshot.get("rows") or previous.get("rewards") != _snapshot.get("rewards"):
+	var changed_tournament: bool = previous.get("id") != _snapshot.get("id")
+	if changed_tournament or previous.get("rows") != _snapshot.get("rows") or previous.get("rewards") != _snapshot.get("rewards"):
+		_remember_ranks(changed_tournament)
 		_sync_rows()
-	elif is_instance_valid(own_row):
+	elif !_building_rows and is_instance_valid(own_row):
 		var entry: Dictionary = _display_entry(_snapshot.rows[int(own_row.get_meta("rank")) - 1])
 		if entry != own_row.get_meta("leaderboard_entry"):
-			ROW.update(own_row, entry, true, score_formatter)
+			ROW.update(own_row, entry, true, score_formatter, own_row.get_meta("rank_change"))
 
-func _sync_rows() -> void:
+func _remember_ranks(changed_tournament: bool) -> void:
+	preload("res://scripts/ui/home_tournament_rank.gd").acknowledge(_snapshot)
+	var current: Dictionary = {}
+	for entry: Dictionary in _snapshot.get("rows", []):
+		current[entry.id] = int(entry.rank)
+	var tournament_id := str(_snapshot.get("id", ""))
+	if changed_tournament:
+		_visit_ranks = _last_ranks if _last_id == tournament_id else current
+	_last_id = tournament_id
+	_last_ranks = current
+
+func _continue_rows() -> void:
+	if _live and _building_rows and is_visible_in_tree():
+		_sync_rows(rows.get_child_count())
+
+func _sync_rows(first: int = 0) -> void:
 	# The prize and rank belong to the slot. Only its occupant changes.
 	var entries: Array = _snapshot.get("rows", [])
 	var rewards: Array = _snapshot.get("rewards", [])
@@ -87,26 +110,38 @@ func _sync_rows() -> void:
 		_list_entrance.stop()
 		while rows.get_child_count() > entries.size():
 			rows.get_child(-1).free()
-	own_row = null
-	for index in range(entries.size()):
+	if first == 0:
+		own_row = null
+	# Keep the list hidden until the entrance can animate all rows together.
+	var end := entries.size()
+	if OS.has_feature("mobile") and entrance_enabled and _entrance_pending and resized_list:
+		# The first draw only creates the page shell and transition surface.
+		end = mini(end, rows.get_child_count() + ROWS_PER_FRAME) if _building_rows else 0
+	_building_rows = end < entries.size()
+	rows.visible = !_building_rows
+	for index in range(first, end):
 		var entry: Dictionary = entries[index]
+		var change := int(_visit_ranks.get(entry.id, entry.rank)) - int(entry.rank)
 		var reward := int(rewards[index]) if index < mini(3, rewards.size()) else 0
 		var card := rows.get_child(index) as Control if index < rows.get_child_count() else null
 		if card != null and card.get_meta("reward") != reward:
 			card.free()
 			card = null
 		if card == null:
-			card = _row_card(entry, reward)
+			card = _row_card(entry, reward, change)
 			card.set_meta("reward", reward)
 			rows.add_child(card)
 			rows.move_child(card, index)
 		else:
 			var display := _display_entry(entry)
-			if display != card.get_meta("leaderboard_entry"):
-				ROW.update(card, display, bool(entry.mine), score_formatter)
+			if display != card.get_meta("leaderboard_entry") or change != card.get_meta("rank_change"):
+				ROW.update(card, display, bool(entry.mine), score_formatter, change)
 		if entry.mine:
 			own_row = card
-	if resized_list:
+	if _building_rows:
+		if !get_tree().process_frame.is_connected(_continue_rows):
+			get_tree().process_frame.connect(_continue_rows, CONNECT_ONE_SHOT)
+	elif resized_list:
 		_layout()
 
 func _name(entry: Dictionary) -> String:
@@ -114,11 +149,11 @@ func _name(entry: Dictionary) -> String:
 		return GameState.player_name if !GameState.player_name.is_empty() else _tr("TOURNAMENT_YOU", "Вы", "You")
 	return str(entry.nickname)
 
-func _row_card(entry: Dictionary, reward: int = 0) -> Control:
+func _row_card(entry: Dictionary, reward: int, change: int) -> Control:
 	var row := Control.new()
 	row.custom_minimum_size = Vector2(ROW.ROW_WIDTH, ROW.ROW_HEIGHT)
 	row.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	ROW.populate(row, _display_entry(entry), bool(entry.mine), portraits, score_formatter, Vector2(8, 0))
+	ROW.populate(row, _display_entry(entry), bool(entry.mine), portraits, score_formatter, Vector2(8, 0), change)
 	row.get_node("PlayerPress").scroll_surface = scroll
 	row.get_node("PlayerPress").pressed.connect(func(): profile_requested.emit(), CONNECT_DEFERRED)
 	row.set_meta("rank", int(entry.rank))
@@ -190,12 +225,12 @@ func _layout() -> void:
 	var list_top := LIST_TOP_GAP
 	scroll.position = Vector2(ROW.CARD_SIDE_MARGIN - 8, list_top)
 	scroll.size = Vector2(ROW.ROW_WIDTH, maxf(0, size.y - list_top))
-	if entrance_enabled and _entrance_pending and is_visible_in_tree() and scroll.size.y > 0 and rows.get_child_count() > 0:
+	if !_building_rows and entrance_enabled and _entrance_pending and is_visible_in_tree() and scroll.size.y > 0 and rows.get_child_count() > 0:
 		_entrance_pending = false
 		_list_entrance.play(rows, scroll)
 
 func standings_ready() -> bool:
-	return is_instance_valid(own_row) and (!entrance_enabled or !_entrance_pending) and !_list_entrance.is_playing()
+	return !_building_rows and is_instance_valid(own_row) and (!entrance_enabled or !_entrance_pending) and !_list_entrance.is_playing()
 
 func _on_visibility_changed() -> void:
 	if PAGE_TRANSFER.active(self):
@@ -204,6 +239,7 @@ func _on_visibility_changed() -> void:
 		_list_entrance.stop()
 		_entrance_pending = false
 	elif is_node_ready():
+		_continue_rows()
 		_layout()
 
 func dispose() -> void:

@@ -512,7 +512,29 @@ func test_stage_rewards_and_ad_receipts() -> void:
 	check(main.result_transition_generation == home_generation, "Late off-screen receipt navigated away from Home")
 	check(GameState.get_soft_currency() == 100 + 2 * single_prize, "Late off-screen receipt lost payout")
 
+func test_reward_vibration() -> void:
+	var counters := preload("res://scripts/ui/portrait_resource_counters.gd").new()
+	var saved: int = GameState.settings[4]
+	GameState.settings[4] = 1
+	check(!counters._try_reward_vibration(0), "Disabled vibration suppresses reward impacts")
+	check(!counters._reward_vibration_checked, "Disabled vibration skips the device query")
+	GameState.settings[4] = 2
+	check(!counters._try_reward_vibration(0), "Missing Android runtime suppresses reward impacts")
+	check(counters._reward_vibration_checked and !counters._reward_vibration_supported,
+		"Unsupported vibration is cached")
+	check(!counters._try_reward_vibration(90), "No full-strength fallback on later impacts")
+	counters._reward_vibration_supported = true
+	var step_ms := roundi(main.PORTRAIT_SINGLE_REWARD_FLY_STAGGER * 1000.0)
+	for index: int in range(main.PORTRAIT_SINGLE_REWARD_FLY_COIN_COUNT):
+		var arrival := index * step_ms
+		check(counters._try_reward_vibration(arrival), "Each spaced reward impact triggers a pulse")
+		check(!counters._try_reward_vibration(arrival), "Simultaneous stars and coins share one pulse")
+		check(!counters._try_reward_vibration(arrival + 16), "One frame of skew cannot double a pulse")
+	GameState.settings[4] = saved
+	counters.free()
+
 func test_presentation_lifecycle() -> void:
+	test_reward_vibration()
 	# Cancellation must stop root-owned effects, HUD rolls and stale navigation.
 	await setup_level(1, [true])
 	record_stage(false)

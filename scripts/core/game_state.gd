@@ -239,6 +239,8 @@ var records: Array = [[0, 0, 0, 0], [0, 0]]
 
 # Archived word flags are carried through save/load only.
 var progress: Dictionary = {}
+# Process-local invalidation only. The save format is unchanged.
+var campaign_history_revision := 0
 var single_player: Dictionary = {}
 # Resumable level UI/state is independent for each word-base language. The two
 # legacy current-state fields below remain the working slot used by gameplay;
@@ -420,6 +422,7 @@ func _on_heart_tick() -> void:
 	_emit_heart_status_if_changed()
 
 func load_game() -> void:
+	campaign_history_revision += 1
 	_finish_checkpoint()
 	save_loaded.emit()
 	_set_interface_language_from_locale()
@@ -929,7 +932,7 @@ func _submit_checkpoint() -> void:
 		save_game()
 		return
 	var writer := Thread.new()
-	if writer.start(_write_save_file.bind(snapshot)) == OK:
+	if writer.start(_write_save_file.bind(snapshot), Thread.PRIORITY_LOW) == OK:
 		_checkpoint_writer = writer
 	else:
 		save_game()
@@ -1005,7 +1008,9 @@ static func _write_save_file(payload: Dictionary) -> bool:
 	if file == null:
 		push_error("Can not write temporary save: " + SAVE_TMP_PATH)
 		return false
-	file.store_string(JSON.stringify(payload))
+	# Key order carries no save semantics. Avoid recursively sorting every
+	# dictionary on both synchronous commits and letter checkpoints.
+	file.store_string(JSON.stringify(payload, "", false))
 	file.flush()
 	var write_error: Error = file.get_error()
 	file.close()
@@ -2822,6 +2827,7 @@ func mark_single_player_word_shown(lang: String, theme_index: int, word_index: i
 	var limit: int = GAME_DESIGN.get_int_range("difficulty.content_selection.recent_count", 0, 100)
 	while recent.size() > limit:
 		recent.pop_front()
+	campaign_history_revision += 1
 	(item["played"] as Dictionary)[key] = true
 	if persist:
 		save_game()
@@ -2839,6 +2845,7 @@ func mark_single_player_word_guessed(lang: String, theme_index: int, word_index:
 	if key.is_empty():
 		return
 	var item := ensure_single_player_theme_progress(lang, theme_index, word_count)
+	campaign_history_revision += 1
 	(item["guessed"] as Dictionary)[key] = true
 	if persist:
 		save_game()
@@ -2971,6 +2978,16 @@ func _single_player_question_theme_stats(lang: String, theme_index: int) -> Dict
 func get_single_player_question_history(lang: String, theme_index: int) -> Dictionary:
 	return _single_player_question_theme_stats(lang, theme_index).duplicate(true)
 
+func has_unseen_theme_questions(lang: String, theme_index: int, ids: Array, required: int) -> bool:
+	var stats: Dictionary = _single_player_bucket(lang)["question_stats"].get(_theme_progress_key(theme_index), {})
+	var seen: Dictionary = stats.get("seen_count", {})
+	for id: Variant in ids:
+		if int(seen.get(str(int(id)), 0)) == 0:
+			required -= 1
+			if required == 0:
+				return true
+	return false
+
 func unseen_quiz_questions(lang: String, theme_index: int, pool: Array, excluded: Array, limit: int) -> Array:
 	var seen: Dictionary = _single_player_question_theme_stats(lang, theme_index).get("seen_count", {})
 	var result: Array = []
@@ -2991,6 +3008,7 @@ func mark_single_player_question_seen(lang: String, theme_index: int, question_i
 	var key := str(question_id)
 	var sequence: int = int(theme_stats["seen_sequence"]) + 1
 	theme_stats["seen_sequence"] = sequence
+	campaign_history_revision += 1
 	theme_stats["seen_count"][key] = int(theme_stats["seen_count"].get(key, 0)) + 1
 	theme_stats["last_seen"][key] = sequence
 	var recent: Array = theme_stats["recent"]
@@ -3026,7 +3044,12 @@ func has_single_level_seed(lang: String, level_index: int, _difficulty: int = -1
 	var level_seeds: Dictionary = bucket["level_seeds"]
 	return maxi(int(level_seeds.get(str(level_index), 0)), 0) > 0
 
-func get_or_create_single_level_seed(lang: String, level_index: int, _difficulty: int = -1) -> int:
+func preview_level_seed(lang: String, level_index: int) -> int:
+	var seeds: Dictionary = _single_player_bucket(lang)["level_seeds"]
+	var saved := int(seeds.get(str(level_index), 0))
+	return saved if saved > 0 else maxi(int(randi() & 0x7fffffff), 1)
+
+func get_or_create_single_level_seed(lang: String, level_index: int, _difficulty: int = -1, proposed: int = 0) -> int:
 	if level_index < 0:
 		return 1
 	var lang_key := _normalize_language(lang)
@@ -3035,7 +3058,7 @@ func get_or_create_single_level_seed(lang: String, level_index: int, _difficulty
 	var level_seeds: Dictionary = bucket["level_seeds"]
 	var seed: int = maxi(int(level_seeds.get(level_key, 0)), 0)
 	if seed <= 0:
-		seed = maxi(int(randi() & 0x7fffffff), 1)
+		seed = proposed if proposed > 0 else preview_level_seed(lang, level_index)
 		level_seeds[level_key] = seed
 		bucket["level_seeds"] = level_seeds
 		single_player[lang_key] = bucket

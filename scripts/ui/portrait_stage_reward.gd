@@ -24,6 +24,7 @@ var _transition_started: bool = false
 var _cover: Node
 var multiplier_meter: Control
 var _meter_enabled: bool = false
+var _offer_double := false
 var base_amount: int = 0
 var reward_currency: String = "coins"
 const STAR_TEXTURE: Texture2D = preload("res://flash_assets/star_currency_icon.png")
@@ -113,7 +114,7 @@ func _stage_large_reward_amount(rect: Rect2, amount: int, font_size: float, labe
 	FADE.wrap(label)
 	return label
 
-func build(parent: Control, reward_amount: int, source_rect: Rect2, ads_enabled: bool, level_number: int = 1, currency: String = "coins", additional_stars: int = 0) -> void:
+func build(parent: Control, reward_amount: int, source_rect: Rect2, ads_enabled: bool, level_number: int = 1, currency: String = "coins", additional_stars: int = 0, defer_actions: bool = false) -> void:
 	if prize != null or _stopped:
 		return
 	content = parent
@@ -122,7 +123,13 @@ func build(parent: Control, reward_amount: int, source_rect: Rect2, ads_enabled:
 	ads_enabled = ads_enabled and reward_currency == "coins"
 	_meter_enabled = ads_enabled and level_number >= PORTRAIT_GAME_DESIGN.get_int("economy.rewards.stage_ad_multipliers_from_level")
 	_build_reward_prize(source_rect, additional_stars)
-	_build_reward_actions(ads_enabled, parent)
+	_offer_double = ads_enabled
+	if !defer_actions:
+		prepare_actions()
+
+func prepare_actions() -> void:
+	if !_stopped and is_instance_valid(content) and !is_instance_valid(action):
+		_build_reward_actions(_offer_double, content)
 
 func _build_reward_prize(source_rect: Rect2, additional_stars: int = 0) -> void:
 	if additional_stars > 0:

@@ -69,6 +69,12 @@ var PORTRAIT_CURRENCY_ICON_REWARD_BOUNCE_SETTLE_DURATION: float = PORTRAIT_GAME_
 )
 const PORTRAIT_DARK_BLUE := PORTRAIT_UI_PALETTE.UI_BLUE_DARK
 const PORTRAIT_CHALLENGE_HUD_PANEL := PORTRAIT_UI_PALETTE.CHALLENGE_HUD_PANEL
+var _reward_impact_ms: int = PORTRAIT_GAME_DESIGN.get_int("gameplay.vibration.reward_impact_ms")
+var _reward_impact_amplitude: float = PORTRAIT_GAME_DESIGN.get_float("gameplay.vibration.reward_impact_amplitude")
+var _reward_impact_interval_ms: int = PORTRAIT_GAME_DESIGN.get_int("gameplay.vibration.reward_impact_interval_ms")
+var _next_reward_impact_ms: int = 0
+var _reward_vibration_checked := false
+var _reward_vibration_supported := false
 var _portrait_top_bar_content: Control = null
 var _portrait_coin_store_active: bool = false
 
@@ -780,6 +786,38 @@ func _set_portrait_resource_counter_collection_active(
 	scale_tweener.set_ease(Tween.EASE_IN_OUT)
 	counter_visual.set_meta(&"reward_counter_hold_tween", collection_tween)
 
+func _supports_soft_vibration() -> bool:
+	if !Engine.has_singleton("AndroidRuntime"):
+		return false
+	var version: Object = JavaClassWrapper.wrap("android.os.Build$VERSION")
+	if JavaClassWrapper.get_exception() != null or version == null:
+		return false
+	var sdk: Variant = version.get("SDK_INT")
+	if JavaClassWrapper.get_exception() != null or !(sdk is int) or sdk < 26:
+		return false
+	var context: Object = Engine.get_singleton("AndroidRuntime").getApplicationContext()
+	if JavaClassWrapper.get_exception() != null or context == null:
+		return false
+	var vibrator: Object = context.getSystemService("vibrator")
+	if JavaClassWrapper.get_exception() != null or vibrator == null:
+		return false
+	# Android can play every nonzero amplitude at full strength without this capability.
+	var supported: Variant = vibrator.hasAmplitudeControl()
+	return JavaClassWrapper.get_exception() == null and supported is bool and supported
+
+# Coins and stars share one pulse window. Never queue late impacts after a slow frame.
+func _try_reward_vibration(now_ms: int) -> bool:
+	if int(GameState.settings[4]) != 2 or now_ms < _next_reward_impact_ms:
+		return false
+	if !_reward_vibration_checked:
+		_reward_vibration_supported = _supports_soft_vibration()
+		_reward_vibration_checked = true
+	if !_reward_vibration_supported:
+		return false
+	_next_reward_impact_ms = now_ms + maxi(_reward_impact_ms, _reward_impact_interval_ms)
+	Input.vibrate_handheld(_reward_impact_ms, _reward_impact_amplitude)
+	return true
+
 func _bounce_portrait_resource_counter_icon(reward_currency: String) -> void:
 	var resource_icon: Control = (
 		state._portrait_star_icon_visual
@@ -792,6 +830,8 @@ func _bounce_portrait_resource_counter_icon(reward_currency: String) -> void:
 		or !resource_icon.is_inside_tree()
 	):
 		return
+	if resource_icon.is_visible_in_tree():
+		_try_reward_vibration(Time.get_ticks_msec())
 	var previous_tween: Tween = _optional_node_meta(
 		resource_icon, &"reward_icon_impact_tween"
 	) as Tween

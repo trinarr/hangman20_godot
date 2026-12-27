@@ -151,6 +151,8 @@ func run() -> void:
 	var own_avatar: Button = page.own_row.find_child("PlayerAvatar", true, false)
 	check(own_avatar.get_meta("character_id") == GameState.get_player_profile().character_id and own_avatar.get_meta("frame_id") == GameState.player_frame_id, "Player's first-place avatar uses the selected profile")
 	check(page.rows.get_child_count() == page._snapshot.rows.size(), "All ranks belong to the same scroll list")
+	check(page.rows.find_children("PlayerRankDirection", "", true, false).is_empty(), "First tournament visit has no previous ranks")
+	var initial_rank := int(page._snapshot.rank)
 	GameState.current_mode = GameState.GameMode.SINGLE_PLAYER
 	var attempt_stars := GameSession.get_remaining_attempts()
 	main._grant_remaining_attempt_star_reward({}, true)
@@ -181,6 +183,8 @@ func run() -> void:
 	page.refresh()
 	await settle()
 	check(int(page._snapshot.rank) > 3, "Independent opponent progression moves player out of podium")
+	check(page.own_row.get_meta("rank_change") == initial_rank - int(page._snapshot.rank) and !page.own_row.get_node("CardFace/PlayerRankDirection").promoted, "Player drops from the initial rank with a down arrow")
+	check(page.rows.get_child(0).get_node("CardFace/PlayerRankDirection").promoted, "New leader has an up arrow alongside the medal")
 	check(page.rows.get_child(0).get_instance_id() == first_slot, "Rank slot survives a change of occupant")
 	check(page.rows.get_child(0).get_node("CardFace/PlayerAvatar").get_instance_id() == first_portrait, "Rank slot reuses its portrait")
 	await inspect_rows(main, view, page)
@@ -209,7 +213,21 @@ func run() -> void:
 	view._weekly.pressed.emit()
 	await settle()
 	check(GameState.tournament_state.id == id, "Tab switching never regenerates tournament")
+	check(page.own_row.get_meta("rank_change") < 0, "Timer and tab switch preserve the visit baseline")
+	var revisit := SCREEN.TOURNAMENT_PAGE.new()
+	revisit.score_formatter = page.score_formatter
+	add_child(revisit)
+	check(revisit.own_row.get_meta("rank_change") == 0, "Reopening compares against the latest displayed ranks")
 	GameState.record_tournament_stars(1000)
+	check(revisit.own_row.get_node("CardFace/PlayerRankDirection").promoted, "Overtaking rivals promotes the player on the next visit")
+	check(page.own_row.get_meta("rank_change") == initial_rank - 1, "Original visit still compares against its own initial rank")
+	var winning_score: int = GameState.tournament_state.player_stars
+	GameState.tournament_state.player_stars = attempt_stars
+	revisit.refresh()
+	check(!revisit.own_row.has_node("CardFace/PlayerRankDirection"), "Returning to the original place removes the arrow")
+	GameState.tournament_state.player_stars = winning_score
+	revisit.dispose()
+	revisit.free()
 	now = int(GameState.tournament_state.ends_at)
 	page.refresh()
 	check(page._snapshot.phase == "finished" and page.find_child("TournamentAction", true, false) == null, "Deadline freezes the standings without exposing a claim button")

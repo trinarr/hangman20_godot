@@ -3,6 +3,18 @@ const FADE = preload("res://scripts/ui/composited_fade.gd")
 
 signal finished
 
+const PATTERN = preload("res://scripts/ui/portrait_theme_pattern.gd")
+var loading: RefCounted
+var loading_crossword := false
+var _level_cover: TextureRect
+const PROGRESS_FADE_SECONDS := 0.14
+var _loading_screen: Control
+var _screen_fade: Node
+var _ratio := 0.0
+var _returning := false
+var _paused_movement: Tween
+var _destination_motion: Control
+
 const LOGO_SCRIPT: GDScript = preload("res://scripts/ui/home_logo_paper_reveal.gd")
 const FADE_OUT_SECONDS: float = 0.20
 const PAPER_CLOSE_SPEED_MULTIPLIER: float = 1.30
@@ -50,7 +62,105 @@ func start(home_content: Control, logo: Control, buttons: Array[Control], action
 	_tween.tween_method(_fade_foreground, 1.0, 0.0, FADE_OUT_SECONDS)
 	# Same geometry and easing as the entrance, reversed with faster paper closure.
 	_tween.parallel().tween_method(Callable(_logo, "_set_reveal_progress"), progress, 0.0, close_seconds).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
-	_tween.chain().tween_callback(_navigate)
+	_tween.chain().tween_callback(_show_loading_screen if loading != null else _navigate)
+
+# A completed reward has no Home paper to gather. Cover it before starting
+# the work and keep the same input barrier until Home has drawn.
+func start_return(action: Callable) -> void:
+	layer = 1000
+	_action = action
+	_returning = true
+	_blocker = Control.new()
+	add_child(_blocker)
+	_sync_layout()
+	get_viewport().size_changed.connect(_sync_layout)
+	_show_loading_screen()
+
+func _resume_pattern() -> void:
+	if _paused_movement != null and _paused_movement.is_valid():
+		_paused_movement.play()
+	_paused_movement = null
+	PATTERN.release_hold(_destination_motion)
+	_destination_motion = null
+
+func _show_loading_screen() -> void:
+	# The retry control must receive input above the blocker.
+	_blocker.z_index = 0
+	_loading_screen = load("res://scripts/ui/startup_screen.gd").new()
+	_loading_screen.campaign_mode = true
+	var source: Control = get_parent().get("content") if _returning else _home
+	var motion: Control
+	if is_instance_valid(source):
+		var pattern_name := "FinalRewardThemePattern" if _returning else "HomeThemePattern"
+		var pattern := source.find_child(pattern_name, true, false)
+		if pattern != null:
+			motion = pattern.get_node_or_null("PatternMotion") as Control
+	if motion != null and motion.has_meta(&"pattern_move_tween"):
+		var movement: Tween = motion.get_meta(&"pattern_move_tween")
+		if movement.is_valid() and movement.is_running():
+			_paused_movement = movement
+			movement.pause()
+	# Home already fills the viewport. Fade only the loading controls over
+	# that exact grid, including its current textures, gradient and position.
+	_loading_screen.use_live_background = !_returning and (motion != null or loading_crossword)
+	add_child(_loading_screen)
+	if !_loading_screen.use_live_background:
+		if _loading_screen.pattern_motion != null:
+			_hold_background(motion)
+		else:
+			_loading_screen.background_ready.connect(_hold_background.bind(motion), CONNECT_ONE_SHOT)
+	_loading_screen.apply_database_language()
+	_loading_screen.retry_requested.connect(_begin_loading)
+	_screen_fade = FADE.branch(_loading_screen)
+	_screen_fade.opacity = 0.0
+	_tween = create_tween()
+	_tween.tween_property(_screen_fade, "opacity", 1.0, 0.20).set_trans(Tween.TRANS_SINE)
+	_tween.tween_callback(_begin_loading)
+
+func _hold_background(motion: Control) -> void:
+	PATTERN.hold_like(_loading_screen.pattern_motion.get_parent_control(), motion if is_instance_valid(motion) else null)
+
+func _begin_loading() -> void:
+	_loading_screen.start_fonts()
+	_ratio = 0.0
+	_loading_screen.clear_load_error()
+	_loading_screen.set_progress(0.05)
+	loading.begin()
+	get_tree().process_frame.connect(_poll_loading)
+
+func _poll_loading() -> void:
+	var target: float = loading.progress(self)
+	if target < 0.0:
+		get_tree().process_frame.disconnect(_poll_loading)
+		_loading_screen.show_load_error()
+		return
+	_ratio = move_toward(_ratio, target, get_process_delta_time() * 4.0)
+	_loading_screen.set_progress(0.05 + 0.95 * _ratio)
+	if _ratio < 1.0:
+		return
+	get_tree().process_frame.disconnect(_poll_loading)
+	loading = null
+	if !_returning:
+		if !loading_crossword:
+			_resume_pattern()
+		_navigate()
+		return
+	# Prepare Home behind the opaque loader and keep both grids stationary
+	# at the same coordinates until the last frame of the fade.
+	committing = true
+	_action.call()
+	committing = false
+	var destination: Control = get_parent().get("content")
+	var clip := destination.find_child("HomeThemePattern", true, false) as Control
+	if clip != null:
+		_destination_motion = PATTERN.hold_like(clip, _loading_screen.pattern_motion)
+	_tween = create_tween()
+	_tween.tween_property(_screen_fade, "opacity", 0.0, 0.18).set_trans(Tween.TRANS_SINE)
+	_tween.tween_callback(_finish_return)
+
+func _finish_return() -> void:
+	_resume_pattern()
+	_finish()
 
 func _input(event: InputEvent) -> void:
 	if event is InputEventKey or event is InputEventJoypadButton or event is InputEventJoypadMotion:
@@ -58,6 +168,8 @@ func _input(event: InputEvent) -> void:
 
 func _sync_layout() -> void:
 	_blocker.size = get_viewport().get_visible_rect().size
+	if is_instance_valid(_level_cover):
+		_level_cover.size = _blocker.size
 
 func _fade_foreground(opacity: float) -> void:
 	if is_instance_valid(_header):
@@ -72,10 +184,35 @@ func _navigate() -> void:
 	if _navigated:
 		return
 	_navigated = true
-	# Keep the live, now uninterrupted Home backdrop above the new page. Its
-	# pattern continues moving; neither a screenshot nor another blue fill is used.
 	_home.theme = _home.get_parent_control().theme
-	_home.reparent(self, false)
+	if loading_crossword:
+		# Render the frozen blue background once so its gradient and icons
+		# fade as one image. The progress controls remain above it.
+		var surface := SubViewport.new()
+		surface.gui_disable_input = true
+		# Match the root's pixel grid, including fractional canvas_items scaling.
+		var stretch := get_viewport().get_stretch_transform()
+		surface.size = Vector2i((_blocker.size * stretch.get_scale()).round())
+		surface.size_2d_override = Vector2i(_blocker.size.round())
+		surface.global_canvas_transform = stretch
+		surface.render_target_update_mode = SubViewport.UPDATE_ONCE
+		add_child(surface)
+		_home.reparent(surface, false)
+		_level_cover = TextureRect.new()
+		_level_cover.texture = surface.get_texture()
+		_level_cover.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+		_level_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_level_cover.size = _blocker.size
+		add_child(_level_cover)
+		move_child(_level_cover, 0)
+		if OS.has_feature("mobile"):
+			# Submit the one-shot cover before allocating the crossword controls.
+			await get_tree().process_frame
+			if !is_inside_tree() or is_queued_for_deletion() or !is_instance_valid(_home):
+				return
+	else:
+		_home.reparent(self, false)
+		move_child(_home, 0)
 	committing = true
 	if _action.is_valid():
 		_action.call()
@@ -86,11 +223,18 @@ func _navigate() -> void:
 func _blend_destination() -> void:
 	if is_queued_for_deletion():
 		return
+	if loading_crossword:
+		_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+		_tween.tween_property(_level_cover, "modulate:a", 0.0, BACKGROUND_BLEND_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_fade_progress()
+		_tween.tween_callback(_finish)
+		return
 	if fade_to_solid_background:
 		# The destination owns an opaque dark fill. Fade the live Home above it,
 		# including its pattern, so the body changes smoothly to a solid color.
 		_tween = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 		_tween.tween_property(_home, "modulate:a", 0.0, BACKGROUND_BLEND_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+		_fade_progress()
 		_tween.tween_callback(_finish)
 		return
 	# Deferred destination layout has created its pattern tween by now. Align
@@ -99,13 +243,8 @@ func _blend_destination() -> void:
 	var old_motion: Control = _home.find_child("PatternMotion", true, false) as Control
 	var new_motion: Control = destination.find_child("PatternMotion", true, false) as Control
 	if old_motion != null and new_motion != null:
-		var signature: Vector2 = old_motion.get_meta("pattern_motion_signature", Vector2.ZERO)
-		var old_tween: Tween = old_motion.get_meta("pattern_move_tween", null) as Tween
-		var new_tween: Tween = new_motion.get_meta("pattern_move_tween", null) as Tween
-		if signature.y > 0.0 and signature == new_motion.get_meta("pattern_motion_signature", Vector2.ZERO) and old_tween != null and new_tween != null:
-			new_tween.stop()
-			new_tween.play()
-			new_tween.custom_step(fmod(old_tween.get_total_elapsed_time(), signature.y))
+		PATTERN.hold_like(new_motion.get_parent_control(), old_motion)
+		PATTERN.release_hold(new_motion)
 		# Reuse the live Home icons on the destination's opaque blue surface.
 		# Only the two icon layers blend; the fill and gradient never lose alpha.
 		_old_pattern = old_motion.get_parent() as Control
@@ -132,13 +271,21 @@ func _blend_destination() -> void:
 	if _old_pattern != null and _new_pattern != null:
 		_tween.parallel().tween_property(_old_pattern, "modulate:a", 0.0, BACKGROUND_BLEND_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 		_tween.parallel().tween_property(_new_pattern, "modulate:a", 1.0, BACKGROUND_BLEND_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+	_fade_progress()
 	_tween.tween_callback(_finish)
+
+func _fade_progress() -> void:
+	if is_instance_valid(_screen_fade):
+		_tween.parallel().tween_property(_screen_fade, "opacity", 0.0, PROGRESS_FADE_SECONDS).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
 
 func _finish() -> void:
 	finished.emit()
 	queue_free()
 
 func _exit_tree() -> void:
+	_resume_pattern()
+	if get_tree().process_frame.is_connected(_poll_loading):
+		get_tree().process_frame.disconnect(_poll_loading)
 	# The old pattern was temporarily adopted by the destination. Release it on
 	# completion and cancellation, and leave the destination pattern fully shown.
 	if is_instance_valid(_old_pattern):

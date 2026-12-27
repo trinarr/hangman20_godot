@@ -45,7 +45,7 @@ func resume() -> void:
 	main.show_menu()
 	state.load_game()
 	await settle()
-	main._open_single_player_from_home(Callable(main, "_resume_saved_single_player_level"))
+	main._open_single_player_from_home(Callable(main, "_resume_saved_single_player_level"), true)
 	await settle()
 
 func run() -> void:

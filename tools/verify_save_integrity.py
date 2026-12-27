@@ -81,6 +81,7 @@ def main() -> None:
     session = read("scripts/core/game_session.gd")
     main_source = read("scripts/main.gd")
     portrait = read("scripts/main_portrait.gd")
+    picker = function_body(read("scripts/ui/theme_selection_popup.gd"), "build")
     reward_prize = read("scripts/ui/portrait_reward_prize.gd")
     localization = read("localization/translations.csv")
     export = read("export_presets.cfg")
@@ -232,7 +233,7 @@ def main() -> None:
         and "GameState.has_resumable_single_player_level()" in home_play
         and 'Callable(self, "_resume_saved_single_player_level")' in home_play
         and 'Callable(self, "_open_next_single_player_level")' in home_play
-        and "_open_single_player_from_home(action)" in home_play,
+        and "_open_single_player_from_home(action, resume)" in home_play,
         "Home Play does not route between a new level and Resume",
     )
     require(
@@ -292,9 +293,9 @@ def main() -> None:
     guided_home_checks = function_body(portrait, "_finish_home_startup_checks")
     require(
         ("_check_startup_guided_resume()" in guided_home_screen
-         or ("_finish_home_startup_checks()" in guided_home_screen
-             and "_check_startup_guided_resume()" in guided_home_checks
-             and "startup.prepare_home(logo_reveal, font_warmup, content, _finish_home_startup_checks)" in guided_home_screen))
+         or ("_finish_home_startup_checks(tournament)" in guided_home_screen
+             and "_check_startup_guided_resume(tournament)" in guided_home_checks
+             and "startup.prepare_home(logo_reveal, content, _finish_home_startup_checks)" in guided_home_screen))
         and "_startup_guided_resume_checked" in guided_startup
         and "has_accepted_legal_documents()" in guided_startup
         and 'call_deferred("_resume_saved_single_player_level")' in guided_startup
@@ -312,7 +313,8 @@ def main() -> None:
     theme_popup = function_body(portrait, "_show_single_player_level_popup")
     require(
         "_persist_guided_single_player_theme_selection" in theme_popup
-        and theme_popup.count("!theme_selection_locked") >= 2,
+        and "_picker.build(" in theme_popup
+        and picker.count("!theme_selection_locked") >= 2,
         "Guided theme popup can still be dismissed or is not resumable",
     )
     require(
@@ -492,7 +494,10 @@ def main() -> None:
     require(
         "_play_chest_level_reward_claim.bind(chest_payouts)" in reward_screen
         and "_play_early_final_reward_coin_claim(payouts[0])" in chest_claim
-        and "GameState.claim_pending_single_player_level_stars(true)" in chest_claim
+        and "GameState.claim_pending_chest_reward()" in chest_claim
+        and "_commit_pending_base_reward(false, true)" in function_body(game_state, "claim_pending_chest_reward")
+        and all(call in function_body(game_state, "_commit_pending_base_reward")
+                for call in ("_credit_pending_reward_coins()", "_credit_pending_reward_stars()", "_save_campaign_reward_balances("))
         and "_queue_campaign_reward_on_home(" in chest_claim
         and "_play_level_reward_collection(payouts[1], GameState.STAGE_REWARD_STARS" in chest_claim,
         "The completion chest must claim both currencies and route credited stars to the result or Home",
@@ -549,7 +554,7 @@ def main() -> None:
     legal_accept = function_body(portrait, "_accept_legal_documents")
     require(
         ('call_deferred("_show_legal_consent_popup")' in guided_home_screen
-         or ("_finish_home_startup_checks()" in guided_home_screen
+         or ("_finish_home_startup_checks(tournament)" in guided_home_screen
              and 'call_deferred("_show_legal_consent_popup")' in guided_home_checks)),
         "Home does not show the legal confirmation on first launch",
     )
@@ -685,7 +690,8 @@ def main() -> None:
         and "_show_single_player_level_popup(next_theme_level_index, -1, false, true)"
         in completed_stage_finish
         and "_show_menu_after_campaign_reward(completed_level_index)" in completed_stage_finish
-        and "_show_menu_screen(completed_level_index)" in function_body(portrait, "_show_menu_after_campaign_reward")
+        and "_finish_campaign_home.bind(completed_level_index" in function_body(portrait, "_show_menu_after_campaign_reward")
+        and "_show_menu_screen(completed_level_index)" in function_body(portrait, "_finish_campaign_home")
         and 'last_result_data.get("single_player_retry_crossword", false)' in reward_exit_to_menu
         and "_discard_round_for_navigation()" in reward_exit_to_menu
         and "show_menu()" in reward_exit_to_menu
@@ -699,9 +705,10 @@ def main() -> None:
         "The main reward must pair the ordinary collect button with an available ad",
     )
     require(
-        '"tournament.unlock_completed_levels"' in completed_stage_finish
-        and "completed_level_index + 1" in completed_stage_finish
-        and "present_after_home_return" in completed_stage_finish,
+        '"tournament.unlock_completed_levels"' in function_body(portrait, "_opens_tournament_after_level")
+        and "level_index + 1" in function_body(portrait, "_opens_tournament_after_level")
+        and "_opens_tournament_after_level(completed_level_index)" in function_body(portrait, "_show_menu_after_campaign_reward")
+        and "present_after_home_return" in function_body(portrait, "_finish_campaign_home"),
         "The tournament unlock must return Home and request its introduction",
     )
     theme_popup = function_body(portrait, "_show_single_player_level_popup")
@@ -711,7 +718,7 @@ def main() -> None:
     back_input = function_body(main_source, "_unhandled_input")
     require(
         "return_to_menu_on_close" in theme_popup
-        and "_close_single_player_theme_popup_to_menu" in theme_popup
+        and "_close_single_player_theme_popup_to_menu" in picker
         and "_remove_single_player_theme_popup()" in theme_popup_close_to_menu
         and "show_menu()" in theme_popup_close_to_menu
         and "single_player_popup_return_to_menu_on_close" in back_input,

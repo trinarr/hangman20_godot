@@ -11,6 +11,7 @@ var _cover: ColorRect
 var _native: Object
 var _screen: Control
 var _warmup: Control
+var campaign: RefCounted
 
 func _ready() -> void:
 	layer = 1000
@@ -27,11 +28,10 @@ func _ready() -> void:
 		if activity != null and activity.has_java_method("finishHomeStartup") and activity.has_java_method("isHomeStartupSplashDismissed"):
 			_native = activity
 
-func prepare_home(logo: Control, fonts: Node, home: Control, after_entrance: Callable) -> void:
+func prepare_home(logo: Control, home: Control, after_entrance: Callable) -> void:
 	_logo = logo
 	_screen = home
 	logo.set("defer_entrance", true)
-	logo.entrance_finished.connect(fonts.start, CONNECT_ONE_SHOT)
 	logo.entrance_finished.connect(func(): entrance_pending = false, CONNECT_ONE_SHOT)
 	logo.entrance_finished.connect(after_entrance, CONNECT_ONE_SHOT)
 	home.tree_exiting.connect(_cancel, CONNECT_ONE_SHOT)
@@ -55,8 +55,14 @@ func _release() -> void:
 	# Submit the real screen, including mandatory consent, before native release.
 	_cover.hide()
 	if splash_managed_by_loader:
+		# The loader has already submitted the campaign viewport. Let the
+		# first page draw before priming the tutorial overlays.
 		if is_instance_valid(_warmup):
-			_warmup.warm_up()
+			await RenderingServer.frame_post_draw
+			if !preparing or !is_instance_valid(_screen):
+				return
+			if is_instance_valid(_warmup):
+				_warmup.warm_up()
 		_complete_preparation()
 		return
 	await RenderingServer.frame_post_draw
@@ -72,7 +78,8 @@ func _release() -> void:
 	_complete_preparation()
 
 func _complete_preparation() -> void:
-	Database.request_debug_database_summary()
+	if campaign == null or campaign.level >= 0:
+		Database.request_debug_database_summary()
 	preparing = false
 	set_process(false)
 	if is_instance_valid(_logo):

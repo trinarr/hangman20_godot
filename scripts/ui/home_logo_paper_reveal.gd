@@ -89,12 +89,7 @@ func _start_entrance() -> void:
 	_entrance_tween = create_tween()
 	_entrance_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	_entrance_tween.tween_interval(maxf(0.0, start_delay))
-	# Same fixed-content / moving-fold geometry and easing as the gameplay paper.
-	var peel: MethodTweener = _entrance_tween.tween_method(
-		_set_reveal_progress, 0.0, 1.0, maxf(0.01, reveal_duration / PEEL_SPEED_MULTIPLIER)
-	)
-	peel.set_trans(Tween.TRANS_QUAD)
-	peel.set_ease(Tween.EASE_IN_OUT)
+	_append_peel()
 	# Finish the button entrance before sweeping across the wordmark.
 	_entrance_tween.tween_interval((buttons_grow_duration + buttons_settle_duration) / BUTTON_BOUNCE_SPEED)
 	var shine: MethodTweener = _entrance_tween.tween_method(
@@ -103,6 +98,12 @@ func _start_entrance() -> void:
 	shine.set_trans(Tween.TRANS_SINE)
 	shine.set_ease(Tween.EASE_IN_OUT)
 	_entrance_tween.tween_callback(entrance_finished.emit)
+
+func _append_peel() -> void:
+	var peel := _entrance_tween.tween_method(
+		_set_reveal_progress, 0.0, 1.0, maxf(0.01, reveal_duration / PEEL_SPEED_MULTIPLIER)
+	)
+	peel.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_IN_OUT)
 
 func _set_reveal_progress(value: float) -> void:
 	_reveal_progress = value

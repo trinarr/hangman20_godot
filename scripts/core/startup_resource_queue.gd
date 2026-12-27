@@ -7,14 +7,20 @@ const MAX_PENDING := 16
 const ASSET_WEIGHT := 0.15
 
 var _held: Array[Resource] = []
+var _groups: Array
+var _optional: Dictionary
 var _group := 0
 var _index := 0
 var _failed := false
 var _completed: Callable
 
-func start(completed: Callable) -> Error:
+func start(completed: Callable, textures: Dictionary = {}) -> Error:
 	if pending_count() > 0:
 		return ERR_BUSY
+	_optional = textures
+	_groups = ASSETS.GROUPS.duplicate()
+	if !textures.is_empty():
+		_groups.append(textures.keys())
 	_group = 0
 	_index = 0
 	_failed = false
@@ -25,14 +31,14 @@ func start(completed: Callable) -> Error:
 	return error
 
 func _advance() -> Error:
-	while _group < ASSETS.GROUPS.size():
-		var paths: Array = ASSETS.GROUPS[_group]
+	while _group < _groups.size():
+		var paths: Array = _groups[_group]
 		while _index < paths.size() and pending_count() < MAX_PENDING and !_failed:
 			var path: String = paths[_index]
 			_index += 1
 			var cached := ResourceLoader.get_cached_ref(path)
 			if cached != null:
-				_held.append(cached)
+				_on_asset(path, cached)
 				continue
 			var error := request(path, "", _on_asset)
 			if error != OK:
@@ -48,20 +54,22 @@ func _advance() -> Error:
 		_index = 0
 	return request(MAIN, "PackedScene", _on_main)
 
-func _on_asset(_path: String, resource: Resource) -> void:
+func _on_asset(path: String, resource: Resource) -> void:
 	if resource == null:
 		_failed = true
 	else:
+		if _optional.has(path):
+			_optional[path] = resource
 		_held.append(resource)
 
 func poll() -> void:
 	super.poll()
-	if _completed.is_valid() and _group < ASSETS.GROUPS.size() and _advance() != OK:
+	if _completed.is_valid() and _group < _groups.size() and _advance() != OK:
 		_on_main(MAIN, null)
 
 func progress() -> float:
-	if _group < ASSETS.GROUPS.size():
-		return ASSET_WEIGHT * _held.size() / ASSETS.COUNT
+	if _group < _groups.size():
+		return ASSET_WEIGHT * _held.size() / (ASSETS.COUNT + _optional.size())
 	var values: Array = []
 	loader.load_threaded_get_status(MAIN, values)
 	return lerpf(ASSET_WEIGHT, 1.0, float(values[0]) if !values.is_empty() else 0.0)
@@ -73,6 +81,7 @@ func _on_main(path: String, resource: Resource) -> void:
 		callback.call(path, resource)
 
 func _reset() -> void:
+	_optional = {}
 	_completed = Callable()
 	_held.clear()
 

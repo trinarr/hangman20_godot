@@ -4,6 +4,7 @@ signal retry_requested
 const PALETTE = preload("res://scripts/ui/ui_palette.gd")
 const FONTS = preload("res://scripts/ui/ui_fonts.gd")
 const LAYOUT = preload("res://scripts/ui/portrait_stage_layout.gd")
+const PATTERN = preload("res://scripts/ui/portrait_theme_pattern.gd")
 const THEMES = preload("res://scripts/core/theme_asset_cache.gd")
 const LOGO = preload("res://scripts/ui/startup_logo.gd")
 const TRACK = preload("res://scripts/ui/theme_unlock_track.gd")
@@ -12,13 +13,15 @@ const VERSION = preload("res://scripts/ui/application_version.gd")
 const TEXT_STYLE = preload("res://scripts/ui/button_text_style.gd")
 const DESIGN = preload("res://scripts/core/game_design_config.gd")
 
+var campaign_mode := false
 var progress: float = 0.0
 var _visual_progress: float = 0.0
 var _progress_paused: bool = false
 var _idle_speed: float = DESIGN.get_float_range("timings.animations.startup_loading.idle_progress_per_second", 0.001, 1.0)
 var _maximum_lead: float = DESIGN.get_float_range("timings.animations.startup_loading.maximum_visual_lead", 0.001, 1.0)
 var _incomplete_limit: float = DESIGN.get_float_range("timings.animations.startup_loading.incomplete_limit", 0.01, 0.99)
-var _icons: Array[Texture2D] = []
+var use_live_background := false
+var pattern_motion: Control
 var _logo: Control
 var _progress_group: Control
 var _track: Panel
@@ -29,25 +32,48 @@ var _toast: Control
 var _toast_anchor: Control
 var _localized: bool = false
 
+signal background_ready
+var _awaiting_icons := false
+var _fonts: Node
+
+func prepare_background() -> void:
+	if use_live_background or pattern_motion != null:
+		return
+	THEMES.prewarm_background()
+	_awaiting_icons = true
+	_attach_background()
+
+func _attach_background() -> void:
+	var icons := THEMES.background_icons()
+	if icons.is_empty():
+		_awaiting_icons = THEMES.is_prewarm_pending()
+		return
+	_awaiting_icons = false
+	var clip := PATTERN.add_screen_pattern(self, icons, "LoadingThemePattern", null, 0, campaign_mode)
+	move_child(clip, 0)
+	pattern_motion = clip.get_node("PatternMotion")
+	background_ready.emit()
+
+func start_fonts() -> void:
+	if is_instance_valid(_fonts):
+		return
+	_fonts = preload("res://scripts/ui/home_font_warmup.gd").new()
+	add_child(_fonts)
+	_fonts.start()
+
 func _ready() -> void:
 	name = "LoadingScreen"
 	mouse_filter = Control.MOUSE_FILTER_STOP
-	for theme_id: int in THEMES.MONO_ICON_PATHS:
-		_icons.append(THEMES.get_icon(theme_id, true))
-	var gradient := Gradient.new()
-	gradient.colors = PackedColorArray([Color(PALETTE.UI_BLUE_DARK, 0.0), Color(PALETTE.UI_BLUE_DARK, 0.7)])
-	var gradient_texture := GradientTexture2D.new()
-	gradient_texture.gradient = gradient
-	gradient_texture.fill_from = Vector2(0.5, 0.0)
-	gradient_texture.fill_to = Vector2(0.5, 1.0)
-	var overlay := TextureRect.new()
-	overlay.name = "BackgroundGradient"
-	overlay.texture = gradient_texture
-	overlay.mouse_filter = Control.MOUSE_FILTER_IGNORE
-	overlay.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
-	add_child(overlay)
-	_logo = LOGO.new()
-	add_child(_logo)
+	if !use_live_background:
+		# A return transition can already have a warm grid. Cold startup begins
+		# requesting artwork only after the base frame has been submitted.
+		if campaign_mode:
+			prepare_background()
+		PATTERN._add_full_rect_gradient_overlay(self, Color(PALETTE.UI_BLUE_DARK, 0.0),
+			Color(PALETTE.UI_BLUE_DARK, 0.7), "BackgroundGradient")
+	if !campaign_mode:
+		_logo = LOGO.new()
+		add_child(_logo)
 	_progress_group = Control.new()
 	_progress_group.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	add_child(_progress_group)
@@ -86,6 +112,9 @@ func _build_progress() -> void:
 	_percentage.size = _track.size
 	_percentage.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
 	_progress_group.add_child(_percentage)
+	set_progress(progress)
+	if campaign_mode:
+		return
 	_version = Label.new()
 	VERSION.style_label(_version)
 	_version.name = "LoadingVersion"
@@ -94,7 +123,6 @@ func _build_progress() -> void:
 	_version.size = Vector2(400.0, _version.get_minimum_size().y)
 	_version.position = Vector2((_track.size.x - _version.size.x) * 0.5,
 		_track.size.y + 3.0 + TRACK.CAPTION_GAP_UNITS)
-	set_progress(progress)
 
 func _label(font_size: int) -> Label:
 	var label := Label.new()
@@ -113,6 +141,8 @@ func set_progress(value: float) -> void:
 	_update_progress_view()
 
 func _process(delta: float) -> void:
+	if _awaiting_icons and is_visible_in_tree():
+		_attach_background()
 	if _progress_paused or !is_visible_in_tree() or progress <= 0.0 or progress >= 1.0:
 		return
 	# Ease toward a bounded lead so long waits never reach completion on their own.
@@ -128,7 +158,8 @@ func _update_progress_view() -> void:
 
 func apply_database_language() -> void:
 	_localized = true
-	_version.text = VERSION.text()
+	if _version != null:
+		_version.text = VERSION.text()
 	if is_instance_valid(_retry):
 		_retry.configure(tr("LEADERBOARD_RETRY"), 20)
 
@@ -184,12 +215,13 @@ func _layout() -> void:
 	size = get_viewport_rect().size
 	var fit: float = LAYOUT.fit_scale(size)
 	var adaptive: float = LAYOUT.adaptive_ui_scale(size)
-	var logo_scale: float = fit * adaptive
-	var bounds := Vector2(506.88, 304.128)
-	var texture_size: Vector2 = LAYOUT.WORDMARK_CANVAS
-	var logo_size: Vector2 = texture_size * minf(bounds.x / texture_size.x, bounds.y / texture_size.y) * logo_scale
-	var logo_position := Vector2(size.x * 0.5, 294.864 * fit) - logo_size * 0.5
-	_logo.set_geometry(size, Rect2(logo_position, logo_size))
+	if _logo != null:
+		var logo_scale: float = fit * adaptive
+		var bounds := Vector2(506.88, 304.128)
+		var texture_size: Vector2 = LAYOUT.WORDMARK_CANVAS
+		var logo_size: Vector2 = texture_size * minf(bounds.x / texture_size.x, bounds.y / texture_size.y) * logo_scale
+		var logo_position := Vector2(size.x * 0.5, 294.864 * fit) - logo_size * 0.5
+		_logo.set_geometry(size, Rect2(logo_position, logo_size))
 	_progress_group.scale = Vector2.ONE * fit * adaptive
 	var group_height: float = 86.0 * fit * adaptive
 	_progress_group.position = Vector2((size.x - 316.0 * fit * adaptive) * 0.5, size.y * 0.9 - group_height * 0.5)
@@ -197,26 +229,11 @@ func _layout() -> void:
 	queue_redraw()
 
 func _draw() -> void:
-	draw_rect(Rect2(Vector2.ZERO, size), PALETTE.REWARD_HEADER)
-	# Home's pattern is laid out directly in viewport units, outside stage scaling.
-	var spacing: float = 218.7 * 0.92
-	var icon_size := pattern_icon_size()
-	var columns: int = ceili(size.x / spacing) + 2
-	var rows: int = ceili(size.y / spacing) + 2
-	for row: int in range(rows):
-		for col: int in range(columns):
-			var texture: Texture2D = _icons[(row * columns + col) % _icons.size()]
-			if texture == null:
-				continue
-			var at := Vector2((col - 1) * spacing + (spacing * 0.5 if row % 2 == 0 else 0.0), (row - 1) * spacing)
-			var alpha: float = 0.13 * pow(clampf((1.0 - at.y / size.y) / 0.3, 0.0, 1.0), 1.7)
-			draw_set_transform(at + icon_size * 0.5, deg_to_rad(-18.0))
-			var fitted: Vector2 = texture.get_size() * minf(icon_size.x / texture.get_width(), icon_size.y / texture.get_height())
-			draw_texture_rect(texture, Rect2(-fitted * 0.5, fitted), false, Color(1.0, 1.0, 1.0, alpha))
-	draw_set_transform(Vector2.ZERO)
+	if !use_live_background:
+		draw_rect(Rect2(Vector2.ZERO, size), PALETTE.REWARD_HEADER)
 
 func pattern_icon_size() -> Vector2:
-	return Vector2.ONE * 133.12 * 1.10
+	return Vector2.ONE * PATTERN.SCREEN_ICON_SIZE
 
 func _exit_tree() -> void:
 	if get_viewport().size_changed.is_connected(_layout):

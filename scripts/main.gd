@@ -108,12 +108,26 @@ var single_player_level_cache_theme_count: int = -1
 var single_player_level_cache_unlocked_theme_count: int = -1
 var _ordinary_guess := false
 var _starting_campaign_crossword: bool = false
-var single_player_popup_level_index: int = -1
-var single_player_popup_selected_theme: int = -1
-var single_player_popup_theme_panels: Dictionary = {}
-var single_player_popup_stage_content: Control = null
-var single_player_popup_theme_card_nodes: Array[Node] = []
-var single_player_popup_play_button: Control = null
+const PICKER = preload("res://scripts/ui/theme_selection_popup.gd")
+var _picker := PICKER.new()
+var single_player_popup_level_index: int:
+	get: return _picker.level
+	set(value): _picker.level = value
+var single_player_popup_selected_theme: int:
+	get: return _picker.selection
+	set(value): _picker.selection = value
+var single_player_popup_theme_panels: Dictionary:
+	get: return _picker.panels
+	set(value): _picker.panels = value
+var single_player_popup_stage_content: Control:
+	get: return _picker.stage
+	set(value): _picker.stage = value
+var single_player_popup_theme_card_nodes: Array[Node]:
+	get: return _picker.nodes
+	set(value): _picker.nodes = value
+var single_player_popup_play_button: Control:
+	get: return _picker.play
+	set(value): _picker.play = value
 var single_player_popup_return_to_menu_on_close: bool = false
 var single_player_retry_after_loss: bool = false
 var single_player_extra_attempt_offer_count: int = 0
@@ -163,9 +177,7 @@ func _ready() -> void:
 	randomize()
 	# Direct Main entry also owns first-profile creation when Startup is bypassed.
 	GameState.ensure_initial_player_profile()
-	# Startup already prepared the selected bundle; direct Main entry still works.
-	if !Database.is_language_ready(GameState.interface_language, GameState.word_language):
-		Database.load_languages(GameState.interface_language, GameState.word_language)
+	Database.select_languages(GameState.interface_language, GameState.word_language)
 	_build_root()
 	GameSession.hint_letters_selected.connect(_on_hint_letters_selected)
 	GameSession.changed.connect(_persist_active_single_player_word_session)
@@ -183,8 +195,18 @@ func _ready() -> void:
 	ConsentRegion.changed.connect(_on_ad_region_changed)
 	ConsentRegion.refresh()
 	_initialize_yandex_ads_from_saved_consent()
+	var startup := get_node_or_null("StartupPreparation")
+	if startup != null and startup.splash_managed_by_loader:
+		# Prime the campaign before constructing the page, under the loader.
+		while startup.campaign != null and startup.campaign.level >= 0 and !startup.campaign.warmed:
+			startup.campaign.warm_up(startup)
+			await RenderingServer.frame_post_draw
+			if !is_inside_tree() or is_queued_for_deletion() or !startup.preparing:
+				return
+			await get_tree().process_frame
+			if !is_inside_tree() or is_queued_for_deletion() or !startup.preparing:
+				return
 	_show_initial_screen()
-	_prewarm_runtime_assets()
 	call_deferred("_start_action_reward_retry")
 
 func _show_initial_screen() -> void:
@@ -282,9 +304,6 @@ func _restore_attempt_offer(data: Dictionary) -> void:
 		1,
 		GameSession.get_saved_attempt_limit(data)
 	)
-
-func _prewarm_runtime_assets() -> void:
-	THEME_ASSET_CACHE.prewarm()
 
 # Main.tscn always uses main_portrait.gd. Keep only the small virtual surface
 # that shared game logic calls; all screen construction lives in the portrait
@@ -603,7 +622,7 @@ func _apply_transparent_button_style(button: Button, show_text: bool = true, fon
 func _set_settings_word_language(language_code: String) -> void:
 	var previous_language: String = GameState.word_language
 	GameState.set_word_language(language_code)
-	Database.load_word_language(GameState.word_language)
+	Database.select_languages(GameState.interface_language, GameState.word_language)
 	_invalidate_single_player_level_cache()
 	_refresh_settings_word_language_buttons()
 	if GameState.word_language != previous_language:
@@ -843,7 +862,13 @@ func _open_next_single_player_level() -> void:
 	single_player_active_word_slot = -1
 	_show_single_player_level_popup(single_player_active_level_index)
 
+# Retain only the current level. Rerolls change the order, never this pool.
+var _theme_pool_key: Array = []
+var _eligible_themes: Array = []
+var _quiz_themes: Array = []
+
 func _invalidate_single_player_level_cache() -> void:
+	_theme_pool_key.clear()
 	single_player_level_definitions_cache.clear()
 	single_player_level_cache_language = ""
 	single_player_level_cache_theme_count = -1
@@ -858,7 +883,8 @@ func _single_player_level_word_target(level_index: int) -> int:
 		var quiz_count: int = GAME_DESIGN.level_stage_count(level_index)
 		if GameState.has_single_level_question_slots_assignment(language, level_index):
 			return 1 if GameState.get_single_level_question_slots(language, level_index).is_empty() else quiz_count
-		if !_single_player_quiz_theme_indices(quiz_count).is_empty():
+		_ensure_theme_pool(level_index)
+		if !_quiz_themes.is_empty():
 			return quiz_count
 	return 1
 
@@ -948,42 +974,75 @@ func _campaign_quiz_queue(theme_index: int, excluded_ids: Array = [], limit: int
 	var ordered := _campaign_content_queue(Database.quiz_pool(theme_index))
 	return GameState.unseen_quiz_questions(Database.current_language, theme_index, ordered, excluded_ids, limit)
 
-func _single_player_quiz_theme_indices(question_count: int) -> Array:
+func _single_player_unlocked_theme_indices() -> Array[int]:
 	var available_ids: Array[int] = GameState.get_unlocked_theme_ids(Database.current_language)
-	var eligible: Array = []
+	var unlocked: Array[int] = []
 	for theme_index: int in range(Database.get_theme_count()):
-		if !available_ids.has(Database.get_theme_id(theme_index)):
+		if available_ids.has(Database.get_theme_id(theme_index)):
+			unlocked.append(theme_index)
+	return unlocked
+
+func _single_player_quiz_theme_indices(question_count: int) -> Array:
+	var eligible: Array = []
+	for theme_index: int in _single_player_unlocked_theme_indices():
+		if Database.get_quiz_load_status() == OK:
+			var pool := Database.quiz_pool(theme_index)
+			if GameState.unseen_quiz_questions(Database.current_language, theme_index, pool, [], question_count).size() == question_count:
+				eligible.append(theme_index)
 			continue
-		var pool := Database.quiz_pool(theme_index)
-		if GameState.unseen_quiz_questions(Database.current_language, theme_index, pool, [], question_count).size() == question_count:
+		var ids := Database.theme_question_ids(Database.get_theme_id(theme_index))
+		if GameState.has_unseen_theme_questions(Database.current_language, theme_index, ids, question_count):
 			eligible.append(theme_index)
 	return eligible
 
+func _theme_starts_quiz(level_index: int, theme_index: int) -> bool:
+	if !GAME_DESIGN.is_quiz_level(level_index):
+		return false
+	var language := Database.current_language
+	if GameState.get_single_level_selected_theme(language, level_index) == theme_index and GameState.has_single_level_question_slots_assignment(language, level_index):
+		return !GameState.get_single_level_question_slots(language, level_index).is_empty()
+	_ensure_theme_pool(level_index)
+	return _quiz_themes.has(theme_index)
+
+func _ensure_theme_pool(level_index: int) -> void:
+	var language := Database.current_language
+	var quiz: bool = GAME_DESIGN.is_quiz_level(level_index)
+	var words_only: bool = quiz and GameState.has_single_level_question_slots_assignment(language, level_index) \
+		and GameState.get_single_level_question_slots(language, level_index).is_empty()
+	var key := [level_index, language, GameState.campaign_history_revision,
+		GameState.get_theme_unlock_completed_levels(language), GameState.get_unlocked_theme_ids(language),
+		words_only, quiz and Database.get_quiz_load_status() == OK]
+	if key == _theme_pool_key:
+		return
+	_theme_pool_key = key
+	_quiz_themes = _single_player_quiz_theme_indices(GAME_DESIGN.level_stage_count(level_index)) if quiz and !words_only else []
+	_eligible_themes = _quiz_themes if !_quiz_themes.is_empty() else _word_theme_indices(1, level_index)
+
 func _single_player_available_theme_indices(word_count: int = 1, level_index: int = -1) -> Array:
-	if level_index >= 0 and GAME_DESIGN.is_quiz_level(level_index):
-		var language: String = Database.current_language
-		var slots_assigned: bool = GameState.has_single_level_question_slots_assignment(language, level_index)
-		if !slots_assigned or !GameState.get_single_level_question_slots(language, level_index).is_empty():
-			var quiz_themes: Array = _single_player_quiz_theme_indices(GAME_DESIGN.level_stage_count(level_index))
-			if !quiz_themes.is_empty():
-				return quiz_themes
-	var available_ids: Array[int] = GameState.get_unlocked_theme_ids(Database.current_language)
+	if level_index < 0:
+		return _word_theme_indices(word_count, level_index)
+	_ensure_theme_pool(level_index)
+	# The caller shuffles and truncates its copy.
+	return _eligible_themes.duplicate()
+
+func _word_theme_indices(word_count: int, level_index: int) -> Array:
 	var eligible: Array = []
-	var used: Dictionary = _campaign_used_words(level_index) if level_index >= 0 else {}
-	for theme_index: int in range(Database.get_theme_count()):
-		if !available_ids.has(Database.get_theme_id(theme_index)):
-			continue
+	var used_keys := {}
+	if level_index >= 0:
+		for answer: String in _campaign_used_words(level_index):
+			used_keys[answer.hash()] = true
+	for theme_index: int in _single_player_unlocked_theme_indices():
+		var keys := Database.theme_word_keys(Database.get_theme_id(theme_index))
 		if level_index < 0:
-			if Database.get_words_by_index(theme_index, 0).size() >= word_count:
+			if keys.size() >= word_count:
 				eligible.append(theme_index)
-		elif Database.get_words_by_index(theme_index, 0).any(
-			func(candidate: Dictionary) -> bool: return not used.has(_campaign_word_key(candidate.text))
-		):
+		elif keys.any(func(key: Variant) -> bool: return !used_keys.has(int(key))):
 			eligible.append(theme_index)
 	return eligible
 
 func _single_player_can_reroll_themes(level_index: int) -> bool:
-	return _single_player_available_theme_indices(_single_player_level_word_target(level_index), level_index).size() > SINGLE_PLAYER_THEME_OPTIONS_PER_LEVEL
+	_ensure_theme_pool(level_index)
+	return _eligible_themes.size() > SINGLE_PLAYER_THEME_OPTIONS_PER_LEVEL
 
 func _single_player_first_offer_unlocked_theme_index(level_index: int) -> int:
 	var language: String = Database.current_language
@@ -1133,7 +1192,7 @@ func _single_player_pick_level_question(
 		)
 	return picked_question.duplicate(true)
 
-func _single_player_level_data(level_index: int) -> Dictionary:
+func _single_player_level_data(level_index: int, picker_only: bool = false) -> Dictionary:
 	if level_index < 0:
 		return {}
 	var theme_count: int = Database.get_theme_count()
@@ -1149,9 +1208,12 @@ func _single_player_level_data(level_index: int) -> Dictionary:
 		single_player_level_cache_theme_count = theme_count
 		single_player_level_cache_unlocked_theme_count = unlocked_theme_count
 	var level_key := str(level_index)
+	if picker_only:
+		_ensure_theme_pool(level_index)
 	if single_player_level_definitions_cache.has(level_key):
 		var cached: Dictionary = single_player_level_definitions_cache[level_key]
-		if int(cached["selection_stage"]) == _single_player_first_unplayed_slot(level_index, _single_player_level_word_target(level_index)):
+		var usable: bool = !cached.get("picker_only", false) or (picker_only and cached.get("pool_key") == _theme_pool_key)
+		if usable and int(cached["selection_stage"]) == _single_player_first_unplayed_slot(level_index, _single_player_level_word_target(level_index)):
 			return cached
 	if theme_count <= 0:
 		return {}
@@ -1177,6 +1239,11 @@ func _single_player_level_data(level_index: int) -> Dictionary:
 			options.append(selected_theme)
 		else:
 			options[0] = selected_theme
+	if picker_only:
+		var preview := {"theme_options": options, "picker_only": true, "pool_key": _theme_pool_key.duplicate(),
+			"selection_stage": _single_player_first_unplayed_slot(level_index, word_count)}
+		single_player_level_definitions_cache[level_key] = preview
+		return preview
 	var questions: Dictionary = {}
 	var question_slots: Array = []
 	var first_unplayed_slot: int = _single_player_first_unplayed_slot(level_index, word_count)
@@ -1206,7 +1273,7 @@ func _single_player_level_data(level_index: int) -> Dictionary:
 	return level_data
 
 func _single_player_level_theme_options(level_index: int) -> Array:
-	return Array(_single_player_level_data(level_index).get("theme_options", []))
+	return Array(_single_player_level_data(level_index, true).get("theme_options", []))
 
 func _single_player_level_selected_theme(level_index: int) -> int:
 	return int(_single_player_level_data(level_index).get("selected_theme_index", -1))
@@ -1514,13 +1581,8 @@ func _stage_single_player_menu_button(rect: Rect2, callable: Callable) -> Contro
 	return button
 
 func _remove_single_player_theme_popup() -> void:
-	_clear_single_player_popup_theme_cards()
 	_remove_popup_group_with_dimmer_fade(&"single_player_theme_popup")
-	single_player_popup_level_index = -1
-	single_player_popup_selected_theme = -1
-	single_player_popup_theme_panels.clear()
-	single_player_popup_stage_content = null
-	single_player_popup_play_button = null
+	_picker = PICKER.new()
 	single_player_popup_return_to_menu_on_close = false
 
 func _close_single_player_theme_popup_to_menu() -> void:
@@ -1570,15 +1632,6 @@ func _purchase_heart_refill() -> void:
 	if continue_action.is_valid():
 		continue_action.call_deferred()
 
-func _clear_single_player_popup_theme_cards() -> void:
-	for card_node: Node in single_player_popup_theme_card_nodes:
-		if card_node != null and is_instance_valid(card_node):
-			if card_node.get_parent() != null:
-				card_node.get_parent().remove_child(card_node)
-			card_node.queue_free()
-	single_player_popup_theme_card_nodes.clear()
-	single_player_popup_theme_panels.clear()
-
 func _confirm_single_player_theme_selection(level_index: int, theme_index: int) -> void:
 	_remove_single_player_theme_popup()
 	var language: String = Database.current_language
@@ -1605,7 +1658,7 @@ func _start_selected_theme(level_index: int, theme_index: int, existing_theme: i
 		var word_count: int = 1
 		if GAME_DESIGN.is_quiz_level(level_index):
 			var quiz_count: int = GAME_DESIGN.level_stage_count(level_index)
-			var queue: Array = _campaign_quiz_queue(theme_index, [], quiz_count)
+			var queue: Array = _campaign_quiz_queue(theme_index, [], quiz_count) if _theme_starts_quiz(level_index, theme_index) else []
 			var slots: Array = []
 			if queue.size() >= quiz_count:
 				word_count = quiz_count

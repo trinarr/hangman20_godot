@@ -168,10 +168,13 @@ func _exit_tree() -> void:
 	while _word_load_thread != null:
 		_finish_background_word_load(true)
 
-func load_languages(interface_lang: String, word_lang: String) -> void:
+func select_languages(interface_lang: String, word_lang: String) -> void:
 	interface_language = _normalize_language(interface_lang)
 	current_language = _normalize_language(word_lang)
 	TranslationServer.set_locale(interface_language)
+
+func load_languages(interface_lang: String, word_lang: String) -> void:
+	select_languages(interface_lang, word_lang)
 	_request_word_language_load(current_language)
 
 func get_word_language_load_status() -> Error:
@@ -430,6 +433,15 @@ func get_alphabet() -> PackedStringArray:
 
 func get_theme_count() -> int:
 	return get_themes().size()
+
+# Picker metadata contains only answer keys and question IDs, never gameplay text.
+func theme_word_keys(theme_id: int) -> Array:
+	var index: Dictionary = _load_json("res://data/theme_words_%s.json" % current_language)
+	return index.get(str(theme_id), [])
+
+func theme_question_ids(theme_id: int) -> Array:
+	var index: Dictionary = _load_json("res://data/theme_questions_%s.json" % current_language)
+	return index.get(str(theme_id), [])
 
 func get_themes() -> Array:
 	if _themes_cache_ready:

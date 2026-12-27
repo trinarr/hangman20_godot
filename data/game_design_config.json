@@ -11,7 +11,10 @@
     "word_difficulty_split": 0.5,
     "vibration": {
       "settings_toggle_ms": 35,
-      "wrong_letter_ms": 35
+      "wrong_letter_ms": 35,
+      "reward_impact_ms": 10,
+      "reward_impact_amplitude": 0.22,
+      "reward_impact_interval_ms": 60
     }
   },
   "progression": {

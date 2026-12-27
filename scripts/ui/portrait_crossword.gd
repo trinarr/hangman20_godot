@@ -156,6 +156,7 @@ func build(
 	_comment_label.hide()
 	add_child(_comment_label)
 	_comment_fade = FADE.wrap(_comment_label) as FADE
+	_comment_fade.enable_opaque_bypass()
 	_comment_swipe_area = Control.new()
 	_comment_swipe_area.name = "CrosswordCommentSwipeArea"
 	_comment_swipe_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -419,6 +420,19 @@ func _finish_word_wave() -> void:
 	if should_advance:
 		_sync_selection()
 	word_wave_finished.emit()
+
+func prepare_entrance() -> void:
+	# Spread wrapping over the covered frames. The wave reuses these branches
+	# and creates any remaining ones if the transition finishes early.
+	if !is_inside_tree() or _field.visible:
+		return
+	for index in _tiles.size():
+		if index > 0 and index % 8 == 0:
+			await get_tree().process_frame
+			if !is_inside_tree() or _field.visible or is_queued_for_deletion():
+				return
+		if _tiles[index] != null:
+			FADE.branch(_tiles[index], true)
 
 func play_entrance_wave(start_delay: float, travel: float, duration: float, start_scale: float, on_finished: Callable) -> void:
 	var bounds := Rect2()

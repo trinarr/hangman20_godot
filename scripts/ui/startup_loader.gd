@@ -15,6 +15,7 @@ var _loading: bool = false
 var _installing: bool = false
 var _overlay: CanvasLayer
 var _loads := STARTUP_QUEUE.new()
+var _campaign := preload("res://scripts/core/startup_campaign.gd").new()
 var _packed: PackedScene
 var _legal_popup: CanvasLayer
 var _transition: CanvasLayer
@@ -30,6 +31,7 @@ var _splash_dismissed: bool = false
 var _preparation_started: bool = false
 var _first_draw_pending: bool = true
 var _final_draw_after: int = -1
+var _held_pattern: Control
 var _paused_at: int = -1
 var _phase: StringName
 var _deadline: int
@@ -78,9 +80,13 @@ func _start_loading() -> void:
 
 func _begin() -> void:
 	_release_native_splash()
+	_campaign.select_progress(true)
+	screen.prepare_background()
+	ThemeAssetCache.prewarm()
 	screen.set_progress(0.05)
 	_request()
 	_start_database()
+	screen.start_fonts()
 	_poll_native_splash()
 
 func _release_native_splash() -> void:
@@ -97,9 +103,15 @@ func _poll_native_splash() -> void:
 	_try_install()
 
 func _start_database() -> void:
+	if _campaign.level < 0:
+		Database.select_languages(GameState.interface_language, GameState.word_language)
+		_database_ready = true
+		if !_keep_fallback:
+			screen.apply_database_language()
+		return
 	_database_loading = true
 	_database.load_languages(GameState.interface_language, GameState.word_language)
-	_resume_quiz = GameState.active_single_player_session.get("kind") == "quiz"
+	_resume_quiz = _campaign.quiz
 	if _resume_quiz:
 		_database.prewarm_quiz()
 	set_process(true)
@@ -137,13 +149,13 @@ func _prepare_after_splash() -> void:
 		_legal_popup.stage.open_bounce_finished.connect(_request_debug_summary, CONNECT_ONE_SHOT)
 
 func _request_debug_summary() -> void:
-	if is_inside_tree() and !is_queued_for_deletion():
+	if is_inside_tree() and !is_queued_for_deletion() and _campaign != null and _campaign.level >= 0:
 		Database.request_debug_database_summary()
 
 func _request() -> void:
 	if _loading:
 		return
-	var error: Error = _loads.start(_on_resource_ready)
+	var error: Error = _loads.start(_on_resource_ready, _campaign.textures)
 	if error != OK:
 		_show_load_error(&"main_resource", error)
 		return
@@ -169,7 +181,7 @@ func _process(_delta: float) -> void:
 			if !_keep_fallback:
 				screen.apply_database_language()
 			_prepare_after_splash.call_deferred()
-		elif status != ERR_BUSY:
+		elif status != OK and status != ERR_BUSY:
 			_database_loading = false
 			_show_load_error(&"database", status)
 	_try_install()
@@ -238,6 +250,7 @@ func _install() -> void:
 		_show_load_error(&"main_instance", ERR_CANT_CREATE)
 		return
 	runtime = instance
+	preparation.campaign = _campaign
 	preparation.splash_managed_by_loader = true
 	preparation.prepared.connect(_on_prepared, CONNECT_ONE_SHOT)
 	add_child(runtime)
@@ -247,6 +260,9 @@ func _on_prepared() -> void:
 	if !is_inside_tree() or is_queued_for_deletion():
 		return
 	_packed = null
+	var home := runtime.find_child("HomeThemePattern", true, false) as Control
+	if home != null:
+		_held_pattern = SCREEN.PATTERN.hold_like(home)
 	screen.clear_load_error()
 	screen.set_progress(1.0)
 	# Label shaping is deferred; include a process frame before the final draw.
@@ -337,11 +353,14 @@ func _finish_loading() -> void:
 	preparation.finish_warm_up()
 	_overlay.tree_exited.connect(preparation.reveal_screen, CONNECT_DEFERRED | CONNECT_ONE_SHOT)
 	_overlay.queue_free()
+	SCREEN.PATTERN.release_hold(_held_pattern)
+	_held_pattern = null
 	if is_instance_valid(_ui_audio):
 		_ui_audio.queue_free()
 		_ui_audio = null
 	_loading = false
 	_final_draw_after = -1
+	_campaign = null
 	RenderingServer.frame_post_draw.disconnect(_on_frame_drawn)
 	set_process(false)
 	finished.emit(runtime)

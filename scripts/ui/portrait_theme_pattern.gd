@@ -4,6 +4,8 @@ extends RefCounted
 const DESIGN = preload("res://scripts/core/game_design_config.gd")
 const ICON_SIZE: float = 133.12
 const SPACING: float = 218.7
+const SCREEN_SPACING := SPACING * 0.92
+const SCREEN_ICON_SIZE := ICON_SIZE * 1.10
 const ICON_ROTATION: float = -PI / 10.0
 
 static func add_screen_pattern(background: Control, textures: Array, pattern_name: String, material: ShaderMaterial = null, texture_row_stride: int = 0, animated: bool = true) -> Control:
@@ -14,6 +16,39 @@ static func add_screen_pattern(background: Control, textures: Array, pattern_nam
 		SPACING, ICON_SIZE, DESIGN.get_float("timings.animations.final_reward.pattern_move_seconds"),
 		material, texture_row_stride, animated
 	)
+
+# A newly built screen may not have run its deferred pattern layout yet.
+# Preserve the row origin as well as the phase when crossing a header inset.
+static func hold_like(clip: Control, source: Control = null) -> Control:
+	var motion := clip.get_node("PatternMotion") as Control
+	var phase := 0.0
+	if is_instance_valid(source):
+		var origin := source.get_parent_control().global_position.y - clip.get_parent_control().global_position.y
+		# The staggered grid repeats every two rows. Extend above the viewport
+		# instead of leaving a gap at the top of a full-screen destination.
+		clip.offset_top = -fposmod(-origin, SCREEN_SPACING * 2.0)
+		phase = clampf(-source.position.y / SCREEN_SPACING, 0.0, 1.0)
+	motion.set_meta(&"loading_phase", phase)
+	_seek_and_hold(motion, phase)
+	return motion
+
+static func _seek_and_hold(motion: Control, phase: float) -> void:
+	var tween := _optional_node_meta(motion, &"pattern_move_tween") as Tween
+	if tween == null or !tween.is_valid():
+		return
+	var signature: Vector2 = motion.get_meta(&"pattern_motion_signature")
+	tween.stop()
+	tween.play()
+	tween.custom_step(phase * signature.y)
+	tween.pause()
+
+static func release_hold(motion: Control) -> void:
+	if !is_instance_valid(motion) or !motion.has_meta(&"loading_phase"):
+		return
+	motion.remove_meta(&"loading_phase")
+	var tween := _optional_node_meta(motion, &"pattern_move_tween") as Tween
+	if tween != null and tween.is_valid():
+		tween.play()
 
 static func _optional_node_meta(node: Object, key: StringName) -> Variant:
 	return node.get_meta(key) if node.has_meta(key) else null
@@ -137,6 +172,8 @@ static func _layout_multi_theme_pattern(clip_root: Control, motion: Control, the
 	move.from(Vector2.ZERO)
 	move.set_trans(Tween.TRANS_LINEAR)
 	motion.set_meta("pattern_move_tween", move_tween)
+	if motion.has_meta(&"loading_phase"):
+		_seek_and_hold(motion, motion.get_meta(&"loading_phase"))
 
 static func _add_multi_theme_pattern(background_overlay: Control, theme_textures: Array, pattern_name: String, icon_modulate: Color, spacing_multiplier: float, icon_scale: float, move_duration_multiplier: float, bottom_alpha: float, full_alpha_screen_ratio: float, base_spacing: float, base_icon_size: float, base_move_duration: float, material: ShaderMaterial = null, texture_row_stride: int = 0, animated: bool = true) -> Control:
 	if background_overlay == null or !is_instance_valid(background_overlay):

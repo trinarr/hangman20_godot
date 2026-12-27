@@ -24,21 +24,26 @@ static func _front_profile(tint: Color) -> ShaderMaterial:
 
 func _ready() -> void:
 	mouse_filter = Control.MOUSE_FILTER_IGNORE
-	var arrow := ICON_STYLE._add_portrait_icon_with_extrusion_to_holder(
+	ICON_STYLE._add_portrait_icon_with_extrusion_to_holder(
 		self, TEXTURE, "Arrow", 1,
 		ICON_STYLE.ACTION_SHADOW_ALPHA, ICON_STYLE.ACTION_SHADOW_OFFSET_SCALE
 	)
-	var profile := _front_profile(color)
-	var update_front := func() -> void:
-		arrow.material = ICON_STYLE.OUTLINE.shared_stage_material(get_viewport(), ICON_STYLE.OUTLINE.DEFAULT_UNITS, profile)
-	update_front.call()
-	tree_entered.connect(update_front)
+	tree_entered.connect(_update_front)
 	var shadow: TextureRect = get_node("ArrowExtrusion01")
 	var shadow_color: Color = shadow.material.get_shader_parameter("shadow_color")
 	# Cast the complete outlined silhouette. The tiny fill-only shadow otherwise
 	# stays underneath the front contour instead of projecting visibly below it.
 	shadow.set_shadow_material(ICON_STYLE.UI_MATERIALS.icon_shadow(shadow_color, ICON_STYLE.OUTLINE.DEFAULT_PIXELS))
 	ICON_STYLE.OUTLINE.bind_stage_width(self, ICON_STYLE.OUTLINE.DEFAULT_UNITS, [shadow.material as ShaderMaterial])
-	for visual: TextureRect in [shadow, arrow]:
+	set_direction(promoted, color)
+
+func _update_front() -> void:
+	$Arrow.material = ICON_STYLE.OUTLINE.shared_stage_material(get_viewport(), ICON_STYLE.OUTLINE.DEFAULT_UNITS, _front_profile(color))
+
+func set_direction(up: bool, tint: Color) -> void:
+	promoted = up
+	color = tint
+	_update_front()
+	for visual: TextureRect in [$ArrowExtrusion01, $Arrow]:
 		visual.pivot_offset = size * 0.5
 		visual.rotation = PI * 0.5 if promoted else -PI * 0.5

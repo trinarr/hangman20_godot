@@ -1,9 +1,7 @@
 class_name ThemeAssetCache
 extends RefCounted
 
-# Theme art is needed only after the player opens a category screen. Keeping the
-# paths here avoids loading all twenty textures while the first frame is still
-# being assembled. A background request warms both catalogs from the Home screen.
+# The first loading frame needs no textures. Backgrounds only use ready icons.
 const COLOR_ICON_PATHS := {
 	1: "res://flash_assets/theme_icons/theme_icon_sport.png",
 	2: "res://flash_assets/theme_icons/theme_icon_geography.png",
@@ -37,10 +35,21 @@ static var _loads = preload("res://scripts/core/threaded_resource_queue.gd").new
 static func is_prewarm_pending() -> bool:
 	return _loads.pending_count() > 0
 
+static func background_icons() -> Array[Texture2D]:
+	var icons: Array[Texture2D] = []
+	for path: String in MONO_ICON_PATHS.values():
+		if !_cache.has(path):
+			return []
+		icons.append(_cache[path])
+	return icons
+
+static func prewarm_background() -> void:
+	for path: String in MONO_ICON_PATHS.values():
+		_request(path)
+
 static func prewarm() -> void:
+	prewarm_background()
 	for path_variant: Variant in COLOR_ICON_PATHS.values():
-		_request(str(path_variant))
-	for path_variant: Variant in MONO_ICON_PATHS.values():
 		_request(str(path_variant))
 
 static func get_icon(theme_id: int, monochrome: bool = false) -> Texture2D:

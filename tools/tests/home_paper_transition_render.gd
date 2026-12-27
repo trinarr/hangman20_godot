@@ -8,9 +8,26 @@ class TestUI extends "res://scripts/main_portrait.gd":
 		_clear()
 	func _portrait_ads_enabled() -> bool:
 		return false
+	func _leave_home(action: Callable, blue_pattern: bool = false, solid_background: bool = false, work: RefCounted = null) -> void:
+		super._leave_home(action, blue_pattern, solid_background, work)
+		# A cold GPU frame can outlast the entire gather. Hold both tweens
+		# until the test samples the HUD fade at its exact midpoint.
+		if is_instance_valid(_home_transition) and _home_transition.get_script() == TRANSITION:
+			_home_transition._tween.pause()
+			_home_transition._fade_tween.pause()
+
+class LoadingTransition extends "res://scripts/ui/home_blue_transition.gd":
+	func _blend_destination() -> void:
+		super._blend_destination()
+		_tween.pause()
 
 class Logo extends Control:
 	var logo_anchor: Control
+	var reveal_duration := 0.5
+	func prepare_reverse_departure() -> float:
+		return 0.0
+	func _set_reveal_progress(_progress: float) -> void:
+		pass
 	func prepare_departure() -> void:
 		pass
 	func set_foreground_opacity(value: float) -> void:
@@ -36,6 +53,15 @@ func tap_at(position: Vector2) -> void:
 func _ready() -> void:
 	run.call_deferred()
 
+class TestPlan:
+	var ready: Array
+	func _init(value: Array) -> void:
+		ready = value
+	func begin() -> void:
+		pass
+	func progress(_host: Node) -> float:
+		return float(ready[0])
+
 func _process(_delta: float) -> void:
 	if OS.get_environment("HANGMAN_TEST_HIDE_WINDOW") == "1":
 		RenderingServer.force_draw(false)
@@ -45,11 +71,137 @@ func frame() -> Image:
 	await RenderingServer.frame_post_draw
 	return get_viewport().get_texture().get_image()
 
+func check_loading_pattern(size: Vector2i, crossword: bool) -> void:
+	get_window().min_size = Vector2i.ONE
+	get_window().size = size
+	var main := TestUI.new()
+	add_child(main)
+	main._stage_home_pattern_background()
+	var logo := Logo.new()
+	logo.logo_anchor = Control.new()
+	logo.logo_anchor.size = Vector2(300, 160)
+	logo.add_child(logo.logo_anchor)
+	main.content.add_child(logo)
+	await frame()
+	var motion: Control = main.content.find_child("PatternMotion", true, false)
+	var movement: Tween = motion.get_meta("pattern_move_tween")
+	movement.custom_step(7.25)
+	var transition := LoadingTransition.new()
+	main.add_child(transition)
+	var ready := [false]
+	transition.loading_crossword = crossword
+	transition.loading = TestPlan.new(ready)
+	var build := func():
+		main._clear()
+		if crossword:
+			var field := ColorRect.new()
+			field.color = Color.MAGENTA
+			field.size = main.get_viewport_rect().size
+			main.content.add_child(field)
+		else:
+			main._stage_home_pattern_background()
+	transition.start(main.content, logo, [], build)
+	transition._tween.custom_step(0.4)
+	check(!movement.is_running(), "Loading holds the Home pattern at its current phase")
+	movement.pause()
+	var held := motion.position
+	transition._tween.pause()
+	transition._screen_fade.opacity = 0.0
+	var before := await frame()
+	transition._screen_fade.opacity = 1.0
+	var during := await frame()
+	var area := Rect2i(0, 0, before.get_width(), int(before.get_height() * 0.70))
+	check(before.get_region(area).get_data() == during.get_region(area).get_data(),
+		"Campaign loading preserves every background pixel at %s" % size)
+	transition._tween.play()
+	var deadline := Time.get_ticks_msec() + 4000
+	while !get_tree().process_frame.is_connected(transition._poll_loading):
+		if Time.get_ticks_msec() >= deadline:
+			break
+		await get_tree().process_frame
+	check(motion.position == held, "Waiting on resources keeps the pattern still")
+	ready[0] = true
+	while !transition._navigated and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	var covered := await frame()
+	check(transition._navigated and transition._screen_fade.opacity == 1.0,
+		"Destination built before the progress bar fades")
+	if crossword:
+		check(!movement.is_running() and transition._level_cover.modulate.a == 1.0,
+			"Frozen loading background covers the built level")
+		check(covered.get_region(area).get_data() == during.get_region(area).get_data(),
+			"Building the field does not change the loading background")
+	else:
+		check(movement.is_running() and is_instance_valid(transition._new_pattern) and transition._level_cover == null,
+			"Quiz resumes the pattern without a new background")
+	transition._tween.custom_step(transition.PROGRESS_FADE_SECONDS)
+	check(is_zero_approx(transition._screen_fade.opacity), "Progress vanishes first")
+	if crossword:
+		var blended := await frame()
+		var pixel := blended.get_pixel(20, 20)
+		check(pixel.r > covered.get_pixel(20, 20).r and pixel.r < 1.0, "Field appears behind the fading cover")
+	else:
+		check(transition._new_pattern.modulate.a > 0.0 and transition._new_pattern.modulate.a < 1.0,
+			"Quiz patterns crossfade while progress disappears")
+	transition._tween.custom_step(transition.BACKGROUND_BLEND_SECONDS)
+	main.queue_free()
+	await frame()
+
+func check_reward_loading_pattern() -> void:
+	var main := TestUI.new()
+	add_child(main)
+	var background: Control = main._stage_horizontal_fill(80.0, 720.0, main.PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_COLOR)
+	var pattern: Control = main.PORTRAIT_THEME_PATTERN.add_screen_pattern(background, [main._theme_icon_mono_texture(0)], "FinalRewardThemePattern")
+	await frame()
+	var source: Control = pattern.get_node("PatternMotion")
+	var movement: Tween = source.get_meta("pattern_move_tween")
+	movement.custom_step(11.0)
+	var transition := preload("res://scripts/ui/home_blue_transition.gd").new()
+	main.add_child(transition)
+	var ready := [false]
+	transition.loading = TestPlan.new(ready)
+	transition.start_return(func():
+		background.hide()
+		main._stage_home_pattern_background()
+	)
+	await frame()
+	var loading: Control = transition._loading_screen.pattern_motion
+	var held := loading.global_position
+	var stride: float = main.PORTRAIT_THEME_PATTERN.SCREEN_SPACING
+	check(!movement.is_running() and !loading.get_meta("pattern_move_tween").is_running()
+		and (source.global_position - held).is_equal_approx(Vector2(0.0, stride * 2.0)),
+		"Reward and loading share a frozen phase across the header inset")
+	var deadline := Time.get_ticks_msec() + 5000
+	while !get_tree().process_frame.is_connected(transition._poll_loading) and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	var during := await frame()
+	ready[0] = true
+	while transition.loading != null and Time.get_ticks_msec() < deadline:
+		await get_tree().process_frame
+	transition._tween.pause()
+	transition._screen_fade.opacity = 0.0
+	var after := await frame()
+	var home: Control = main.content.find_child("HomeThemePattern", true, false).get_node("PatternMotion")
+	var area := Rect2i(0, 0, during.get_width(), int(during.get_height() * 0.7))
+	check(home.global_position.is_equal_approx(held) and !home.get_meta("pattern_move_tween").is_running(),
+		"Home inherits the position and waits for the loading fade")
+	check(during.get_region(area).get_data() == after.get_region(area).get_data(),
+		"Loading and the next Home render the same grid pixels")
+	transition.queue_free()
+	await frame()
+	check(home.get_meta("pattern_move_tween").is_running(), "Cancelling the fade releases the destination")
+	main.queue_free()
+	await frame()
+
 func run() -> void:
 	if DisplayServer.get_name() == "headless":
 		push_error("This pixel regression requires a real rendering display")
 		get_tree().quit(1)
 		return
+	for size: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
+		await check_loading_pattern(size, true)
+		await check_loading_pattern(size, false)
+		await check_reward_loading_pattern()
 	for height: int in [800, 1000]:
 		get_window().size = Vector2i(480, height)
 		await frame()
@@ -138,10 +290,56 @@ func run() -> void:
 		Database.load_languages(language, language)
 		for size: Vector2i in [Vector2i(960, 1600), Vector2i(690, 1536)]:
 			await check_crossword_opening(language, size)
+			await check_crossword_opening(language, size, true)
 	print("HOME_PAPER_TRANSITION_RENDER failures=", failures)
 	get_tree().quit(1 if failures > 0 else 0)
 
-func check_crossword_opening(language: String, size: Vector2i) -> void:
+func check_loaded_keyboard(main: TestUI, hinted: String, used: String, scenario: String) -> void:
+	var cover := preload("res://scripts/ui/home_blue_transition.gd").new()
+	main._home_transition = cover
+	main.add_child(cover)
+	cover.loading_crossword = true
+	cover.loading = TestPlan.new([true])
+	cover.start(main.content, main._home_logo_reveal, main._home_start_buttons.duplicate(),
+		main._resume_saved_single_player_level, main._portrait_top_bar_content)
+	cover._tween.custom_step(2.0)
+	cover._tween.custom_step(1.0)
+	cover._ratio = 1.0
+	cover._poll_loading()
+	await frame()
+	cover._tween.pause()
+	cover._tween.custom_step(cover.BACKGROUND_BLEND_SECONDS * 0.5)
+	var grid = main._portrait_crossword
+	check(main._portrait_game_waiting_for_home_opening and !grid._field.visible
+		and !grid._comment_fade.visible and grid._entrance_wave == null and !grid._input_enabled,
+		"Grid and comment wait for the entire fade in " + scenario)
+	var marked: StageLetterButton
+	var dimmed: StageLetterButton
+	for entry: Dictionary in main._portrait_game_keyboard_buttons:
+		var key: StageLetterButton = entry.button
+		check(key.is_visible_in_tree() and key.disabled and key.visual_scale.is_equal_approx(Vector2.ONE)
+			and key.remaining_count == 0, "Keyboard rests under the loader in " + scenario)
+		if entry.letter == hinted:
+			marked = key
+		if entry.letter == used:
+			dimmed = key
+	check(is_equal_approx(dimmed._key_visual.opacity, StageLetterButton.USED_OPACITY),
+		"Used keys start dimmed in " + scenario)
+	cover._tween.custom_step(cover.BACKGROUND_BLEND_SECONDS)
+	var wave: Tween = grid._entrance_wave
+	wave.pause()
+	check(grid._field.visible and marked.remaining_count == 0, "Wave precedes the orange marks in " + scenario)
+	wave.custom_step(2.0)
+	var details: Tween = main._portrait_game_entrance_tween
+	details.pause()
+	details.custom_step(StageLetterButton.LETTER_MARK_BOUNCE_SETTLE_DURATION * 0.5)
+	var coverage: float = marked._counted_face_material.get_shader_parameter("reveal")
+	check(coverage > 0.0 and coverage < 1.0 and is_equal_approx(dimmed._key_visual.opacity, StageLetterButton.USED_OPACITY),
+		"Only orange marks animate on the keyboard in " + scenario)
+	details.custom_step(2.0)
+	check(grid._input_enabled and !marked.disabled, "Keyboard unlocks after the entrance in " + scenario)
+
+func check_crossword_opening(language: String, size: Vector2i, loaded: bool = false) -> void:
 	get_window().min_size = size
 	get_window().size = size
 	var scenario := "%s_%dx%d" % [language, size.x, size.y]
@@ -177,6 +375,12 @@ func check_crossword_opening(language: String, size: Vector2i) -> void:
 	var snapshot: Dictionary = GameSession.to_save_data()
 	GameState.set_active_single_player_session({"kind": "word", "language": language,
 		"level_index": 3, "word_slot": 0, "theme_id": Database.get_theme_id(theme_index), "data": snapshot}, false)
+	if loaded:
+		GameState.hearts = GameState.MAX_HEARTS
+		await check_loaded_keyboard(main, hinted_letter, used_letter, scenario)
+		main.queue_free()
+		await frame()
+		return
 	var home_layer: Control = main._home_logo_reveal
 	GameState.hearts = 0
 	GameState.heart_recovery_at = int(Time.get_unix_time_from_system()) + GameState.HEART_RECOVERY_SECONDS
@@ -210,6 +414,7 @@ func check_crossword_opening(language: String, size: Vector2i) -> void:
 	check(is_equal_approx(hud.modulate.a, 0.5) and is_equal_approx(hud.modulate.a, main.COMPOSITED_FADE.get_opacity(home_buttons[0])), "HUD and Home buttons fade together from the start")
 	fade.custom_step(actual_transition.GATHER_SECONDS)
 	check(is_zero_approx(hud.modulate.a), "HUD is fully hidden before the halves separate")
+	actual_transition.get("_tween").play()
 	var material: ShaderMaterial = actual_transition.get("_material")
 	var deadline := Time.get_ticks_msec() + 4000
 	while material.get_shader_parameter("destination_ready") != true and Time.get_ticks_msec() < deadline:

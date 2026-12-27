@@ -1,6 +1,6 @@
 extends Node
 signal finished
-## Populate the two shared MSDF profiles while Home is idle, one glyph per frame.
+## Populate the two shared MSDF profiles during loading, one glyph per frame.
 const FONTS = preload("res://scripts/ui/ui_fonts.gd")
 const FONT_SIZE: int = 32
 const BUSY_FRAME_SECONDS: float = 0.05
@@ -11,7 +11,6 @@ const COMMON_KEYS: Array[StringName] = [
 static var _completed: Dictionary = {}
 var _profile: Array
 static var _warmed: Dictionary = {}
-static var _characters_by_translation: Dictionary = {}
 
 var _language: String = ""
 var _jobs: Array[Dictionary] = []
@@ -35,27 +34,22 @@ func start() -> void:
 		finished.emit()
 		queue_free()
 		return
-	for character: String in _characters_for(translation):
+	for character: String in _common_characters():
 		for font: Font in fonts:
 			var key: Array = [font.get_instance_id(), character]
 			if !_warmed.has(key) and font.has_char(character.unicode_at(0)):
 				_jobs.append({"font": font, "character": character, "key": key})
 	set_process(true)
 
-func _characters_for(translation: Translation) -> Dictionary:
-	if translation != null and _characters_by_translation.has(translation):
-		return _characters_by_translation[translation]
+# The complete translation corpus is already baked into the imported MSDF
+# fonts. Only exercise short, common runs while a loading screen is visible.
+func _common_characters() -> Dictionary:
 	var characters: Dictionary = {}
 	_add_characters(characters, "0123456789 +−×%/.,:!?()")
 	for key: StringName in COMMON_KEYS:
 		var translated: String = tr(key)
 		if translated != String(key):
 			_add_characters(characters, translated.to_upper())
-	if translation != null:
-		for text: String in translation.get_translated_message_list():
-			_add_characters(characters, text.to_upper())
-			_add_characters(characters, text)
-		_characters_by_translation[translation] = characters
 	return characters
 
 func _add_characters(characters: Dictionary, text: String) -> void:
@@ -70,7 +64,9 @@ func _process(delta: float) -> void:
 	if Database.interface_language != _language:
 		queue_free()
 		return
-	if !get_tree().get_nodes_in_group(&"portrait_modal_popup").is_empty():
+	if get_parent() is Control and !get_parent().is_visible_in_tree():
+		return
+	if get_tree().has_group(&"portrait_modal_popup"):
 		return
 	# Do not add work to a frame already delayed by another subsystem.
 	if delta > BUSY_FRAME_SECONDS * maxf(Engine.time_scale, 0.01):
@@ -91,6 +87,6 @@ func _prepare_glyph(font: Font, character: String) -> void:
 	font.get_string_size(character, HORIZONTAL_ALIGNMENT_LEFT, -1, FONT_SIZE)
 
 func _exit_tree() -> void:
-	# Reparenting Home into a transition viewport also ends idle preparation.
+	# Partial progress is reused by the next loading screen.
 	set_process(false)
 	queue_free()

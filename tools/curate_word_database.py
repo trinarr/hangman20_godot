@@ -177,6 +177,22 @@ def rendered(catalog: dict) -> tuple[dict, dict]:
     return words, hints
 
 
+def picker_index(words: dict) -> dict:
+    """Godot String.hash identifiers for matching the campaign's seen answers."""
+    keys = {}
+    index = {}
+    for theme, answers in words["words"].items():
+        index[theme] = []
+        for answer in answers:
+            normalized = answer.strip().upper().replace("-", "—").replace("Ё", "Е")
+            key = 5381
+            for char in normalized:
+                key = (key * 33 + ord(char)) & 0xFFFFFFFF
+            assert keys.setdefault(key, normalized) == normalized, ("Ambiguous picker key", answer)
+            index[theme].append(key)
+    return index
+
+
 def export(language: str, check: bool = False) -> int:
     catalog = json.loads((ROOT / f"data/word_catalog_{language}.json").read_text(encoding="utf-8"))
     for entry in catalog["entries"]:
@@ -189,6 +205,12 @@ def export(language: str, check: bool = False) -> int:
             assert path.read_text(encoding="utf-8") == content, f"Stale export: {path.name}"
         else:
             path.write_text(content, encoding="utf-8", newline="\n")
+    path = ROOT / f"data/theme_words_{language}.json"
+    content = json.dumps(picker_index(words), separators=(",", ":")) + "\n"
+    if check:
+        assert path.read_text(encoding="utf-8") == content, f"Stale export: {path.name}"
+    else:
+        path.write_text(content, encoding="utf-8", newline="\n")
     return len(catalog["entries"])
 
 

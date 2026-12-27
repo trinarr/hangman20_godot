@@ -25,6 +25,12 @@ func _process(_delta: float) -> void:
 		RenderingServer.frame_post_draw.emit()
 func _ready() -> void:
 	run.call_deferred()
+func capture_rank(stage: String) -> void:
+	var directory := OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
+	if !directory.is_empty() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		check(get_viewport().get_texture().get_image().save_png(directory.path_join("trophy_" + stage + ".png")) == OK, "Save rank preview")
+
 func run() -> void:
 	var unlock_count: int = GameState.GAME_DESIGN.get_int("tournament.unlock_completed_levels")
 	var unlock_level := unlock_count - 1
@@ -74,23 +80,50 @@ func run() -> void:
 		button.refresh()
 		check(button.caption.text == ("УРОВЕНЬ %d" if language == "ru" else "LEVEL %d") % unlock_level, "Unlock level localized")
 	GameState._single_player_bucket("ru")["theme_unlock_completed_levels"] = unlock_count
+	main._portrait_ad_toast.hide_message()
+	# Direct standings access requires a completed introduction.
+	GameState.tournament_intro_completed = true
 	check(GameState.start_tournament(), "Unlocked user can explicitly join")
 	check(!button._lock.visible and !button._lock_shadows[0].visible, "Unlock hides lock and its shadow together")
 	var duration: int = GameState.TOURNAMENT_MODEL.duration_seconds(GameState.GAME_DESIGN.get_value("tournament"), OS.is_debug_build())
 	check(button.caption.text == clock_text(duration), "Active tournament updates shortcut using configured duration")
-	check(button._rank.visible and button._rank.text == ("#3" if OS.is_debug_build() else "#1"), "Active tournament immediately shows current player rank for the build's opponents")
-	check(button._rank.get_rect().get_center().is_equal_approx(button.LOCK_RECT.get_center() + Vector2(0, 5)), "Rank sits five units below locked icon center")
-	check(button._rank.get_theme_color("font_color") == Color.WHITE and button._rank.has_node("DisplayTextShaderEffect"), "Rank uses white text with shared shader style")
-	for opponent: Dictionary in GameState.tournament_state.opponents:
-		opponent.events = [{"at": 0, "stars": 10}]
-	button._timer.timeout.emit()
-	check(button._rank.text == "#10", "Timer refresh tracks changing standings")
-	check(button._rank.get_theme_font("font").get_string_size(button._rank.text, HORIZONTAL_ALIGNMENT_LEFT, -1, button._rank.get_theme_font_size("font_size")).x <= button._rank.size.x, "Two-digit rank fits without clipping")
-	GameState.tournament_state.player_stars = 11
-	GameState.tournament_changed.emit()
-	check(button._rank.text == "#1", "Tournament changes immediately refresh player rank")
+	var rank: Control = button._rank
+	check(rank.visible and rank._digits.text == ("3" if OS.is_debug_build() else "1") and !rank._arrow.visible, "Active tournament immediately shows current player rank without movement")
+	check(rank.position.is_equal_approx(button.LOCK_RECT.get_center() + Vector2(0, 5)), "Rank sits five units below locked icon center")
+	check(rank._prefix.text == "#" and rank._digits.has_node("DisplayTextShaderEffect"), "Rank uses shared display style")
 	var elapsed := maxi(1, duration / 2)
-	now += elapsed
+	if OS.is_debug_build():
+		now += elapsed
+	else:
+		for opponent: Dictionary in GameState.tournament_state.opponents:
+			opponent.events = [{"at": 0, "stars": 10}]
+	button._timer.timeout.emit()
+	var motion: Tween = rank._motion
+	motion.pause()
+	motion.custom_step(0.125)
+	check(rank._digits.position.y < 0 and rank._outgoing.position.y > 0, "Demotion rolls down")
+	await capture_rank("roll")
+	motion.custom_step(0.27)
+	check(rank._block.scale.x > 1.0 and rank._fade.opacity < 1.0 and rank._arrow.visible, "Arrow enters as the number settles")
+	motion.play()
+	await motion.finished
+	check(rank._digits.text == "10" and rank._arrow.position.y < 0 and !rank._arrow.promoted, "Two-digit rank has red arrow above")
+	await capture_rank("down")
+	GameState.record_tournament_stars(50)
+	motion = rank._motion
+	motion.pause()
+	motion.custom_step(0.05)
+	check(rank._fade.opacity < 1.0 and rank._digits.text == "10", "Old arrow fades before rolling")
+	motion.custom_step(0.18)
+	check(rank._digits.position.y > 0 and rank._outgoing.position.y < 0, "Promotion rolls up")
+	button.refresh()
+	check(rank._motion == motion, "Repeated snapshot preserves animation")
+	motion.play()
+	await motion.finished
+	check(rank._digits.text == "1" and rank._arrow.promoted and rank._arrow.position.y > 0 and rank._block.scale == Vector2.ONE, "Promotion settles with green arrow below")
+	await capture_rank("up")
+	await get_tree().process_frame
+	now = int(GameState.tournament_state.started_at) + elapsed
 	button.refresh()
 	check(button.caption.text == clock_text(duration - elapsed), "Shortcut timer uses saved tournament deadline")
 	button._timer.timeout.emit()
@@ -103,6 +136,7 @@ func run() -> void:
 	var view: Control = main._portrait_leaderboard
 	check(view._weekly.position.x < view._players.position.x, "Tournament tab comes first")
 	check(view._tournament.visible and !view.scroll.visible, "Global content stays hidden on direct tournament entry")
+	check(view._tournament.own_row.get_meta("rank") == 1, "Standings confirm the promotion displayed on Home")
 	main._show_leaderboard_screen()
 	await settle()
 	check(!main._portrait_leaderboard._tournament_selected, "Existing ranking entry preserves Global destination")
