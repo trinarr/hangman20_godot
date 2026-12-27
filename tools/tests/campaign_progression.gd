@@ -526,8 +526,16 @@ func check_tutorial(main: TestUI, width: int) -> void:
 				return
 			await capture_tutorial(width, "skip")
 			var choice := popup.find_child("CancelButton" if step == 0 else "ConfirmButton", true, false) as Control
+			var old_screen: Control = main.content
 			tap_at(choice.get_global_rect().get_center())
-			await get_tree().create_timer(0.6).timeout
+			if step == 5:
+				var time_scale := Engine.time_scale
+				Engine.time_scale = 1.0
+				if await ready_when(func(): return !main.game_screen_visible, "Skip starts the reward transition"):
+					check(is_instance_valid(tutorial) and !tutorial.visible and !tutorial._cat.can_process()
+						and !skip.visible, "The tutorial stops before the reward covers the grid")
+					await check_live_reward_cover(main, old_screen, grid, "tutorial_skip_%s_%d" % [Database.current_language, width])
+				Engine.time_scale = time_scale
 			if !await ready_when(func(): return !get_tree().has_group("exit_game_popup") and !get_tree().has_group("popup_dimmer_fade"),
 					"Choice dismisses skip confirmation"):
 				return
@@ -870,7 +878,8 @@ func check_bonus_chest_theme_progress(main: TestUI, language: String, width: int
 	var coin_origin_matches := home_collection_matches(main, coin_prize, GameState.STAGE_REWARD_COINS)
 	var star_origin_matches := home_collection_matches(main, star_prize, GameState.STAGE_REWARD_STARS)
 	tap_at(collect.get_global_rect().get_center())
-	await get_tree().process_frame
+	await ready_when(func(): return main.home_collection_origins.size() == 2,
+		"Both chest payouts start collecting after the Home transition")
 	check(is_instance_valid(main._home_logo_reveal) and get_tree().get_first_node_in_group("single_player_theme_popup") == null
 		and main.collections.all(func(item: Dictionary) -> bool: return item.home),
 		"A viewport click on the base chest button returns to Home for collection")

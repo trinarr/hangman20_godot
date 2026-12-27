@@ -7245,7 +7245,7 @@
         "ru": {
           "id": 176,
           "theme_id": 2,
-          "difficulty": 0.08,
+          "difficulty": 0.11,
           "question": "Какой город является столицей Японии?",
           "answers": [
             "Осака",
@@ -7258,7 +7258,7 @@
         "en": {
           "id": 176,
           "theme_id": 2,
-          "difficulty": 0.08,
+          "difficulty": 0.11,
           "question": "What is the capital of Japan?",
           "answers": [
             "Osaka",
@@ -16958,7 +16958,7 @@
         "ru": {
           "id": 432,
           "theme_id": 2,
-          "difficulty": 0.06,
+          "difficulty": 0.11,
           "question": "Какой город является столицей Германии?",
           "answers": [
             "Мюнхен",
@@ -16971,7 +16971,7 @@
         "en": {
           "id": 432,
           "theme_id": 2,
-          "difficulty": 0.06,
+          "difficulty": 0.11,
           "question": "What is the capital of Germany?",
           "answers": [
             "Munich",
@@ -16996,7 +16996,7 @@
         "ru": {
           "id": 433,
           "theme_id": 2,
-          "difficulty": 0.08,
+          "difficulty": 0.13,
           "question": "Какой город является столицей Испании?",
           "answers": [
             "Мадрид",
@@ -17009,7 +17009,7 @@
         "en": {
           "id": 433,
           "theme_id": 2,
-          "difficulty": 0.08,
+          "difficulty": 0.13,
           "question": "What is the capital of Spain?",
           "answers": [
             "Madrid",
@@ -17034,7 +17034,7 @@
         "ru": {
           "id": 434,
           "theme_id": 2,
-          "difficulty": 0.08,
+          "difficulty": 0.15,
           "question": "Какой город является столицей Китая?",
           "answers": [
             "Шанхай",
@@ -17047,7 +17047,7 @@
         "en": {
           "id": 434,
           "theme_id": 2,
-          "difficulty": 0.08,
+          "difficulty": 0.15,
           "question": "What is the capital of China?",
           "answers": [
             "Shanghai",
@@ -27505,7 +27505,7 @@
         "ru": {
           "id": 711,
           "theme_id": 2,
-          "difficulty": 0.06,
+          "difficulty": 0.09,
           "question": "Какой город является столицей Италии?",
           "answers": [
             "Рим",
@@ -27518,7 +27518,7 @@
         "en": {
           "id": 711,
           "theme_id": 2,
-          "difficulty": 0.06,
+          "difficulty": 0.09,
           "question": "Which city is the capital of Italy?",
           "answers": [
             "Rome",
@@ -52976,14 +52976,14 @@
       "verification": "editorial_only",
       "id": 1389,
       "review_date": "2026-10-04",
-      "editorial_fact": "uk-capital",
+      "editorial_fact": "tower-bridge",
       "difficulty_band": "easy",
       "questions": {
         "ru": {
           "id": 1389,
           "theme_id": 2,
-          "difficulty": 0.08,
-          "question": "Какой город является столицей Великобритании?",
+          "difficulty": 0.12,
+          "question": "В каком городе Тауэрский мост пересекает Темзу?",
           "answers": [
             "Лондон",
             "Париж",
@@ -52995,8 +52995,8 @@
         "en": {
           "id": 1389,
           "theme_id": 2,
-          "difficulty": 0.08,
-          "question": "What is the capital of the United Kingdom?",
+          "difficulty": 0.12,
+          "question": "In which city does Tower Bridge cross the Thames?",
           "answers": [
             "London",
             "Paris",
@@ -53017,14 +53017,14 @@
       "verification": "editorial_only",
       "id": 1390,
       "review_date": "2026-10-04",
-      "editorial_fact": "russia-capital",
+      "editorial_fact": "red-square",
       "difficulty_band": "easy",
       "questions": {
         "ru": {
           "id": 1390,
           "theme_id": 2,
           "difficulty": 0.08,
-          "question": "Какой город является столицей России?",
+          "question": "В каком городе можно прогуляться по Красной площади у стен Кремля?",
           "answers": [
             "Сочи",
             "Москва",
@@ -53037,7 +53037,7 @@
           "id": 1390,
           "theme_id": 2,
           "difficulty": 0.08,
-          "question": "What is the capital of Russia?",
+          "question": "In which city can you walk across Red Square beside the Kremlin?",
           "answers": [
             "Sochi",
             "Moscow",
@@ -53058,14 +53058,14 @@
       "verification": "editorial_only",
       "id": 1391,
       "review_date": "2026-10-04",
-      "editorial_fact": "usa-capital",
+      "editorial_fact": "white-house",
       "difficulty_band": "easy",
       "questions": {
         "ru": {
           "id": 1391,
           "theme_id": 2,
-          "difficulty": 0.08,
-          "question": "Какой город является столицей США?",
+          "difficulty": 0.1,
+          "question": "В каком городе США находится Белый дом?",
           "answers": [
             "Лос-Анджелес",
             "Чикаго",
@@ -53077,8 +53077,8 @@
         "en": {
           "id": 1391,
           "theme_id": 2,
-          "difficulty": 0.08,
-          "question": "What is the capital of the United States?",
+          "difficulty": 0.1,
+          "question": "Which US city is home to the White House?",
           "answers": [
             "Los Angeles",
             "Chicago",
@@ -53105,7 +53105,7 @@
         "ru": {
           "id": 1392,
           "theme_id": 2,
-          "difficulty": 0.08,
+          "difficulty": 0.1,
           "question": "Какой город является столицей Португалии?",
           "answers": [
             "Мадрид",
@@ -53118,7 +53118,7 @@
         "en": {
           "id": 1392,
           "theme_id": 2,
-          "difficulty": 0.08,
+          "difficulty": 0.1,
           "question": "What is the capital of Portugal?",
           "answers": [
             "Madrid",
@@ -53146,7 +53146,7 @@
         "ru": {
           "id": 1393,
           "theme_id": 2,
-          "difficulty": 0.08,
+          "difficulty": 0.14,
           "question": "Какой город является столицей Швеции?",
           "answers": [
             "Стокгольм",
@@ -53159,7 +53159,7 @@
         "en": {
           "id": 1393,
           "theme_id": 2,
-          "difficulty": 0.08,
+          "difficulty": 0.14,
           "question": "What is the capital of Sweden?",
           "answers": [
             "Stockholm",
@@ -53187,7 +53187,7 @@
         "ru": {
           "id": 1394,
           "theme_id": 2,
-          "difficulty": 0.08,
+          "difficulty": 0.12,
           "question": "Какой город является столицей Норвегии?",
           "answers": [
             "Рейкьявик",
@@ -53200,7 +53200,7 @@
         "en": {
           "id": 1394,
           "theme_id": 2,
-          "difficulty": 0.08,
+          "difficulty": 0.12,
           "question": "What is the capital of Norway?",
           "answers": [
             "Reykjavik",
@@ -53222,14 +53222,14 @@
       "verification": "editorial_only",
       "id": 1395,
       "review_date": "2026-10-04",
-      "editorial_fact": "denmark-capital",
+      "editorial_fact": "little-mermaid",
       "difficulty_band": "easy",
       "questions": {
         "ru": {
           "id": 1395,
           "theme_id": 2,
-          "difficulty": 0.08,
-          "question": "Какой город является столицей Дании?",
+          "difficulty": 0.12,
+          "question": "В каком городе Дании у воды сидит бронзовая Русалочка?",
           "answers": [
             "Берлин",
             "Вена",
@@ -53241,8 +53241,8 @@
         "en": {
           "id": 1395,
           "theme_id": 2,
-          "difficulty": 0.08,
-          "question": "What is the capital of Denmark?",
+          "difficulty": 0.12,
+          "question": "In which Danish city does the bronze Little Mermaid sit by the water?",
           "answers": [
             "Berlin",
             "Vienna",
@@ -53263,14 +53263,14 @@
       "verification": "editorial_only",
       "id": 1396,
       "review_date": "2026-10-04",
-      "editorial_fact": "poland-capital",
+      "editorial_fact": "vistula-city",
       "difficulty_band": "easy",
       "questions": {
         "ru": {
           "id": 1396,
           "theme_id": 2,
-          "difficulty": 0.08,
-          "question": "Какой город является столицей Польши?",
+          "difficulty": 0.12,
+          "question": "Через какой из этих городов протекает Висла?",
           "answers": [
             "Прага",
             "Вена",
@@ -53282,8 +53282,8 @@
         "en": {
           "id": 1396,
           "theme_id": 2,
-          "difficulty": 0.08,
-          "question": "What is the capital of Poland?",
+          "difficulty": 0.12,
+          "question": "Which of these cities does the Vistula flow through?",
           "answers": [
             "Prague",
             "Vienna",
@@ -53304,14 +53304,14 @@
       "verification": "editorial_only",
       "id": 1397,
       "review_date": "2026-10-04",
-      "editorial_fact": "czech-capital",
+      "editorial_fact": "charles-bridge",
       "difficulty_band": "easy",
       "questions": {
         "ru": {
           "id": 1397,
           "theme_id": 2,
-          "difficulty": 0.08,
-          "question": "Какой город является столицей Чехии?",
+          "difficulty": 0.14,
+          "question": "В каком городе можно перейти Влтаву по Карлову мосту?",
           "answers": [
             "Прага",
             "Варшава",
@@ -53323,8 +53323,8 @@
         "en": {
           "id": 1397,
           "theme_id": 2,
-          "difficulty": 0.08,
-          "question": "What is the capital of Czechia?",
+          "difficulty": 0.14,
+          "question": "In which city can you cross the Vltava on Charles Bridge?",
           "answers": [
             "Prague",
             "Warsaw",
@@ -53345,14 +53345,14 @@
       "verification": "editorial_only",
       "id": 1398,
       "review_date": "2026-10-04",
-      "editorial_fact": "austria-capital",
+      "editorial_fact": "schonbrunn",
       "difficulty_band": "easy",
       "questions": {
         "ru": {
           "id": 1398,
           "theme_id": 2,
-          "difficulty": 0.08,
-          "question": "Какой город является столицей Австрии?",
+          "difficulty": 0.14,
+          "question": "В каком городе Австрии находится дворец Шёнбрунн?",
           "answers": [
             "Прага",
             "Вена",
@@ -53364,8 +53364,8 @@
         "en": {
           "id": 1398,
           "theme_id": 2,
-          "difficulty": 0.08,
-          "question": "What is the capital of Austria?",
+          "difficulty": 0.14,
+          "question": "Which Austrian city is home to Schönbrunn Palace?",
           "answers": [
             "Prague",
             "Vienna",
@@ -53392,7 +53392,7 @@
         "ru": {
           "id": 1399,
           "theme_id": 2,
-          "difficulty": 0.1,
+          "difficulty": 0.14,
           "question": "Какой город является столицей Ирландии?",
           "answers": [
             "Эдинбург",
@@ -53405,7 +53405,7 @@
         "en": {
           "id": 1399,
           "theme_id": 2,
-          "difficulty": 0.1,
+          "difficulty": 0.14,
           "question": "What is the capital of Ireland?",
           "answers": [
             "Edinburgh",
@@ -53433,7 +53433,7 @@
         "ru": {
           "id": 1400,
           "theme_id": 2,
-          "difficulty": 0.1,
+          "difficulty": 0.14,
           "question": "Какой город является столицей Бельгии?",
           "answers": [
             "Амстердам",
@@ -53446,7 +53446,7 @@
         "en": {
           "id": 1400,
           "theme_id": 2,
-          "difficulty": 0.1,
+          "difficulty": 0.14,
           "question": "What is the capital of Belgium?",
           "answers": [
             "Amsterdam",
@@ -53474,7 +53474,7 @@
         "ru": {
           "id": 1401,
           "theme_id": 2,
-          "difficulty": 0.1,
+          "difficulty": 0.08,
           "question": "Какой город является столицей Беларуси?",
           "answers": [
             "Минск",
@@ -53487,7 +53487,7 @@
         "en": {
           "id": 1401,
           "theme_id": 2,
-          "difficulty": 0.1,
+          "difficulty": 0.08,
           "question": "What is the capital of Belarus?",
           "answers": [
             "Minsk",
@@ -53515,7 +53515,7 @@
         "ru": {
           "id": 1402,
           "theme_id": 2,
-          "difficulty": 0.1,
+          "difficulty": 0.12,
           "question": "Какой город является столицей Украины?",
           "answers": [
             "Харьков",
@@ -53528,7 +53528,7 @@
         "en": {
           "id": 1402,
           "theme_id": 2,
-          "difficulty": 0.1,
+          "difficulty": 0.12,
           "question": "What is the capital of Ukraine?",
           "answers": [
             "Kharkiv",
@@ -53638,7 +53638,7 @@
         "ru": {
           "id": 1405,
           "theme_id": 2,
-          "difficulty": 0.1,
+          "difficulty": 0.08,
           "question": "В каком городе находится Эйфелева башня?",
           "answers": [
             "Париж",
@@ -53651,7 +53651,7 @@
         "en": {
           "id": 1405,
           "theme_id": 2,
-          "difficulty": 0.1,
+          "difficulty": 0.08,
           "question": "Which city is home to the Eiffel Tower?",
           "answers": [
             "Paris",
@@ -53679,7 +53679,7 @@
         "ru": {
           "id": 1406,
           "theme_id": 2,
-          "difficulty": 0.1,
+          "difficulty": 0.14,
           "question": "В каком городе находится Вестминстерский дворец с башней Биг-Бен?",
           "answers": [
             "Вена",
@@ -53692,7 +53692,7 @@
         "en": {
           "id": 1406,
           "theme_id": 2,
-          "difficulty": 0.1,
+          "difficulty": 0.14,
           "question": "Which city is home to the Palace of Westminster and Big Ben?",
           "answers": [
             "Vienna",
@@ -53720,7 +53720,7 @@
         "ru": {
           "id": 1407,
           "theme_id": 2,
-          "difficulty": 0.1,
+          "difficulty": 0.08,
           "question": "Символом какой страны является кленовый лист на флаге?",
           "answers": [
             "Греция",
@@ -53733,7 +53733,7 @@
         "en": {
           "id": 1407,
           "theme_id": 2,
-          "difficulty": 0.1,
+          "difficulty": 0.08,
           "question": "Which country's flag features a maple leaf?",
           "answers": [
             "Greece",
@@ -53843,7 +53843,7 @@
         "ru": {
           "id": 1410,
           "theme_id": 2,
-          "difficulty": 0.12,
+          "difficulty": 0.08,
           "question": "В какой стране находятся Лос-Анджелес и Чикаго?",
           "answers": [
             "Великобритания",
@@ -53856,7 +53856,7 @@
         "en": {
           "id": 1410,
           "theme_id": 2,
-          "difficulty": 0.12,
+          "difficulty": 0.08,
           "question": "Which country contains Los Angeles and Chicago?",
           "answers": [
             "United Kingdom",
@@ -53925,7 +53925,7 @@
         "ru": {
           "id": 1412,
           "theme_id": 2,
-          "difficulty": 0.12,
+          "difficulty": 0.14,
           "question": "В какой стране расположен остров Бали?",
           "answers": [
             "Греция",
@@ -53938,7 +53938,7 @@
         "en": {
           "id": 1412,
           "theme_id": 2,
-          "difficulty": 0.12,
+          "difficulty": 0.14,
           "question": "Which country includes the island of Bali?",
           "answers": [
             "Greece",
@@ -53966,7 +53966,7 @@
         "ru": {
           "id": 1413,
           "theme_id": 2,
-          "difficulty": 0.12,
+          "difficulty": 0.08,
           "question": "В какой части света находится Германия?",
           "answers": [
             "Европа",
@@ -53979,7 +53979,7 @@
         "en": {
           "id": 1413,
           "theme_id": 2,
-          "difficulty": 0.12,
+          "difficulty": 0.08,
           "question": "In which part of the world is Germany?",
           "answers": [
             "Europe",
@@ -54007,7 +54007,7 @@
         "ru": {
           "id": 1414,
           "theme_id": 2,
-          "difficulty": 0.12,
+          "difficulty": 0.14,
           "question": "В какой части света находится Кения?",
           "answers": [
             "Океания",
@@ -54020,7 +54020,7 @@
         "en": {
           "id": 1414,
           "theme_id": 2,
-          "difficulty": 0.12,
+          "difficulty": 0.14,
           "question": "In which part of the world is Kenya?",
           "answers": [
             "Oceania",
@@ -54130,7 +54130,7 @@
         "ru": {
           "id": 1417,
           "theme_id": 2,
-          "difficulty": 0.12,
+          "difficulty": 0.08,
           "question": "Как называют участок суши, со всех сторон окруженный водой?",
           "answers": [
             "Остров",
@@ -54143,7 +54143,7 @@
         "en": {
           "id": 1417,
           "theme_id": 2,
-          "difficulty": 0.12,
+          "difficulty": 0.08,
           "question": "What is a piece of land surrounded by water on all sides called?",
           "answers": [
             "An island",
@@ -54171,7 +54171,7 @@
         "ru": {
           "id": 1418,
           "theme_id": 2,
-          "difficulty": 0.12,
+          "difficulty": 0.1,
           "question": "Как называют сушу, окруженную водой с трех сторон?",
           "answers": [
             "Пролив",
@@ -54184,7 +54184,7 @@
         "en": {
           "id": 1418,
           "theme_id": 2,
-          "difficulty": 0.12,
+          "difficulty": 0.1,
           "question": "What is land surrounded by water on three sides called?",
           "answers": [
             "A strait",
@@ -54253,7 +54253,7 @@
         "ru": {
           "id": 1420,
           "theme_id": 2,
-          "difficulty": 0.14,
+          "difficulty": 0.08,
           "question": "Какая сторона света противоположна востоку?",
           "answers": [
             "Север",
@@ -54266,7 +54266,7 @@
         "en": {
           "id": 1420,
           "theme_id": 2,
-          "difficulty": 0.14,
+          "difficulty": 0.08,
           "question": "Which direction is opposite east?",
           "answers": [
             "North",
@@ -54294,7 +54294,7 @@
         "ru": {
           "id": 1421,
           "theme_id": 2,
-          "difficulty": 0.14,
+          "difficulty": 0.1,
           "question": "Какая сторона света противоположна северу?",
           "answers": [
             "Юг",
@@ -54307,7 +54307,7 @@
         "en": {
           "id": 1421,
           "theme_id": 2,
-          "difficulty": 0.14,
+          "difficulty": 0.1,
           "question": "Which direction is opposite north?",
           "answers": [
             "South",
@@ -54335,7 +54335,7 @@
         "ru": {
           "id": 1422,
           "theme_id": 2,
-          "difficulty": 0.14,
+          "difficulty": 0.12,
           "question": "Какой прибор помогает узнать высоту места по сигналам спутников?",
           "answers": [
             "Микрофон",
@@ -54348,7 +54348,7 @@
         "en": {
           "id": 1422,
           "theme_id": 2,
-          "difficulty": 0.14,
+          "difficulty": 0.12,
           "question": "Which device can estimate altitude using satellite signals?",
           "answers": [
             "A microphone",
@@ -54376,7 +54376,7 @@
         "ru": {
           "id": 1423,
           "theme_id": 2,
-          "difficulty": 0.14,
+          "difficulty": 0.08,
           "question": "Что показывает глобус?",
           "answers": [
             "Только Луну",
@@ -54389,7 +54389,7 @@
         "en": {
           "id": 1423,
           "theme_id": 2,
-          "difficulty": 0.14,
+          "difficulty": 0.08,
           "question": "What does a globe represent?",
           "answers": [
             "Only the Moon",
@@ -54417,7 +54417,7 @@
         "ru": {
           "id": 1424,
           "theme_id": 2,
-          "difficulty": 0.14,
+          "difficulty": 0.08,
           "question": "Как называют большую территорию с очень малым количеством осадков?",
           "answers": [
             "Болото",
@@ -54430,7 +54430,7 @@
         "en": {
           "id": 1424,
           "theme_id": 2,
-          "difficulty": 0.14,
+          "difficulty": 0.08,
           "question": "What is a large region with very little precipitation called?",
           "answers": [
             "A marsh",
@@ -54458,7 +54458,7 @@
         "ru": {
           "id": 1425,
           "theme_id": 2,
-          "difficulty": 0.14,
+          "difficulty": 0.1,
           "question": "Как называют большую массу льда, которая медленно движется по суше?",
           "answers": [
             "Ледник",
@@ -54471,7 +54471,7 @@
         "en": {
           "id": 1425,
           "theme_id": 2,
-          "difficulty": 0.14,
+          "difficulty": 0.1,
           "question": "What is a large mass of ice moving slowly over land called?",
           "answers": [
             "Glacier",
@@ -54499,7 +54499,7 @@
         "ru": {
           "id": 1426,
           "theme_id": 2,
-          "difficulty": 0.14,
+          "difficulty": 0.1,
           "question": "Как называют место, где река начинается?",
           "answers": [
             "Залив",
@@ -54512,7 +54512,7 @@
         "en": {
           "id": 1426,
           "theme_id": 2,
-          "difficulty": 0.14,
+          "difficulty": 0.1,
           "question": "What is the place where a river begins called?",
           "answers": [
             "A bay",
@@ -54581,7 +54581,7 @@
         "ru": {
           "id": 1428,
           "theme_id": 2,
-          "difficulty": 0.14,
+          "difficulty": 0.1,
           "question": "В какой стране находится город Сидней?",
           "answers": [
             "Канада",
@@ -54594,7 +54594,7 @@
         "en": {
           "id": 1428,
           "theme_id": 2,
-          "difficulty": 0.14,
+          "difficulty": 0.1,
           "question": "Which country is home to Sydney?",
           "answers": [
             "Canada",
@@ -54622,7 +54622,7 @@
         "ru": {
           "id": 1429,
           "theme_id": 2,
-          "difficulty": 0.18,
+          "difficulty": 0.21,
           "question": "Какой город является столицей Армении?",
           "answers": [
             "Ереван",
@@ -54635,7 +54635,7 @@
         "en": {
           "id": 1429,
           "theme_id": 2,
-          "difficulty": 0.18,
+          "difficulty": 0.21,
           "question": "What is the capital of Armenia?",
           "answers": [
             "Yerevan",
@@ -54657,14 +54657,14 @@
       "verification": "editorial_only",
       "id": 1430,
       "review_date": "2026-10-04",
-      "editorial_fact": "georgia-capital",
+      "editorial_fact": "kura-georgia",
       "difficulty_band": "light",
       "questions": {
         "ru": {
           "id": 1430,
           "theme_id": 2,
-          "difficulty": 0.18,
-          "question": "Какой город является столицей Грузии?",
+          "difficulty": 0.24,
+          "question": "Какой из этих городов находится в Грузии на берегах Куры?",
           "answers": [
             "Батуми",
             "Тбилиси",
@@ -54676,8 +54676,8 @@
         "en": {
           "id": 1430,
           "theme_id": 2,
-          "difficulty": 0.18,
-          "question": "What is the capital of Georgia?",
+          "difficulty": 0.24,
+          "question": "Which of these cities is in Georgia and stands on the Kura River?",
           "answers": [
             "Batumi",
             "Tbilisi",
@@ -54698,14 +54698,14 @@
       "verification": "editorial_only",
       "id": 1431,
       "review_date": "2026-10-04",
-      "editorial_fact": "azerbaijan-capital",
+      "editorial_fact": "caspian-city",
       "difficulty_band": "light",
       "questions": {
         "ru": {
           "id": 1431,
           "theme_id": 2,
-          "difficulty": 0.18,
-          "question": "Какой город является столицей Азербайджана?",
+          "difficulty": 0.23,
+          "question": "Какой из этих городов стоит на берегу Каспийского моря?",
           "answers": [
             "Ереван",
             "Ташкент",
@@ -54717,8 +54717,8 @@
         "en": {
           "id": 1431,
           "theme_id": 2,
-          "difficulty": 0.18,
-          "question": "What is the capital of Azerbaijan?",
+          "difficulty": 0.23,
+          "question": "Which of these cities lies on the Caspian Sea?",
           "answers": [
             "Yerevan",
             "Tashkent",
@@ -54745,7 +54745,7 @@
         "ru": {
           "id": 1432,
           "theme_id": 2,
-          "difficulty": 0.18,
+          "difficulty": 0.25,
           "question": "Какой город является столицей Сербии?",
           "answers": [
             "Загреб",
@@ -54758,7 +54758,7 @@
         "en": {
           "id": 1432,
           "theme_id": 2,
-          "difficulty": 0.18,
+          "difficulty": 0.25,
           "question": "What is the capital of Serbia?",
           "answers": [
             "Zagreb",
@@ -54780,14 +54780,14 @@
       "verification": "editorial_only",
       "id": 1433,
       "review_date": "2026-10-04",
-      "editorial_fact": "hungary-capital",
+      "editorial_fact": "chain-bridge",
       "difficulty_band": "light",
       "questions": {
         "ru": {
           "id": 1433,
           "theme_id": 2,
-          "difficulty": 0.2,
-          "question": "Какой город является столицей Венгрии?",
+          "difficulty": 0.21,
+          "question": "В каком городе Венгрии Цепной мост соединяет берега Дуная?",
           "answers": [
             "Будапешт",
             "Вена",
@@ -54799,8 +54799,8 @@
         "en": {
           "id": 1433,
           "theme_id": 2,
-          "difficulty": 0.2,
-          "question": "What is the capital of Hungary?",
+          "difficulty": 0.21,
+          "question": "In which Hungarian city does the Chain Bridge span the Danube?",
           "answers": [
             "Budapest",
             "Vienna",
@@ -54827,7 +54827,7 @@
         "ru": {
           "id": 1434,
           "theme_id": 2,
-          "difficulty": 0.2,
+          "difficulty": 0.19,
           "question": "Какой город является столицей Кубы?",
           "answers": [
             "Богота",
@@ -54840,7 +54840,7 @@
         "en": {
           "id": 1434,
           "theme_id": 2,
-          "difficulty": 0.2,
+          "difficulty": 0.19,
           "question": "What is the capital of Cuba?",
           "answers": [
             "Bogota",
@@ -54868,7 +54868,7 @@
         "ru": {
           "id": 1435,
           "theme_id": 2,
-          "difficulty": 0.2,
+          "difficulty": 0.23,
           "question": "Какой город является столицей Латвии?",
           "answers": [
             "Вильнюс",
@@ -54881,7 +54881,7 @@
         "en": {
           "id": 1435,
           "theme_id": 2,
-          "difficulty": 0.2,
+          "difficulty": 0.23,
           "question": "What is the capital of Latvia?",
           "answers": [
             "Vilnius",
@@ -54909,7 +54909,7 @@
         "ru": {
           "id": 1436,
           "theme_id": 2,
-          "difficulty": 0.2,
+          "difficulty": 0.25,
           "question": "Какой город является столицей Литвы?",
           "answers": [
             "Рига",
@@ -54922,7 +54922,7 @@
         "en": {
           "id": 1436,
           "theme_id": 2,
-          "difficulty": 0.2,
+          "difficulty": 0.25,
           "question": "What is the capital of Lithuania?",
           "answers": [
             "Riga",
@@ -55155,7 +55155,7 @@
         "ru": {
           "id": 1442,
           "theme_id": 2,
-          "difficulty": 0.24,
+          "difficulty": 0.18,
           "question": "В какой стране находится город Дубай?",
           "answers": [
             "Индия",
@@ -55168,7 +55168,7 @@
         "en": {
           "id": 1442,
           "theme_id": 2,
-          "difficulty": 0.24,
+          "difficulty": 0.18,
           "question": "Which country is home to Dubai?",
           "answers": [
             "India",
@@ -55278,7 +55278,7 @@
         "ru": {
           "id": 1445,
           "theme_id": 2,
-          "difficulty": 0.25,
+          "difficulty": 0.18,
           "question": "Какая страна известна тюльпанами и историческими ветряными мельницами?",
           "answers": [
             "Нидерланды",
@@ -55291,7 +55291,7 @@
         "en": {
           "id": 1445,
           "theme_id": 2,
-          "difficulty": 0.25,
+          "difficulty": 0.18,
           "question": "Which country is famous for tulips and historic windmills?",
           "answers": [
             "Netherlands",
@@ -55319,7 +55319,7 @@
         "ru": {
           "id": 1446,
           "theme_id": 2,
-          "difficulty": 0.25,
+          "difficulty": 0.18,
           "question": "Какая горная система связана с курортами Швейцарии и Австрии?",
           "answers": [
             "Аппалачи",
@@ -55332,7 +55332,7 @@
         "en": {
           "id": 1446,
           "theme_id": 2,
-          "difficulty": 0.25,
+          "difficulty": 0.18,
           "question": "Which mountain range is associated with Swiss and Austrian resorts?",
           "answers": [
             "Appalachians",
@@ -55360,7 +55360,7 @@
         "ru": {
           "id": 1447,
           "theme_id": 2,
-          "difficulty": 0.25,
+          "difficulty": 0.18,
           "question": "В какой стране находится вулкан Фудзи?",
           "answers": [
             "Исландия",
@@ -55373,7 +55373,7 @@
         "en": {
           "id": 1447,
           "theme_id": 2,
-          "difficulty": 0.25,
+          "difficulty": 0.18,
           "question": "Which country is home to Mount Fuji?",
           "answers": [
             "Iceland",

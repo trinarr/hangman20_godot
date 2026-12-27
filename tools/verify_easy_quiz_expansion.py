@@ -27,8 +27,28 @@ def require(ok, message):
         raise SystemExit(message)
 
 
+# Only these five pre-expansion questions were regraded for the geography opening.
+# Validate the live grades before reconstructing the historical hash inputs.
+GEOGRAPHY_GRADES = {
+    176: (.08, .11), 432: (.06, .11), 433: (.08, .13),
+    434: (.08, .15), 711: (.06, .09),
+}
+
+
+def restore_original_grade(question):
+    grades = GEOGRAPHY_GRADES.get(question["id"])
+    if grades:
+        old, current = grades
+        require(question["difficulty"] == current, f"Unexpected geography grade: {question['id']}")
+        question["difficulty"] = old
+
+
 def main():
     catalog = json.loads((ROOT / "data/quiz_catalog.json").read_text(encoding="utf-8"))
+    for record in catalog["records"]:
+        if record["id"] < FIRST_ID:
+            for question in record["questions"].values():
+                restore_original_grade(question)
     require(digest([r for r in catalog["records"] if r["id"] < FIRST_ID]) == BASELINE["records"],
             "Existing editorial records changed")
     require(digest(catalog["retired_ids"]) == BASELINE["retired_ids"], "Existing quiz aliases changed")
@@ -40,6 +60,8 @@ def main():
         original = [q for q in questions if q["id"] < FIRST_ID]
         require(len(original) == ORIGINAL_COUNT and questions[:ORIGINAL_COUNT] == original,
                 f"Existing runtime order changed: {language}")
+        for question in original:
+            restore_original_grade(question)
         require(digest(original) == BASELINE[language + "_questions"],
                 f"Existing question/answer/difficulty/ID changed: {language}")
         explanations = json.loads((ROOT / f"data/quiz_explanations_{language}.json").read_text(encoding="utf-8"))["explanations"]

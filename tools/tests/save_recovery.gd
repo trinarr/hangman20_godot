@@ -117,6 +117,7 @@ func run() -> void:
 		check(state.begin_rewarded_double_request("final").is_empty(), "Second restart cannot create duplicate x2")
 		finish()
 		return
+	check_v11_upgrade()
 	check_campaign_upgrade()
 	check_v9_level_numbers()
 	check_legacy_single_stage_loss()
@@ -337,6 +338,31 @@ func check_ticket_surplus() -> void:
 	var deadline: int = state.heart_recovery_at
 	state.load_game()
 	check(state.get_hearts() == limit - 1 and state.heart_recovery_at == deadline and state.get_heart_recovery_seconds() > 0, "Reload resumes the active countdown")
+
+func check_v11_upgrade() -> void:
+	for vibration: int in [1, 2]:
+		reset()
+		var payload: Dictionary = state._save_payload().duplicate(true)
+		payload.save_version = 11
+		payload.erase("tournament_intro_completed")
+		payload.settings[4] = vibration
+		payload.tournament = {} if vibration == 1 else state.TOURNAMENT_MODEL.create(
+			int(Time.get_unix_time_from_system()), "ru", state.GAME_DESIGN.get_value("tournament"), 123)
+		write_json(state.SAVE_PATH, payload)
+		for attempt: int in range(2):
+			state.settings[4] = 3 - vibration
+			state.tournament_intro_completed = payload.tournament.is_empty()
+			state.load_game()
+			check(state.settings[4] == vibration, "4.2.1 vibration preference survives upgrade and reload")
+			check(state.tournament_intro_completed == !payload.tournament.is_empty(),
+				"4.2.1 tournament participation determines first-entry onboarding after reload")
+			if attempt == 0:
+				check(state.save_game(), "Upgraded 4.2.1 profile can be saved")
+				check(state._read_save_dictionary(state.SAVE_PATH).get("save_version") == state.SAVE_FORMAT_VERSION,
+					"Upgraded profile uses the current save format")
+	state.tournament_state = {}
+	state.tournament_intro_completed = false
+	reset()
 
 func check_campaign_upgrade() -> void:
 	reset()

@@ -268,7 +268,13 @@ func dismiss(on_finished: Callable) -> void:
 		_outro.tween_property(layer, "opacity", 0.0, ROW_FADE)
 	for control: Control in [_paw, _focus, _count_wave, skip_button]:
 		_outro.tween_property(control, "modulate:a", 0.0, ROW_FADE)
-	_outro.finished.connect(on_finished, CONNECT_ONE_SHOT)
+	_outro.finished.connect(_finish_dismiss.bind(on_finished), CONNECT_ONE_SHOT)
+
+func _finish_dismiss(on_finished: Callable) -> void:
+	hide()
+	skip_button.hide()
+	process_mode = PROCESS_MODE_DISABLED
+	on_finished.call()
 
 func _finish_tutorial() -> void:
 	if _slide != null:

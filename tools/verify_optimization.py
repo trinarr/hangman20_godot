@@ -49,7 +49,12 @@ def main() -> None:
     scene = read("scenes/Main.tscn")
     require('run/main_scene="res://scenes/Startup.tscn"' in project, "Startup scene must use a stable path")
     require('path="res://scripts/ui/startup_loader.gd"' in read("scenes/Startup.tscn"), "Startup loader is not connected")
-    require('"res://scenes/Main.tscn"' in read("scripts/ui/startup_loader.gd"), "Startup does not load the portrait runtime")
+    loader = read("scripts/ui/startup_loader.gd")
+    queue = read("scripts/core/startup_resource_queue.gd")
+    require('preload("res://scripts/core/startup_resource_queue.gd")' in loader
+            and "_loads.start(_on_resource_ready" in loader, "Startup resource queue is not connected")
+    require('const MAIN := "res://scenes/Main.tscn"' in queue
+            and 'request(MAIN, "PackedScene", _on_main)' in queue, "Startup queue does not request Main")
     require('Database="*res://scripts/core/database.gd"' in project, "Database autoload path is missing")
     require('path="res://scripts/main_portrait.gd"' in scene, "Portrait runtime is not connected")
     missing = []

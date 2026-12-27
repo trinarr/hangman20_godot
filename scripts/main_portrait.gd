@@ -8992,7 +8992,7 @@ func _confirm_skip_tutorial() -> void:
 	last_result_data = result
 	_notify_tutorial_completed()
 	_remove_exit_game_popup()
-	_tutorial.dismiss(_resume_finished_crossword.bind(result_transition_generation))
+	_tutorial.dismiss(_finish_crossword_victory.bind(result_transition_generation))
 
 func _on_crossword_tutorial_changed(settings_button: Control) -> void:
 	_tutorial.skip_button.visible = _tutorial.visible

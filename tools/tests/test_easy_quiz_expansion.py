@@ -57,6 +57,23 @@ class EasyQuizExpansionChecks(unittest.TestCase):
         with self.assertRaisesRegex(SystemExit, "Existing runtime order changed: ru"):
             self.verify()
 
+    def test_regraded_geography_rejects_old_grade(self):
+        def regrade(data):
+            next(q for q in data["questions"] if q["id"] == 432)["difficulty"] = .06
+
+        self.edit("quiz_questions_ru.json", regrade)
+        with self.assertRaisesRegex(SystemExit, "Unexpected geography grade: 432"):
+            self.verify()
+
+    def test_regraded_geography_still_checks_content(self):
+        def rewrite(data):
+            record = next(r for r in data["records"] if r["id"] == 432)
+            record["questions"]["en"]["question"] = "Changed?"
+
+        self.edit("quiz_catalog.json", rewrite)
+        with self.assertRaisesRegex(SystemExit, "Existing editorial records changed"):
+            self.verify()
+
     def test_missing_new_question_id_is_rejected(self):
         self.edit("quiz_catalog.json", lambda data: data.update({
             "records": [row for row in data["records"] if row["id"] != validator.FIRST_ID]}))
