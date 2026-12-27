@@ -405,9 +405,6 @@ const PORTRAIT_MENU_SETTINGS_ICON: Texture2D = preload("res://flash_assets/setti
 
 const PORTRAIT_BLUE := PORTRAIT_UI_PALETTE.UI_BLUE
 const PORTRAIT_DARK_BLUE = RESOURCE_COUNTER_PRESENTATION.PORTRAIT_DARK_BLUE
-const PORTRAIT_CHALLENGE_POPUP_HEADER := PORTRAIT_UI_PALETTE.CHALLENGE_SELECTED
-const PORTRAIT_CHALLENGE_THEME_CARD := PORTRAIT_UI_PALETTE.CHALLENGE_THEME_CARD
-const PORTRAIT_CHALLENGE_THEME_CARD_SELECTED := PORTRAIT_UI_PALETTE.CHALLENGE_THEME_CARD_SELECTED
 const PORTRAIT_CHALLENGE_HUD_PANEL = RESOURCE_COUNTER_PRESENTATION.PORTRAIT_CHALLENGE_HUD_PANEL
 const PORTRAIT_INSUFFICIENT_PRICE_COLOR := PORTRAIT_UI_PALETTE.PRICE_ERROR
 const PORTRAIT_ORANGE := PORTRAIT_UI_PALETTE.ACCENT_ORANGE
@@ -2293,10 +2290,11 @@ func _portrait_popup_shell(
 	body_color: Color = PORTRAIT_DARK_BLUE,
 	separator_color: Color = PORTRAIT_ORANGE,
 	subtitle: String = "",
-	show_close_button: bool = true
+	show_close_button: bool = true,
+	subtitle_color: Color = PORTRAIT_UI_PALETTE.CHALLENGE_NORMAL
 ) -> void:
 	var style := _portrait_popup_style()
-	var close_button: Control = POPUP_COMPONENT.build_shell(content, style, rect, title, close_callable, title_font_size, header_color, body_color, separator_color, subtitle, show_close_button)
+	var close_button: Control = POPUP_COMPONENT.build_shell(content, style, rect, title, close_callable, title_font_size, header_color, body_color, separator_color, subtitle, show_close_button, subtitle_color)
 	if content is PopupStageCenter and !content.auto_play_open_bounce:
 		var popup := content.get_parent().get_parent() as CanvasLayer
 		popup.set_prepared_close_button(close_button, style)
@@ -7310,7 +7308,7 @@ func _schedule_single_player_theme_slot_opening_animation(
 		return
 	# Hide the generated result before the popup entrance so the player never
 	# sees the final cards flash before their reels begin.
-	_prepare_single_player_theme_slot_animation_visuals(level_index, true)
+	_prepare_single_player_theme_slot_animation_visuals(true)
 	var popup_stage: Control = single_player_popup_stage_content
 	var start_callable := Callable(
 		self,
@@ -7338,14 +7336,11 @@ func _schedule_single_player_theme_slot_opening_animation(
 			true
 		)
 
-func _prepare_single_player_theme_slot_animation_visuals(
-	level_index: int,
-	hide_actions_during_animation: bool
-) -> void:
+func _prepare_single_player_theme_slot_animation_visuals(hide_actions_during_animation: bool) -> void:
 	_single_player_theme_slot_hide_actions = hide_actions_during_animation
 	single_player_popup_selected_theme = -1
 	_sync_single_player_popup_theme_glow_rotation(-1)
-	_set_single_player_theme_panels_unselected(level_index)
+	_set_single_player_theme_panels_unselected()
 	_set_single_player_theme_static_visuals_visible(false)
 	_set_single_player_theme_slot_action_visibility(!hide_actions_during_animation)
 	if single_player_popup_refresh_button != null and is_instance_valid(single_player_popup_refresh_button):
@@ -7385,10 +7380,7 @@ func _start_single_player_theme_slot_animation(
 	_single_player_theme_slot_final_selection = final_selected_theme
 	_single_player_theme_slot_generation += 1
 	var animation_generation: int = _single_player_theme_slot_generation
-	_prepare_single_player_theme_slot_animation_visuals(
-		level_index,
-		hide_actions_during_animation
-	)
+	_prepare_single_player_theme_slot_animation_visuals(hide_actions_during_animation)
 
 	var previous_content: Control = content
 	content = single_player_popup_stage_content
@@ -7606,30 +7598,15 @@ func _set_single_player_theme_static_visuals_visible(visible_value: bool) -> voi
 				else Control.MOUSE_FILTER_IGNORE
 			)
 
-func _set_single_player_theme_panels_unselected(level_index: int) -> void:
-	var challenge_level: bool = _single_player_is_bonus_level(level_index)
-	# Keep the same normal card fill before, during and after the reel. Only the
-	# selected card gets its highlighted fill once a concrete theme is selected.
-	# This removes the extra dark reel state and the color transition around the
-	# landing/reveal bounce.
-	var fill_color: Color = (
-		PORTRAIT_CHALLENGE_THEME_CARD
-		if challenge_level
-		else PORTRAIT_UI_PALETTE.THEME_CARD
-	)
-	var border_color: Color = (
-		PORTRAIT_CHALLENGE_POPUP_HEADER
-		if challenge_level
-		else PORTRAIT_RULE
-	)
+func _set_single_player_theme_panels_unselected() -> void:
 	for panel_variant: Variant in single_player_popup_theme_panels.values():
 		var panel := panel_variant as Control
 		if panel == null or !is_instance_valid(panel):
 			continue
 		_animate_single_player_popup_theme_card_selection(
 			panel,
-			fill_color,
-			border_color,
+			UI_PALETTE.THEME_CARD,
+			PORTRAIT_RULE,
 			2.0
 		)
 
@@ -8299,6 +8276,11 @@ func _animate_single_player_popup_theme_card_selection(
 		property_tweener.set_ease(Tween.EASE_OUT)
 	panel.set_meta(&"theme_card_selection_tween", tween)
 
+func _theme_popup_accent(level_index: int) -> Color:
+	if PORTRAIT_GAME_DESIGN.is_quiz_level(level_index):
+		return UI_PALETTE.SUCCESS_SOFT
+	return UI_PALETTE.CHALLENGE_NORMAL if _single_player_is_bonus_level(level_index) else PORTRAIT_ORANGE
+
 func _select_single_player_popup_theme(level_index: int, theme_index: int) -> void:
 	if level_index != single_player_popup_level_index:
 		return
@@ -8311,25 +8293,7 @@ func _select_single_player_popup_theme(level_index: int, theme_index: int) -> vo
 		theme_index,
 		single_player_retry_after_loss
 	)
-	# Theme selection uses one consistent orange confirmation outline, including
-	# challenge levels; their distinct fill palette remains unchanged.
-	var selection_color: Color = PORTRAIT_ORANGE
-	var challenge_level: bool = _single_player_is_bonus_level(level_index)
-	var unselected_fill: Color = (
-		PORTRAIT_CHALLENGE_THEME_CARD
-		if challenge_level
-		else PORTRAIT_UI_PALETTE.THEME_CARD
-	)
-	var selected_fill: Color = (
-		PORTRAIT_CHALLENGE_THEME_CARD_SELECTED
-		if challenge_level
-		else PORTRAIT_UI_PALETTE.THEME_CARD_SELECTED
-	)
-	var unselected_border: Color = (
-		PORTRAIT_CHALLENGE_POPUP_HEADER
-		if challenge_level
-		else PORTRAIT_RULE
-	)
+	var accent := _theme_popup_accent(level_index)
 	for option_theme in single_player_popup_theme_panels.keys():
 		var panel := single_player_popup_theme_panels.get(option_theme) as Control
 		if panel == null or !is_instance_valid(panel):
@@ -8337,8 +8301,8 @@ func _select_single_player_popup_theme(level_index: int, theme_index: int) -> vo
 		var is_selected: bool = int(option_theme) == theme_index
 		_animate_single_player_popup_theme_card_selection(
 			panel,
-			selected_fill if is_selected else unselected_fill,
-			selection_color if is_selected else unselected_border,
+			UI_PALETTE.THEME_CARD_SELECTED if is_selected else UI_PALETTE.THEME_CARD,
+			accent if is_selected else PORTRAIT_RULE,
 			4.0 if is_selected else 2.0
 		)
 	if (

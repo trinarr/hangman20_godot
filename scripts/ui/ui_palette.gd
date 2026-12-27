@@ -54,10 +54,11 @@ const CHALLENGE_NORMAL := Color("#D866FE")
 const CHALLENGE_PRESSED := Color("#B44AD9")
 const CHALLENGE_SELECTED := Color("#9638B9")
 const CHALLENGE_OUTLINE := Color("#68267A")
-const CHALLENGE_THEME_CARD := Color("#7A4AB4")
-const CHALLENGE_THEME_CARD_SELECTED := Color("#9257CE")
 const CHALLENGE_HUD_PANEL := Color("#642A75")
 const CHALLENGE_TEXT := Color("#FAE8FF")
+
+# Quiz accents.
+const QUIZ_TEXT := Color("#E6FFEE")
 
 # Theme cards.
 const THEME_CARD := Color("#4C59AD")

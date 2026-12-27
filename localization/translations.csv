@@ -40,6 +40,7 @@ TOAST_AD_NOT_READY,Реклама ещё не готова,The ad isn't ready ye
 COIN_STORE_TITLE,МОНЕТЫ,COINS
 LEVEL_LABEL,Уровень,Level
 CHALLENGE_SHORT_LABEL,Сложный,Hard
+QUIZ_SHORT_LABEL,Викторина,Quiz
 LEVEL_FAILURE,НЕУДАЧА,FAILURE
 LEVEL_COMPLETED_BONUS,Уровень пройден! Бонус: +%d,Level completed! Bonus: +%d
 CHOOSE_THEME,Выберите тему,Choose a category

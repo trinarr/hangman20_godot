@@ -124,7 +124,6 @@ func build(host: Node, level_index: int, options: Array, selected_theme: int, re
 	)
 	stage = _host.content
 	var rect: Rect2 = _host._portrait_popup_with_bottom_space(Rect2(24.0, 118.0, 432.0, 450.0))
-	var challenge_level: bool = _host._single_player_is_bonus_level(level_index)
 	_host._portrait_popup_shell(
 		rect,
 		("%s %d" % [_host._single_player_level_label(), _host.PORTRAIT_GAME_DESIGN.display_level_number(level_index)]).to_upper(),
@@ -133,8 +132,9 @@ func build(host: Node, level_index: int, options: Array, selected_theme: int, re
 		_host.PORTRAIT_BLUE,
 		_host.PORTRAIT_DARK_BLUE,
 		_host.PORTRAIT_ORANGE,
-		tr("CHALLENGE_SHORT_LABEL") if challenge_level else "",
-		!theme_selection_locked
+		_host._single_player_level_subtitle(level_index),
+		!theme_selection_locked,
+		_host._theme_popup_accent(level_index)
 	)
 	var instruction_label: Label = _host._stage_popup_body_label(
 		Rect2(44.0, 208.0, 392.0, 38.0),
@@ -142,9 +142,7 @@ func build(host: Node, level_index: int, options: Array, selected_theme: int, re
 	)
 	instruction_label.clip_text = false
 	var card_y: float = 256.0
-	# Place the reroll/ad control in the same bottom CTA row as the orange Play
-	# button. The row spans the popup's full content width. The round control uses
-	# exactly the same visible height as the orange button.
+	# Keep the round reroll control the same height as the Play button.
 	var bottom_button_height: float = 56.0 * _host.PORTRAIT_POPUP_BUTTON_UNIFORM_SCALE
 	var bottom_button_y: float = rect.end.y - _host.PORTRAIT_POPUP_BOTTOM_BUTTON_GAP - bottom_button_height
 	var bottom_row_left: float = rect.position.x + 20.0
@@ -241,6 +239,7 @@ func build(host: Node, level_index: int, options: Array, selected_theme: int, re
 		false,
 		_host.LONG_BUTTON_COLOR_ORANGE
 	)
+	_host._style_single_player_level_button(play, level_index)
 	play.set("drop_shadow_enabled", true)
 	play.set("attention_bounce_enabled", false)
 	popup = _host.content.get_parent().get_parent() as CanvasLayer
@@ -305,18 +304,7 @@ func _build_cards(
 	var target_card_width: float = (card_row_right - card_row_left - card_gap * 2.0) / 3.0
 	var card_scale: float = target_card_width / authored_card_size.x
 	var card_size := Vector2(target_card_width, authored_card_size.y * 0.9975 * card_scale)
-	var challenge_level: bool = _host._single_player_is_bonus_level(level_index)
 	var first_offer_theme: int = _host._single_player_first_offer_unlocked_theme_index(level_index)
-	var card_fill: Color = (
-		_host.PORTRAIT_CHALLENGE_THEME_CARD
-		if challenge_level
-		else _host.PORTRAIT_UI_PALETTE.THEME_CARD
-	)
-	var card_border: Color = (
-		_host.PORTRAIT_CHALLENGE_POPUP_HEADER
-		if challenge_level
-		else _host.PORTRAIT_RULE
-	)
 	for option_index in range(first, options.size() if end < 0 else end):
 		var theme_index: int = int(options[option_index])
 		var card_rect := Rect2(
@@ -327,9 +315,9 @@ func _build_cards(
 		)
 		var card: Control = _host._stage_panel(
 			card_rect,
-			card_fill,
+			UIPalette.THEME_CARD,
 			18.0,
-			card_border,
+			UIPalette.UI_BLUE_RULE,
 			2.0
 		)
 		card.mouse_filter = Control.MOUSE_FILTER_IGNORE

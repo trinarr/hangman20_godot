@@ -441,7 +441,8 @@ static func build_shell(parent: Control, style: Dictionary,
 	body_color: Color = UI_PALETTE.UI_BLUE_DARK,
 	separator_color: Color = UI_PALETTE.ACCENT_ORANGE,
 	subtitle: String = "",
-	show_close_button: bool = true
+	show_close_button: bool = true,
+	subtitle_color: Color = UI_PALETTE.CHALLENGE_NORMAL
 ) -> Control:
 	# PopupStageCenter centers the authored body bounds and scales the complete
 	# modal composition around that center on every supported aspect ratio.
@@ -502,7 +503,7 @@ static func build_shell(parent: Control, style: Dictionary,
 			),
 			subtitle.to_upper(),
 			int(round(float(UI_FONTS.display_button_font_size(15)) * subtitle_scale)),
-			UI_PALETTE.CHALLENGE_NORMAL,
+			subtitle_color,
 			HORIZONTAL_ALIGNMENT_CENTER
 		)
 		subtitle_label.add_theme_font_override("font", style["button_font"])

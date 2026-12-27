@@ -43,10 +43,6 @@ var SINGLE_PLAYER_EXTRA_ATTEMPT_COUNT_STEP_INTERVAL: int = GAME_DESIGN.get_int_r
 	1000000
 )
 var HEART_REFILL_COST: int = GAME_DESIGN.get_int("economy.hearts.refill_cost")
-const DIFFICULTY_HARD_NORMAL_TINT := UI_PALETTE.CHALLENGE_NORMAL
-const DIFFICULTY_HARD_PRESSED_TINT := UI_PALETTE.CHALLENGE_PRESSED
-const DIFFICULTY_HARD_SELECTED_TINT := UI_PALETTE.CHALLENGE_SELECTED
-const DIFFICULTY_HARD_OUTLINE_COLOR := UI_PALETTE.CHALLENGE_OUTLINE
 const AUTHOR_VK_URL: String = "https://vk.ru/trinarr_tavern"
 const AUTHOR_EMAIL_URL: String = "mailto:trinarr@mail.ru"
 const LEGAL_TERMS_PROJECT_SETTING: String = "legal/terms_of_service_url"
@@ -765,23 +761,17 @@ func _refresh_settings_toggle_button(index: int) -> void:
 	button.set("button_text", _settings_on_label() if enabled else _settings_off_label())
 	button.set("selected", enabled)
 
-func _style_hard_button(button: Control) -> Control:
-	if button == null:
+func _style_single_player_level_button(button: Control, level_index: int) -> Control:
+	if GAME_DESIGN.is_quiz_level(level_index):
+		button.call("set_color_palette", UI_PALETTE.SUCCESS, UI_PALETTE.SUCCESS_PRESSED, UI_PALETTE.SUCCESS_SELECTED)
+		button.set("outline_color", UI_PALETTE.SUCCESS_BORDER)
+	elif _single_player_is_bonus_level(level_index):
+		button.call("set_color_palette", UI_PALETTE.CHALLENGE_NORMAL, UI_PALETTE.CHALLENGE_PRESSED, UI_PALETTE.CHALLENGE_SELECTED)
+		button.set("outline_color", UI_PALETTE.CHALLENGE_OUTLINE)
+	else:
 		return button
-	button.call(
-		"set_color_palette",
-		DIFFICULTY_HARD_NORMAL_TINT,
-		DIFFICULTY_HARD_PRESSED_TINT,
-		DIFFICULTY_HARD_SELECTED_TINT
-	)
-	button.set("outline_color", DIFFICULTY_HARD_OUTLINE_COLOR)
 	button.set("outline_size", 4)
 	return button
-
-func _style_single_player_level_button(button: Control, level_index: int) -> Control:
-	if !_single_player_is_bonus_level(level_index):
-		return button
-	return _style_hard_button(button)
 
 func _theme_icon_texture(theme_index: int) -> Texture2D:
 	var theme_id: int = Database.get_theme_id(theme_index)
@@ -798,8 +788,10 @@ func _theme_icon_mono_texture(theme_index: int) -> Texture2D:
 func _single_player_level_label() -> String:
 	return tr("LEVEL_LABEL")
 
-func _single_player_challenge_level_label() -> String:
-	return tr("CHALLENGE_SHORT_LABEL")
+func _single_player_level_subtitle(level_index: int) -> String:
+	if GAME_DESIGN.is_quiz_level(level_index):
+		return tr("QUIZ_SHORT_LABEL")
+	return tr("CHALLENGE_SHORT_LABEL") if _single_player_is_bonus_level(level_index) else ""
 
 func _single_player_level_failed_label() -> String:
 	return tr("LEVEL_FAILURE")
@@ -1505,8 +1497,8 @@ func _stage_single_player_menu_button(rect: Rect2, callable: Callable) -> Contro
 		if resume_available
 		else _single_player_next_level_index()
 	)
-	var challenge_level: bool = _single_player_is_bonus_level(level_index)
-	var use_subtitle: bool = !retry_pending and (resume_available or challenge_level)
+	var subtitle := _single_player_level_subtitle(level_index)
+	var use_subtitle: bool = !retry_pending and (resume_available or !subtitle.is_empty())
 	var button := _stage_main_button(
 		rect,
 		callable,
@@ -1563,7 +1555,7 @@ func _stage_single_player_menu_button(rect: Rect2, callable: Callable) -> Contro
 		challenge_label.text = (
 			Database.tr_text(3, "Continue").to_upper()
 			if resume_available
-			else _single_player_challenge_level_label().to_upper()
+			else subtitle.to_upper()
 		)
 		challenge_label.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 		challenge_label.vertical_alignment = VERTICAL_ALIGNMENT_TOP
@@ -1574,7 +1566,7 @@ func _stage_single_player_menu_button(rect: Rect2, callable: Callable) -> Contro
 		)
 		challenge_label.add_theme_color_override(
 			"font_color",
-			Color.WHITE if resume_available else UI_PALETTE.CHALLENGE_TEXT
+			Color.WHITE if resume_available else (UI_PALETTE.QUIZ_TEXT if GAME_DESIGN.is_quiz_level(level_index) else UI_PALETTE.CHALLENGE_TEXT)
 		)
 		BUTTON_TEXT_STYLE_SCRIPT.apply_display(challenge_label)
 		button.add_child(challenge_label)
