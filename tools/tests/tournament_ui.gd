@@ -49,6 +49,12 @@ func inspect_rows(main: Node, view: Control, page: Control) -> void:
 			main.ui.find_child("LeaderboardTitle", true, false).text = tr("LEADERBOARD_TITLE").to_upper()
 			page.refresh()
 			await settle()
+			var play: Control = page.play_button
+			check(play.is_visible_in_tree() and play.size == Vector2(318, 56) and is_equal_approx(play.get_rect().get_center().x, page.size.x * 0.5), "Play is centered below tournament standings")
+			check(is_equal_approx(page.scroll.get_rect().end.y + 15, play.position.y), "Play sits 15 units below the scroll area")
+			check(is_equal_approx(page.position.y + play.get_rect().end.y + 25, view.size.y), "Play leaves 25 units to the screen bottom")
+			check(play.attention_bounce_enabled and play._attention_bounce_tween != null, "Play runs the standard shine and bounce loop")
+			check(play.button_text == tr("PLAY_GAME").to_upper(), "Tournament action follows interface language")
 			check(page.find_child("TournamentAction", true, false) == null, "Standings contain no start, claim or next-tournament action")
 			var pill_rect: Rect2 = page.countdown.get_global_rect()
 			check(is_equal_approx(pill_rect.get_center().y, page.get_global_rect().position.y), "Tab lower edge bisects the countdown pill")
@@ -100,6 +106,9 @@ func inspect_rows(main: Node, view: Control, page: Control) -> void:
 			check(face.get_global_rect().position.x >= 0 and face.get_global_rect().end.x <= get_viewport().get_visible_rect().size.x, "Tournament card fits narrow and tall screens")
 			var capture_dir := OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
 			if !capture_dir.is_empty() and DisplayServer.get_name() != "headless":
+				# Let the first-visit name confirmation clear the Global tab caption.
+				if is_instance_valid(main._portrait_ad_toast) and main._portrait_ad_toast.visible:
+					await get_tree().create_timer(3.0).timeout
 				page.scroll.scroll_vertical = 0
 				await get_tree().process_frame
 				await RenderingServer.frame_post_draw
@@ -128,7 +137,7 @@ func run() -> void:
 	await settle()
 	var page: Control = view._tournament
 	check(page.visible and !view.scroll.visible and !view._status.visible and !view._retry.visible, "Tournament tab replaces all global content")
-	check(GameState.tournament_state.is_empty() and !page.scroll.visible, "Viewing an empty tab never starts a tournament or builds a preview")
+	check(GameState.tournament_state.is_empty() and !page.scroll.visible and page.play_button == null, "Viewing an empty tab never starts a tournament or builds a preview")
 	check(page.rows.get_child_count() == 0 and page.find_child("TournamentAction", true, false) == null, "Empty standings contain no placeholder avatars or legacy start button")
 	var unlock_level: int = GameState.GAME_DESIGN.get_int("tournament.unlock_completed_levels")
 	GameState._single_player_bucket("ru")["theme_unlock_completed_levels"] = unlock_level
@@ -202,6 +211,8 @@ func run() -> void:
 	check(page.scroll.scroll_vertical == saved_scroll, "Timer refresh preserves scroll position")
 	view._players.pressed.emit()
 	await settle()
+	check(!page.play_button.is_visible_in_tree(), "Global standings hide the tournament play button")
+	check(page.play_button._attention_bounce_tween == null and page.play_button.visual_scale == Vector2.ONE, "Hidden Play stops bouncing and resets scale")
 	check(page.countdown.is_visible_in_tree() and is_equal_approx(view.scroll.position.y, page.position.y + page.scroll.position.y), "Countdown remains visible on Global and both scroll masks share the same top gap")
 	var frozen_rows: Dictionary = page._snapshot
 	var countdown_before: String = page.countdown.digits.text
@@ -213,6 +224,7 @@ func run() -> void:
 	view._weekly.pressed.emit()
 	await settle()
 	check(GameState.tournament_state.id == id, "Tab switching never regenerates tournament")
+	check(page.play_button._attention_bounce_tween != null, "Returning to the tournament restarts the attention loop")
 	check(page.own_row.get_meta("rank_change") < 0, "Timer and tab switch preserve the visit baseline")
 	var revisit := SCREEN.TOURNAMENT_PAGE.new()
 	revisit.score_formatter = page.score_formatter
@@ -230,6 +242,8 @@ func run() -> void:
 	revisit.free()
 	now = int(GameState.tournament_state.ends_at)
 	page.refresh()
+	check(!page.play_button.visible, "Finished standings hide Play")
+	check(page.play_button._attention_bounce_tween == null, "Expiry stops the attention loop")
 	check(page._snapshot.phase == "finished" and page.find_child("TournamentAction", true, false) == null, "Deadline freezes the standings without exposing a claim button")
 	check(int(page._snapshot.reward) == 500, "Winner retains the configured prize until Home handles the claim")
 	var coins_before := GameState.get_soft_currency()
@@ -295,11 +309,54 @@ func run() -> void:
 	check(!page._live and view._expiry_timer.is_stopped(), "Close stops tournament timer immediately")
 	check(!GameState.tournament_changed.is_connected(page.refresh), "Close removes tournament subscription")
 	await settle()
+	await inspect_play(main)
 	main.queue_free()
 	await settle()
 	GameState.tournament_time_source = Callable()
 	print("TOURNAMENT_UI checks=%d failures=%d" % [checks, failures])
 	get_tree().quit(1 if failures else 0)
+
+func inspect_play(main: Node) -> void:
+	GameState.clear_active_single_player_session(false)
+	GameState.clear_pending_single_player_reward(false)
+	var bucket: Dictionary = GameState._single_player_bucket(Database.current_language)
+	for level in [15, 20]:
+		bucket.unlocked_level = level
+		main._show_leaderboard_screen(true)
+		var accent: Color = main.UI_PALETTE.SUCCESS if level == 15 else main.UI_PALETTE.CHALLENGE_NORMAL
+		check(main._portrait_leaderboard._tournament.play_button.normal_tint == accent, "Tournament uses the level accent for %d" % level)
+	const LEVEL := 12
+	bucket.unlocked_level = LEVEL
+	GameState.reset_single_level_attempt(Database.current_language, LEVEL)
+	main._invalidate_single_player_level_cache()
+	main._show_leaderboard_screen(true)
+	await settle()
+	var play: Control = main._portrait_leaderboard._tournament.play_button
+	check(play.button_text == tr("PLAY_GAME").to_upper() and play.normal_tint == play.ORANGE_NORMAL_TINT, "Ordinary level offers orange Play")
+	play.pressed.emit()
+	await settle()
+	check(is_instance_valid(main.single_player_popup_stage_content) and main.single_player_popup_level_index == LEVEL, "Play opens theme selection over standings")
+	main._remove_single_player_theme_popup()
+	await settle()
+	check(play.is_visible_in_tree(), "Closing theme selection preserves the tournament")
+	play.pressed.emit()
+	await settle()
+	main._select_single_player_popup_theme(LEVEL, main._single_player_level_theme_options(LEVEL)[0])
+	main._start_single_player_popup_level(LEVEL)
+	await settle()
+	check(GameSession.is_active and main.game_screen_visible, "Tournament picker starts a round")
+	var round_id := GameSession.round_id
+	main._show_leaderboard_screen(true)
+	await settle()
+	play = main._portrait_leaderboard._tournament.play_button
+	for language: String in MATRIX.languages():
+		Database.interface_language = language
+		TranslationServer.set_locale(language)
+		main._portrait_leaderboard._tournament.refresh()
+		check(play.button_text == tr("COMMON_CONTINUE").to_upper(), "Saved round offers localized Continue")
+	play.pressed.emit()
+	await settle()
+	check(main.game_screen_visible and GameSession.is_active and GameSession.round_id == round_id, "Continue restores the same round")
 
 func inspect_reward(main: Node, rank: int, amount: int) -> void:
 	var reward: Node = main._portrait_tournament_reward

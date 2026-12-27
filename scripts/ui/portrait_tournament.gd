@@ -12,6 +12,10 @@ const GIFT_PATH := "res://flash_assets/reward_chest_closed.png"
 const COUNTDOWN = preload("res://scripts/ui/tournament_countdown.gd")
 const ICON_SHADOW = preload("res://scripts/ui/portrait_icon_extrusion.gd")
 const LIST_TOP_GAP := 24.0
+const PLAY_SIZE := Vector2(318, 56)
+const PAGE_BOTTOM_MARGIN := 12.0
+const PLAY_TOP_GAP := 15.0
+const PLAY_SCREEN_BOTTOM_GAP := 25.0
 const SCROLL = preload("res://scripts/ui/leaderboard_scroll.gd")
 const ENTRANCE = preload("res://scripts/ui/list_entrance.gd")
 var _list_entrance := ENTRANCE.new()
@@ -19,6 +23,8 @@ var _entrance_pending := true
 var entrance_enabled := true
 var portraits: Node
 var score_formatter: Callable
+var play_button_factory: Callable
+var play_button: StageLongButton
 var scroll: ScrollContainer
 var rows: VBoxContainer
 var own_row: Control
@@ -76,6 +82,7 @@ func refresh() -> void:
 	var has_standings: bool = _snapshot.phase != "idle"
 	countdown.visible = has_standings
 	scroll.visible = has_standings
+	_sync_play_button(_snapshot.phase == "active")
 	countdown.set_remaining(int(_snapshot.get("remaining", 0)))
 	var changed_tournament: bool = previous.get("id") != _snapshot.get("id")
 	if changed_tournament or previous.get("rows") != _snapshot.get("rows") or previous.get("rewards") != _snapshot.get("rewards"):
@@ -85,6 +92,36 @@ func refresh() -> void:
 		var entry: Dictionary = _display_entry(_snapshot.rows[int(own_row.get_meta("rank")) - 1])
 		if entry != own_row.get_meta("leaderboard_entry"):
 			ROW.update(own_row, entry, true, score_formatter, own_row.get_meta("rank_change"))
+
+func _sync_play_button(active: bool) -> void:
+	if active and play_button == null and play_button_factory.is_valid():
+		play_button = play_button_factory.call()
+		play_button.name = "TournamentPlay"
+		play_button.use_stage_layout = false
+		play_button.drop_shadow_enabled = true
+		play_button.hide()
+		add_child(play_button)
+		play_button.visibility_changed.connect(_sync_play_attention)
+		# The tab transition reparents the visible page. StageLongButton stops
+		# its tween on exit, but the new viewport does not run _ready again.
+		play_button.tree_exiting.connect(_stop_play_attention)
+		play_button.tree_entered.connect(_sync_play_attention)
+	if play_button == null:
+		return
+	if play_button.visible != active:
+		play_button.visible = active
+		_layout()
+	if active:
+		var resume := GameState.has_resumable_single_player_level() and !GameState.has_saved_crossword_retry()
+		var caption := tr("COMMON_CONTINUE" if resume else "PLAY_GAME").to_upper()
+		if play_button.button_text != caption:
+			play_button.button_text = caption
+
+func _sync_play_attention() -> void:
+	play_button.attention_bounce_enabled = _live and play_button.is_visible_in_tree()
+
+func _stop_play_attention() -> void:
+	play_button.attention_bounce_enabled = false
 
 func _remember_ranks(changed_tournament: bool) -> void:
 	preload("res://scripts/ui/home_tournament_rank.gd").acknowledge(_snapshot)
@@ -224,7 +261,13 @@ func _layout() -> void:
 		return
 	var list_top := LIST_TOP_GAP
 	scroll.position = Vector2(ROW.CARD_SIDE_MARGIN - 8, list_top)
-	scroll.size = Vector2(ROW.ROW_WIDTH, maxf(0, size.y - list_top))
+	var list_bottom := size.y
+	if play_button != null and play_button.visible:
+		var bottom_inset := PLAY_SCREEN_BOTTOM_GAP - PAGE_BOTTOM_MARGIN
+		var play_position := Vector2((size.x - PLAY_SIZE.x) * 0.5, size.y - PLAY_SIZE.y - bottom_inset)
+		play_button.stage_rect = Rect2(play_position, PLAY_SIZE)
+		list_bottom = play_position.y - PLAY_TOP_GAP
+	scroll.size = Vector2(ROW.ROW_WIDTH, maxf(0, list_bottom - list_top))
 	if !_building_rows and entrance_enabled and _entrance_pending and is_visible_in_tree() and scroll.size.y > 0 and rows.get_child_count() > 0:
 		_entrance_pending = false
 		_list_entrance.play(rows, scroll)
@@ -246,6 +289,8 @@ func dispose() -> void:
 	if !_live:
 		return
 	_live = false
+	if is_instance_valid(play_button):
+		_stop_play_attention()
 	_list_entrance.stop()
 	if is_instance_valid(countdown):
 		countdown.hide()

@@ -41,6 +41,20 @@ func settle() -> void:
 	for _i in range(6):
 		await get_tree().process_frame
 
+func play_from_standings(main: Node, identifier: String, caption: String) -> void:
+	if is_instance_valid(main._home_transition):
+		await main._home_transition.finished
+	await settle()
+	var view: Control = main._portrait_leaderboard
+	check(is_instance_valid(view) and view._tournament_selected, "Later introductions open tournament standings")
+	if !is_instance_valid(view):
+		return
+	check(GameState.tournament_state.id == identifier and !view.has_node("ProfileEditorPopup"), "The current tournament opens without repeating nickname setup")
+	check(!main.game_screen_visible and !is_instance_valid(main.single_player_popup_stage_content) and get_tree().get_nodes_in_group(INTRO.GROUP).is_empty(), "The announcement closes without starting or resuming a level")
+	var play: Control = view._tournament.play_button
+	check(play.is_visible_in_tree() and play.button_text == tr(caption).to_upper(), "Standings offer the appropriate game action")
+	play.pressed.emit()
+
 func clock_text(seconds: int) -> String:
 	return "%02d:%02d:%02d" % [seconds / 3600, (seconds / 60) % 60, seconds % 60]
 
@@ -268,8 +282,9 @@ func run() -> void:
 			check(prompt.countdown.text == clock_text(duration - 1), "Reopening keeps the existing countdown")
 			await get_tree().create_timer(0.4).timeout
 			prompt.action.pressed.emit()
+			await play_from_standings(main, identifier, "PLAY_GAME")
 			await settle()
-			check(is_instance_valid(main.single_player_popup_stage_content), "Play dismisses the tournament introduction and opens theme selection")
+			check(is_instance_valid(main.single_player_popup_stage_content), "Play on the standings opens theme selection")
 			for item: Node in main.single_player_popup_stage_content.find_children("*", "Control", true, false):
 				if item is FlashStageTexture and item.texture != null and item.texture.resource_path.begins_with("res://flash_assets/theme_icons/"):
 					var outline_pixels: float = 2.0 * main.UI_MATERIALS.OUTLINE.STAGE_LAYOUT.pixel_scale(item.get_viewport())
@@ -300,6 +315,7 @@ func run() -> void:
 			await get_tree().create_timer(0.4).timeout
 			prompt.action.pressed.emit()
 			prompt.action.pressed.emit()
+			await play_from_standings(main, identifier, "COMMON_CONTINUE")
 			await get_tree().create_timer(1.1).timeout
 			await settle()
 			check(main.game_screen_visible and main.single_player_active_level_index == unlock_level, "Tournament Play resumes the unfinished level instead of selecting a new theme")

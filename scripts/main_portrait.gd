@@ -12708,6 +12708,7 @@ func _show_leaderboard_screen(tournament: bool = false, retained: Control = null
 	_portrait_leaderboard.tournament_opened.connect(_show_first_tournament_rename.bind(weakref(_portrait_leaderboard)))
 	_portrait_leaderboard.tournament_finished.connect(
 		_on_leaderboard_tournament_finished.bind(weakref(_portrait_leaderboard)), CONNECT_DEFERRED)
+	_portrait_leaderboard.play_button_factory = _create_tournament_play_button
 	content.add_child(_portrait_leaderboard)
 	_portrait_leaderboard._select_tab(tournament)
 	_reward_art.release()
@@ -12717,6 +12718,15 @@ func _show_leaderboard_screen(tournament: bool = false, retained: Control = null
 			_home_transition.finished.connect(open_rename, CONNECT_ONE_SHOT)
 		else:
 			open_rename.call()
+
+func _create_tournament_play_button() -> Control:
+	var resume := GameState.has_resumable_single_player_level()
+	var level_index := GameState.get_resumable_single_player_level_index() if resume else _single_player_next_level_index()
+	var button: Control = PORTRAIT_PRESENTATION.create_main_button(
+		"", 24, false, 0.32, false, false, false, LONG_BUTTON_COLOR_ORANGE
+	)
+	_connect_stage_button_action(button, _play_single_player_from_home)
+	return _style_single_player_level_button(button, level_index)
 
 func _show_first_tournament_rename(source: WeakRef) -> void:
 	var screen: Control = source.get_ref()

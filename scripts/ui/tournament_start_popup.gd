@@ -1,5 +1,5 @@
 extends Node
-## A durable tournament starts with this introduction; Play shares the Home action.
+## A durable tournament starts with this introduction. Its action opens the standings.
 const GROUP: StringName = &"tournament_start_popup"
 const TROPHY := "res://assets/tournament/start_trophy_low.png"
 const PEDESTAL := "res://assets/tournament/start_pedestal.png"
@@ -180,11 +180,8 @@ func _play() -> void:
 		if snapshot.phase != "active" and int(snapshot.reward) == 0 and !GameState.start_tournament():
 			host._show_portrait_status_toast(tr("TOURNAMENT_SAVE_ERROR"))
 			return
-		_close()
-		host._open_tournament_page()
-	else:
-		_close()
-		host._play_single_player_from_home()
+	_close()
+	host._open_tournament_page()
 
 func _go() -> void:
 	if !_first_intro:

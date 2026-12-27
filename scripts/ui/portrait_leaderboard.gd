@@ -33,6 +33,7 @@ const CARD_SIDE_MARGIN = ROW.CARD_SIDE_MARGIN
 const CARD_WIDTH = ROW.CARD_WIDTH
 const ROW_WIDTH = ROW.ROW_WIDTH
 var initial_tournament := false
+var play_button_factory: Callable
 var reward_art := preload("res://scripts/core/event_texture_queue.gd").new()
 var service: Node
 var score_formatter: Callable
@@ -114,6 +115,7 @@ func _ready() -> void:
 	_tournament.entrance_enabled = initial_tournament
 	_tournament.portraits = _portraits
 	_tournament.score_formatter = score_formatter
+	_tournament.play_button_factory = play_button_factory
 	_tournament.profile_requested.connect(func(): profile_requested.emit())
 	_tournament.visible = _tournament_selected
 	_tournament.reward_art = reward_art
@@ -409,7 +411,7 @@ func _layout() -> void:
 	_tournament.position = Vector2(0, TABS.CONTENT_Y + safe)
 	var countdown_size: Vector2 = _tournament.countdown.size * _tournament.countdown.scale
 	_tournament.countdown.position = Vector2((_weekly.size.x - countdown_size.x) * 0.5, _weekly.size.y - countdown_size.y * 0.5)
-	_tournament.size = Vector2(480, maxf(180, size.y - 12 - TABS.CONTENT_Y - safe))
+	_tournament.size = Vector2(480, maxf(180, size.y - TOURNAMENT_PAGE.PAGE_BOTTOM_MARGIN - TABS.CONTENT_Y - safe))
 	_sync_tab_visibility()
 	_update_pin.call_deferred()
 
