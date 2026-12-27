@@ -90,7 +90,8 @@ var _grid_dragged: bool = false
 var _grid_bottom: float
 var _paper_bottom: float
 var _comment_fade_duration: float = DESIGN.get_float("timings.animations.crossword.comment_fade_seconds")
-var _bounce_peak: Vector2 = Vector2.ONE * DESIGN.get_float("timings.animations.word_letters.peak_scale")
+var _cell_wave_scale: Vector2 = Vector2.ONE * DESIGN.get_float("timings.animations.crossword.cell_wave_scale")
+var _letter_peak: Vector2 = Vector2.ONE * DESIGN.get_float("timings.animations.word_letters.peak_scale")
 var _bounce_grow: float = DESIGN.get_float("timings.animations.word_letters.grow_seconds")
 var _bounce_settle: float = DESIGN.get_float("timings.animations.word_letters.settle_seconds")
 var _wave_step: float = DESIGN.get_float("timings.animations.word_letters.wave_step_seconds")
@@ -411,7 +412,7 @@ func play_next_word_wave() -> void:
 	var step: float = minf(_wave_step, _wave_max_travel / maxi(cells.size() - 1, 1))
 	_word_wave = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel(true)
 	for i: int in range(cells.size()):
-		add_letter_bounce(_word_wave, _glyphs[cells[i]], Vector2.ONE, float(i) * step)
+		_add_cell_bounce(_word_wave, _tiles[cells[i]], i, step)
 	_word_wave.finished.connect(_finish_word_wave, CONNECT_ONE_SHOT)
 
 func _finish_word_wave() -> void:
@@ -478,7 +479,7 @@ func play_victory_wave(on_finished: Callable) -> void:
 	var normal := _styles[0]
 	var green := _styles[4]
 	# Cells at the same wave offset with the same starting style change together.
-	# Glyph bounces still belong to individual cells.
+	# Each tile scales independently.
 	var wave_styles: Dictionary = {}
 	_victory_wave = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel(true)
 	for index: int in range(_tiles.size()):
@@ -486,8 +487,9 @@ func play_victory_wave(on_finished: Callable) -> void:
 		if glyph == null:
 			continue
 		var tile := _tiles[index]
-		var delay := step * (tile.position.dot(axis) - first) / PITCH
-		add_letter_bounce(_victory_wave, glyph, Vector2.ONE, delay)
+		var lane := roundi((tile.position.dot(axis) - first) / PITCH)
+		var delay := step * lane
+		_add_cell_bounce(_victory_wave, tile, lane, step)
 		var source := tile.get_theme_stylebox("panel")
 		var key := [source, delay]
 		if wave_styles.has(key):
@@ -511,11 +513,22 @@ func _finish_victory_wave(on_finished: Callable) -> void:
 	_sync_tile_styles()
 	on_finished.call()
 
-func add_letter_bounce(tween: Tween, glyph: Label, start_scale: Vector2, delay: float = 0.0) -> void:
-	glyph.pivot_offset = glyph.size * 0.5
-	tween.tween_property(glyph, "scale", _bounce_peak, _bounce_grow).from(start_scale) \
+func add_letter_bounce(tween: Tween, glyph: Label, start_scale: Vector2) -> void:
+	_add_bounce(tween, glyph, start_scale, _letter_peak, 0.0)
+
+func _add_cell_bounce(tween: Tween, tile: Panel, lane: int, step: float) -> void:
+	# Later lanes overlap earlier ones regardless of the order cells were created.
+	var delay := step * lane
+	var resting_z := tile.z_index
+	tween.tween_callback(tile.set_z_index.bind(resting_z + lane + 1)).set_delay(delay)
+	_add_bounce(tween, tile, Vector2.ONE, _cell_wave_scale, delay)
+	tween.tween_callback(tile.set_z_index.bind(resting_z)).set_delay(delay + _bounce_grow + _bounce_settle)
+
+func _add_bounce(tween: Tween, target: Control, start_scale: Vector2, peak: Vector2, delay: float) -> void:
+	target.pivot_offset = target.size * 0.5
+	tween.tween_property(target, "scale", peak, _bounce_grow).from(start_scale) \
 		.set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-	tween.tween_property(glyph, "scale", Vector2.ONE, _bounce_settle).from(_bounce_peak) \
+	tween.tween_property(target, "scale", Vector2.ONE, _bounce_settle).from(peak) \
 		.set_delay(delay + _bounce_grow).set_trans(Tween.TRANS_BACK).set_ease(Tween.EASE_OUT)
 
 func _advance_selection(previous_cell: int) -> void:

@@ -1445,6 +1445,7 @@ func play_crossword(main: TestUI, width: int) -> void:
 	wave.custom_step(grid._bounce_settle)
 	for index: int in range(grid._glyphs.size()):
 		if grid._glyphs[index] != null:
+			check(grid._tiles[index].z_index == 0, "The victory wave restores the cell draw order")
 			check(grid._tiles[index].get_theme_stylebox("panel") == grid._styles[0],
 				"Every cell uses the standard style again before the reward covers the grid")
 	if await ready_when(func(): return !main.game_screen_visible, "The reward opens as soon as the victory wave finishes"):
@@ -1474,13 +1475,17 @@ func check_victory_wave_steps(grid: Control, wave: Tween, capture_prefix: String
 	for lane: int in range(coordinates.size()):
 		var sample: float = (coordinates[lane] - first) / grid.PITCH * step + sample_offset
 		wave.custom_step(maxf(0.0, sample - wave.get_total_elapsed_time()))
+		var previous_z: int = grid._tiles[lanes[coordinates[lane - 1]][0]].z_index if lane > 0 else 0
 		for index: int in lanes[coordinates[lane]]:
-			check(grid._glyphs[index].scale.x > 1.0 and grid._tiles[index].get_theme_stylebox("panel").bg_color != grid._styles[0].bg_color,
-				"Each letter bounces as its cell turns green when the wave reaches its lane")
+			check(grid._tiles[index].z_index > previous_z, "Each new lane draws above the previous lane during the victory wave")
+			check(grid._tiles[index].scale.x > 1.0 and grid._glyphs[index].scale == Vector2.ONE
+				and grid._tiles[index].z_index > 0 and grid._tiles[index].get_theme_stylebox("panel").bg_color != grid._styles[0].bg_color,
+				"Each cell bounces and turns green when the wave reaches its lane")
 		if lane == 0 and coordinates.size() > 1:
 			for index: int in lanes[coordinates.back()]:
-				check(grid._glyphs[index].scale == Vector2.ONE and grid._tiles[index].get_theme_stylebox("panel").bg_color == grid._styles[0].bg_color,
-					"Trailing letters stay at rest until the wave reaches them")
+				check(grid._tiles[index].scale == Vector2.ONE and grid._tiles[index].z_index == 0
+					and grid._tiles[index].get_theme_stylebox("panel").bg_color == grid._styles[0].bg_color,
+					"Trailing cells stay at rest until the wave reaches them")
 		if lane == int(coordinates.size() / 2) and !capture_prefix.is_empty() and !directory.is_empty():
 			await RenderingServer.frame_post_draw
 			get_viewport().get_texture().get_image().save_png(directory.path_join(capture_prefix + "_victory_wave.png"))
@@ -1493,7 +1498,7 @@ func check_victory_wave_steps(grid: Control, wave: Tween, capture_prefix: String
 		var style: StyleBoxFlat = grid._tiles[index].get_theme_stylebox("panel")
 		check(style.bg_color.is_equal_approx(green.bg_color.lerp(normal.bg_color, 0.5))
 			and style.border_color.is_equal_approx(green.border_color.lerp(normal.border_color, 0.5)),
-			"Cell fill and border fade back together as the letter settles")
+			"Cell fill and border fade back together as the cell settles")
 
 func check_live_reward_cover(main: TestUI, old_screen: Control, source_visual: Control, capture_prefix: String, fade_quiz: bool = false) -> void:
 	var cover: Node = main.content.find_child("ScreenCoverTransition", true, false)

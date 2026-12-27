@@ -514,6 +514,10 @@ func test_stage_rewards_and_ad_receipts() -> void:
 
 func test_reward_vibration() -> void:
 	var counters := preload("res://scripts/ui/portrait_resource_counters.gd").new()
+	check(counters._has_amplitude_control(1), "JNI integer 1 enables soft vibration")
+	check(counters._has_amplitude_control(true), "Boolean true enables soft vibration")
+	for value: Variant in [0, false, null, 2, "1"]:
+		check(!counters._has_amplitude_control(value), "Reject unsupported amplitude result: %s" % str(value))
 	var saved: int = GameState.settings[4]
 	GameState.settings[4] = 1
 	check(!counters._try_reward_vibration(0), "Disabled vibration suppresses reward impacts")

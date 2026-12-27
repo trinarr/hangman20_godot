@@ -803,7 +803,11 @@ func _supports_soft_vibration() -> bool:
 		return false
 	# Android can play every nonzero amplitude at full strength without this capability.
 	var supported: Variant = vibrator.hasAmplitudeControl()
-	return JavaClassWrapper.get_exception() == null and supported is bool and supported
+	return JavaClassWrapper.get_exception() == null and _has_amplitude_control(supported)
+
+func _has_amplitude_control(value: Variant) -> bool:
+	# Godot 4.8 can expose JNI jboolean as an integer.
+	return (value is bool and value) or (value is int and value == 1)
 
 # Coins and stars share one pulse window. Never queue late impacts after a slow frame.
 func _try_reward_vibration(now_ms: int) -> bool:

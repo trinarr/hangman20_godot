@@ -870,16 +870,23 @@ func test_crossword_selection() -> void:
 	check(grid.selected_cell == shared_start and !GameSession.revealed[next_cell], "Click, swipe and guesses cannot move focus during a completed word's wave")
 	var step: float = grid._wave_step
 	wave.custom_step(step * 0.5)
-	check(grid._glyphs[first].scale.x > 1.0 and grid._glyphs[shared_start].scale == Vector2.ONE and grid._glyphs[last].scale == Vector2.ONE, "The wave begins with the first letter")
+	check(grid._tiles[first].scale.x > 1.0 and grid._glyphs[first].scale == Vector2.ONE
+		and grid._tiles[first].z_index > grid._tiles[shared_start].z_index
+		and grid._tiles[shared_start].scale == Vector2.ONE and grid._tiles[last].scale == Vector2.ONE, "The wave scales the first cell without scaling its letter again")
 	wave.custom_step(step)
-	check(grid._glyphs[shared_start].scale.x > 1.0 and grid._glyphs[last].scale == Vector2.ONE, "The wave advances past the separator to the next letter")
+	check(grid._tiles[shared_start].z_index > grid._tiles[first].z_index, "The next cell draws above the previous bouncing cell")
+	check(grid._tiles[shared_start].scale.x > 1.0 and grid._tiles[last].scale == Vector2.ONE, "The wave advances past the separator to the next cell")
 	wave.custom_step(step)
-	check(grid._glyphs[last].scale.x > 1.0, "The last letter participates in the wave")
+	check(grid._tiles[last].scale.x > 1.0, "The last cell participates in the wave")
 	main._refresh_portrait_game_runtime_state()
 	check(grid._word_wave == wave and grid._word_wave_queue.is_empty(), "Refreshing a completed word does not replay its wave")
 	check(grid.selected_cell == shared_start and grid._comment_label.text == "First word comment", "The old focus remains while the last letter is still bouncing")
+	wave.custom_step(grid._bounce_grow - wave.get_total_elapsed_time())
+	check(grid._tiles[first].scale.is_equal_approx(grid._cell_wave_scale), "The first cell reaches the full bounce peak")
 	wave.custom_step(1.0)
-	check(grid._glyphs[first].scale == Vector2.ONE and grid._glyphs[last].scale == Vector2.ONE, "The wave restores each letter to its resting size")
+	for cell: int in [first, shared_start, last]:
+		check(grid._tiles[cell].z_index == 0, "The word wave restores the cell draw order")
+	check(grid._tiles[first].scale == Vector2.ONE and grid._tiles[shared_start].scale == Vector2.ONE and grid._tiles[last].scale == Vector2.ONE, "The wave restores each cell to its resting size")
 	check(grid.selected_cell == next_cell and grid._target_comment == "Second word comment", "The finished wave selects the first hidden cell of the next word and starts its comment transition")
 	if grid._comment_tween != null:
 		grid._comment_tween.custom_step(grid._comment_fade_duration * 1.5)

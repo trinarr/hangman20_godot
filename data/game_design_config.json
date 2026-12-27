@@ -323,6 +323,7 @@
         "wave_max_travel_seconds": 0.54
       },
       "crossword": {
+        "cell_wave_scale": 1.15,
         "comment_fade_seconds": 0.12
       },
       "quiz": {
