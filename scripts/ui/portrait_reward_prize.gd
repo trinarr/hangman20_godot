@@ -21,6 +21,7 @@ const PORTRAIT_STAGE_LAYOUT: GDScript = preload("res://scripts/ui/portrait_stage
 const COIN_PACK_PATH := "res://flash_assets/coin_pack_04.png"
 const REWARD_CHEST_FLASH_SHADER: Shader = preload("res://shaders/reward_chest_flash.gdshader")
 const REWARD_CONFETTI_SCRIPT: GDScript = preload("res://scripts/ui/reward_confetti.gd")
+const HEADING_SNAPSHOT = preload("res://scripts/ui/reward_heading_snapshot.gd")
 const CHEST_STARS_PATH := "res://flash_assets/chest_stars_reward.png"
 
 const WATCH_AD_ICON_TEXTURE: Texture2D = preload("res://flash_assets/watch_ad_icon.png")

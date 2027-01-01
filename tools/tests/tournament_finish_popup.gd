@@ -304,6 +304,11 @@ func finish_reward_check(main: Node, screen: Node, title: Label, counter: Label,
 	await get_tree().create_timer(1.8).timeout
 	check(counter.text == main._soft_currency_balance_text(before + amount), "HUD finishes at the already saved balance")
 	check(is_equal_approx(main.COMPOSITED_FADE.get_opacity(title), 1.0) and !screen.action.button_disabled, "Heading and Continue finish fully visible")
+	if DisplayServer.get_name() != "headless":
+		for heading: String in ["TournamentRewardTitle", "TournamentRewardSubtitle"]:
+			var image := main.content.find_child(heading + "Snapshot", true, false) as TextureRect
+			check(is_instance_valid(image) and image.is_visible_in_tree() and image.texture != null,
+				"Settled tournament heading uses a texture after the fade")
 	check(screen.prize.get_global_rect().get_center().distance_to(get_viewport().get_visible_rect().get_center()) < 1.0, "Reward finishes at the screen center")
 	check(!is_instance_valid(screen._previous_frame), "Previous popup snapshot is removed after crossfade")
 	if screen._gift:

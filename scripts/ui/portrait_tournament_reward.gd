@@ -87,7 +87,9 @@ func _build_header(rank: int) -> void:
 	FADE.wrap(title)
 	for label: Label in [subtitle, title]:
 		FADE.set_opacity(label, 0.0)
-		_tween(label).tween_property(FADE.wrap(label), "opacity", 1.0, PORTRAIT_FINAL_REWARD_BACKGROUND_FADE_DURATION)
+		var reveal := _tween(label)
+		reveal.tween_property(FADE.wrap(label), "opacity", 1.0, PORTRAIT_FINAL_REWARD_BACKGROUND_FADE_DURATION)
+		reveal.tween_callback(HEADING_SNAPSHOT.capture.bind(label))
 
 func _crossfade_previous_frame(parent: Control, frame_texture: Texture2D) -> void:
 	if frame_texture == null:

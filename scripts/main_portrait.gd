@@ -10459,6 +10459,7 @@ func _start_single_player_reward_intro_deferred(
 		COMPOSITED_FADE.set_opacity(reward_body, 1.0)
 		if hud_content != null and is_instance_valid(hud_content):
 			COMPOSITED_FADE.set_opacity(hud_content, 1.0)
+		_cache_reward_heading(title_visual)
 		if completion_callback.is_valid():
 			completion_callback.call()
 		return
@@ -10548,8 +10549,15 @@ func _start_single_player_reward_intro_deferred(
 		)
 	await body_tween.finished
 
+	_cache_reward_heading(title_visual)
 	if completion_callback.is_valid():
 		completion_callback.call()
+
+func _cache_reward_heading(visual: Control) -> void:
+	if !is_instance_valid(visual) or !visual.is_inside_tree():
+		return
+	for label_name: String in ["RewardTitle", "RewardSubtitle"]:
+		REWARD_PRIZE_COMPONENT.HEADING_SNAPSHOT.capture(visual.find_child(label_name, true, false) as Label)
 
 
 func _stage_final_reward_glow(rect: Rect2, tint_color: Color = Color.WHITE) -> TextureRect:

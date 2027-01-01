@@ -301,6 +301,12 @@ func check_opening_sequence(language: String, width: int) -> void:
 				break
 			check(GameState.get_soft_currency() == 600 and GameState.get_stars() == 50,
 				"Opening the tutorial chest deposits the starting balance")
+			if DisplayServer.get_name() != "headless":
+				for heading: String in ["RewardTitle", "RewardSubtitle"]:
+					var source := main.content.find_child(heading, true, false) as Label
+					var image := main.content.find_child(heading + "Snapshot", true, false) as TextureRect
+					check(is_instance_valid(image) and image.is_visible_in_tree() and image.texture != null
+						and is_instance_valid(source) and !source.visible, "The settled tutorial heading uses its snapshot")
 			check(!is_instance_valid(main._portrait_final_reward_double_button)
 				and main.content.find_child("ThemeUnlockProgress", true, false) == null,
 				"The tutorial chest offers only Continue")

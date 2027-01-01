@@ -34,11 +34,14 @@ class PaperPiece:
 	var width: float = 0.0
 	var curl: float = 0.0
 	var color: Color = Color.WHITE
-	var points: PackedVector2Array = PackedVector2Array()
-	var colors: PackedColorArray = PackedColorArray()
+	var first_vertex: int
 
 var _pieces: Array[PaperPiece] = []
 var _started: bool = false
+var _mesh := ArrayMesh.new()
+var _vertices := PackedVector2Array()
+var _colors := PackedColorArray()
+var _indices := PackedInt32Array()
 
 func _ready() -> void:
 	set_process(false)
@@ -69,11 +72,15 @@ func burst() -> void:
 		piece.width = rng.randf_range(2.5, 4.0) * PIECE_SIZE_SCALE
 		piece.curl = rng.randf_range(1.2, 3.5) * PIECE_SIZE_SCALE if index % 3 == 0 else 0.0
 		piece.color = PALETTE[index % PALETTE.size()]
-		# Reuse polygon buffers instead of creating nodes or arrays every frame.
-		var vertex_count: int = 10 if piece.curl > 0.0 else 4
-		piece.points.resize(vertex_count)
-		piece.colors.resize(vertex_count)
+		# Two vertices per sample. Keep the strip topology for the whole burst.
+		piece.first_vertex = _vertices.size()
+		var samples := 5 if piece.curl > 0.0 else 2
+		_vertices.resize(piece.first_vertex + samples * 2)
+		for segment in range(samples - 1):
+			var a := piece.first_vertex + segment * 2
+			_indices.append_array(PackedInt32Array([a, a + 2, a + 1, a + 2, a + 3, a + 1]))
 		_pieces.append(piece)
+	_colors.resize(_vertices.size())
 	set_process(true)
 	queue_redraw()
 
@@ -97,6 +104,9 @@ func _advance(delta: float) -> void:
 			continue
 		piece.age += delta
 		if piece.age >= piece.lifetime:
+			# Collapse expired strips without moving the remaining vertex ranges.
+			for vertex in range(10 if piece.curl > 0.0 else 4):
+				_vertices[piece.first_vertex + vertex] = Vector2.ZERO
 			_pieces.remove_at(index)
 			continue
 		var falling: bool = piece.velocity.y >= 0.0
@@ -110,6 +120,8 @@ func _advance(delta: float) -> void:
 		piece.angle += piece.spin * delta
 
 func _draw() -> void:
+	if _pieces.is_empty():
+		return
 	for piece: PaperPiece in _pieces:
 		if piece.delay > 0.0:
 			continue
@@ -121,16 +133,25 @@ func _draw() -> void:
 		var tint: Color = piece.color.darkened(0.24 * (1.0 - facing) * 0.5)
 		tint.a = alpha
 		var samples: int = 5 if piece.curl > 0.0 else 2
+		var pose := Transform2D(piece.angle, piece.position)
+		var across := pose.y * half_width
 		for index: int in range(samples):
 			var along: float = float(index) / float(samples - 1)
 			var x: float = (along - 0.5) * piece.length
 			var bend: float = sin(along * PI + phase * 0.45) * piece.curl
-			piece.points[index] = Vector2(x, bend - half_width)
-			piece.points[samples * 2 - 1 - index] = Vector2(x, bend + half_width)
+			var center := pose * Vector2(x, bend)
+			var vertex := piece.first_vertex + index * 2
+			_vertices[vertex] = center - across
+			_vertices[vertex + 1] = center + across
 			var shade: Color = tint.lightened(0.15 * along)
 			shade.a = alpha
-			piece.colors[index] = shade
-			piece.colors[samples * 2 - 1 - index] = tint
-		draw_set_transform(piece.position, piece.angle)
-		draw_polygon(piece.points, piece.colors)
-	draw_set_transform(Vector2.ZERO)
+			_colors[vertex] = shade
+			_colors[vertex + 1] = tint
+	var arrays := []
+	arrays.resize(Mesh.ARRAY_MAX)
+	arrays[Mesh.ARRAY_VERTEX] = _vertices
+	arrays[Mesh.ARRAY_COLOR] = _colors
+	arrays[Mesh.ARRAY_INDEX] = _indices
+	_mesh.clear_surfaces()
+	_mesh.add_surface_from_arrays(Mesh.PRIMITIVE_TRIANGLES, arrays)
+	draw_mesh(_mesh, null)
