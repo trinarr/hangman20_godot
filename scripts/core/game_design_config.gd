@@ -62,7 +62,15 @@ static func single_stage_reward(word_count: int) -> Dictionary:
 		"amount": get_int_range("economy.rewards.single_stage_level.amount", 1, get_int("economy.maximum_single_reward"))}
 
 static func level_stage_count(level_number: int) -> int:
-	return get_int_range("progression.quiz.questions_per_level", 1, 12) if is_quiz_level(level_number) else 1
+	return quiz_question_count(level_number) if is_quiz_level(level_number) else 1
+
+static func quiz_question_count(level_number: int) -> int:
+	var count := 1
+	for tier: Dictionary in get_array("progression.quiz.questions_per_level"):
+		if level_number < int(tier.from_level):
+			break
+		count = int(tier.count)
+	return count
 
 static func crossword_win_reward(remaining_attempts: int, bonus_level: bool) -> Vector2i:
 	if bonus_level:
@@ -190,9 +198,9 @@ static func _validate_loaded_config() -> void:
 	if get_int("progression.bonus_level.every_levels") <= 0:
 		_fatal_config_error("progression.bonus_level.every_levels must be greater than zero")
 	get_int_range("progression.quiz.level_interval", 1, 1000)
-	var questions := get_int_range("progression.quiz.questions_per_level", 1, 12)
+	var questions := _validate_quiz_counts()
 	var quiz_coins := get_array("economy.rewards.quiz_coins_by_correct_answers")
-	if quiz_coins.size() != questions + 1:
+	if quiz_coins.size() < questions + 1:
 		_fatal_config_error("Quiz rewards must cover zero through all correct answers")
 	var previous_coins := 0
 	for value: Variant in quiz_coins:
@@ -291,6 +299,26 @@ static func _validate_theme_unlock_milestones() -> void:
 			_fatal_config_error("Duplicate theme ID in unlock progression: %d" % theme_id)
 		previous_level = after_level
 		seen[theme_id] = true
+
+static func _validate_quiz_counts() -> int:
+	const PATH := "progression.quiz.questions_per_level"
+	var tiers := get_array(PATH)
+	if tiers.is_empty():
+		_fatal_config_error(PATH + " must not be empty")
+	var previous := 0
+	var maximum := 0
+	for tier: Variant in tiers:
+		if !(tier is Dictionary):
+			_fatal_config_error("Expected dictionary in " + PATH)
+		var start := _require_integer_field(tier, "from_level", PATH)
+		var count := _require_integer_field(tier, "count", PATH)
+		if start <= previous or (previous == 0 and start != 1):
+			_fatal_config_error(PATH + " must start at level 1 and increase strictly")
+		if count < 1 or count > 12:
+			_fatal_config_error(PATH + " count must be between 1 and 12")
+		previous = start
+		maximum = maxi(maximum, count)
+	return maximum
 
 static func _validate_level_stage_counts() -> void:
 	var ranges: Array = get_array("progression.level_stage_counts")

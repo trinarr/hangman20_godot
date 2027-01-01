@@ -137,8 +137,8 @@ func test_crossword(selected: String) -> void:
 	var retry: RefCounted = crossword.build("ABACA", 0.5, candidates, 3)
 	check(retry.entries.size() == 3 and retry.entries[1].y == 0 and crossword.restore("ABACA", retry.entries) != null,
 		"An off-center crossing is kept when it allows the last word to fit")
-	for level: int in [2, 3, 4, 5, 10, 11, 15, 20, 21, 25, 30]:
-		check(design.level_stage_count(level) == (3 if level in [5, 15, 25] else 1), "A level is one crossword or three quiz questions")
+	for level: int in [2, 3, 4, 5, 10, 11, 15, 20, 21, 25, 30, 35, 55, 65]:
+		check(design.level_stage_count(level) == {5: 3, 15: 3, 25: 3, 35: 4, 55: 4, 65: 5}.get(level, 1), "A level is one crossword or a scheduled quiz")
 	for language: String in MATRIX.languages():
 		GameState.set_word_language(language)
 		Database.load_languages(language, language)

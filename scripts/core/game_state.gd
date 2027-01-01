@@ -3062,8 +3062,8 @@ func get_or_create_single_level_seed(lang: String, level_index: int, _difficulty
 	return seed
 
 func is_single_player_quiz_chain(lang: String, level_index: int, count: int) -> bool:
-	# A quiz started before the tutorial offset was fixed keeps its saved chain.
-	return count == GAME_DESIGN.get_int("progression.quiz.questions_per_level") and get_single_level_question_slots(lang, level_index).size() == count
+	# Saved quiz slots preserve the chain across schedule and length changes.
+	return count > 0 and get_single_level_question_slots(lang, level_index).size() == count
 
 func get_started_single_level_stage_count(lang: String, level_index: int) -> int:
 	# Selected themes and progress already persist the shape of a started attempt.
@@ -3354,8 +3354,9 @@ func mark_single_level_word_played(
 			completion_stars = crossword_completion_reward.y
 		else:
 			var guessed_count: int = get_single_level_guessed_count(lang, level_index, word_count, difficulty)
-			if quiz_chain and word_count == GAME_DESIGN.get_int("progression.quiz.questions_per_level"):
-				completion_bonus = int(GAME_DESIGN.get_array("economy.rewards.quiz_coins_by_correct_answers")[guessed_count])
+			if quiz_chain:
+				var rewards: Array = GAME_DESIGN.get_array("economy.rewards.quiz_coins_by_correct_answers")
+				completion_bonus = int(rewards[mini(guessed_count, rewards.size() - 1)])
 			else:
 				# Preserve the curve for legacy and mixed stages.
 				completion_bonus = _single_player_level_completion_bonus(level_index, guessed_count, word_count)

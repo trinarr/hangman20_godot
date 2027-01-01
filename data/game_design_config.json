@@ -57,7 +57,11 @@
     },
     "quiz": {
       "level_interval": 5,
-      "questions_per_level": 3
+      "questions_per_level": [
+        {"from_level": 1, "count": 3},
+        {"from_level": 26, "count": 4},
+        {"from_level": 56, "count": 5}
+      ]
     }
   },
   "difficulty": {
@@ -111,7 +115,7 @@
       "crossword_win": {"base_coins": 30, "coins_per_attempt": 10, "base_stars": 10, "stars_per_attempt": 4},
       "bonus_crossword_win": {"base_coins": 60, "coins_per_attempt": 20, "base_stars": 20, "stars_per_attempt": 8},
       "quiz_stage_coin_multiplier": 1.0,
-      "quiz_coins_by_correct_answers": [10, 25, 55, 100],
+      "quiz_coins_by_correct_answers": [10, 25, 55, 100, 160, 235],
       "completion_coin_curve_strength": 1.0,
       "level_completion_base_coins": 10,
       "level_completion_per_win_coins": 10,

@@ -56,7 +56,9 @@ def resolve(config: dict[str, Any], path: str) -> Any:
 def stage_count(config: dict[str, Any], level: int) -> int:
     quiz = config["progression"]["quiz"]
     bonus_interval = config["progression"]["bonus_level"]["every_levels"]
-    return quiz["questions_per_level"] if level % quiz["level_interval"] == 0 and level % bonus_interval != 0 else 1
+    if level <= 0 or level % quiz["level_interval"] or level % bonus_interval == 0:
+        return 1
+    return next(tier["count"] for tier in reversed(quiz["questions_per_level"]) if level >= tier["from_level"])
 
 
 def validate_difficulty(config: dict[str, Any]) -> None:
@@ -122,8 +124,18 @@ def validate_progression(config: dict[str, Any]) -> None:
     every_levels = require_int(resolve(config, "progression.bonus_level.every_levels"), "progression.bonus_level.every_levels")
     require(every_levels > 0, "Bonus-level interval must be positive")
     interval = require_int(resolve(config, "progression.quiz.level_interval"), "progression.quiz.level_interval")
-    count = require_int(resolve(config, "progression.quiz.questions_per_level"), "progression.quiz.questions_per_level")
-    require(1 <= interval <= 1000 and 1 <= count <= 12, "Invalid quiz chain configuration")
+    require(1 <= interval <= 1000, "Invalid quiz interval")
+    path = "progression.quiz.questions_per_level"
+    tiers = require_list(resolve(config, path), path)
+    require(bool(tiers), f"{path} must not be empty")
+    previous = 0
+    for index, raw in enumerate(tiers):
+        tier = require_dict(raw, f"{path}[{index}]")
+        start = require_int(tier.get("from_level"), f"{path}[{index}].from_level")
+        count = require_int(tier.get("count"), f"{path}[{index}].count")
+        require(start > previous and (index > 0 or start == 1), f"{path} must start at 1 and increase strictly")
+        require(1 <= count <= 12, f"{path}[{index}].count must be between 1 and 12")
+        previous = start
 
 
 def runtime_references() -> dict[str, str]:
@@ -280,8 +292,8 @@ def main() -> None:
             "Maximum balance/reward values are inconsistent")
     quiz_path = "economy.rewards.quiz_coins_by_correct_answers"
     quiz_coins = resolve(config, quiz_path)
-    questions = require_int(resolve(config, "progression.quiz.questions_per_level"), "progression.quiz.questions_per_level")
-    require(isinstance(quiz_coins, list) and len(quiz_coins) == questions + 1,
+    questions = max(tier["count"] for tier in resolve(config, "progression.quiz.questions_per_level"))
+    require(isinstance(quiz_coins, list) and len(quiz_coins) >= questions + 1,
             "Quiz rewards must cover zero through all correct answers")
     previous = 0
     for index, amount in enumerate(quiz_coins):

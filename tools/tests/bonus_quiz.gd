@@ -43,15 +43,16 @@ func run() -> void:
 		await check_late_crossword_fallback(main, language, true)
 		await check_late_crossword_fallback(main, language, false)
 		check_legacy_level(main, language)
+		check_quiz_lengths(main, language)
 	main.queue_free()
 	await get_tree().process_frame
 	print("BONUS_QUIZ checks=", checks, " failures=", failures)
 	get_tree().quit(1 if failures else 0)
 
 func check_new_levels(main: Node, language: String) -> void:
-	for index in range(31):
-		check(main._single_player_is_bonus_level(index) == (index in [10, 20, 30]), "Hard crossword at displayed level %d" % index)
-		check(main._single_player_level_word_target(index) == (3 if index in [5, 15, 25] else 1), "Stage count at displayed level %d" % index)
+	for index in range(66):
+		check(main._single_player_is_bonus_level(index) == (index > 0 and index % 10 == 0), "Hard crossword at displayed level %d" % index)
+		check(main._single_player_level_word_target(index) == {5: 3, 15: 3, 25: 3, 35: 4, 45: 4, 55: 4, 65: 5}.get(index, 1), "Stage count at displayed level %d" % index)
 	for level: int in [0, 1, 2, 4, 9, 10, 14, 19, 20, 24, 29, 30]:
 		check(main._single_player_level_word_target(level) == 1, "New crossword uses one stage: " + language)
 		check(main._single_player_level_question_slots(level, 1).is_empty(), "Crossword has no quiz slots: " + language)
@@ -275,6 +276,23 @@ func check_late_crossword_fallback(main: Node, language: String, resume_quiz: bo
 	GameState.clear_pending_single_player_reward(false)
 	GameSession.discard_current_round()
 	main._clear()
+
+func check_quiz_lengths(main: Node, language: String) -> void:
+	for wins: int in [3, 4, 5]:
+		GameState.single_player = {}
+		GameState._single_player_bucket(language)["unlocked_level"] = 25
+		var count := wins
+		GameState.select_single_level_theme(language, 25, 0, count)
+		GameState.set_single_level_question_slots(language, 25, range(count))
+		GameState.load_game()
+		main._invalidate_single_player_level_cache()
+		check(main._single_player_level_word_target(25) == count, "Reload preserves quiz length: " + language)
+		for slot: int in range(count):
+			var result := GameState.mark_single_level_word_played(language, 25, slot, count, slot < wins, true, -1, false, false)
+			var expected: int = {3: 100, 4: 160, 5: 235}[wins] if slot == count - 1 else 0
+			check(result.completion_bonus == expected, "Quiz bonus by correct answers: " + language)
+		var repeat := GameState.mark_single_level_word_played(language, 25, count - 1, count, true, true, -1, false, false)
+		check(repeat.completion_bonus == 0, "Repeated quiz result has no second bonus: " + language)
 
 func check_legacy_level(main: Node, language: String) -> void:
 	for legacy: Dictionary in [

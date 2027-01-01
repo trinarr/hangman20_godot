@@ -139,9 +139,11 @@ func check_campaign() -> void:
 func check_campaign_rules() -> void:
 	check_crossword_connectivity()
 	check(is_equal_approx(UIEffects.QUIZ_FEEDBACK_HOLD_SECONDS, 1.0), "The result holds for 1 second before exiting")
-	for level: int in range(1, 31):
+	for level: int in range(1, 66):
 		check(DESIGN.is_bonus_level(level) == (level % 10 == 0), "Every tenth level is hard")
-		check(DESIGN.level_stage_count(level) == (3 if level % 10 == 5 else 1), "Only levels ending in five have three questions")
+		var questions := 3 if level < 26 else (4 if level < 56 else 5)
+		check(DESIGN.quiz_question_count(level) == questions, "Quiz length changes at levels 26 and 56")
+		check(DESIGN.level_stage_count(level) == (questions if level % 10 == 5 else 1), "Only levels ending in five use quiz lengths")
 
 func check_levels(language: String, dimensions: Vector2i) -> void:
 	GameState.guided_onboarding_completed = true
