@@ -129,6 +129,9 @@ func run() -> void:
 			check(int(saved.get("theme_id", -1)) == 9 and Database.get_theme_id(GameSession.theme_id) == 9, "Fresh first crossword uses General in both the session and save")
 			check(!main._tutorial.visible and main._portrait_crossword._entrance_wave == null,
 				"Consent does not cover the tutorial entrance")
+			for tile: Panel in main._portrait_crossword._tiles:
+				if tile != null:
+					check(tile.has_meta(&"composited_branch"), "Playable tiles are prepared before consent closes")
 			check(!main._tutorial.skip_button.is_visible_in_tree(), "Skip stays hidden before tutorial input")
 			main._accept_legal_documents()
 			main._accept_legal_documents()
@@ -155,6 +158,7 @@ func run() -> void:
 			await settle()
 			check(main.home_builds == 0 and main.resumes == 1, "Restart restores the first crossword directly exactly once")
 			check(main.game_screen_visible and GameSession.to_save_data() == round_saved, "Restart preserves the first crossword")
+			check_preview_history(language, "interrupted restart")
 			var reopened_title := main._portrait_top_bar_content.find_child("GameLevelTitle", true, false) as Label
 			check(is_instance_valid(reopened_title) and reopened_title.text == expected_title, "First crossword restores the same level title on restart")
 			check(get_tree().get_nodes_in_group(main.PORTRAIT_LEGAL_POPUP_GROUP).is_empty(), "Restart keeps accepted consent")
@@ -180,6 +184,7 @@ func run() -> void:
 				main._confirm_skip_tutorial()
 				check(main.last_result_data.get("tutorial_completed", false) and !GameSession.is_active,
 					"Skipping the welcome commits completion before the fade")
+				check_preview_history(language, "skip")
 				await close_main()
 				GameState.load_game()
 				GameState.interface_language = language
@@ -212,6 +217,24 @@ func run() -> void:
 	await close_main()
 	print("FIRST_WORD_STARTUP " + JSON.stringify({"checks": checks, "failures": failures}))
 	get_tree().quit(0 if failures.is_empty() else 1)
+
+func check_preview_history(language: String, stage: String) -> void:
+	var theme := Database.get_theme_index_by_id(9)
+	var queued := {}
+	for candidate: Dictionary in main._campaign_word_queue(theme, main._campaign_used_words(1)):
+		queued[main._campaign_word_key(candidate.text)] = true
+	var recorded := GameState.get_campaign_seen_words(language)
+	for history: Dictionary in GameState.single_player[language].word_stats.values():
+		for field: String in ["last_seen", "recent_words"]:
+			for key: String in history.get(field, []):
+				recorded[main._campaign_word_key(key)] = true
+	var opening: Array = preload("res://scripts/core/game_design_config.gd").opening_crossword_words(1, language, 9)
+	for word: String in opening:
+		check(recorded.has(main._campaign_word_key(word)), stage + " records the playable word " + word)
+	for entry: Array in preload("res://scripts/ui/tutorial_crossword_preview.gd").INTRO_WORDS[language]:
+		var key: String = main._campaign_word_key(entry[0])
+		check(!recorded.has(key), stage + " excludes preview from word_stats: " + key)
+		check(queued.has(key), stage + " keeps preview eligible for normal selection: " + key)
 
 func advance_tutorial() -> void:
 	var deadline := Time.get_ticks_msec() + 5000
@@ -276,6 +299,7 @@ func check_tutorial_resume(language: String) -> void:
 		GameState._on_heart_tick()
 		check(!GameState._save_retry_pending, "Automatic retry saves the solved grid")
 	check(main.last_result_data.get("tutorial_completed", false), "Tutorial completion is committed before animation")
+	check_preview_history(language, "win")
 	await close_main()
 	GameState.load_game()
 	GameState.interface_language = language
@@ -284,6 +308,7 @@ func check_tutorial_resume(language: String) -> void:
 	await check_restored_tutorial_reward(balance)
 
 func check_restored_tutorial_reward(balance: Vector2i) -> void:
+	check_preview_history(Database.current_language, "reward restart")
 	var pending := GameState.get_pending_single_player_reward()
 	check(pending.get("tutorial_reward", false) and pending.get("amount") == 600 and pending.get("stars_amount") == 50
 		and !GameState.starting_reward_pending, "Restart restores the one-time tutorial chest and both amounts")

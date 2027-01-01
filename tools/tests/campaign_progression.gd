@@ -30,6 +30,12 @@ class TestUI extends "res://scripts/main_portrait.gd":
 	var store_review_requests: Array[String] = []
 	var collections: Array[Dictionary] = []
 	var home_collection_origins: Dictionary[String, Vector2] = {}
+	var inspect_intro := false
+
+	func _play_crossword_opening_wave(grid_id: int, after_loading: bool = false) -> void:
+		super._play_crossword_opening_wave(grid_id, after_loading)
+		if inspect_intro and _portrait_crossword._preview != null:
+			_portrait_crossword._entrance_wave.pause()
 
 	func _ready() -> void:
 		_build_root()
@@ -269,6 +275,7 @@ func check_opening_sequence(language: String, width: int) -> void:
 	var main := TestUI.new()
 	main.show_reward_ads = true
 	add_child(main)
+	main.inspect_intro = true
 	main._confirm_single_player_theme_selection(0, Database.get_theme_index_by_id(9))
 	for level_index: int in range(3):
 		var header := main._portrait_top_bar_content.find_child("GameLevelTitle", true, false) as Label
@@ -379,6 +386,22 @@ func capture_tutorial(width: int, step: String) -> void:
 		get_viewport().get_texture().get_image().save_png(dir.path_join("tutorial_%s_%d_%s.png" % [Database.current_language, width, step]))
 
 func check_tutorial(main: TestUI, width: int) -> void:
+	if !await ready_when(func(): return main._portrait_crossword._entrance_wave != null, "Welcome wave starts"):
+		return
+	main.inspect_intro = false
+	var board := main._portrait_crossword
+	var wave := board._entrance_wave
+	var anchor: Panel = board._tiles[0]
+	var bounds: Rect2 = board._preview.bounds
+	var distance := (bounds.end.x - board.TILE_SIZE - anchor.position.x) / (bounds.size.x - board.TILE_SIZE)
+	var midpoint := main.PORTRAIT_GAME_ENTRANCE_START_DELAY + distance * main.PORTRAIT_ROUND_END_KEY_WAVE_DURATION + 0.5 * main.PORTRAIT_ROUND_END_KEY_FADE_DURATION
+	wave.custom_step(midpoint / main.PORTRAIT_GAME_ENTRANCE_SPEED_MULTIPLIER)
+	var column_alpha := board._preview._opacity[anchor.position.x]
+	check(is_equal_approx(column_alpha, 0.75) and is_equal_approx(column_alpha, board.FADE.get_opacity(anchor))
+		and is_equal_approx(anchor.scale.x, lerpf(main.PORTRAIT_ROUND_END_KEY_SCALE, 1.0, column_alpha)),
+		"Decorative and playable cells share the opening wave and fade")
+	await capture_tutorial(width, "entrance")
+	wave.play()
 	if !await ready_when(func(): return is_instance_valid(main._tutorial) and main._tutorial.visible, "Tutorial is visible"):
 		return
 	var tutorial := main._tutorial
@@ -390,6 +413,45 @@ func check_tutorial(main: TestUI, width: int) -> void:
 		"Tutorial uses a 64% black dimmer")
 	check(GameSession.revealed.count(false) == 4, "Four moves in the first crossword")
 	var grid := main._portrait_crossword
+	var preview := grid._preview
+	var preview_ref := weakref(preview) as WeakRef
+	var atlas_ref := weakref(preview._atlas) as WeakRef
+	# The decorative preview is larger than the maximum playable save.
+	var reference := preload("res://scripts/core/word_crossword.gd").restore(grid.model.entries[0].text, grid.model.entries)
+	for word: Array in preview.INTRO_WORDS[Database.current_language]:
+		var start := Vector2i(word[1], word[2])
+		var direction := Vector2i.DOWN if word[3] else Vector2i.RIGHT
+		check(reference._crossings(word[0], start, direction) > 0, "Preview connects without conflicts: " + word[0])
+		reference._place(word[0], start, direction)
+	check(reference.entries.size() == 18 and grid.model.entries.size() == 2
+		and preview._positions.size() == reference.cells.size() - grid.model.cells.size(),
+		"One drawing layer adds sixteen valid words to the playable pair")
+	check(preview.get_child_count() == 1 and preview._atlas.get_parent() == preview
+		and preview._atlas.render_target_update_mode in [SubViewport.UPDATE_ONCE, SubViewport.UPDATE_DISABLED]
+		and preview._atlas.size.x * preview._atlas.size.y <= 400000,
+		"Preview shares one bounded, single-update atlas without column layers")
+	if reference != null:
+		var numbers := {}
+		for point: Vector2i in reference.cells:
+			var letter: String = reference.letters[reference.cells[point]]
+			var number := str(numbers.get_or_add(letter, numbers.size() + 1))
+			if grid.model.cells.has(point):
+				check(grid.tutorial_number(grid.model.cells[point]) == number, "Playable number stays unchanged")
+			else:
+				var offset: Vector2i = point - grid.model.bounds.position
+				var index: int = preview._positions.find(Vector2(offset.y, offset.x) * grid.PITCH)
+				check(index >= 0 and preview._numbers[index] == number, "Preview matches crossword numbering")
+	check(tutorial._cat._paws.modulate.a == 1.0, "Cat arrives with paws")
+	var clip: Rect2 = grid._grid_clip.get_global_rect()
+	check(absf(clip.position.x) < 0.1 and absf(clip.end.x - main.get_viewport_rect().size.x) < 0.1,
+		"Intro draws to both screen edges")
+	check(is_equal_approx(grid._edge_material.get_shader_parameter("paper_dim"), tutorial._shade.color.a),
+		"Faded paper matches the tutorial dimmer")
+	var initial_cells: Array[Rect2] = []
+	var normal_scale := grid._normal_scale
+	check(is_equal_approx(grid._grid.scale.x, normal_scale * 0.85), "Welcome starts at 85% of the fitted pair")
+	for tile: Panel in grid._tiles:
+		initial_cells.append(tile.get_global_rect())
 	var keyboard_top: float = INF
 	for entry: Dictionary in main._portrait_game_keyboard_buttons:
 		keyboard_top = minf(keyboard_top, entry.button.get_global_rect().position.y)
@@ -397,6 +459,8 @@ func check_tutorial(main: TestUI, width: int) -> void:
 	check(!grid._comment_fade.visible and !grid._comment_backdrop.visible
 		and !main._portrait_game_hint_buttons[0].visible, "Tutorial row replaces the comment and the hint")
 	var skip := tutorial.skip_button
+	check(clip.position.y > skip.get_global_rect().end.y and clip.end.y < tutorial._bubble.get_global_rect().position.y,
+		"Expanded intro stays between the header and the dialogue")
 	var settings := main._portrait_top_bar_content.get_node("CrosswordSettingsButton") as Control
 	check(skip.is_visible_in_tree() and !settings.visible, "Skip replaces settings")
 	for step: int in range(6):
@@ -413,6 +477,16 @@ func check_tutorial(main: TestUI, width: int) -> void:
 			and is_equal_approx(tutorial._heading.size.x, tutorial._bubble.size.x - 2.0 * padding), "Dialogue has symmetric padding")
 		check(tutorial._heading.get_content_height() <= tutorial._heading.size.y, "Tutorial text fits")
 		if step == 1:
+			check(tutorial._heading.get_line_count() == 2, "The number rule fits exactly two lines")
+			await ready_when(func(): return preview_ref.get_ref() == null and atlas_ref.get_ref() == null and tutorial._cat._paws.modulate.a == 0.0,
+				"Extra words and paws disappear for the number rule")
+			check(!grid._edge_overlay.visible, "The playable pair fits without an edge fade")
+			var normal_clip: Rect2 = grid._grid_clip.get_global_rect()
+			check(clip.position.y < normal_clip.position.y and clip.end.y > normal_clip.end.y,
+				"The intro extends above and below the normal play area")
+			for index: int in initial_cells.size():
+				check(initial_cells[index].size.is_equal_approx(grid.tutorial_tile(index).get_global_rect().size * 0.85),
+					"Every playable cell returns to its normal size")
 			await ready_when(func(): return !grid._tutorial_highlight.is_running(), "Example fill settles")
 			check(tutorial._focus.visible and tutorial._focus.get_global_rect().is_equal_approx(grid.tutorial_tile(1).get_global_rect()),
 				"Green ripple targets the filled example")
@@ -434,9 +508,9 @@ func check_tutorial(main: TestUI, width: int) -> void:
 			await ready_when(func(): return tutorial._paw.visible, "Paw appears after the keyboard")
 		if step == 4:
 			await get_tree().create_timer(0.6).timeout
-		check(tutorial._cat.joyful == (step >= 4), "The cat smiles after the first correct letter")
-		if selected_case.is_empty() and step in [0, 4]:
-			await check_cat_layers(tutorial._cat, width, step)
+		check(tutorial._cat.joyful == (step == 0 or step >= 4), "Cat shows paws at welcome and after the first correct letter")
+		if selected_case.is_empty() and step in [1, 4]:
+			await check_cat_layers(tutorial._cat, width, 0 if step == 1 else step)
 			tutorial._action.disabled = true
 			await check_cat_eyes(tutorial._cat, width, str(step))
 			tutorial._action.disabled = false
@@ -578,16 +652,32 @@ func check_tutorial(main: TestUI, width: int) -> void:
 				and is_equal_approx(skip.modulate.a, 0.5), "Tutorial fades together before unlocking play")
 			await capture_tutorial(width, "outro")
 			outro.play()
-		if step in [0, 1, 3, 4]:
+		if step == 0:
+			var zoom := tutorial._dialogue
+			zoom.pause()
+			zoom.custom_step(tutorial.INTRO_ZOOM_DURATION * 0.5)
+			tap_at(tap_position)
+			check(tutorial.step == 0 and tutorial._action.disabled and tutorial._heading.text == old_text
+				and is_zero_approx(tutorial._bubble_fade.opacity) and !tutorial._focus.visible,
+				"Repeated taps cannot show the rule during the zoom")
+			check(is_equal_approx(grid._grid.scale.x, normal_scale * 0.925)
+				and is_equal_approx(grid._preview_fade.opacity, 0.5),
+				"Extra cells fade together while the pair zooms in")
+			await capture_tutorial(width, "zoom")
+			zoom.play()
+			await ready_when(func(): return !tutorial._action.disabled, "Rule appears after the zoom")
+			check(tutorial.step == 1 and tutorial._heading.text != old_text and grid._preview == null
+				and is_equal_approx(grid._grid.scale.x, normal_scale), "Rule starts at the original scale")
+		if step in [1, 3, 4]:
 			var dialogue := tutorial._dialogue
 			dialogue.pause()
 			dialogue.custom_step(tutorial.TEXT_FADE * 0.5)
 			check(tutorial._heading.text == old_text and is_equal_approx(tutorial._text_fade.opacity, 0.5),
 				"Previous text fades before replacement")
 			dialogue.custom_step(tutorial.TEXT_FADE * 0.5)
-			check(tutorial._paw.visible == (step in [0, 4]) and tutorial._action.disabled,
+			check(tutorial._paw.visible == (step == 4) and tutorial._action.disabled,
 				"Only an unchanged bubble target keeps the paw during text replacement")
-			if step in [0, 4]:
+			if step == 4:
 				await capture_tutorial(width, "paw_text_change_" + str(step))
 			dialogue.custom_step(tutorial.TEXT_FADE * 0.5)
 			check(tutorial._heading.text != old_text and is_equal_approx(tutorial._text_fade.opacity, 0.5),

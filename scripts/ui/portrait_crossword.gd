@@ -8,6 +8,7 @@ const FADE = preload("res://scripts/ui/composited_fade.gd")
 const PALETTE = preload("res://scripts/ui/ui_palette.gd")
 const ICON_EXTRUSION = preload("res://scripts/ui/portrait_icon_extrusion.gd")
 const WORD_CROSSWORD = preload("res://scripts/core/word_crossword.gd")
+const PREVIEW = preload("res://scripts/ui/tutorial_crossword_preview.gd")
 const PAPER_SHADER = preload("res://shaders/crossword_paper.gdshader")
 const EDGE_FADE_SHADER = preload("res://shaders/crossword_edge_fade.gdshader")
 const PATTERN = preload("res://scripts/ui/portrait_theme_pattern.gd")
@@ -16,9 +17,8 @@ const PITCH: float = 56.0
 const TILE_SIZE: float = 52.0
 const MIN_TILE_SIZE: float = 44.0
 const GRID_SIDE_MARGIN: float = 25.0
-const GRID_WAVE_PADDING: float = 10.0
 const GRID_VERTICAL_PADDING: float = 18.0
-const GRID_PADDING := Vector2(GRID_WAVE_PADDING, GRID_VERTICAL_PADDING)
+const GRID_PADDING := Vector2(GRID_SIDE_MARGIN, GRID_VERTICAL_PADDING)
 const GRID_MIN_SCALE: float = 0.6
 const GRID_MAX_SCALE: float = 2.0
 const GRID_EDGE_FADE: float = 24.0
@@ -43,13 +43,6 @@ const COMMENT_FONT_SIZE: int = 22
 const COMMENT_MAX_LINES: int = 3
 const COMMENT_LINE_SPACING: int = 2
 
-class GridClip extends Control:
-	# Only drawing extends into the side margins during a bounce.
-	func _has_point(point: Vector2) -> bool:
-		return Rect2(Vector2.ZERO, size).grow_individual(
-			-GRID_WAVE_PADDING, 0.0, -GRID_WAVE_PADDING, 0.0
-		).has_point(point)
-
 var model: RefCounted
 var selected_cell: int = -1
 var _selected_word: int = 0
@@ -71,6 +64,9 @@ var _entrance_wave: Tween
 var _victory_wave: Tween
 var _victory_wave_finished: bool = false
 var _tiles: Array[Panel] = []
+var _preview: PREVIEW
+var _preview_fade: FADE
+var _normal_scale := 1.0
 var _glyphs: Array[Label] = []
 var _number_labels: Array[Label] = []
 var _styles: Array[StyleBoxFlat] = []
@@ -84,12 +80,13 @@ var _paper_material: ShaderMaterial
 var _comment_backdrop: TextureRect
 var _pattern_clip: Control
 var _pattern_material: ShaderMaterial
-var _grid_clip: GridClip
+var _grid_clip: Control
+var _play_area_size: Vector2
 var _edge_overlay: CanvasGroup
 var _edge_paper: ColorRect
 var _edge_pattern: Control
 var _edge_material: ShaderMaterial
-var _grid_pixel_scale := Vector2.ONE
+var _grid_pixel_scale := 1.0
 var _grid: Control
 var _manual_scale: float = 0.0
 var _grid_origin: Vector2
@@ -116,7 +113,7 @@ var _wave_max_travel: float = 0.54
 func build(
 	board: RefCounted, field: FlashStagePanel, paper_bottom: float, comments: PackedStringArray,
 	pattern_texture: Texture2D = null, comment_hint_size: Vector2 = Vector2.ZERO,
-	extra_comment_area_height: float = 0.0
+	extra_comment_area_height: float = 0.0, preview: PREVIEW = null
 ) -> void:
 	model = board
 	_field = field
@@ -179,7 +176,7 @@ func build(
 	_comment_swipe_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_comment_swipe_area.gui_input.connect(_on_comment_swipe_input)
 	add_child(_comment_swipe_area)
-	_grid_clip = GridClip.new()
+	_grid_clip = Control.new()
 	_grid_clip.name = "CrosswordGridClip"
 	_grid_clip.clip_contents = true
 	_grid_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -262,6 +259,13 @@ func build(
 		glyph.hide()
 		_glyphs[index] = glyph
 		_grid.add_child(tile)
+	if preview != null:
+		_preview = preview
+		_preview.setup(self, numbers, number_font, shadow_style, _shadow_offset())
+		_preview_fade = FADE.new()
+		_preview_fade.enable_opaque_bypass()
+		_preview_fade.add_visual(_preview)
+		_grid.add_child(_preview_fade)
 	for word_index: int in range(board.entries.size()):
 		_word_cells.append(board.word_cell_indices(word_index))
 	get_viewport().size_changed.connect(_layout)
@@ -462,8 +466,12 @@ func play_entrance_wave(start_delay: float, travel: float, duration: float, star
 	if tiles.is_empty():
 		on_finished.call()
 		return
+	if _preview != null:
+		bounds = bounds.merge(Rect2(_preview.bounds.position, _preview.bounds.size - Vector2.ONE * TILE_SIZE))
 	var span: float = bounds.size.x if bounds.size.x > 0.0 else bounds.size.y
 	_entrance_wave = create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS).set_parallel(true)
+	if _preview != null:
+		_preview.append_entrance(_entrance_wave, bounds, start_delay, travel, duration, start_scale)
 	for tile: Panel in tiles:
 		# Sweep right to left, or top to bottom for a single-column grid.
 		var distance: float = bounds.end.x - tile.position.x if bounds.size.x > 0.0 else tile.position.y - bounds.position.y
@@ -477,6 +485,22 @@ func play_entrance_wave(start_delay: float, travel: float, duration: float, star
 		_entrance_wave.tween_property(tile, "scale", Vector2.ONE, duration) \
 			.set_delay(delay).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_entrance_wave.finished.connect(on_finished, CONNECT_ONE_SHOT)
+
+func set_intro_progress(progress: float) -> void:
+	if _preview == null:
+		return
+	_preview_fade.opacity = 1.0 - progress
+	_set_grid_scale(_normal_scale * lerpf(PREVIEW.START_SCALE, 1.0, progress))
+	_set_grid_scroll(_grid_scroll)
+
+func dismiss_intro() -> void:
+	if _preview == null:
+		return
+	_preview_fade.queue_free()
+	_preview_fade = null
+	_preview = null
+	_layout_grid_clip()
+	_set_grid_scroll(_grid_scroll)
 
 func play_victory_wave(on_finished: Callable) -> void:
 	if _victory_wave != null or _victory_wave_finished:
@@ -747,7 +771,7 @@ func _grid_pointer_button(pointer: int, point: Vector2, pressed: bool, canceled:
 	_grid_pointer = SWIPE_NO_POINTER
 	if canceled or _grid_dragged or point.distance_to(_grid_drag_start) >= GRID_DRAG_THRESHOLD:
 		return
-	if !_input_enabled or !_grid_clip._has_point(point):
+	if !_input_enabled or !Rect2(Vector2.ZERO, _grid_clip.size).has_point(point):
 		return
 	var grid_point: Vector2 = (point - _grid.position) / _grid.scale
 	for index: int in range(_tiles.size()):
@@ -785,21 +809,29 @@ func _sync_grid_input() -> void:
 		_reset_grid_gesture()
 
 func _grid_window() -> Vector2:
-	return _grid_clip.size - GRID_PADDING * 2.0
+	return _play_area_size - GRID_PADDING * 2.0
 
 func _set_grid_scale(value: float) -> void:
 	_grid.scale = Vector2.ONE * value
 	var extent := _board_size * value
 	_grid_scroll_limit = (extent - _grid_window()).max(Vector2.ZERO)
-	_grid_origin = ((_grid_clip.size - extent) * 0.5).max(GRID_PADDING)
+	_grid_origin = ((_play_area_size - extent) * 0.5).max(GRID_PADDING)
 
 func _set_grid_scroll(value: Vector2) -> void:
 	_grid_scroll = value.clamp(Vector2.ZERO, _grid_scroll_limit)
-	_grid.position = _grid_origin - _grid_scroll
-	var start := (_grid_scroll - GRID_PADDING).clampf(0.0, GRID_EDGE_FADE) * _grid_pixel_scale
-	var end := (_grid_scroll_limit - _grid_scroll - GRID_PADDING).clampf(0.0, GRID_EDGE_FADE) * _grid_pixel_scale
-	var fade := Vector4(start.x, start.y, end.x, end.y)
-	_edge_overlay.visible = fade != Vector4.ZERO
+	_grid.position = _grid_origin - _grid_scroll - Vector2(0, _grid_clip.position.y)
+	_update_edge_fade()
+
+func set_tutorial_paper_dim(amount: float) -> void:
+	_edge_material.set_shader_parameter("paper_dim", amount)
+
+func _update_edge_fade() -> void:
+	# The intro extends beyond the playable grid without changing its scroll limits.
+	var bounds: Rect2 = _preview.bounds if _preview != null else Rect2(Vector2.ZERO, _board_size)
+	var top := _grid.position.y + bounds.position.y * _grid.scale.y
+	var bottom := top + bounds.size.y * _grid.scale.y
+	var fade := Vector2(-top, bottom - _grid_clip.size.y).clampf(0.0, GRID_EDGE_FADE) * _grid_pixel_scale
+	_edge_overlay.visible = fade != Vector2.ZERO
 	_edge_material.set_shader_parameter("fade_pixels", fade)
 
 func show_selected_cell() -> void:
@@ -889,29 +921,40 @@ func _layout() -> void:
 		_pattern_clip.size = viewport_size
 	if _board_size.x <= 0.0:
 		return
-	var grid_width: float = _paper.size.x - 2.0 * GRID_SIDE_MARGIN
-	_grid_clip.position = Vector2(-_field.position.x / fit + GRID_SIDE_MARGIN - GRID_WAVE_PADDING, 0.0)
-	_grid_clip.size = Vector2(grid_width + 2.0 * GRID_WAVE_PADDING, field_rect.size.y)
-	_edge_overlay.global_transform = get_global_transform()
+	_play_area_size = Vector2(_paper.size.x, field_rect.size.y)
+	_grid_clip.position.x = -_field.position.x / fit
+	_layout_grid_clip()
 	_edge_paper.scale = _paper.scale
 	if _edge_pattern != null:
 		_edge_pattern.size = viewport_size
-	# The shader uses framebuffer pixels, including the window's canvas stretch.
-	var grid_to_pixels := get_viewport().get_stretch_transform() * _grid_clip.get_global_transform_with_canvas()
-	var edge_rect: Rect2 = grid_to_pixels * Rect2(Vector2.ZERO, _grid_clip.size)
-	_grid_pixel_scale = grid_to_pixels.get_scale()
-	_edge_material.set_shader_parameter("edges", Vector2(edge_rect.position.y, edge_rect.end.y))
-	_edge_material.set_shader_parameter("sides", Vector2(edge_rect.position.x, edge_rect.end.x))
 	var available := _grid_window() / _board_size
 	var initial_scale := clampf(minf(available.x, available.y), MIN_TILE_SIZE / TILE_SIZE, 1.0)
-	_set_grid_scale(_manual_scale if _manual_scale > 0.0 else initial_scale)
+	_normal_scale = _manual_scale if _manual_scale > 0.0 else initial_scale
+	var scale_factor := lerpf(1.0, PREVIEW.START_SCALE, _preview_fade.opacity) if _preview != null else 1.0
+	_set_grid_scale(_normal_scale * scale_factor)
 	_reset_grid_gesture()
 	_set_grid_scroll(_grid_scroll)
 	show_selected_cell()
 	_sync_grid_input()
 
+func _layout_grid_clip() -> void:
+	# Use the empty space below the title and above the dialogue without moving the pair.
+	_grid_clip.position.y = -_preview.EXTRA_TOP if _preview != null else 0.0
+	_grid_clip.size = _play_area_size
+	if _preview != null:
+		_grid_clip.size.y += _preview.EXTRA_TOP + _preview.EXTRA_BOTTOM
+	_edge_overlay.global_transform = get_global_transform()
+	# The shader uses framebuffer pixels, including the window's canvas stretch.
+	var grid_to_pixels := get_viewport().get_stretch_transform() * _grid_clip.get_global_transform_with_canvas()
+	var edge_rect: Rect2 = grid_to_pixels * Rect2(Vector2.ZERO, _grid_clip.size)
+	_grid_pixel_scale = grid_to_pixels.get_scale().y
+	_edge_material.set_shader_parameter("edges", Vector2(edge_rect.position.y, edge_rect.end.y))
+
+func _shadow_offset() -> Vector2:
+	return ICON_EXTRUSION.shadow_offset(Vector2.ONE * TILE_SIZE, ICON_EXTRUSION.ACTION_SHADOW_OFFSET_SCALE)
+
 func _draw_cell_shadow(layer: Node2D, shadow_style: StyleBoxFlat) -> void:
-	var offset: Vector2 = ICON_EXTRUSION.shadow_offset(Vector2.ONE * TILE_SIZE, ICON_EXTRUSION.ACTION_SHADOW_OFFSET_SCALE)
+	var offset := _shadow_offset()
 	for fraction: float in CELL_SHADOW_LAYERS:
 		layer.draw_style_box(shadow_style, Rect2(offset * fraction, Vector2.ONE * TILE_SIZE))
 

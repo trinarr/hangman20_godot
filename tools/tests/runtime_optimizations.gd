@@ -720,10 +720,16 @@ func check_grid_gestures(board: RefCounted, size: Vector2i) -> void:
 	grid.refresh(hidden)
 	await get_tree().process_frame
 	var clip := grid._grid_clip.get_global_rect()
+	check(absf(clip.position.x) < 0.1 and absf(clip.end.x - grid.get_viewport_rect().size.x) < 0.1,
+		"Wide crossword reaches both screen edges")
 	var center := clip.get_center()
 	var selected := grid.selected_cell
 	check(grid._grid_scroll_limit.x > 0 and is_equal_approx(grid._grid.scale.x * grid.TILE_SIZE, grid.MIN_TILE_SIZE),
 		"A wide save scrolls horizontally without shrinking below the initial minimum")
+	grid._set_grid_scroll(Vector2(grid._grid_scroll_limit.x * 0.5, 0.0))
+	var fade: Vector2 = grid._edge_material.get_shader_parameter("fade_pixels")
+	check(is_zero_approx(fade.x) and grid._edge_overlay.visible == (fade.y > 0.0),
+		"Horizontal overflow alone does not activate the paper mask")
 	grid._set_grid_scroll(grid._grid_scroll_limit * 0.5)
 	var anchor := grid._grid.get_global_transform().affine_inverse() * center
 	var span := Vector2(50, 0)

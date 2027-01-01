@@ -21,9 +21,11 @@ const WAVE_DURATION := 1.0
 const KEY_PAW_DELAY := 0.18
 const SLIDE_DURATION := 0.36
 const ROW_FADE := 0.16
+const INTRO_ZOOM_DURATION := 0.36
 const BUBBLE_SLIDE := 12.0
 const TEXT_FADE := 0.12
 const TEXT_PADDING := 10.0
+const PREVIEW = preload("res://scripts/ui/tutorial_crossword_preview.gd")
 const TEXT := [
 	"TUTORIAL_WELCOME",
 	"TUTORIAL_RULE",
@@ -65,6 +67,9 @@ var _rule_start := 0.0
 var _ring := StyleBoxFlat.new()
 var _wave := StyleBoxFlat.new()
 
+func create_preview() -> PREVIEW:
+	return PREVIEW.new() if GameSession.revealed.count(false) == 4 else null
+
 func prepare(grid: Control, keys: Array, keyboard: Control) -> void:
 	name = "CrosswordTutorial"
 	_grid = grid
@@ -90,6 +95,7 @@ func prepare(grid: Control, keys: Array, keyboard: Control) -> void:
 		layer.set_anchors_and_offsets_preset(PRESET_FULL_RECT)
 		layer.enable_opaque_bypass()
 	_bubble.mouse_filter = MOUSE_FILTER_IGNORE
+	_cat.joyful = step == Step.WELCOME or step >= Step.COUNT
 	_avatar_fade.add_visual(_cat)
 	_bubble_fade.add_visual(_bubble)
 	var style := StyleBoxFlat.new()
@@ -183,8 +189,12 @@ func begin(fade_duration: float, fade_out_duration: float) -> void:
 	_cat.pose_settled.connect(_show_bubble, CONNECT_ONE_SHOT)
 	_sync()
 	_intro = create_tween().set_parallel(true).set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-	_intro.tween_property(_shade, "color:a", DIM_ALPHA, fade_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_intro.tween_method(_set_shade, 0.0, DIM_ALPHA, fade_duration).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	_intro.tween_property(_avatar_fade, "opacity", 1.0, fade_duration).set_trans(Tween.TRANS_SINE)
+
+func _set_shade(amount: float) -> void:
+	_shade.color.a = amount
+	_grid.set_tutorial_paper_dim(amount)
 
 func _show_bubble() -> void:
 	if !visible or _outro != null:
@@ -263,7 +273,7 @@ func dismiss(on_finished: Callable) -> void:
 	_action.disabled = true
 	skip_button.mouse_filter = MOUSE_FILTER_IGNORE
 	_outro = create_tween().set_parallel(true).set_trans(Tween.TRANS_SINE)
-	_outro.tween_property(_shade, "color:a", 0.0, _shade_fade_out).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+	_outro.tween_method(_set_shade, _shade.color.a, 0.0, _shade_fade_out).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 	for layer in [_avatar_fade, _bubble_fade]:
 		_outro.tween_property(layer, "opacity", 0.0, ROW_FADE)
 	for control: Control in [_paw, _focus, _count_wave, skip_button]:
@@ -283,12 +293,25 @@ func _finish_tutorial() -> void:
 	step = Step.FREE
 	_sync()
 
+func _show_rule() -> void:
+	_grid.dismiss_intro()
+	step = Step.RULE
+	_sync()
+	_show_bubble()
+
 func _advance() -> void:
 	if _action.disabled:
 		return
 	match step:
 		Step.WELCOME:
-			step = Step.RULE
+			_action.disabled = true
+			_paw.hide()
+			_cat.joyful = false
+			_dialogue = create_tween().set_parallel().set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
+			_dialogue.tween_property(_bubble_fade, "opacity", 0.0, ROW_FADE)
+			_dialogue.tween_method(_grid.set_intro_progress, 0.0, 1.0, INTRO_ZOOM_DURATION)
+			_dialogue.finished.connect(_show_rule, CONNECT_ONE_SHOT)
+			return
 		Step.RULE:
 			step = Step.CELL
 		Step.CELL:
@@ -321,11 +344,11 @@ func _sync(refresh: bool = true) -> void:
 	# Keep the expanding ripple above adjacent keys, still below its own badge.
 	_key.z_index = 1 if _count_wave.visible else 0
 	if visible:
-		_cat.joyful = step >= Step.COUNT
+		_cat.joyful = step == Step.WELCOME or step >= Step.COUNT
 		var title := tr(TEXT[step])
 		if step == Step.RULE:
 			var green := "[color=#" + PALETTE.SUCCESS_BORDER.to_html(false) + "]%s[/color]"
-			title = title.replace(". ", ".\n") % [green % _grid.tutorial_number(EXAMPLE_CELL), green % letter]
+			title = title % [green % _grid.tutorial_number(EXAMPLE_CELL), green % letter]
 		elif step == Step.COUNT:
 			title = title % ("#" + PALETTE.BUTTON_ORANGE_PRESSED.to_html(false))
 		_change_text(title)
@@ -426,8 +449,7 @@ func _draw_wave(layer: Control, rect: Rect2, fit: float, phase: float = fposmod(
 	layer.draw_style_box(_wave, rect.grow(spread))
 
 func _animate_paw() -> void:
-	# Welcome → rule and count → finish keep the same bubble target during the text fade.
-	var keep_bubble_paw := step in [Step.RULE, Step.FINISH]
+	var keep_bubble_paw := step == Step.FINISH
 	_paw.visible = keep_bubble_paw or (!_action.disabled and (step != Step.KEY or _time >= KEY_PAW_DELAY))
 	var fit := STAGE.fit_scale(size)
 	var point: Vector2

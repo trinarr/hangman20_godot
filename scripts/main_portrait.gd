@@ -8559,7 +8559,8 @@ func _refresh_game_screen() -> void:
 		GameSession.get_crossword_comments(),
 		_theme_icon_mono_texture(GameSession.theme_id),
 		PORTRAIT_CROSSWORD_LETTER_HINT_SIZE,
-		CROSSWORD_TUTORIAL.EXTRA_COMMENT_AREA_HEIGHT if _tutorial != null else 0.0)
+		CROSSWORD_TUTORIAL.EXTRA_COMMENT_AREA_HEIGHT if _tutorial != null else 0.0,
+		_tutorial.create_preview() if _tutorial != null else null)
 	_portrait_crossword.word_wave_finished.connect(_advance_portrait_word_feedback)
 	_portrait_crossword.word_wave_finished.connect(_refresh_portrait_game_hints_if_needed)
 	# Establish the selection from the round before locking input for the opening.
@@ -9663,6 +9664,8 @@ func _prepare_portrait_game_entrance() -> void:
 		_portrait_game_input_group.hide()
 		_portrait_crossword.set_gameplay_visible(false)
 		_play_portrait_game_entrance.call_deferred(_portrait_crossword.get_instance_id())
+		# Only a covered board still needs preparation after the deferred start.
+		_portrait_crossword.prepare_entrance.call_deferred()
 		return
 	COMPOSITED_FADE.branch(_portrait_crossword, true).set("opacity", 0.0)
 	for entry_variant: Variant in _portrait_game_keyboard_buttons:
