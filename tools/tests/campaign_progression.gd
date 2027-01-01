@@ -132,7 +132,7 @@ func check_campaign() -> void:
 
 func check_campaign_rules() -> void:
 	check_crossword_connectivity()
-	check(is_equal_approx(DESIGN.get_float("timings.animations.quiz.feedback_hold_seconds"), 1.0), "The result holds for 1 second before exiting")
+	check(is_equal_approx(UIEffects.QUIZ_FEEDBACK_HOLD_SECONDS, 1.0), "The result holds for 1 second before exiting")
 	for level: int in range(1, 31):
 		check(DESIGN.is_bonus_level(level) == (level % 10 == 0), "Every tenth level is hard")
 		check(DESIGN.level_stage_count(level) == (3 if level % 10 == 5 else 1), "Only levels ending in five have three questions")
@@ -534,7 +534,7 @@ func check_tutorial(main: TestUI, width: int) -> void:
 				if await ready_when(func(): return !main.game_screen_visible, "Skip starts the reward transition"):
 					check(is_instance_valid(tutorial) and !tutorial.visible and !tutorial._cat.can_process()
 						and !skip.visible, "The tutorial stops before the reward covers the grid")
-					await check_live_reward_cover(main, old_screen, grid, "tutorial_skip_%s_%d" % [Database.current_language, width])
+					await check_live_reward_cover(main, old_screen, grid, "tutorial_skip_%s_%d" % [Database.current_language, width], false, true)
 				Engine.time_scale = time_scale
 			if !await ready_when(func(): return !get_tree().has_group("exit_game_popup") and !get_tree().has_group("popup_dimmer_fade"),
 					"Choice dismisses skip confirmation"):
@@ -991,24 +991,25 @@ func play_quizzes(main: TestUI, language: String, width: int) -> void:
 				glint_tween.play()
 		var outgoing_screen: Control = main.content
 		var outgoing_answer: Control = main._quiz_answer_buttons[0]
+		var fade_name: String = "QuizWrongFeedbackVisual" if wrong_answer else "QuizCorrectFeedbackFade"
 		if watch_answer_exit:
 			var exit_started: bool = await ready_when(
 				func(): return main._quiz_advance_slide_out != null,
 				"The answer slide starts during result feedback"
 			)
-			var fade_name: String = "QuizWrongFeedbackVisual" if wrong_answer else "QuizCorrectFeedbackFade"
 			var result_fade: Control = outgoing_screen.find_child(fade_name, true, false) as Control
 			if exit_started and main._quiz_advance_slide_out.is_valid():
 				main._quiz_advance_slide_out.custom_step(0.05)
-			check(exit_started and result_fade != null and float(result_fade.get("opacity")) > 0.0
-				and outgoing_answer.position.x < 0.0 and main.single_player_active_word_slot == slot, "The answers slide left while the result is still fading out")
+			check(exit_started and result_fade != null and is_equal_approx(float(result_fade.get("opacity")), 1.0)
+				and outgoing_answer.position.x < 0.0 and main.single_player_active_word_slot == slot, "Feedback stays visible while answers slide left")
 			if interrupt_first_wrong and exit_started:
 				var outgoing_tween: Tween = main._quiz_advance_slide_out
 				outgoing_tween.pause()
 				if await ready_when(func(): return main.single_player_active_word_slot == 1 and main._quiz_question_replacing,
 					"The first wrong answer saves the second question while the animation is pending"):
+					check(is_instance_valid(result_fade) and result_fade.is_visible_in_tree()
+						and !main._quiz_question_label.visible, "Feedback remains until the pending swap completes")
 					outgoing_tween.kill()
-			Engine.time_scale = previous_time_scale
 		if reload_answer:
 			main._clear()
 			GameState.load_game()
@@ -1016,6 +1017,7 @@ func play_quizzes(main: TestUI, language: String, width: int) -> void:
 			main._resume_saved_single_player_level()
 		if slot < 2:
 			if !await ready_when(func(): return main._quiz_screen_active and main.single_player_active_word_slot == slot + 1, "The next question opens after feedback or restart"):
+				Engine.time_scale = previous_time_scale
 				return
 			check(main.content.find_child("SinglePlayerRewardChain", true, false) == null, "Questions advance directly through the chain")
 			if !reload_answer:
@@ -1032,7 +1034,10 @@ func play_quizzes(main: TestUI, language: String, width: int) -> void:
 				while main._quiz_question_replacing and is_instance_valid(outgoing_answer) and Time.get_ticks_msec() < swap_deadline:
 					slid_right = slid_right or outgoing_answer.position.x > 1.0
 					await get_tree().process_frame
+				Engine.time_scale = previous_time_scale
 				check(slid_right, "The next answers slide in from the right")
+				check(main._quiz_question_label.visible and outgoing_screen.find_child(fade_name, true, false) == null,
+					"The next question replaces the feedback")
 				check(!main._quiz_question_replacing and main._quiz_question_ready_at_msec > 0 and !outgoing_answer.disabled,
 					"The next question accepts input even if the outgoing slide was cancelled")
 			if is_instance_valid(main.quiz_ads):
@@ -1068,8 +1073,11 @@ func play_quizzes(main: TestUI, language: String, width: int) -> void:
 				var quiz_retained: bool = is_instance_valid(outgoing_screen) and is_instance_valid(question_card)
 				check(quiz_retained, "The final answer retains the quiz screen while opening the prize")
 				if quiz_retained:
-					check(is_instance_valid(question_fade) and is_equal_approx(float(question_fade.get("opacity")), 1.0),
-						"The completed question is visible again behind the reward banner")
+					var result_fade := outgoing_screen.find_child(fade_name, true, false) as Control
+					check(is_instance_valid(result_fade) and result_fade.is_visible_in_tree()
+						and is_equal_approx(float(result_fade.get("opacity")), 1.0)
+						and !main._quiz_question_label.visible,
+						"Feedback replaces the completed question behind the reward banner")
 					var prefix := "quiz_reward_%s_%d" % [language, width]
 					await check_live_reward_cover(main, outgoing_screen, question_card, prefix, true)
 				Engine.time_scale = previous_time_scale
@@ -1111,6 +1119,19 @@ func check_crossword_connectivity() -> void:
 		"The generator keeps chained intersections and drops a word that cannot cross the grid")
 	var single_word: RefCounted = GameSession.WORD_CROSSWORD.build("КОТ", 0.5, [candidates[2]], 2)
 	check(single_word.entries.size() == 1, "The primary word remains playable when no candidate can cross it")
+	var queue: Array = []
+	queue.resize(GameSession.WORD_CROSSWORD.PREFERRED_CANDIDATES)
+	queue.fill({"text": "ДВА СЛОВА", "difficulty": 0.5})
+	queue.append_array(candidates)
+	var rescued: RefCounted = GameSession.WORD_CROSSWORD.build_campaign("КОТ", 0.5, queue, 4)
+	check(rescued.entries.size() == 2 and rescued.entries[1].text == "ОБЪЁМ",
+		"A stranded primary borrows one crossing beyond the preferred window")
+	queue[0] = candidates[0]
+	var preferred: RefCounted = GameSession.WORD_CROSSWORD.build_campaign("КОТ", 0.5, queue, 4)
+	check(preferred.entries == rescued.entries, "A connected grid keeps the later candidates for future levels")
+	var completed: RefCounted = GameSession.WORD_CROSSWORD.build_campaign("КОТ", 0.5, queue, 3)
+	check(completed.entries.size() == 3 and completed.entries[2].text == "МЁД",
+		"The last missing crossing can extend a preferred word without repeating it")
 	var legacy_entries: Array = [{"text": "КОТ", "x": 0, "y": 0, "vertical": false},
 		{"text": "ЩУП", "x": 0, "y": 2, "vertical": false}]
 	var restored: RefCounted = GameSession.WORD_CROSSWORD.restore("КОТ", legacy_entries)
@@ -1153,6 +1174,9 @@ func check_failed_crossword_retry(main: TestUI, language: String, level_index: i
 	var stars: int = GameState.get_stars()
 	var tickets: int = GameState.get_hearts()
 	main._portrait_game_back_button.pressed.emit()
+	# Back can arrive before the deferred popup preparation has finished.
+	if !await ready_when(func(): return get_tree().has_group(&"exit_game_popup"), "The pending crossword exit opens"):
+		return
 	var exit_popup: Node = get_tree().get_first_node_in_group("exit_game_popup")
 	if !check_exit_popup_actions(exit_popup, "Normal gameplay exit"):
 		return
@@ -1509,15 +1533,21 @@ func check_victory_wave_steps(grid: Control, wave: Tween, capture_prefix: String
 			and style.border_color.is_equal_approx(green.border_color.lerp(normal.border_color, 0.5)),
 			"Cell fill and border fade back together as the cell settles")
 
-func check_live_reward_cover(main: TestUI, old_screen: Control, source_visual: Control, capture_prefix: String, fade_quiz: bool = false) -> void:
+func check_live_reward_cover(main: TestUI, old_screen: Control, source_visual: Control, capture_prefix: String, fade_quiz: bool = false, skipped: bool = false) -> void:
 	var cover: Node = main.content.find_child("ScreenCoverTransition", true, false)
 	var title: Label = main.content.find_child("RewardTitle", true, false) as Label
-	check(cover != null and cover.uses_live_source() and cover._snapshot == null, "The reward cover uses the live gameplay screen")
+	var frozen := !fade_quiz and !skipped and RenderingServer.get_rendering_device() != null
+	check(cover != null and cover.has_source and cover.uses_live_source() != frozen,
+		"Only settled crosswords are frozen before the reward")
 	var expected_title := "ЗАВЕРШЕН" if Database.interface_language == "ru" else "COMPLETED"
 	if main.last_result_data.get("tutorial_completed", false):
 		expected_title = tr("TUTORIAL_COMPLETE")
 	check(title != null and title.text == expected_title, "The live gameplay screen gets the localized level completion title")
-	if cover == null or !cover.uses_live_source() or title == null:
+	if cover == null or !cover.has_source or title == null:
+		return
+	var layer: Control = cover._snapshot if frozen else cover._live_layer
+	if !is_instance_valid(layer):
+		check(false, "The reward transition has a visible layer")
 		return
 	var old_screen_id: int = old_screen.get_instance_id()
 	var title_block: Control = main._portrait_top_bar_content.get_meta(&"reward_title_block") as Control
@@ -1536,9 +1566,12 @@ func check_live_reward_cover(main: TestUI, old_screen: Control, source_visual: C
 		return
 	if fade_quiz:
 		check(is_zero_approx(main.COMPOSITED_FADE.get_opacity(source_visual)), "The quiz UI is gone when the banner appears")
-	check(is_instance_valid(old_screen) and old_screen.is_inside_tree() and is_instance_valid(source_visual) and source_visual.is_visible_in_tree()
-		and is_zero_approx(cover.coverage), "The outgoing screen stays in the tree before the background fades in")
-	check(title_block.z_index > cover._live_layer.z_index, "The banner remains above the incoming background")
+	check(is_instance_valid(old_screen) and old_screen.is_inside_tree() and is_instance_valid(source_visual)
+		and source_visual.is_visible_in_tree() != frozen and is_zero_approx(cover.coverage),
+		"The old grid is hidden only when its snapshot is ready")
+	if frozen:
+		check(!cover._background.visible, "The opaque grid suppresses drawing the reward backdrop during the bounce")
+	check(title_block.z_index > layer.z_index, "The banner remains above the incoming background")
 	var title_panel := main.content.find_child("RewardTitlePanel", true, false) as Panel
 	check(title_panel != null and title_panel.get_theme_stylebox("panel").bg_color == main.PORTRAIT_BLUE,
 		"The completion banner starts with the final dark blue fill")
@@ -1557,12 +1590,15 @@ func check_live_reward_cover(main: TestUI, old_screen: Control, source_visual: C
 		get_viewport().get_texture().get_image().save_png(directory.path_join(capture_prefix + "_title.png"))
 	if !await ready_when(func(): return cover.coverage > 0.15, "The blue patterned background starts covering gameplay"):
 		return
+	if frozen:
+		check(cover._background.is_visible_in_tree(), "The reward backdrop is visible during the grid fade")
 	var banner_rect: Rect2 = title_block.get("stage_rect")
 	var top_rect: Rect2 = main.PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_TOP_RECT
 	check(banner_rect.position.y > top_rect.position.y
 		and banner_rect.position.y < main.PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_CENTER_RECT.position.y,
 		"The backdrop fades in while the completion banner is moving up")
-	check(cover.coverage < 1.0 and is_instance_valid(source_visual) and source_visual.is_visible_in_tree(), "The outgoing screen stays in the tree behind the partially opaque background")
+	check(cover.coverage < 1.0 and is_instance_valid(layer) and layer.is_visible_in_tree(),
+		"The transition retains its layer until the background is opaque")
 	if !directory.is_empty():
 		await RenderingServer.frame_post_draw
 		get_viewport().get_texture().get_image().save_png(directory.path_join(capture_prefix + "_cover.png"))

@@ -10,7 +10,6 @@ const CARD_STYLE = preload("res://scripts/ui/quiz_answer_card_style.gd")
 const BUTTON_TEXT_STYLE = preload("res://scripts/ui/button_text_style.gd")
 const COUNTED_FACE_SHADER: Shader = preload("res://shaders/crossword_key_gradient.gdshader")
 const FADE = preload("res://scripts/ui/composited_fade.gd")
-const DESIGN = preload("res://scripts/core/game_design_config.gd")
 
 enum LetterState {
 	NORMAL,
@@ -52,11 +51,11 @@ var _feedback_pending: bool = false
 var _feedback_correct: bool = false
 var _last_count_during_feedback: int = 0
 var _count_badge_pending: bool = false
-var _count_badge_bounce_duration: float = DESIGN.get_float("timings.animations.word_letters.count_badge_bounce_seconds")
+var _count_badge_bounce_duration: float = 0.22
 var _correct_guess_glyph: Label
 var _wrong_guess_feedback: bool = false
 var _wrong_guess_fade: FADE
-var _wrong_shake_step: float = DESIGN.get_float("timings.animations.word_letters.wrong_shake_step_seconds")
+var _wrong_shake_step: float = 0.065
 
 func _ready() -> void:
 	press_scale_enabled = true

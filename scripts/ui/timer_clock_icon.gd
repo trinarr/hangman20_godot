@@ -1,13 +1,12 @@
 extends Control
 ## One large hand advances between quarter turns with an inertial stop and pause.
-const DESIGN = preload("res://scripts/core/game_design_config.gd")
 const DIAL = preload("res://assets/tournament/timer_clock_dial.png")
 const HAND = preload("res://assets/tournament/timer_clock_hand.png")
 var hand_angle: float = 0.0
-var quarter_turn_seconds: float = DESIGN.get_float("timings.animations.timer_clock.quarter_turn_seconds")
-var pause_seconds: float = DESIGN.get_float("timings.animations.timer_clock.pause_seconds")
-var overshoot_degrees: float = DESIGN.get_float("timings.animations.timer_clock.overshoot_degrees")
-var settle_fraction: float = DESIGN.get_float("timings.animations.timer_clock.settle_fraction")
+var quarter_turn_seconds: float = 0.6666666666666666
+var pause_seconds: float = 0.18
+var overshoot_degrees: float = 6.0
+var settle_fraction: float = 0.22
 var _elapsed: float = 0.0
 
 func _ready() -> void:

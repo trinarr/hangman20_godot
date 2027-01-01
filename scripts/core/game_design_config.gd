@@ -146,9 +146,6 @@ static func _validate_loaded_config() -> void:
 		if multiplier <= previous_multiplier or multiplier > 10.0:
 			_fatal_config_error("Stage ad multipliers must increase above one and not exceed ten")
 		previous_multiplier = multiplier
-	get_float_range("timings.animations.stage_reward_multiplier.traverse_seconds", 0.1, 10.0)
-	get_float_range("timings.animations.stage_reward_multiplier.label_peak_scale", 1.0, 1.5)
-	get_float_range("timings.animations.stage_reward_multiplier.endpoint_pause_seconds", 0.0, 2.0)
 	var tournament_pool_size := get_int_range("tournament.candidate_pool_size", 9, 100)
 	get_int_range("tournament.cache_minimum_fillers", 0, tournament_pool_size)
 	get_float_range("tournament.filler_cis_ratio.ru", 0.0, 1.0)
@@ -233,33 +230,6 @@ static func _validate_loaded_config() -> void:
 		for value: Variant in budgets:
 			if _require_integer_value(value, path) < minimum_budget:
 				_fatal_config_error("Invalid starter cell budget: " + path)
-
-	var hint_fade_seconds: float = get_float("timings.animations.round_end.hints_fade_seconds")
-	var fullscreen_recovery: Dictionary = get_value("advertising.fullscreen_show_recovery")
-	for key: String in ["queue_timeout_seconds", "return_grace_seconds", "poll_interval_seconds"]:
-		if _require_numeric_field(fullscreen_recovery, key, "advertising.fullscreen_show_recovery") < 0.001:
-			_fatal_config_error("Fullscreen recovery timings must be at least one millisecond")
-	var retry_base := get_float("timings.network_retry.base_seconds")
-	var interstitial_recovery: Dictionary = get_value("advertising.interstitial_recovery")
-	get_int_range("advertising.interstitial_recovery.maximum_recovery_attempts", 0, 10)
-	for key: String in ["load_timeout_seconds", "retry_base_seconds", "retry_maximum_seconds", "probe_cooldown_seconds"]:
-		if _require_numeric_field(interstitial_recovery, key, "advertising.interstitial_recovery") <= 0.0:
-			_fatal_config_error("Interstitial recovery timings must be positive")
-	if get_float("advertising.interstitial_recovery.retry_base_seconds") > get_float("advertising.interstitial_recovery.retry_maximum_seconds"):
-		_fatal_config_error("Interstitial recovery retry base must not exceed maximum")
-	var retry_maximum := get_float("timings.network_retry.maximum_seconds")
-	var retry_jitter := get_float("timings.network_retry.jitter_ratio")
-	if retry_base <= 0.0 or retry_maximum < retry_base or retry_jitter < 0.0 or retry_jitter > 0.5:
-		_fatal_config_error("Network retry timings must satisfy 0 < base <= maximum and 0 <= jitter <= 0.5")
-	var hint_badge_fade_seconds: float = get_float(
-		"timings.animations.round_end.hint_badges_fade_seconds"
-	)
-	if hint_fade_seconds <= 0.0:
-		_fatal_config_error("timings.animations.round_end.hints_fade_seconds must be greater than zero")
-	if hint_badge_fade_seconds <= 0.0 or hint_badge_fade_seconds >= hint_fade_seconds:
-		_fatal_config_error(
-			"timings.animations.round_end.hint_badges_fade_seconds must be greater than zero and shorter than hints_fade_seconds"
-		)
 
 	var lightning_ms: int = get_int("timings.quiz_lightning_answer_window_ms")
 	var fast_ms: int = get_int("timings.quiz_fast_answer_window_ms")

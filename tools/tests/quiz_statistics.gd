@@ -35,8 +35,20 @@ func check_distribution(main: Node, mapping: Array, fractions: Array, message: S
 			return
 		fills.append(fill)
 		last_fill_tween = button.get_meta(&"quiz_statistics_tween")
-	if last_fill_tween != null and last_fill_tween.is_running():
-		await last_fill_tween.finished
+	# The final frame can cross both the hold checkpoint and the end.
+	# Check the interval straddled by that frame instead of sampling at 1.2 s.
+	var stayed_in_place := true
+	var before_finish := 0.0
+	while last_fill_tween.is_running():
+		before_finish = last_fill_tween.get_total_elapsed_time()
+		stayed_in_place = stayed_in_place and main._quiz_advance_slide_out == null and main._quiz_answer_locked
+		if before_finish > 1.301:
+			break
+		await get_tree().process_frame
+	check(stayed_in_place, "Answers stay in place during the statistics hold")
+	check(!last_fill_tween.is_running() and before_finish <= 1.301
+		and last_fill_tween.get_total_elapsed_time() >= 1.299,
+		"The 0.8 second fill and 0.5 second hold share one timeline")
 	for index: int in range(fills.size()):
 		var fill := fills[index]
 		check(is_instance_valid(fill) and fill.is_inside_tree(), "Fill stays visible through its animation")
@@ -100,14 +112,16 @@ func run() -> void:
 	ProjectSettings.set_setting("quiz_statistics/dev_enabled", false)
 	ProjectSettings.set_setting("quiz_statistics/enabled", false)
 	ProjectSettings.set_setting("quiz_statistics/dev_minimum_answers", 30)
-	var catalog: String = FileAccess.get_file_as_string("res://supabase/migrations/002_quiz_catalog.sql")
+	var catalog: String = FileAccess.get_file_as_string("res://supabase/quiz_statistics_catalog.sql")
 	for language: String in ["ru", "en"]:
 		Database.load_languages(language, language)
 		for theme: int in range(Database.get_theme_count()):
 			for canonical: Dictionary in Database.get_quiz_questions_by_theme_index(theme):
 				var shuffled: Dictionary = PICK.shuffled(canonical)
 				var description: Dictionary = QuizStatistics.describe_question(shuffled, theme)
-				check(!description.is_empty() and catalog.contains(description.get("key", "MISSING")), "Client/server content revision mismatch")
+				var parts := str(description.get("key", "")).split(":")
+				check(parts.size() == 3 and catalog.contains("('%s',%s,decode('%s','hex'))" % Array(parts)),
+					"Client/server content revision mismatch")
 				for index: int in range(4):
 					check(shuffled.answers[index] == canonical.answers[int(description.mapping[index])], "Wrong shuffled answer mapping")
 				check(QuizStatistics.describe_question(PICK.restore_question(shuffled, canonical), theme) == description, "Restored order must retain identity")

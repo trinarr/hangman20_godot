@@ -32,6 +32,8 @@ const REWARD_PRIZE_COMPONENT = preload("res://scripts/ui/portrait_reward_prize.g
 var _portrait_stage_reward: Node
 var _portrait_reward_prize_visuals: Node
 
+const REWARDED_LOAD_GUARD = preload("res://scripts/ui/rewarded_load_guard.gd")
+const REVIEW_AFTER_COMPLETED_LEVELS := 6
 const PORTRAIT_GAME_DESIGN: GDScript = preload("res://scripts/core/game_design_config.gd")
 const ANDROID_STORE_CONFIG: GDScript = preload("res://addons/GodotAndroidYandexAds/store_config.gd")
 const PORTRAIT_UI_PALETTE: GDScript = preload("res://scripts/ui/ui_palette.gd")
@@ -130,9 +132,7 @@ const PORTRAIT_PAGE_BACK_ICON_SIZE := Vector2.ONE * 26.4 * STAGE_ROUND_BUTTON_SC
 const PORTRAIT_MENU_SETTINGS_BUTTON_RECT := Rect2(410.4, 15.4, PORTRAIT_PAGE_BACK_BUTTON_SIZE, PORTRAIT_PAGE_BACK_BUTTON_SIZE)
 const PORTRAIT_MENU_SETTINGS_ICON_SIZE := Vector2.ONE * 29.0 * STAGE_ROUND_BUTTON_SCRIPT.NAV_CANVAS_SCALE
 const PORTRAIT_BACK_ENTRANCE_GAP: float = 24.0
-var PORTRAIT_BACK_ENTRANCE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.back_entrance_seconds"
-)
+const PORTRAIT_BACK_ENTRANCE_DURATION: float = 0.24
 const PORTRAIT_CROSSWORD_HEADER_GAP: float = 25.0
 const PORTRAIT_GAME_LEVEL_TITLE_FONT_SIZE: int = 20
 # Every top bar uses one shared resource-counter width. Home fits the same
@@ -150,12 +150,8 @@ const PORTRAIT_RESOURCE_COUNTER_ICON_X_SHIFT = RESOURCE_COUNTER_PRESENTATION.POR
 const PORTRAIT_HEART_ICON_ASPECT_RATIO = RESOURCE_COUNTER_PRESENTATION.PORTRAIT_HEART_ICON_ASPECT_RATIO
 const PORTRAIT_HEART_ICON_LEFT_INSET = RESOURCE_COUNTER_PRESENTATION.PORTRAIT_HEART_ICON_LEFT_INSET
 const PORTRAIT_CURRENCY_COUNTER_PRESSED_SCALE = RESOURCE_COUNTER_PRESENTATION.PORTRAIT_CURRENCY_COUNTER_PRESSED_SCALE
-var PORTRAIT_CURRENCY_COUNTER_PRESS_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.counter_press_seconds"
-)
-var PORTRAIT_CURRENCY_COUNTER_RELEASE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.counter_release_seconds"
-)
+const PORTRAIT_CURRENCY_COUNTER_PRESS_DURATION: float = UIEffects.COUNTER_PRESS_SECONDS
+const PORTRAIT_CURRENCY_COUNTER_RELEASE_DURATION: float = UIEffects.COUNTER_RELEASE_SECONDS
 const PORTRAIT_CURRENCY_ADD_BADGE_SIZE = RESOURCE_COUNTER_PRESENTATION.PORTRAIT_CURRENCY_ADD_BADGE_SIZE
 const PORTRAIT_THEME_NEW_BADGE_FILL := PORTRAIT_UI_PALETTE.SUCCESS
 const PORTRAIT_THEME_NEW_BADGE_FOLD := PORTRAIT_UI_PALETTE.SUCCESS_BORDER
@@ -190,32 +186,14 @@ const PORTRAIT_CROSSWORD_KEYBOARD_BOTTOM_MARGIN: float = 25.0
 const PORTRAIT_GAME_BOTTOM_ACTION_MARGIN: float = 22.0
 const PORTRAIT_HERO_POSITION := Vector2(136.0, 302.0)
 const PORTRAIT_HERO_VISUAL_CENTER_OFFSET_X: float = 100.0
-var PORTRAIT_ROUND_END_KEY_FADE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.round_end.key_fade_seconds"
-)
-var PORTRAIT_ROUND_END_KEY_WAVE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.round_end.key_wave_seconds"
-)
-var PORTRAIT_ROUND_END_KEY_SCALE: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.round_end.key_scale"
-)
-var PORTRAIT_ROUND_END_HINTS_FADE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.round_end.hints_fade_seconds"
-)
-var PORTRAIT_ROUND_END_HINT_BADGES_FADE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.round_end.hint_badges_fade_seconds"
-)
-var PORTRAIT_GAME_ENTRANCE_START_DELAY: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.game_entrance.start_delay_seconds"
-)
-var PORTRAIT_GAME_ENTRANCE_SPEED_MULTIPLIER: float = PORTRAIT_GAME_DESIGN.get_float_range(
-	"timings.animations.game_entrance.speed_multiplier",
-	0.01,
-	100.0
-)
-var PORTRAIT_GAME_PAPER_ENTRANCE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.game_entrance.paper_reveal_seconds"
-)
+const PORTRAIT_ROUND_END_KEY_FADE_DURATION: float = 0.22
+const PORTRAIT_ROUND_END_KEY_WAVE_DURATION: float = 0.48
+const PORTRAIT_ROUND_END_KEY_SCALE: float = 1.28
+const PORTRAIT_ROUND_END_HINTS_FADE_DURATION: float = 0.18
+const PORTRAIT_ROUND_END_HINT_BADGES_FADE_DURATION: float = 0.06
+const PORTRAIT_GAME_ENTRANCE_START_DELAY: float = 0.05
+const PORTRAIT_GAME_ENTRANCE_SPEED_MULTIPLIER: float = 1.3
+const PORTRAIT_GAME_PAPER_ENTRANCE_DURATION: float = 0.92
 # Reward-screen hero is deliberately only 17% larger than the in-round hero.
 # Approximate visible bottom of the clean reward hero in authored stage space.
 # The chain position is resolved at runtime from this edge and the physical
@@ -223,41 +201,19 @@ var PORTRAIT_GAME_PAPER_ENTRANCE_DURATION: float = PORTRAIT_GAME_DESIGN.get_floa
 # between the character and CTA on both 16:9 and extra-tall phones.
 const PORTRAIT_SINGLE_REWARD_HERO_VISUAL_BOTTOM_Y: float = 530.0
 const PORTRAIT_SINGLE_REWARD_NODE_MAX_SIZE: float = 102.0
-var PORTRAIT_SINGLE_REWARD_CURRENT_NODE_SCALE: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.reward_chain.current_node_scale"
-)
-var PORTRAIT_SINGLE_REWARD_CHAIN_ICON_SCALE: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.reward_chain.chain_icon_scale"
-)
-var PORTRAIT_SINGLE_REWARD_FLY_COIN_COUNT: int = PORTRAIT_GAME_DESIGN.get_int_range(
-	"timings.animations.reward_chain.flying_icon_count",
-	1,
-	100
-)
-var PORTRAIT_SINGLE_REWARD_FLY_COIN_SIZE: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.reward_chain.flying_icon_size"
-)
+const PORTRAIT_SINGLE_REWARD_CURRENT_NODE_SCALE: float = 1.2
+const PORTRAIT_SINGLE_REWARD_CHAIN_ICON_SCALE: float = 0.612
+const PORTRAIT_SINGLE_REWARD_FLY_COIN_COUNT: int = 9
+const PORTRAIT_SINGLE_REWARD_FLY_COIN_SIZE: float = 66.0
 var PORTRAIT_SINGLE_REWARD_FLY_STAR_SIZE: float = (
 	PORTRAIT_SINGLE_REWARD_FLY_COIN_SIZE
-	* PORTRAIT_GAME_DESIGN.get_float(
-		"timings.animations.reward_chain.flying_star_size_multiplier"
-	)
+	* UIEffects.REWARD_CHAIN_FLYING_STAR_SIZE_MULTIPLIER
 )
-var PORTRAIT_SINGLE_REWARD_FLY_SPREAD_X: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.reward_chain.spread_x"
-)
-var PORTRAIT_SINGLE_REWARD_FLY_SPREAD_Y: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.reward_chain.spread_y"
-)
-var PORTRAIT_SINGLE_REWARD_FLY_START_DELAY: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.reward_chain.start_delay_seconds"
-)
-var PORTRAIT_SINGLE_REWARD_FLY_STAGGER: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.reward_chain.stagger_seconds"
-)
-var PORTRAIT_SINGLE_REWARD_FLY_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.reward_chain.flight_seconds"
-)
+const PORTRAIT_SINGLE_REWARD_FLY_SPREAD_X: float = 30.0
+const PORTRAIT_SINGLE_REWARD_FLY_SPREAD_Y: float = 18.0
+const PORTRAIT_SINGLE_REWARD_FLY_START_DELAY: float = 0.02
+const PORTRAIT_SINGLE_REWARD_FLY_STAGGER: float = 0.09
+const PORTRAIT_SINGLE_REWARD_FLY_DURATION: float = 0.52
 const PORTRAIT_SINGLE_REWARD_TITLE_FONT_SIZE: int = 46
 const PORTRAIT_SINGLE_REWARD_SUBTITLE_FONT_SIZE: int = 24
 const PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_HEIGHT: float = 112.0
@@ -283,30 +239,14 @@ const PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_CENTER_RECT := Rect2(
 const PORTRAIT_SINGLE_REWARD_TITLE_HEIGHT: float = 52.0
 const PORTRAIT_SINGLE_REWARD_SUBTITLE_TOP: float = 10.0
 const PORTRAIT_SINGLE_REWARD_SUBTITLE_HEIGHT: float = 32.0
-var PORTRAIT_SINGLE_REWARD_TITLE_START_SCALE: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.reward_chain.title_start_scale"
-)
-var PORTRAIT_SINGLE_REWARD_TITLE_PEAK_SCALE: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.reward_chain.title_peak_scale"
-)
-var PORTRAIT_SINGLE_REWARD_TITLE_GROW_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.reward_chain.title_grow_seconds"
-)
-var PORTRAIT_SINGLE_REWARD_TITLE_SETTLE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.reward_chain.title_settle_seconds"
-)
-var PORTRAIT_SINGLE_REWARD_TITLE_MOVE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.reward_chain.title_move_seconds"
-)
-var PORTRAIT_CROSSWORD_REWARD_TITLE_DURATION_MULTIPLIER: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.reward_chain.crossword_title_duration_multiplier"
-)
-var PORTRAIT_CROSSWORD_REWARD_TITLE_HOLD_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.reward_chain.crossword_title_hold_seconds"
-)
-var PORTRAIT_SINGLE_REWARD_BODY_FADE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.reward_chain.body_fade_seconds"
-)
+const PORTRAIT_SINGLE_REWARD_TITLE_START_SCALE: float = 0.52
+const PORTRAIT_SINGLE_REWARD_TITLE_PEAK_SCALE: float = 1.14
+const PORTRAIT_SINGLE_REWARD_TITLE_GROW_DURATION: float = 0.16
+const PORTRAIT_SINGLE_REWARD_TITLE_SETTLE_DURATION: float = 0.2
+const PORTRAIT_SINGLE_REWARD_TITLE_MOVE_DURATION: float = 0.28
+const PORTRAIT_CROSSWORD_REWARD_TITLE_DURATION_MULTIPLIER: float = 1.3
+const PORTRAIT_CROSSWORD_REWARD_TITLE_HOLD_DURATION: float = 0.2
+const PORTRAIT_SINGLE_REWARD_BODY_FADE_DURATION: float = 0.16
 const PORTRAIT_FINAL_REWARD_GLOW_SIZE := Vector2(316.0, 316.0)
 const PORTRAIT_CAMPAIGN_REWARD_SCALE: float = 0.85
 const PORTRAIT_FINAL_REWARD_COIN_SIZE := REWARD_PRIZE_COMPONENT.PORTRAIT_FINAL_REWARD_COIN_SIZE
@@ -326,15 +266,9 @@ const PORTRAIT_FINAL_REWARD_COLLECT_RECT := Rect2(
 	300.0,
 	45.0
 )
-var PORTRAIT_FINAL_REWARD_REPLACE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.final_reward.replace_seconds"
-)
-var PORTRAIT_FINAL_REWARD_GLOW_ROTATION_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.final_reward.glow_rotation_seconds"
-)
-var PORTRAIT_FINAL_REWARD_ACTION_REVEAL_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.final_reward.action_reveal_seconds"
-)
+const PORTRAIT_FINAL_REWARD_REPLACE_DURATION: float = UIEffects.FINAL_REWARD_REPLACE_SECONDS
+const PORTRAIT_FINAL_REWARD_GLOW_ROTATION_DURATION: float = UIEffects.FINAL_REWARD_GLOW_ROTATION_SECONDS
+const PORTRAIT_FINAL_REWARD_ACTION_REVEAL_DURATION: float = UIEffects.FINAL_REWARD_ACTION_REVEAL_SECONDS
 const PORTRAIT_FINAL_REWARD_GLOW_ALPHA: float = 0.7
 var PORTRAIT_COIN_REFILL_REWARDED_AMOUNT: int = PORTRAIT_GAME_DESIGN.get_int(
 	"economy.rewards.coin_refill_ad_coins"
@@ -345,53 +279,25 @@ const PORTRAIT_COIN_REFILL_GLOW_ALPHA: float = PORTRAIT_FINAL_REWARD_GLOW_ALPHA 
 var PORTRAIT_COIN_REFILL_GLOW_ROTATION_DURATION: float = (
 	PORTRAIT_FINAL_REWARD_GLOW_ROTATION_DURATION
 	/ maxf(
-		PORTRAIT_GAME_DESIGN.get_float(
-			"timings.animations.final_reward.coin_refill_glow_rotation_speed_multiplier"
-		),
+		UIEffects.FINAL_REWARD_COIN_REFILL_GLOW_ROTATION_SPEED_MULTIPLIER,
 		0.01
 	)
 )
-var PORTRAIT_FINAL_REWARD_HOME_COUNT_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.final_reward.home_count_seconds"
-)
+const PORTRAIT_FINAL_REWARD_HOME_COUNT_DURATION: float = 1.36
 # A half-cell right plus one cell up is a seamless staggered-lattice vector.
 # This duration preserves the current screen-space speed for diagonal motion.
-var PORTRAIT_THEME_PATTERN_MOVE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.final_reward.pattern_move_seconds"
-)
-var PORTRAIT_CURRENCY_ICON_REWARD_BOUNCE_PEAK_SCALE: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.currency_reward.icon_peak_scale"
-)
-var PORTRAIT_CURRENCY_COUNTER_REWARD_BOUNCE_PEAK_SCALE: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.currency_reward.counter_peak_scale"
-)
-var PORTRAIT_CURRENCY_COUNTER_REWARD_GROW_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.currency_reward.counter_grow_seconds"
-)
-var PORTRAIT_CURRENCY_COUNTER_REWARD_SETTLE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.currency_reward.counter_settle_seconds"
-)
-var PORTRAIT_CURRENCY_ICON_REWARD_BOUNCE_GROW_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.currency_reward.icon_bounce_grow_seconds"
-)
-var PORTRAIT_CURRENCY_ICON_REWARD_BOUNCE_SETTLE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.currency_reward.icon_bounce_settle_seconds"
-)
-var PORTRAIT_HINT_COUNTER_ROLL_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.hint.counter_roll_seconds"
-)
-var PORTRAIT_GAME_HINT_ENTRANCE_START_SCALE: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.hint.entrance_start_scale"
-)
-var PORTRAIT_GAME_HINT_ENTRANCE_PEAK_SCALE: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.hint.entrance_peak_scale"
-)
-var PORTRAIT_GAME_HINT_ENTRANCE_GROW_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.hint.entrance_grow_seconds"
-)
-var PORTRAIT_GAME_HINT_ENTRANCE_SETTLE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.hint.entrance_settle_seconds"
-)
+const PORTRAIT_THEME_PATTERN_MOVE_DURATION: float = UIEffects.FINAL_REWARD_PATTERN_MOVE_SECONDS
+const PORTRAIT_CURRENCY_ICON_REWARD_BOUNCE_PEAK_SCALE: float = UIEffects.CURRENCY_REWARD_ICON_PEAK_SCALE
+const PORTRAIT_CURRENCY_COUNTER_REWARD_BOUNCE_PEAK_SCALE: float = UIEffects.CURRENCY_REWARD_COUNTER_PEAK_SCALE
+const PORTRAIT_CURRENCY_COUNTER_REWARD_GROW_DURATION: float = UIEffects.CURRENCY_REWARD_COUNTER_GROW_SECONDS
+const PORTRAIT_CURRENCY_COUNTER_REWARD_SETTLE_DURATION: float = UIEffects.CURRENCY_REWARD_COUNTER_SETTLE_SECONDS
+const PORTRAIT_CURRENCY_ICON_REWARD_BOUNCE_GROW_DURATION: float = UIEffects.CURRENCY_REWARD_ICON_BOUNCE_GROW_SECONDS
+const PORTRAIT_CURRENCY_ICON_REWARD_BOUNCE_SETTLE_DURATION: float = UIEffects.CURRENCY_REWARD_ICON_BOUNCE_SETTLE_SECONDS
+const PORTRAIT_HINT_COUNTER_ROLL_DURATION: float = 0.18
+const PORTRAIT_GAME_HINT_ENTRANCE_START_SCALE: float = 0.72
+const PORTRAIT_GAME_HINT_ENTRANCE_PEAK_SCALE: float = 1.12
+const PORTRAIT_GAME_HINT_ENTRANCE_GROW_DURATION: float = 0.13
+const PORTRAIT_GAME_HINT_ENTRANCE_SETTLE_DURATION: float = 0.16
 const PORTRAIT_GAME_HINT_BADGE_FADE_DURATION: float = 0.16
 const PORTRAIT_HERO_BASE_SCALE_MULTIPLIER: float = 0.86
 const PORTRAIT_GAME_HERO_SCALE_MULTIPLIER: float = PORTRAIT_HERO_BASE_SCALE_MULTIPLIER * 1.32
@@ -454,46 +360,20 @@ const PORTRAIT_SINGLE_PLAYER_THEME_CARD_INACTIVE_GLOW_ALPHA: float = (
 const PORTRAIT_SINGLE_PLAYER_THEME_CARD_PRESS_SCALE: float = 0.94
 const PORTRAIT_REFILL_STATUS_GLOW_ALPHA: float = PORTRAIT_SINGLE_PLAYER_THEME_CARD_GLOW_ALPHA * 0.8
 const PORTRAIT_SINGLE_PLAYER_SLOT_ICON_GAP: float = 8.0
-var PORTRAIT_SINGLE_PLAYER_SLOT_BASE_SPINS: int = PORTRAIT_GAME_DESIGN.get_int(
-	"timings.animations.theme_reels.base_spins"
-)
-var PORTRAIT_SINGLE_PLAYER_SLOT_SPINS_PER_REEL: int = PORTRAIT_GAME_DESIGN.get_int(
-	"timings.animations.theme_reels.spins_per_reel"
-)
-var PORTRAIT_SINGLE_PLAYER_SLOT_BASE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.theme_reels.base_seconds"
-)
-var PORTRAIT_SINGLE_PLAYER_SLOT_DURATION_STEP: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.theme_reels.step_seconds"
-)
-var PORTRAIT_SINGLE_PLAYER_SLOT_ACCELERATION_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.theme_reels.acceleration_seconds"
-)
-var PORTRAIT_SINGLE_PLAYER_SLOT_LANDING_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.theme_reels.landing_seconds"
-)
+const PORTRAIT_SINGLE_PLAYER_SLOT_BASE_SPINS: int = 7
+const PORTRAIT_SINGLE_PLAYER_SLOT_SPINS_PER_REEL: int = 2
+const PORTRAIT_SINGLE_PLAYER_SLOT_BASE_DURATION: float = 0.34
+const PORTRAIT_SINGLE_PLAYER_SLOT_DURATION_STEP: float = 0.06
+const PORTRAIT_SINGLE_PLAYER_SLOT_ACCELERATION_DURATION: float = 0.055
+const PORTRAIT_SINGLE_PLAYER_SLOT_LANDING_DURATION: float = 0.006
 const PORTRAIT_SINGLE_PLAYER_SLOT_SPIN_ICON_ALPHA: float = 0.90
-var PORTRAIT_SINGLE_PLAYER_SLOT_REVEAL_STAGGER: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.theme_reels.reveal_stagger_seconds"
-)
-var PORTRAIT_SINGLE_PLAYER_SLOT_REVEAL_START_DELAY: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.theme_reels.reveal_start_delay_seconds"
-)
-var PORTRAIT_SINGLE_PLAYER_SLOT_REVEAL_PEAK_SCALE: Vector2 = Vector2.ONE * PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.theme_reels.reveal_peak_scale"
-)
-var PORTRAIT_SINGLE_PLAYER_SLOT_REVEAL_GROW_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.theme_reels.reveal_grow_seconds"
-)
-var PORTRAIT_SINGLE_PLAYER_SLOT_REVEAL_SETTLE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.theme_reels.reveal_settle_seconds"
-)
-var PORTRAIT_SINGLE_PLAYER_SLOT_LABEL_FADE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.theme_reels.label_fade_seconds"
-)
-var PORTRAIT_SINGLE_PLAYER_THEME_SELECTION_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.theme_reels.selection_outline_seconds"
-)
+const PORTRAIT_SINGLE_PLAYER_SLOT_REVEAL_STAGGER: float = 0.0
+const PORTRAIT_SINGLE_PLAYER_SLOT_REVEAL_START_DELAY: float = 0.0
+var PORTRAIT_SINGLE_PLAYER_SLOT_REVEAL_PEAK_SCALE: Vector2 = Vector2.ONE * 1.38
+const PORTRAIT_SINGLE_PLAYER_SLOT_REVEAL_GROW_DURATION: float = 0.0941
+const PORTRAIT_SINGLE_PLAYER_SLOT_REVEAL_SETTLE_DURATION: float = 0.1647
+const PORTRAIT_SINGLE_PLAYER_SLOT_LABEL_FADE_DURATION: float = 0.14
+const PORTRAIT_SINGLE_PLAYER_THEME_SELECTION_DURATION: float = 0.16
 const PORTRAIT_GAME_HINT_BUTTON_SIZE := Vector2.ONE * (PORTRAIT_ROUND_BUTTON_SIZE * 1.144)
 const PORTRAIT_GAME_HINT_BUTTON_SCALE: float = 0.88
 const PORTRAIT_CROSSWORD_LETTER_HINT_SIZE := Vector2.ONE * 60.0
@@ -501,9 +381,7 @@ const PORTRAIT_CROSSWORD_LETTER_HINT_LOCAL_SIZE: Vector2 = PORTRAIT_CROSSWORD_LE
 const PORTRAIT_GAME_RETRY_BUTTON_SIZE := Vector2(PORTRAIT_LONG_BUTTON_SIZE.x, PORTRAIT_LONG_BUTTON_SIZE.y)
 const PORTRAIT_GAME_HINT_ART_SIZE := Vector2(50.0, 50.0)
 const PORTRAIT_GAME_HINT_COUNTER_SIZE: float = 28.0
-var PORTRAIT_WORD_LETTER_BOUNCE_START_SCALE: Vector2 = Vector2.ONE * PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.word_letters.start_scale"
-)
+var PORTRAIT_WORD_LETTER_BOUNCE_START_SCALE: Vector2 = Vector2.ONE * 0.58
 
 # Quiz mode reuses the standard portrait paper, top resource bar, category cards
 # and the game's blue button language. The complete answer/hint block is bottom
@@ -528,24 +406,14 @@ const PORTRAIT_QUIZ_ENTRANCE_PANEL_OFFSET: float = 32.0
 const PORTRAIT_QUIZ_SPEED_NONE: int = 0
 const PORTRAIT_QUIZ_SPEED_FAST: int = 1
 const PORTRAIT_QUIZ_SPEED_LIGHTNING: int = 2
-var PORTRAIT_QUIZ_ENTRANCE_BACKGROUND_FADE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.quiz.entrance_background_fade_seconds"
-)
-var PORTRAIT_QUIZ_ENTRANCE_CONTENT_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.quiz.entrance_content_seconds"
-)
+const PORTRAIT_QUIZ_ENTRANCE_BACKGROUND_FADE_DURATION: float = 0.272
+const PORTRAIT_QUIZ_ENTRANCE_CONTENT_DURATION: float = UIEffects.QUIZ_ENTRANCE_CONTENT_SECONDS
 var PORTRAIT_QUIZ_ENTRANCE_PANEL_DURATION: float = (
 	PORTRAIT_QUIZ_ENTRANCE_CONTENT_DURATION
-	* PORTRAIT_GAME_DESIGN.get_float(
-		"timings.animations.quiz.entrance_panel_ratio"
-	)
+	* UIEffects.QUIZ_ENTRANCE_PANEL_RATIO
 )
-var PORTRAIT_QUIZ_ENTRANCE_ANSWER_STAGGER: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.quiz.entrance_answer_stagger_seconds"
-)
-var PORTRAIT_QUIZ_ENTRANCE_QUESTION_FADE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.quiz.entrance_question_fade_seconds"
-)
+const PORTRAIT_QUIZ_ENTRANCE_ANSWER_STAGGER: float = UIEffects.QUIZ_ENTRANCE_ANSWER_STAGGER_SECONDS
+const PORTRAIT_QUIZ_ENTRANCE_QUESTION_FADE_DURATION: float = 0.112
 var PORTRAIT_QUIZ_LIGHTNING_ANSWER_WINDOW_MSEC: int = PORTRAIT_GAME_DESIGN.get_int(
 	"timings.quiz_lightning_answer_window_ms"
 )
@@ -558,89 +426,36 @@ var PORTRAIT_QUIZ_FAST_REWARD_STARS: int = PORTRAIT_GAME_DESIGN.get_int(
 var PORTRAIT_QUIZ_LIGHTNING_REWARD_STARS: int = PORTRAIT_GAME_DESIGN.get_int(
 	"economy.rewards.lightning_quiz_answer_stars"
 )
-var PORTRAIT_QUIZ_FEEDBACK_START_SCALE: Vector2 = Vector2.ONE * PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.quiz.feedback_start_scale"
-)
-var PORTRAIT_QUIZ_FEEDBACK_PEAK_SCALE: Vector2 = Vector2.ONE * PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.quiz.feedback_peak_scale"
-)
-var PORTRAIT_QUIZ_FEEDBACK_GROW_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.quiz.feedback_grow_seconds"
-)
-var PORTRAIT_QUIZ_FEEDBACK_SETTLE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.quiz.feedback_settle_seconds"
-)
-var PORTRAIT_QUIZ_FAST_REWARD_FADE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.quiz.fast_reward_fade_seconds"
-)
-var PORTRAIT_QUIZ_FEEDBACK_HOLD_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.quiz.feedback_hold_seconds"
-)
-var PORTRAIT_QUIZ_FEEDBACK_EXIT_PEAK_SCALE: Vector2 = Vector2.ONE * PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.quiz.feedback_exit_peak_scale"
-)
-var PORTRAIT_QUIZ_FEEDBACK_EXIT_GROW_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.quiz.feedback_exit_grow_seconds"
-)
-var PORTRAIT_QUIZ_FEEDBACK_EXIT_HIDE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.quiz.feedback_exit_hide_seconds"
-)
+var PORTRAIT_QUIZ_FEEDBACK_START_SCALE: Vector2 = Vector2.ONE * 0.64
+var PORTRAIT_QUIZ_FEEDBACK_PEAK_SCALE: Vector2 = Vector2.ONE * 1.14
+const PORTRAIT_QUIZ_FEEDBACK_GROW_DURATION: float = 0.16
+const PORTRAIT_QUIZ_FEEDBACK_SETTLE_DURATION: float = 0.22
+const PORTRAIT_QUIZ_FAST_REWARD_FADE_DURATION: float = 0.18
+const PORTRAIT_QUIZ_FEEDBACK_HOLD_DURATION: float = UIEffects.QUIZ_FEEDBACK_HOLD_SECONDS
+const PORTRAIT_QUIZ_SLIDE_DELAY: float = 0.1
+const PORTRAIT_QUIZ_ADVANCE_DELAY: float = 0.16
 const PORTRAIT_QUIZ_FAST_REWARD_ICON_SIZE: float = 42.0
 
-var PORTRAIT_COIN_REFILL_POLL_SECONDS: float = PORTRAIT_GAME_DESIGN.get_float_range(
-	"timings.coin_refill_poll_seconds",
-	0.05,
-	60.0
-)
-var PORTRAIT_HEART_POPUP_POLL_SECONDS: float = PORTRAIT_GAME_DESIGN.get_float_range(
-	"timings.heart_popup_poll_seconds",
-	0.05,
-	60.0
-)
-var PORTRAIT_MENU_LOGO_SHINE_DURATION_SECONDS: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.menu_logo_shine_duration_seconds"
-)
+const PORTRAIT_COIN_REFILL_POLL_SECONDS: float = 1.0
+const PORTRAIT_HEART_POPUP_POLL_SECONDS: float = 1.0
+const PORTRAIT_MENU_LOGO_SHINE_DURATION_SECONDS: float = 0.72
 const PORTRAIT_FINAL_REWARD_SPARKLE_FADE_IN_DURATION: float = 0.23
 const PORTRAIT_FINAL_REWARD_SPARKLE_FADE_OUT_DURATION: float = 0.44
 const PORTRAIT_FINAL_REWARD_SPARKLE_LOOP_DELAY: float = 1.43
 const PORTRAIT_FINAL_REWARD_SPARKLE_BASE_SCALE: float = 0.82
 const PORTRAIT_FINAL_REWARD_SPARKLE_PEAK_SCALE: float = 1.00
-var PORTRAIT_QUIZ_WRONG_ANSWER_SHAKE_STEP_SECONDS: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.quiz_wrong_answer_shake_step_seconds"
-)
-var PORTRAIT_ATTEMPTS_POPUP_COUNTER_PEAK_SCALE: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.attempts_popup.counter_peak_scale"
-)
-var PORTRAIT_ATTEMPTS_POPUP_COUNTER_GROW_SECONDS: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.attempts_popup.counter_grow_seconds"
-)
-var PORTRAIT_ATTEMPTS_POPUP_COUNTER_HIDE_SECONDS: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.attempts_popup.counter_hide_seconds"
-)
-var PORTRAIT_ATTEMPTS_POPUP_ICON_SPIN_SECONDS: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.attempts_popup.icon_spin_seconds"
-)
-var PORTRAIT_ATTEMPTS_POPUP_DESCRIPTION_HIDE_SECONDS: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.attempts_popup.description_hide_seconds"
-)
-var PORTRAIT_ATTEMPTS_POPUP_DESCRIPTION_HIDE_DELAY_SECONDS: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.attempts_popup.description_hide_delay_seconds"
-)
-var PORTRAIT_ATTEMPTS_POPUP_COUNTER_REVEAL_PEAK_SCALE: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.attempts_popup.counter_reveal_peak_scale"
-)
-var PORTRAIT_ATTEMPTS_POPUP_COUNTER_REVEAL_GROW_SECONDS: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.attempts_popup.counter_reveal_grow_seconds"
-)
-var PORTRAIT_ATTEMPTS_POPUP_DESCRIPTION_REVEAL_SECONDS: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.attempts_popup.description_reveal_seconds"
-)
-var PORTRAIT_ATTEMPTS_POPUP_COUNTER_SETTLE_DELAY_SECONDS: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.attempts_popup.counter_settle_delay_seconds"
-)
-var PORTRAIT_ATTEMPTS_POPUP_COUNTER_SETTLE_SECONDS: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.attempts_popup.counter_settle_seconds"
-)
+const PORTRAIT_QUIZ_WRONG_ANSWER_SHAKE_STEP_SECONDS: float = 0.065
+const PORTRAIT_ATTEMPTS_POPUP_COUNTER_PEAK_SCALE: float = 1.12
+const PORTRAIT_ATTEMPTS_POPUP_COUNTER_GROW_SECONDS: float = 0.09
+const PORTRAIT_ATTEMPTS_POPUP_COUNTER_HIDE_SECONDS: float = 0.15
+const PORTRAIT_ATTEMPTS_POPUP_ICON_SPIN_SECONDS: float = 0.46
+const PORTRAIT_ATTEMPTS_POPUP_DESCRIPTION_HIDE_SECONDS: float = 0.16
+const PORTRAIT_ATTEMPTS_POPUP_DESCRIPTION_HIDE_DELAY_SECONDS: float = 0.3
+const PORTRAIT_ATTEMPTS_POPUP_COUNTER_REVEAL_PEAK_SCALE: float = 1.14
+const PORTRAIT_ATTEMPTS_POPUP_COUNTER_REVEAL_GROW_SECONDS: float = 0.14
+const PORTRAIT_ATTEMPTS_POPUP_DESCRIPTION_REVEAL_SECONDS: float = 0.2
+const PORTRAIT_ATTEMPTS_POPUP_COUNTER_SETTLE_DELAY_SECONDS: float = 0.14
+const PORTRAIT_ATTEMPTS_POPUP_COUNTER_SETTLE_SECONDS: float = 0.13
 var _portrait_crossword: PORTRAIT_CROSSWORD
 var _portrait_attempt_indicators: PORTRAIT_ATTEMPT_INDICATORS
 var _portrait_game_input_group: Control = null
@@ -781,6 +596,7 @@ var _quiz_fifty_fifty_hidden_indices: Array = []
 var _quiz_replace_question_used: bool = false
 var _quiz_question_replacing: bool = false
 var _quiz_advance_slide_out: Tween
+var _quiz_feedback_root: Control
 var _quiz_question_label: Label = null
 var _quiz_single_player_embedded: bool = false
 var _quiz_single_player_target_difficulty: float = 0.5
@@ -2748,7 +2564,7 @@ func _show_menu_screen(completed_level_index: int = -1) -> void:
 	elif completed_level_index >= 0:
 		# Start the hidden picker during the logo delay, after the first Home draw.
 		RenderingServer.frame_post_draw.connect(_prepare_return_picker.bind(logo_reveal), CONNECT_ONE_SHOT)
-	var review_level: int = PORTRAIT_GAME_DESIGN.get_int_range("progression.in_app_review.after_completed_levels", 1, 1000000)
+	var review_level: int = REVIEW_AFTER_COMPLETED_LEVELS
 	if completed_level_index + 1 == review_level:
 		var store: String = _store_review_store()
 		if !store.is_empty():
@@ -4022,19 +3838,30 @@ func _finalize_quiz_hint_button_hide(hint_button: Control) -> void:
 
 func _queue_quiz_advance() -> void:
 	var advance := _on_quiz_continue_trigger_pressed.bind(_quiz_answer_feedback_generation)
-	# The button tweens begin together. Wait for the last fill before reusing the answers.
+	if !_wait_for_quiz_statistics(advance):
+		advance.call_deferred()
+
+func _wait_for_quiz_statistics(callback: Callable) -> bool:
+	# All fills run together. Both transitions share the same remaining hold.
 	for index: int in range(_quiz_answer_buttons.size() - 1, -1, -1):
 		var button: Control = _quiz_answer_buttons[index]
 		if !is_instance_valid(button):
 			continue
 		var fill := _optional_node_meta(button, &"quiz_statistics_tween") as Tween
 		if fill != null and fill.is_running():
-			if !fill.finished.is_connected(advance):
-				fill.finished.connect(advance, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
-			return
-	advance.call_deferred()
+			if !fill.finished.is_connected(callback):
+				fill.finished.connect(callback, CONNECT_ONE_SHOT | CONNECT_DEFERRED)
+			return true
+	return false
+
+func _clear_quiz_feedback() -> void:
+	if is_instance_valid(_quiz_feedback_root):
+		_quiz_feedback_root.hide()
+		_quiz_feedback_root.queue_free()
+	_quiz_feedback_root = null
 
 func _show_quiz_continue_retry() -> void:
+	_clear_quiz_feedback()
 	if _quiz_advance_slide_out != null:
 		if _quiz_advance_slide_out.is_valid():
 			_quiz_advance_slide_out.kill()
@@ -4162,7 +3989,6 @@ func _create_quiz_correct_feedback(speed_tier: int) -> Dictionary:
 	return {
 		"root": feedback_root,
 		"feedback_label": feedback_label,
-		"feedback_fade": feedback_fade,
 		"reward_row": reward_row,
 		"reward_source": reward_source,
 	}
@@ -4238,7 +4064,7 @@ func _finish_quiz_correct_question_feedback(
 		)
 	else:
 		_queue_quiz_advance()
-	if feedback_root != null and is_instance_valid(feedback_root):
+	if !_quiz_answer_locked and is_instance_valid(feedback_root):
 		feedback_root.queue_free()
 
 func _quiz_answer_finishes_campaign_level() -> bool:
@@ -4260,7 +4086,6 @@ func _play_quiz_correct_question_feedback(
 	var feedback: Dictionary = _create_quiz_correct_feedback(speed_tier)
 	var feedback_root := feedback.get("root") as Control
 	var feedback_label := feedback.get("feedback_label") as Label
-	var feedback_fade := feedback.get("feedback_fade") as Control
 	var reward_row := feedback.get("reward_row") as Control
 	var reward_source := feedback.get("reward_source") as Control
 	if (
@@ -4277,6 +4102,7 @@ func _play_quiz_correct_question_feedback(
 			_queue_quiz_advance()
 		return
 
+	_quiz_feedback_root = feedback_root
 	var feedback_tween := feedback_label.create_tween()
 	feedback_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	var grow := feedback_tween.tween_property(
@@ -4305,42 +4131,15 @@ func _play_quiz_correct_question_feedback(
 		reward_fade.set_trans(Tween.TRANS_SINE)
 		reward_fade.set_ease(Tween.EASE_OUT)
 	feedback_tween.tween_interval(PORTRAIT_QUIZ_FEEDBACK_HOLD_DURATION)
-	# The static +N/star row keeps its scale throughout the exit bounce.
-	var exit_grow := feedback_tween.tween_property(
-		feedback_label,
-		"scale",
-		PORTRAIT_QUIZ_FEEDBACK_EXIT_PEAK_SCALE,
-		PORTRAIT_QUIZ_FEEDBACK_EXIT_GROW_DURATION
-	)
-	exit_grow.set_trans(Tween.TRANS_QUAD)
-	exit_grow.set_ease(Tween.EASE_OUT)
-	# Keep this label transparent until both feedback elements have faded out.
-	# Replace its text before the following fade-in starts.
-	_quiz_question_label.visible = true
-	COMPOSITED_FADE.set_opacity(_quiz_question_label, 0.0)
-	var exit_hide := feedback_tween.tween_property(
-		feedback_label,
-		"scale",
-		Vector2.ZERO,
-		PORTRAIT_QUIZ_FEEDBACK_EXIT_HIDE_DURATION
-	)
-	exit_hide.set_trans(Tween.TRANS_BACK)
-	exit_hide.set_ease(Tween.EASE_IN)
-	feedback_tween.parallel().tween_callback(_start_quiz_advance_slide_out)
-	var feedback_exit_fade := feedback_tween.parallel().tween_property(
-		feedback_fade,
-		"opacity",
-		0.0,
-		PORTRAIT_QUIZ_FEEDBACK_EXIT_HIDE_DURATION
-	)
-	feedback_exit_fade.set_trans(Tween.TRANS_SINE)
-	feedback_exit_fade.set_ease(Tween.EASE_IN)
+	feedback_tween.tween_interval(PORTRAIT_QUIZ_SLIDE_DELAY)
+	feedback_tween.tween_callback(_start_quiz_advance_slide_out)
+	feedback_tween.tween_interval(PORTRAIT_QUIZ_ADVANCE_DELAY)
 	if reward_row != null and is_instance_valid(reward_row):
 		var reward_exit_fade := feedback_tween.parallel().tween_property(
 			reward_row,
 			"opacity",
 			0.0,
-			PORTRAIT_QUIZ_FEEDBACK_EXIT_HIDE_DURATION
+			PORTRAIT_QUIZ_ADVANCE_DELAY
 		)
 		reward_exit_fade.set_trans(Tween.TRANS_SINE)
 		reward_exit_fade.set_ease(Tween.EASE_IN)
@@ -4416,7 +4215,7 @@ func _finish_quiz_wrong_question_feedback(feedback_root: Control) -> void:
 		and is_instance_valid(_quiz_question_label)
 	):
 		_queue_quiz_advance()
-	if feedback_root != null and is_instance_valid(feedback_root):
+	if (!_quiz_screen_active or !_quiz_answer_locked) and is_instance_valid(feedback_root):
 		feedback_root.queue_free()
 
 func _play_quiz_wrong_question_feedback() -> void:
@@ -4435,6 +4234,7 @@ func _play_quiz_wrong_question_feedback() -> void:
 		_queue_quiz_advance()
 		return
 
+	_quiz_feedback_root = feedback_root
 	var feedback_tween := feedback_visual.create_tween()
 	feedback_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 	var grow := feedback_tween.tween_property(
@@ -4462,33 +4262,9 @@ func _play_quiz_wrong_question_feedback() -> void:
 	settle.set_trans(Tween.TRANS_BOUNCE)
 	settle.set_ease(Tween.EASE_OUT)
 	feedback_tween.tween_interval(PORTRAIT_QUIZ_FEEDBACK_HOLD_DURATION)
-	var exit_grow := feedback_tween.tween_property(
-		feedback_visual,
-		"scale",
-		PORTRAIT_QUIZ_FEEDBACK_EXIT_PEAK_SCALE,
-		PORTRAIT_QUIZ_FEEDBACK_EXIT_GROW_DURATION
-	)
-	exit_grow.set_trans(Tween.TRANS_QUAD)
-	exit_grow.set_ease(Tween.EASE_OUT)
-	_quiz_question_label.visible = true
-	COMPOSITED_FADE.set_opacity(_quiz_question_label, 0.0)
-	var exit_hide := feedback_tween.tween_property(
-		feedback_visual,
-		"scale",
-		Vector2.ZERO,
-		PORTRAIT_QUIZ_FEEDBACK_EXIT_HIDE_DURATION
-	)
-	exit_hide.set_trans(Tween.TRANS_BACK)
-	exit_hide.set_ease(Tween.EASE_IN)
-	feedback_tween.parallel().tween_callback(_start_quiz_advance_slide_out)
-	var exit_fade := feedback_tween.parallel().tween_property(
-		feedback_visual,
-		"opacity",
-		0.0,
-		PORTRAIT_QUIZ_FEEDBACK_EXIT_HIDE_DURATION
-	)
-	exit_fade.set_trans(Tween.TRANS_SINE)
-	exit_fade.set_ease(Tween.EASE_IN)
+	feedback_tween.tween_interval(PORTRAIT_QUIZ_SLIDE_DELAY)
+	feedback_tween.tween_callback(_start_quiz_advance_slide_out)
+	feedback_tween.tween_interval(PORTRAIT_QUIZ_ADVANCE_DELAY)
 	feedback_tween.tween_callback(
 		Callable(self, "_finish_quiz_wrong_question_feedback").bind(feedback_root)
 	)
@@ -4845,6 +4621,8 @@ func _request_quiz_statistics() -> void:
 	)
 
 func _on_quiz_statistics_ready(question_key: String, counts: Array) -> void:
+	if _quiz_advance_slide_out != null or _quiz_question_replacing:
+		return
 	if !_quiz_screen_active or !_quiz_answer_locked or _quiz_selected_answer_index < 0 or counts.size() != 4:
 		if OS.is_debug_build():
 			print("[QuizStatistics] UI: result no longer active or invalid counter count")
@@ -4891,6 +4669,7 @@ func _on_quiz_statistics_ready(question_key: String, counts: Array) -> void:
 		var tween := button.create_tween()
 		tween.set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		tween.tween_property(material, "shader_parameter/fraction", clampf(fraction, 0.08, 0.92), 0.8)
+		tween.tween_interval(UIEffects.QUIZ_STATISTICS_HOLD_SECONDS)
 		button.set_meta(&"quiz_statistics_tween", tween)
 
 func _update_quiz_statistics_fill(button: Button) -> void:
@@ -5180,8 +4959,6 @@ func _on_quiz_continue_pressed(generation: int = -1) -> void:
 		var finished_slot: int = single_player_active_word_slot
 		_quiz_continue_button.hide()
 		var gameplay_source: Control = finished_quiz_screen if _quiz_is_last_in_chain() else null
-		if gameplay_source != null and is_instance_valid(_quiz_question_label):
-			COMPOSITED_FADE.set_opacity(_quiz_question_label, 1.0)
 		_show_single_player_reward_chain_screen(gameplay_source)
 		# An unavailable next stage leaves the finished quiz visible for retry.
 		if is_instance_valid(finished_quiz_screen) and content == finished_quiz_screen and single_player_active_word_slot == finished_slot:
@@ -5523,8 +5300,12 @@ func _on_quiz_replace_question_pressed() -> void:
 		GameState.save_game()
 	_animate_quiz_question_swap()
 
-func _start_quiz_advance_slide_out() -> void:
+func _start_quiz_advance_slide_out(generation: int = -1) -> void:
 	if !_quiz_screen_active or !_quiz_answer_locked or !is_instance_valid(_quiz_question_label):
+		return
+	if generation >= 0 and generation != _quiz_answer_feedback_generation:
+		return
+	if _wait_for_quiz_statistics(_start_quiz_advance_slide_out.bind(_quiz_answer_feedback_generation)):
 		return
 	if _quiz_single_player_embedded:
 		var level_index: int = single_player_active_level_index
@@ -5613,6 +5394,7 @@ func _animate_quiz_question_swap(advance_stage: bool = false) -> void:
 	_quiz_selected_answer_index = -1
 
 	var new_question_text: String = str(_quiz_current_question.get("question", "")).strip_edges()
+	_clear_quiz_feedback()
 	_quiz_question_label.text = new_question_text
 	_quiz_question_label.visible = true
 	_quiz_question_label.add_theme_font_size_override(
@@ -6079,6 +5861,7 @@ func _home_profile_show_quiz_game_screen() -> void:
 	question_label.autowrap_mode = TextServer.AUTOWRAP_WORD_SMART
 	question_label.z_index = 2
 	_quiz_question_label = question_label
+	_quiz_feedback_root = null
 	COMPOSITED_FADE.wrap(question_label).enable_opaque_bypass()
 
 	var answers_variant: Variant = _quiz_current_question.get("answers", [])
@@ -8992,7 +8775,7 @@ func _confirm_skip_tutorial() -> void:
 	last_result_data = result
 	_notify_tutorial_completed()
 	_remove_exit_game_popup()
-	_tutorial.dismiss(_finish_crossword_victory.bind(result_transition_generation))
+	_tutorial.dismiss(_finish_crossword_victory.bind(result_transition_generation, false))
 
 func _on_crossword_tutorial_changed(settings_button: Control) -> void:
 	_tutorial.skip_button.visible = _tutorial.visible
@@ -9149,9 +8932,13 @@ func _advance_portrait_word_feedback() -> void:
 	elif GameSession.is_active:
 		_portrait_crossword.play_next_word_wave()
 
-func _finish_crossword_victory(generation: int) -> void:
-	if generation == result_transition_generation and game_screen_visible:
-		_show_single_player_reward_chain_screen(content)
+func _finish_crossword_victory(generation: int, capture_grid: bool = true) -> void:
+	# Only the victory wave needs a final draw with restored tile styles.
+	if capture_grid and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+	if !is_inside_tree() or generation != result_transition_generation or !game_screen_visible:
+		return
+	_show_single_player_reward_chain_screen(content, capture_grid)
 
 func _grant_remaining_attempt_star_reward(result: Dictionary, is_win: bool, star_reward: int = -1) -> Dictionary:
 	var rewarded_result := super._grant_remaining_attempt_star_reward(result, is_win, star_reward)
@@ -10648,8 +10435,10 @@ func _start_single_player_reward_intro_deferred(
 		return
 	if reward_body == null or !is_instance_valid(reward_body) or !reward_body.is_inside_tree():
 		return
-	# Build the remaining payouts or actions only after the first frame.
-	if prepare_payouts.is_valid():
+	# Mobile crossword actions can use the stationary hold after the bounce.
+	var prepare_on_hold := !skip_title_intro and is_instance_valid(gameplay_cover) \
+		and !gameplay_cover.uses_live_source() and prepare_payouts.is_valid()
+	if !prepare_on_hold and prepare_payouts.is_valid():
 		prepare_payouts.call()
 	if hud_content != null and is_instance_valid(hud_content):
 		COMPOSITED_FADE.set_opacity(hud_content, 1.0 if skip_title_intro else 0.0)
@@ -10717,6 +10506,10 @@ func _start_single_player_reward_intro_deferred(
 		settle.set_trans(Tween.TRANS_BOUNCE)
 		settle.set_ease(Tween.EASE_OUT)
 		await title_tween.finished
+		if prepare_on_hold:
+			if !is_instance_valid(gameplay_cover) or !gameplay_cover.is_inside_tree() or !title_block.is_inside_tree():
+				return
+			prepare_payouts.call()
 		var move_tween := title_block.create_tween()
 		move_tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
 		var move_duration: float = PORTRAIT_SINGLE_REWARD_TITLE_MOVE_DURATION
@@ -11075,7 +10868,7 @@ func _action_reward_context_matches(action: StringName, context: Dictionary) -> 
 	return false
 
 func _action_request_can_show(request_id: String) -> bool:
-	if request_id != _portrait_rewarded_request_id or Time.get_ticks_msec() - _portrait_rewarded_request_started_msec >= int(PORTRAIT_GAME_DESIGN.get_float("advertising.rewarded_load_timeout_seconds") * 1000.0):
+	if request_id != _portrait_rewarded_request_id or Time.get_ticks_msec() - _portrait_rewarded_request_started_msec >= REWARDED_LOAD_GUARD.LOAD_TIMEOUT_MS:
 		return false
 	var origin: Node = _portrait_rewarded_origin.get_ref() if _portrait_rewarded_origin != null else null
 	if !is_instance_valid(origin) or origin.is_queued_for_deletion() or !origin.is_inside_tree():
@@ -11577,7 +11370,7 @@ func _on_final_reward_double_pressed() -> void:
 	_portrait_final_reward_waiting_for_ad = true
 	_portrait_final_reward_earned_ad_reward = false
 	_set_final_reward_double_button_enabled(false)
-	var load_guard := preload("res://scripts/ui/rewarded_load_guard.gd").new()
+	var load_guard := REWARDED_LOAD_GUARD.new()
 	load_guard.cancelled.connect(_on_final_reward_ad_failed_to_show)
 	load_guard.watch(ads_service, _portrait_reward_ad_request_id, _portrait_final_reward_double_button)
 	add_child(load_guard)
@@ -11904,10 +11697,10 @@ func _restore_level_reward_header(retained: Dictionary) -> void:
 	]:
 		set(property, retained[property])
 
-func _show_single_player_reward_chain_screen(gameplay_source: Control = null) -> void:
-	_home_profile_show_single_player_reward_chain_screen(gameplay_source)
+func _show_single_player_reward_chain_screen(gameplay_source: Control = null, capture_grid: bool = false) -> void:
+	_home_profile_show_single_player_reward_chain_screen(gameplay_source, capture_grid)
 
-func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Control = null) -> void:
+func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Control = null, capture_grid: bool = false) -> void:
 	# Startup guided-resume can call the reward chain directly while Home is still
 	# alive. Mirror show_game_screen(): route that first reveal through the same
 	# paper transition so the blue pieces visibly open onto the restored chain
@@ -12047,8 +11840,14 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 	if keep_header_static:
 		retained_header = _retain_level_reward_header(level_index)
 	var live_reward_background: Control = null
+	var grid_frame: Texture2D
 	var prepare_intro := final_stage_completed and _opens_tournament_after_level(level_index)
 	if gameplay_source != null:
+		# Submit the copy before changing the canvas or building the prize.
+		if capture_grid and outgoing_quiz == null and gameplay_source.is_visible_in_tree():
+			grid_frame = SCREEN_COVER_TRANSITION.try_gpu_snapshot(get_viewport())
+			if grid_frame != null:
+				gameplay_source.hide()
 		_clear(gameplay_source, prepare_intro)
 		_portrait_create_top_bar_group()
 		# Keep the quiz's moving pattern in place. Only the header needs to fade in.
@@ -12205,10 +12004,14 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 		if gameplay_source != null:
 			gameplay_cover = SCREEN_COVER_TRANSITION.new()
 			final_reward_background_overlay.add_child(gameplay_cover)
-			gameplay_cover.prepare_live(live_reward_background, [gameplay_source])
-			# The cover draws over the old page, including its retry controls.
-			var background_fade: Control = COMPOSITED_FADE.wrap(live_reward_background)
-			title_block.z_index = maxi(title_block.z_index, background_fade.z_index + 1)
+			if grid_frame != null:
+				gameplay_cover.prepare(live_reward_background, grid_frame)
+				gameplay_cover.hold_opaque_snapshot()
+				grid_frame = null
+			else:
+				gameplay_cover.prepare_live(live_reward_background, [gameplay_source])
+				var background_fade: Control = COMPOSITED_FADE.wrap(live_reward_background)
+				title_block.z_index = maxi(title_block.z_index, background_fade.z_index + 1)
 			gameplay_cover.finished.connect(gameplay_source.queue_free, CONNECT_ONE_SHOT)
 		elif is_level_summary:
 			var cover := SCREEN_COVER_TRANSITION.new()

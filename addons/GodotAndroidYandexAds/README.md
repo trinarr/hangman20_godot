@@ -32,7 +32,7 @@ wait limit is separate from loading: cancelling a pending show leaves a later
 successful ad cached for the next explicit action. The tagged loader watchdog
 allows 120 foreground seconds, then cancels that load and schedules up to three
 automatic retries (5, 10, 20 seconds). Settings live in
-`advertising.rewarded_recovery`; retries stop when the budget is exhausted until
+`REWARDED_RECOVERY` in `yandex_ads.gd`; retries stop when the budget is exhausted until
 another explicit player request. Background/focus loss pauses recovery. A shown
 ad and its earned reward are never cancelled by the load watchdog.
 Load and retry deadlines use monotonic engine ticks rather than accumulated frame
@@ -58,7 +58,7 @@ Errors on those retries use the same backoff and budget as timeouts.
 Once the budget runs out, a later gameplay opportunity can trigger one probe
 per cooldown. A late response cannot populate the replacement's cache.
 A recovery load only preloads the next ad. Its timings are configured under
-`advertising.interstitial_recovery` in the game-design config.
+`INTERSTITIAL_RECOVERY` in `yandex_ads.gd`.
 
 Verbose diagnostics default to off. In debug exports, set
 `yandex_ads/logging_enabled=true` to enable AdsDiag, native bridge debug logs

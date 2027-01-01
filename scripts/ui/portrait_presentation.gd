@@ -103,18 +103,11 @@ const BUTTON_TEXT_STYLE_SCRIPT: GDScript = preload("res://scripts/ui/button_text
 
 var UI_BUTTON_FONT: Font = UI_FONTS.button_font()
 
-const REWARD_BOUNCE_CONFIG = preload("res://scripts/core/game_design_config.gd")
-var PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SCALE: float = REWARD_BOUNCE_CONFIG.get_float(
-	"timings.animations.final_reward.pack_bounce_scale"
-)
+const PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SCALE: float = 1.216
 
-var PORTRAIT_FINAL_REWARD_PACK_BOUNCE_GROW_DURATION: float = REWARD_BOUNCE_CONFIG.get_float(
-	"timings.animations.final_reward.pack_bounce_grow_seconds"
-)
+const PORTRAIT_FINAL_REWARD_PACK_BOUNCE_GROW_DURATION: float = 0.135
 
-var PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SETTLE_DURATION: float = REWARD_BOUNCE_CONFIG.get_float(
-	"timings.animations.final_reward.pack_bounce_settle_seconds"
-)
+const PORTRAIT_FINAL_REWARD_PACK_BOUNCE_SETTLE_DURATION: float = 0.225
 
 func _create_final_reward_pack_bounce(
 	pack: Control,

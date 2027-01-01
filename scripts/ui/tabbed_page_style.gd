@@ -3,7 +3,6 @@ extends RefCounted
 const PALETTE = preload("res://scripts/ui/ui_palette.gd")
 const FONTS = preload("res://scripts/ui/ui_fonts.gd")
 const TEXT_STYLE = preload("res://scripts/ui/button_text_style.gd")
-const CONFIG = preload("res://scripts/core/game_design_config.gd")
 const TAB_Y := 88.0
 const TAB_HEIGHT := 65.0
 const CONTENT_Y := TAB_Y + TAB_HEIGHT
@@ -74,7 +73,7 @@ static func select(button: Button, selected: bool, animate: bool = false) -> voi
 		button.pivot_offset = button.size * 0.5
 		button.scale = Vector2.ONE * PRESS_SCALE
 		var tween := button.create_tween().set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
-		tween.tween_property(button, "scale", Vector2.ONE, CONFIG.get_float("timings.animations.counter_release_seconds")).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
+		tween.tween_property(button, "scale", Vector2.ONE, UIEffects.COUNTER_RELEASE_SECONDS).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
 		button.set_meta("tab_release_tween", tween)
 
 

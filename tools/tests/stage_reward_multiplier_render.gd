@@ -102,8 +102,8 @@ func check_moving_center(meter: Control, tag: String) -> void:
 	await get_tree().create_timer(0.12).timeout
 	meter._elapsed = 0.0
 	meter.running = true
-	var duration: float = GameDesignConfig.get_float("timings.animations.stage_reward_multiplier.traverse_seconds") * 0.8
-	var pause: float = GameDesignConfig.get_float("timings.animations.stage_reward_multiplier.endpoint_pause_seconds")
+	var duration: float = UIEffects.STAGE_REWARD_MULTIPLIER_TRAVERSE_SECONDS * 0.8
+	var pause: float = UIEffects.STAGE_REWARD_MULTIPLIER_ENDPOINT_PAUSE_SECONDS
 	var previous_cursor: float = meter.cursor
 	var previous_scale: float = meter._labels[2].scale.x
 	var samples: Array = []
@@ -194,7 +194,7 @@ func run() -> void:
 			check(ui._portrait_stage_reward.collect.get("color_preset") == ui.LONG_BUTTON_COLOR_BLUE, "Collect uses the standard blue preset")
 			await check_collect_press("%dx%d_%s" % [dimensions.x, dimensions.y, language])
 			var meter: Control = ui._portrait_stage_reward.multiplier_meter
-			var label_transition: float = GameDesignConfig.get_float("timings.animations.stage_reward_multiplier.label_transition_seconds")
+			var label_transition: float = UIEffects.STAGE_REWARD_MULTIPLIER_LABEL_TRANSITION_SECONDS
 			for position: float in [0.1, 0.3, 0.5, 0.7, 0.9]:
 				meter.set_cursor(position)
 				await get_tree().create_timer(label_transition + 0.02).timeout

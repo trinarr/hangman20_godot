@@ -11,9 +11,7 @@ signal round_lost
 signal hint_letters_selected(letters: PackedStringArray, is_correct: bool)
 signal hint_activated(hint_type: String, source: String)
 
-var WRONG_LETTER_VIBRATION_MS: int = GAME_DESIGN.get_int(
-	"gameplay.vibration.wrong_letter_ms"
-)
+const WRONG_LETTER_VIBRATION_MS: int = 35
 var MAX_MISTAKES: int = GAME_DESIGN.get_int_range("gameplay.max_mistakes", 1, 64)
 var CROSSWORD_MAX_MISTAKES: int = GAME_DESIGN.get_int_range("gameplay.crossword_max_mistakes", 1, 64)
 
@@ -82,10 +80,10 @@ func start_round(
 		use_opening = puzzle_candidates.size() == word_count
 		if !use_opening:
 			puzzle_candidates = candidates
-	if campaign_candidates is Array and !use_opening:
-		puzzle_candidates = campaign_candidates
 	crossword = WORD_CROSSWORD.restore(word.text, retry_entries, max_answer_cells) if !retry_entries.is_empty() else null
-	if crossword == null:
+	if crossword == null and campaign_candidates is Array and !use_opening:
+		crossword = WORD_CROSSWORD.build_campaign(word.text, word.difficulty, campaign_candidates, word_count)
+	elif crossword == null:
 		crossword = WORD_CROSSWORD.build(word.text, word.difficulty, puzzle_candidates, word_count)
 	letters = crossword.letters
 	word_hint_text = str(reference.get("hint", ""))

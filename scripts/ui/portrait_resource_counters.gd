@@ -42,36 +42,20 @@ const PORTRAIT_RESOURCE_COUNTER_ICON_X_SHIFT: float = PORTRAIT_CURRENCY_ICON_SIZ
 const PORTRAIT_HEART_ICON_ASPECT_RATIO: float = 1.0
 const PORTRAIT_HEART_ICON_LEFT_INSET: float = 2.0
 const PORTRAIT_CURRENCY_COUNTER_PRESSED_SCALE: float = 0.94
-var PORTRAIT_CURRENCY_COUNTER_PRESS_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.counter_press_seconds"
-)
-var PORTRAIT_CURRENCY_COUNTER_RELEASE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.counter_release_seconds"
-)
+const PORTRAIT_CURRENCY_COUNTER_PRESS_DURATION: float = UIEffects.COUNTER_PRESS_SECONDS
+const PORTRAIT_CURRENCY_COUNTER_RELEASE_DURATION: float = UIEffects.COUNTER_RELEASE_SECONDS
 const PORTRAIT_CURRENCY_ADD_BADGE_SIZE: float = 20.0
-var PORTRAIT_CURRENCY_ICON_REWARD_BOUNCE_PEAK_SCALE: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.currency_reward.icon_peak_scale"
-)
-var PORTRAIT_CURRENCY_COUNTER_REWARD_BOUNCE_PEAK_SCALE: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.currency_reward.counter_peak_scale"
-)
-var PORTRAIT_CURRENCY_COUNTER_REWARD_GROW_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.currency_reward.counter_grow_seconds"
-)
-var PORTRAIT_CURRENCY_COUNTER_REWARD_SETTLE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.currency_reward.counter_settle_seconds"
-)
-var PORTRAIT_CURRENCY_ICON_REWARD_BOUNCE_GROW_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.currency_reward.icon_bounce_grow_seconds"
-)
-var PORTRAIT_CURRENCY_ICON_REWARD_BOUNCE_SETTLE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.currency_reward.icon_bounce_settle_seconds"
-)
+const PORTRAIT_CURRENCY_ICON_REWARD_BOUNCE_PEAK_SCALE: float = UIEffects.CURRENCY_REWARD_ICON_PEAK_SCALE
+const PORTRAIT_CURRENCY_COUNTER_REWARD_BOUNCE_PEAK_SCALE: float = UIEffects.CURRENCY_REWARD_COUNTER_PEAK_SCALE
+const PORTRAIT_CURRENCY_COUNTER_REWARD_GROW_DURATION: float = UIEffects.CURRENCY_REWARD_COUNTER_GROW_SECONDS
+const PORTRAIT_CURRENCY_COUNTER_REWARD_SETTLE_DURATION: float = UIEffects.CURRENCY_REWARD_COUNTER_SETTLE_SECONDS
+const PORTRAIT_CURRENCY_ICON_REWARD_BOUNCE_GROW_DURATION: float = UIEffects.CURRENCY_REWARD_ICON_BOUNCE_GROW_SECONDS
+const PORTRAIT_CURRENCY_ICON_REWARD_BOUNCE_SETTLE_DURATION: float = UIEffects.CURRENCY_REWARD_ICON_BOUNCE_SETTLE_SECONDS
 const PORTRAIT_DARK_BLUE := PORTRAIT_UI_PALETTE.UI_BLUE_DARK
 const PORTRAIT_CHALLENGE_HUD_PANEL := PORTRAIT_UI_PALETTE.CHALLENGE_HUD_PANEL
-var _reward_impact_ms: int = PORTRAIT_GAME_DESIGN.get_int("gameplay.vibration.reward_impact_ms")
-var _reward_impact_amplitude: float = PORTRAIT_GAME_DESIGN.get_float("gameplay.vibration.reward_impact_amplitude")
-var _reward_impact_interval_ms: int = PORTRAIT_GAME_DESIGN.get_int("gameplay.vibration.reward_impact_interval_ms")
+var _reward_impact_ms: int = 10
+var _reward_impact_amplitude: float = 0.22
+var _reward_impact_interval_ms: int = 60
 var _next_reward_impact_ms: int = 0
 var _reward_vibration_checked := false
 var _reward_vibration_supported := false

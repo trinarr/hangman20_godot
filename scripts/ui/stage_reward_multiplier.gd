@@ -23,9 +23,9 @@ var running: bool = false:
 	set(value):
 		running = value
 		set_process(value)
-var _duration := CONFIG.get_float("timings.animations.stage_reward_multiplier.traverse_seconds") * (CURSOR_MAX - CURSOR_MIN)
-var _pause := CONFIG.get_float("timings.animations.stage_reward_multiplier.endpoint_pause_seconds")
-var _acceleration := CONFIG.get_float("timings.animations.stage_reward_multiplier.acceleration_fraction")
+var _duration := UIEffects.STAGE_REWARD_MULTIPLIER_TRAVERSE_SECONDS * (CURSOR_MAX - CURSOR_MIN)
+var _pause := UIEffects.STAGE_REWARD_MULTIPLIER_ENDPOINT_PAUSE_SECONDS
+var _acceleration := 0.4
 var _elapsed: float = 0.0
 var _labels: Array[Label] = []
 var _multipliers: Array = []
@@ -174,8 +174,8 @@ func set_cursor(value: float) -> void:
 		if _label_tween != null:
 			_label_tween.kill()
 		_label_tween = create_tween().set_parallel(true).set_trans(Tween.TRANS_QUAD).set_ease(Tween.EASE_OUT)
-		var peak: float = CONFIG.get_float("timings.animations.stage_reward_multiplier.label_peak_scale")
-		var duration: float = CONFIG.get_float("timings.animations.stage_reward_multiplier.label_transition_seconds")
+		var peak: float = 1.1666666667
+		var duration: float = UIEffects.STAGE_REWARD_MULTIPLIER_LABEL_TRANSITION_SECONDS
 		for index in range(_labels.size()):
 			_label_tween.tween_property(_labels[index], "scale", Vector2.ONE * (peak if index == zone else 1.0), duration)
 	_update_pointer_position()

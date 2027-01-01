@@ -23,7 +23,24 @@ signal rewarded_video_closed
 const DEFAULT_INTERSTITIAL_ID := "demo-interstitial-yandex"
 const DEFAULT_REWARDED_ID := "demo-rewarded-yandex"
 const STORE_CONFIG = preload("store_config.gd")
-const GAME_DESIGN = preload("res://scripts/core/game_design_config.gd")
+const REWARDED_RECOVERY := {
+	"load_timeout_seconds": 120.0,
+	"retry_base_seconds": 5.0,
+	"retry_maximum_seconds": 30.0,
+	"maximum_recovery_attempts": 3
+}
+const INTERSTITIAL_RECOVERY := {
+	"load_timeout_seconds": 45.0,
+	"retry_base_seconds": 5.0,
+	"retry_maximum_seconds": 30.0,
+	"maximum_recovery_attempts": 3,
+	"probe_cooldown_seconds": 300.0
+}
+const FULLSCREEN_SHOW_RECOVERY := {
+	"queue_timeout_seconds": 5.0,
+	"return_grace_seconds": 0.75,
+	"poll_interval_seconds": 0.25
+}
 # Gameplay placements share one cached ad per format. Reward receipts still
 # identify the action independently of the advertising unit.
 const REWARDED_PLACEMENTS: Array[StringName] = [
@@ -132,10 +149,10 @@ func _ready() -> void:
 	_update_ad_processing()
 
 func _rewarded_timing(key: String) -> float:
-	return GAME_DESIGN.get_float("advertising.rewarded_recovery." + key)
+	return float(REWARDED_RECOVERY[key])
 
 func _interstitial_timing(key: String) -> float:
-	return GAME_DESIGN.get_float("advertising.interstitial_recovery." + key)
+	return float(INTERSTITIAL_RECOVERY[key])
 
 func _ad_now_ms() -> int:
 	return Time.get_ticks_msec()
@@ -375,7 +392,7 @@ func _start_interstitial_probe_cooldown() -> void:
 	_interstitial_probe_after_ms = _ad_now_ms() + int(_interstitial_timing("probe_cooldown_seconds") * 1000.0)
 
 func _schedule_interstitial_recovery() -> void:
-	var maximum: int = GAME_DESIGN.get_int("advertising.interstitial_recovery.maximum_recovery_attempts")
+	var maximum: int = INTERSTITIAL_RECOVERY.maximum_recovery_attempts
 	if _interstitial_recovery_count >= maximum:
 		_start_interstitial_probe_cooldown()
 		return
@@ -580,7 +597,7 @@ func _start_rewarded_show(request_id: String) -> void:
 		_native.showRewardedVideo()
 
 func _fullscreen_timing_ms(key: String) -> int:
-	return int(GAME_DESIGN.get_float("advertising.fullscreen_show_recovery." + key) * 1000.0)
+	return int(float(FULLSCREEN_SHOW_RECOVERY[key]) * 1000.0)
 
 func _start_fullscreen_show(request_id: String, ad_format: String) -> void:
 	_fullscreen_poll_after_ms = Time.get_ticks_msec() + _fullscreen_timing_ms("poll_interval_seconds")

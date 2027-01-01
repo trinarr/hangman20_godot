@@ -16,9 +16,7 @@ const FINAL_REWARD_ROTATING_GLOW_TEXTURE: Texture2D = preload(
 const THEME_UNLOCK_ICON_GRAYSCALE_SHADER: Shader = preload("res://shaders/theme_unlock_icon_grayscale.gdshader")
 const THEME_UNLOCK_FILL_SHADER: Shader = preload("res://shaders/stage_reward_track.gdshader")
 const THEME_UNLOCK_TRACK = preload("res://scripts/ui/theme_unlock_track.gd")
-var PORTRAIT_FINAL_REWARD_GLOW_ROTATION_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.final_reward.glow_rotation_seconds"
-)
+const PORTRAIT_FINAL_REWARD_GLOW_ROTATION_DURATION: float = UIEffects.FINAL_REWARD_GLOW_ROTATION_SECONDS
 const PORTRAIT_DARK_BLUE := PORTRAIT_UI_PALETTE.UI_BLUE_DARK
 
 static var _track_style: StyleBoxFlat

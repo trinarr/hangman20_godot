@@ -63,11 +63,7 @@ var HEART_RECOVERY_SECONDS: int = GAME_DESIGN.get_int_range(
 	1,
 	31536000
 )
-var HEART_STATE_POLL_SECONDS: float = GAME_DESIGN.get_float_range(
-	"timings.heart_state_poll_seconds",
-	0.05,
-	60.0
-)
+const HEART_STATE_POLL_SECONDS: float = 1.0
 var WORD_REWARD_COINS: int = GAME_DESIGN.get_int("economy.rewards.word_coins")
 var QUIZ_STAGE_REWARD_COIN_MULTIPLIER: float = GAME_DESIGN.get_float_range(
 	"economy.rewards.quiz_stage_coin_multiplier",

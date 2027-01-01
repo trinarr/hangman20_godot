@@ -196,6 +196,13 @@ def main() -> None:
         print("Difficulty tables verified")
         return
 
+    require(set(require_dict(config.get("timings"), "timings")) == {
+        "quiz_lightning_answer_window_ms", "quiz_fast_answer_window_ms",
+    }, "Only quiz reward windows belong in timings")
+    require(set(require_dict(config.get("advertising"), "advertising")) == {
+        "unlock_level", "interstitial_interval_seconds",
+    }, "Ad loading and recovery settings belong in code")
+
     referenced_paths = runtime_references()
     for path, expected in sorted(referenced_paths.items()):
         value = resolve(config, path)
@@ -206,15 +213,6 @@ def main() -> None:
         else:
             require_number(value, path)
 
-    clock = resolve(config, "timings.animations.timer_clock")
-    require(require_number(clock["quarter_turn_seconds"], "timer_clock.quarter_turn_seconds") > 0,
-            "Timer clock quarter turn must have positive duration")
-    require(require_number(clock["pause_seconds"], "timer_clock.pause_seconds") > 0,
-            "Timer clock must pause at each quarter turn")
-    require(0 < require_number(clock["overshoot_degrees"], "timer_clock.overshoot_degrees") < 45,
-            "Timer clock overshoot must stay inside the next quadrant")
-    require(0 < require_number(clock["settle_fraction"], "timer_clock.settle_fraction") < 1,
-            "Timer clock settle fraction must leave time for both motion phases")
     tournament_duration = require_int(resolve(config, "tournament.duration_seconds"), "tournament.duration_seconds")
     require(60 <= tournament_duration <= 604800, "Invalid tournament duration")
     debug_duration = require_int(resolve(config, "tournament.debug_duration_seconds"), "tournament.debug_duration_seconds")
@@ -233,32 +231,6 @@ def main() -> None:
     for language in ("ru", "en"):
         path = f"tournament.filler_cis_ratio.{language}"
         require(require_number(resolve(config, path), path) <= 1, "Tournament filler ratio must be in 0..1")
-    fullscreen = resolve(config, "advertising.fullscreen_show_recovery")
-    for key in ("queue_timeout_seconds", "return_grace_seconds", "poll_interval_seconds"):
-        require(require_number(fullscreen[key], f"advertising.fullscreen_show_recovery.{key}") >= 0.001,
-                "Fullscreen recovery timings must be at least one millisecond")
-    rewarded = resolve(config, "advertising.rewarded_recovery")
-    require(0 <= require_int(rewarded["maximum_recovery_attempts"], "advertising.rewarded_recovery.maximum_recovery_attempts") <= 10,
-            "Rewarded recovery attempts must be in 0..10")
-    for key in ("load_timeout_seconds", "retry_base_seconds", "retry_maximum_seconds"):
-        require(require_number(rewarded[key], f"advertising.rewarded_recovery.{key}") > 0,
-                "Rewarded recovery timings must be positive")
-    require(rewarded["retry_base_seconds"] <= rewarded["retry_maximum_seconds"],
-            "Rewarded retry base must not exceed maximum")
-    interstitial = resolve(config, "advertising.interstitial_recovery")
-    require(0 <= require_int(interstitial["maximum_recovery_attempts"], "advertising.interstitial_recovery.maximum_recovery_attempts") <= 10,
-            "Interstitial recovery attempts must be in 0..10")
-    for key in ("load_timeout_seconds", "retry_base_seconds", "retry_maximum_seconds", "probe_cooldown_seconds"):
-        require(require_number(interstitial[key], f"advertising.interstitial_recovery.{key}") > 0,
-                "Interstitial recovery timings must be positive")
-    require(interstitial["retry_base_seconds"] <= interstitial["retry_maximum_seconds"],
-            "Interstitial recovery retry base must not exceed maximum")
-    retry = resolve(config, "timings.network_retry")
-    retry_base = require_number(retry["base_seconds"], "timings.network_retry.base_seconds")
-    retry_maximum = require_number(retry["maximum_seconds"], "timings.network_retry.maximum_seconds")
-    retry_jitter = require_number(retry["jitter_ratio"], "timings.network_retry.jitter_ratio")
-    require(0 < retry_base <= retry_maximum and retry_jitter <= 0.5,
-            "Network retry timings must satisfy 0 < base <= maximum and 0 <= jitter <= 0.5")
     validate_all_numbers(config)
     validate_progression(config)
     validate_difficulty(config)
@@ -319,20 +291,6 @@ def main() -> None:
     rename_cost = require_int(resolve(config, "economy.profile_name_change_cost"), "economy.profile_name_change_cost")
     require(0 < rename_cost <= maximum_balance, "Repeat nickname change cost must fit the currency balance")
 
-    hint_fade_seconds = require_number(
-        resolve(config, "timings.animations.round_end.hints_fade_seconds"),
-        "timings.animations.round_end.hints_fade_seconds",
-    )
-    hint_badge_fade_seconds = require_number(
-        resolve(config, "timings.animations.round_end.hint_badges_fade_seconds"),
-        "timings.animations.round_end.hint_badges_fade_seconds",
-    )
-    require(hint_fade_seconds > 0, "Hint-button fade duration must be positive")
-    require(
-        0 < hint_badge_fade_seconds < hint_fade_seconds,
-        "Hint badge fade must be positive and shorter than the hint-button fade",
-    )
-
     lightning_ms = require_number(resolve(config, "timings.quiz_lightning_answer_window_ms"),
                                   "timings.quiz_lightning_answer_window_ms")
     fast_ms = require_number(resolve(config, "timings.quiz_fast_answer_window_ms"),
@@ -354,13 +312,6 @@ def main() -> None:
     require(0 < easier_step <= 1, "Invalid selection step")
     require(0 <= intro_max_harder <= max_harder <= 1, "Invalid selection ceilings")
     require(recent_count <= 100, "Invalid recent history limit")
-
-    attention = require_dict(resolve(config, "timings.animations.button_attention"), "timings.animations.button_attention")
-    require(require_int(attention.get("bounce_count"), "timings.animations.button_attention.bounce_count") > 0,
-            "Attention bounce count must be positive")
-    require(require_number(attention.get("speed_multiplier"), "timings.animations.button_attention.speed_multiplier") > 0
-            and require_number(attention.get("shine_seconds"), "timings.animations.button_attention.shine_seconds") > 0,
-            "Attention speed and shine duration must be positive")
 
     print(
         "Game-design config verified: "

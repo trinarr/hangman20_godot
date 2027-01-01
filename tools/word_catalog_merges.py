@@ -3,6 +3,8 @@ import json
 
 from curate_word_database import MAX_ANSWER_CELLS, ROOT, difficulty
 
+CROSSWORD_BATCH = 'crossword_expansion_20261231'
+
 
 def catalog_edits_for_language(language):
     path = ROOT / 'tools/word_catalog_merges_20261201.json'
@@ -62,7 +64,9 @@ def catalog_before_edits(catalog, language):
     retired_ids = {entry['id'] for entry in retired}
     assert len(retired_ids) == len(retired) and not active_ids & retired_ids
     assert all(len(entry['answer']) > MAX_ANSWER_CELLS for entry in retired)
-    before_tiers = restore_hint_specificity(catalog['entries'] + retired, language)
+    # These new identities postdate all archived hint and migration snapshots.
+    prior = [e for e in catalog['entries'] if e.get('assessment') != CROSSWORD_BATCH]
+    before_tiers = restore_hint_specificity(prior + retired, language)
     entries = {entry['id']: entry for entry in restore_hint_final_periods(before_tiers, language)}
     for edit in reversed(catalog_edits_for_language(language)):
         retired = edit.get('retired')

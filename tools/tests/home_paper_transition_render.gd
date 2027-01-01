@@ -108,6 +108,12 @@ func check_loading_pattern(size: Vector2i, crossword: bool) -> void:
 	transition._tween.pause()
 	transition._screen_fade.opacity = 0.0
 	var before := await frame()
+	if !crossword:
+		check(transition._level_cover == null and main.content.visible,
+			"Quiz loading keeps the original Home visible without a snapshot")
+	elif RenderingServer.get_rendering_device() != null:
+		check(is_instance_valid(transition._level_cover) and transition._level_cover.texture is Texture2DRD
+			and !main.content.visible, "Only the frozen Home frame renders below loading controls")
 	transition._screen_fade.opacity = 1.0
 	var during := await frame()
 	var area := Rect2i(0, 0, before.get_width(), int(before.get_height() * 0.70))
@@ -179,7 +185,13 @@ func check_reward_loading_pattern() -> void:
 	while transition.loading != null and Time.get_ticks_msec() < deadline:
 		await get_tree().process_frame
 	transition._tween.pause()
-	transition._screen_fade.opacity = 0.0
+	if RenderingServer.get_rendering_device() != null:
+		check(is_instance_valid(transition._level_cover) and transition._level_cover.texture is Texture2DRD
+			and !transition._loading_screen.visible, "Completed loading fades as one GPU frame")
+	if is_instance_valid(transition._level_cover):
+		transition._level_cover.modulate.a = 0.0
+	else:
+		transition._screen_fade.opacity = 0.0
 	var after := await frame()
 	var home: Control = main.content.find_child("HomeThemePattern", true, false).get_node("PatternMotion")
 	var area := Rect2i(0, 0, during.get_width(), int(during.get_height() * 0.7))

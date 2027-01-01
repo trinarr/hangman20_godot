@@ -35,7 +35,7 @@ python tools/curate_word_database.py --check
 
 ## Источники актуальных значений
 
-- Баланс, цены, награды и таймеры: `data/game_design_config.json`; доступ из кода — `scripts/core/game_design_config.gd`.
+- Баланс, цены, награды и игровые таймеры хранятся в `data/game_design_config.json`. Доступ к ним даёт `scripts/core/game_design_config.gd`. Параметры анимаций задаются в компонентах, общие значения — в `scripts/ui/ui_effects.gd`.
 - Слова и подсказки хранятся в `data/word_catalog_*.json`. Ответ содержит от 3 до 20 букв без учёта разделителей. `tools/curate_word_database.py --check` проверяет игровые словари и индексы выбора тем `data/theme_words_*.json`, запуск без `--check` пересобирает их.
 - Викторина: `data/quiz_catalog.json`; `tools/verify_quiz_catalog.py` проверяет игровые файлы и индексы `data/theme_questions_*.json`, `--write` пересоздаёт их.
 - Переводы UI: `localization/translations.csv`; палитра и шрифты: `scripts/ui/ui_palette.gd`, `scripts/ui/ui_fonts.gd`.

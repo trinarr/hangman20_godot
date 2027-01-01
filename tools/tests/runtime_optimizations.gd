@@ -38,7 +38,7 @@ func click_control(control: Control) -> void:
 func center_crossword_cell(grid: Control, index: int) -> void:
 	var tile: Panel = grid._tiles[index]
 	var center_y: float = (tile.position.y + tile.size.y * 0.5) * grid._grid.scale.y
-	grid._set_grid_scroll(center_y - grid._grid_clip.size.y * 0.5)
+	grid._set_grid_scroll(Vector2(grid._grid_scroll.x, center_y - grid._grid_clip.size.y * 0.5))
 
 func check_crossword_comment_fit(grid: Control, language: String, fit: float) -> void:
 	var label: Label = grid._comment_label
@@ -126,6 +126,17 @@ func check_wrong_guess_feedback(key: StageLetterButton, tile: Panel, directory: 
 
 func test_crossword(selected: String) -> void:
 	var design = GameSession.GAME_DESIGN
+	var crossword = GameSession.WORD_CROSSWORD
+	var candidates := [{"text": "AXAXA", "difficulty": 0.5}, {"text": "AYYYY", "difficulty": 0.5}]
+	var compact: RefCounted = crossword.build("ABACA", 0.5, candidates, 3)
+	check(compact.entries.size() == 3 and compact.bounds.size == Vector2i(5, 5)
+		and compact.cells.has(Vector2i(4, -2)) and compact.cells.has(Vector2i(0, 2)),
+		"Equal-size placements fill the corners instead of leaving a long isolated arm")
+	# The centered X positions are too close to the primary word for ZZXZZ.
+	candidates[1].text = "ZZXZZ"
+	var retry: RefCounted = crossword.build("ABACA", 0.5, candidates, 3)
+	check(retry.entries.size() == 3 and retry.entries[1].y == 0 and crossword.restore("ABACA", retry.entries) != null,
+		"An off-center crossing is kept when it allows the last word to fit")
 	for level: int in [2, 3, 4, 5, 10, 11, 15, 20, 21, 25, 30]:
 		check(design.level_stage_count(level) == (3 if level in [5, 15, 25] else 1), "A level is one crossword or three quiz questions")
 	for language: String in MATRIX.languages():
@@ -218,7 +229,8 @@ func test_crossword(selected: String) -> void:
 				await get_tree().process_frame
 				await get_tree().process_frame
 				check(pattern_motion.position.is_equal_approx(previous_position), "The crossword pattern stays fixed across frames")
-			check(board.entries.size() == 7, "Bonus crossword must contain seven words")
+			check(board.entries.size() == design.level_crossword_word_count(level_index),
+				"Bonus crossword at level %d reaches its configured word count" % level_index)
 			var occupied: Dictionary = {}
 			var longest_length: int = 0
 			var longest_vertical_length: int = 0
@@ -341,8 +353,10 @@ func test_crossword(selected: String) -> void:
 				var tile: Control = root._tiles[i]
 				var tile_rect: Rect2 = tile.get_global_rect()
 				check(tile_rect.size.x <= 52.0 * fit + 0.01 and tile_rect.size.y >= 44.0 * fit - 0.01, "Bonus crossword cells stay within 44–52 stage units")
-				check(tile_rect.position.x >= clip_rect.position.x - 0.01 and tile_rect.end.x <= clip_rect.end.x + 0.01,
-					"Every tile fits horizontally inside the clipping area")
+				var expansion: float = tile_rect.size.x * (root._cell_wave_scale.x - 1.0) * 0.5
+				check(tile_rect.position.x - expansion >= clip_rect.position.x - 0.01
+					and tile_rect.end.x + expansion <= clip_rect.end.x + 0.01,
+					"Every tile fits horizontally inside the clipping area at the wave peak")
 				if glyphs[i] == null:
 					continue
 				var number_label := tile.find_child("Number", true, false) as Label
@@ -678,6 +692,72 @@ func check_prepared_crossword_popups() -> void:
 	await get_tree().create_timer(0.2).timeout
 	check(get_tree().get_first_node_in_group(&"exit_game_popup") == null and !exit_popup.popup_root.visible, "Cancelling exit returns the popup to its hidden state")
 
+func grid_touch(index: int, point: Vector2, pressed: bool) -> void:
+	var event := InputEventScreenTouch.new()
+	event.index = index
+	event.position = point
+	event.pressed = pressed
+	get_viewport().push_input(event, true)
+
+func grid_motion(index: int, point: Vector2) -> void:
+	var event := InputEventScreenDrag.new()
+	event.index = index
+	event.position = point
+	get_viewport().push_input(event, true)
+
+func check_grid_gestures(board: RefCounted, size: Vector2i) -> void:
+	var grid := preload("res://scripts/ui/portrait_crossword.gd").new()
+	add_child(grid)
+	var field := FlashStagePanel.new()
+	field.fill_color = Color.TRANSPARENT
+	field.stage_rect = Rect2(0, 120, 480, 300)
+	grid.add_child(field)
+	grid.build(board, field, 490, PackedStringArray())
+	var hidden := []
+	hidden.resize(board.letters.size())
+	hidden.fill(false)
+	grid.set_input_enabled(true)
+	grid.refresh(hidden)
+	await get_tree().process_frame
+	var clip := grid._grid_clip.get_global_rect()
+	var center := clip.get_center()
+	var selected := grid.selected_cell
+	check(grid._grid_scroll_limit.x > 0 and is_equal_approx(grid._grid.scale.x * grid.TILE_SIZE, grid.MIN_TILE_SIZE),
+		"A wide save scrolls horizontally without shrinking below the initial minimum")
+	grid._set_grid_scroll(grid._grid_scroll_limit * 0.5)
+	var anchor := grid._grid.get_global_transform().affine_inverse() * center
+	var span := Vector2(50, 0)
+	grid_touch(2, center - span, true)
+	grid_touch(5, center + span, true)
+	grid_motion(2, center - span * 2)
+	grid_motion(5, center + span * 2)
+	check((grid._grid.get_global_transform() * anchor).distance_to(center) < 0.1,
+		"Zoom keeps the grid point between both fingers")
+	grid_motion(5, center + span * 4)
+	check(is_equal_approx(grid._grid.scale.x, grid.GRID_MAX_SCALE), "Pinch stops at maximum zoom")
+	grid_touch(2, center - span * 2, false)
+	var before := grid._grid_scroll
+	grid_motion(5, center + span * 4 - Vector2(35, 40))
+	grid_touch(5, center + span * 4 - Vector2(35, 40), false)
+	check(grid._grid_scroll.x > before.x and grid._grid_scroll.y > before.y and grid.selected_cell == selected,
+		"One remaining finger pans diagonally without selecting a cell")
+	await drag_crossword(center, -Vector2.ONE * 5000)
+	check(grid._grid_scroll.is_equal_approx(grid._grid_scroll_limit), "Both axes clamp at the far corner")
+	grid.show_selected_cell()
+	check(clip.encloses(grid._tiles[selected].get_global_rect()), "Selection scrolls into view at maximum zoom")
+	var directory := OS.get_environment("HANGMAN_UI_CAPTURE_DIR")
+	if !directory.is_empty() and DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		get_viewport().get_texture().get_image().save_png(directory.path_join("crossword_zoom_%d.png" % size.x))
+	grid_touch(0, center - span, true)
+	grid_touch(1, center + span, true)
+	grid_motion(1, center - span + Vector2(5, 0))
+	grid_touch(1, center - span + Vector2(5, 0), false)
+	grid_touch(0, center - span, false)
+	check(is_equal_approx(grid._grid.scale.x, grid.GRID_MIN_SCALE), "Pinch stops at minimum zoom")
+	grid.queue_free()
+	await get_tree().process_frame
+
 func test_crossword_scroll() -> void:
 	var crossword = GameSession.WORD_CROSSWORD
 	var candidates: Array = [{"text": "AXXXXXXXX", "difficulty": 0.5}, {"text": "ZZZZZZZZH", "difficulty": 0.5}]
@@ -706,10 +786,10 @@ func test_crossword_scroll() -> void:
 		var grid_x: float = grid._grid.global_position.x
 		var tile: Panel = grid._tiles[0]
 		var y_offset: float = grid.GRID_VERTICAL_PADDING * fit + tile.get_global_rect().size.y * 0.5
-		check(grid._grid_scroll_limit > y_offset / fit and clip.encloses(grid._tiles[selected].get_global_rect())
+		check(grid._grid_scroll_limit.y > y_offset / fit and clip.encloses(grid._tiles[selected].get_global_rect())
 			and tile.get_global_rect().size.y >= 44.0 * fit - 0.01, "A tall grid keeps its minimum cell size and starts with the selection visible")
 		await drag_crossword(clip.get_center(), Vector2(15.0, -y_offset))
-		check(is_equal_approx(grid._grid_scroll, y_offset / fit) and is_equal_approx(grid._grid.global_position.x, grid_x)
+		check(is_equal_approx(grid._grid_scroll.y, y_offset / fit) and is_equal_approx(grid._grid.global_position.x, grid_x)
 			and grid.selected_cell == selected, "A finger drag moves only the grid vertically and leaves selection intact")
 		if DisplayServer.get_name() != "headless":
 			var edge_logical := Vector2(tile.get_global_rect().get_center().x, clip.position.y)
@@ -749,9 +829,9 @@ func test_crossword_scroll() -> void:
 				masked.save_png(directory.path_join("crossword_scroll_mask_%d.png" % size.x))
 		# A tall board can scroll farther than one viewport. Drag past the
 		# bottom in screen units to exercise clamping at every aspect ratio.
-		var to_bottom := Vector2(0.0, -(grid._grid_scroll_limit + grid.GRID_VERTICAL_PADDING) * fit)
+		var to_bottom := Vector2(0.0, -(grid._grid_scroll_limit.y + grid.GRID_VERTICAL_PADDING) * fit)
 		await drag_crossword(clip.get_center(), to_bottom)
-		check(is_equal_approx(grid._grid_scroll, grid._grid_scroll_limit) and clip.encloses(grid._tiles[last].get_global_rect()),
+		check(is_equal_approx(grid._grid_scroll.y, grid._grid_scroll_limit.y) and clip.encloses(grid._tiles[last].get_global_rect()),
 			"The grid stops when the last cell is fully visible")
 		main._press_letter(GameSession.letters[selected])
 		check(GameSession.revealed[selected] and clip.encloses(grid._tiles[grid.selected_cell].get_global_rect()),
@@ -761,6 +841,7 @@ func test_crossword_scroll() -> void:
 		check(grid.selected_cell == last, "A tap selects the visible cell after the grid has scrolled")
 		main._clear()
 		await get_tree().process_frame
+		await check_grid_gestures(legacy, size)
 
 func test_crossword_selection() -> void:
 	main.game_finished = false

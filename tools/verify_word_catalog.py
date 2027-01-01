@@ -6,6 +6,7 @@ import json
 import re
 from curate_word_database import MAX_ANSWER_CELLS, ROOT, difficulty, export, rendered, validate
 from verify_easy_word_expansion import verify as verify_easy_expansion
+from word_catalog_merges import CROSSWORD_BATCH
 
 
 # (term, place name, original term score, original place score).
@@ -132,6 +133,13 @@ def main():
     for language in ('ru', 'en'):
         catalog = json.loads((ROOT / f'data/word_catalog_{language}.json').read_text(encoding="utf-8"))
         validate(catalog)
+        additions = [e for e in catalog['entries'] if e.get('assessment') == CROSSWORD_BATCH]
+        themes = (1, 4, 7, 8, 9) if language == 'ru' else (1, 4, 5, 7, 8)
+        assert Counter(e['theme_id'] for e in additions) == {t: 30 for t in themes}
+        for entry in additions:
+            answer = entry['answer']
+            assert answer.isalpha() and 4 <= len(answer) <= 6, answer
+            assert answer not in re.findall(r'[A-ZА-Я]+', entry['hint'].upper().replace('Ё', 'Е')), answer
         verify_apostrophe_policy(catalog, language)
         historical = verify_easy_expansion(catalog, language)
         manifest = json.loads((ROOT / 'data/word_content_migration_v2.json').read_text(encoding="utf-8"))
@@ -172,7 +180,7 @@ def main():
                 assert byword[term]['theme_id'] == byword[place]['theme_id'] == 2
                 assert difficulty(byword[term], language) == place_score, term
                 assert difficulty(byword[place], language) == term_score, place
-            assert len(byword) == 7197
+            assert len(byword) == 7197 + len(additions)
             assert difficulty(byword['ПОДСОЛНУХ'], language) < .3
             assert difficulty(byword['БЕГОВАЯ ДОРОЖКА'], language) < .3
             for word in ('АТОМ', 'КОЛБА', 'ПРОБИРКА'):
@@ -183,7 +191,7 @@ def main():
                 assert removed_note not in byword
         else:
             byword = {e['answer']: e for e in catalog['entries']}
-            assert len(byword) == 7000
+            assert len(byword) == 7000 + len(additions)
             assert max(map(len, byword)) == MAX_ANSWER_CELLS
             assert 'GLUON' not in byword and 'ETERNAL SUNSHINE' not in byword
             renamed_apostrophe_answers = {

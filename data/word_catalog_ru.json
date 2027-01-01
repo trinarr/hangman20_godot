@@ -63848,6 +63848,1206 @@
       "editorial_revision": "editorial_rebalance_20261004",
       "entity_type": "title",
       "id": "ru-eecd91c77ef1c115"
+    },
+    {
+      "id": "ru-dfc0cf7e0fc49107",
+      "theme_id": 1,
+      "answer": "ГЕЙМ",
+      "hint": "Часть теннисного сета со счётом 15, 30 и 40",
+      "concept_score": 0.54,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-21aa9759ee3ea9f2",
+      "theme_id": 1,
+      "answer": "БИТА",
+      "hint": "Ею в бейсболе отбивают подачу",
+      "concept_score": 0.32,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-e56ca197281861a2",
+      "theme_id": 1,
+      "answer": "ШИПЫ",
+      "hint": "Выступы на подошве бутс для сцепления с газоном",
+      "concept_score": 0.45,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-fad732db58f9910c",
+      "theme_id": 1,
+      "answer": "ФИНТ",
+      "hint": "Обманное движение игрока перед обходом соперника",
+      "concept_score": 0.54,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-15b70480864b8298",
+      "theme_id": 1,
+      "answer": "РЫВОК",
+      "hint": "В тяжёлой атлетике штангу поднимают над головой одним движением",
+      "concept_score": 0.56,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-b3f5c8f018e90142",
+      "theme_id": 1,
+      "answer": "ЗАХВАТ",
+      "hint": "Приём борьбы, при котором руками удерживают соперника",
+      "concept_score": 0.48,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-7feac82b42e74439",
+      "theme_id": 1,
+      "answer": "ГОНГ",
+      "hint": "Удар в этот диск отмечает конец раунда",
+      "concept_score": 0.42,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-d019c3cf17630502",
+      "theme_id": 1,
+      "answer": "СЕЙВ",
+      "hint": "Действие вратаря, спасающее команду от гола",
+      "concept_score": 0.64,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-e6e94ef4dda747f3",
+      "theme_id": 1,
+      "answer": "ФЛАНГ",
+      "hint": "Край поля, по которому часто развивают атаку",
+      "concept_score": 0.56,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-397397eb7061f410",
+      "theme_id": 1,
+      "answer": "ОЧКО",
+      "hint": "Единица счёта за точный штрафной бросок в баскетболе",
+      "concept_score": 0.36,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-1f445a416ba4fa9d",
+      "theme_id": 1,
+      "answer": "СЛАЛОМ",
+      "hint": "Спуск на лыжах с частыми поворотами между воротами",
+      "concept_score": 0.61,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-1065bc88af43a1c4",
+      "theme_id": 1,
+      "answer": "ЛУНКА",
+      "hint": "Цель последнего удара на каждом участке поля для гольфа",
+      "concept_score": 0.46,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-0d569b6320761c6e",
+      "theme_id": 1,
+      "answer": "БЕРДИ",
+      "hint": "В гольфе такой результат на один удар лучше нормы",
+      "concept_score": 0.84,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-c7b82256d2fa899d",
+      "theme_id": 1,
+      "answer": "ПАТТ",
+      "hint": "Удар в гольфе, после которого мяч катится по грину",
+      "concept_score": 0.83,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-a5ed2e51ca428551",
+      "theme_id": 1,
+      "answer": "КРОЛЬ",
+      "hint": "Стиль плавания с поочерёдными гребками и поворотом головы для вдоха",
+      "concept_score": 0.53,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-7daee083da5b661e",
+      "theme_id": 1,
+      "answer": "БОРТ",
+      "hint": "Ограждение хоккейной площадки, от которого отскакивает шайба",
+      "concept_score": 0.43,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-c82139cf21cbd470",
+      "theme_id": 1,
+      "answer": "БЛОК",
+      "hint": "В волейболе так встречают атаку соперника руками над сеткой",
+      "concept_score": 0.46,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-01e204d1cf541f4d",
+      "theme_id": 1,
+      "answer": "СТОЙКА",
+      "hint": "Положение боксёра с поднятыми кулаками перед началом обмена ударами",
+      "concept_score": 0.47,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-6e9b7bb841fb0675",
+      "theme_id": 1,
+      "answer": "ДРИФТ",
+      "hint": "Автоспорт, где судьи оценивают угол управляемого заноса",
+      "concept_score": 0.55,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-5c3832164976247f",
+      "theme_id": 1,
+      "answer": "ТУШЕ",
+      "hint": "В борьбе так называют победу при касании ковра обеими лопатками соперника",
+      "concept_score": 0.76,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-77f5452f9d45b3ea",
+      "theme_id": 1,
+      "answer": "БАГГИ",
+      "hint": "Лёгкий гоночный автомобиль с открытыми колёсами для бездорожья",
+      "concept_score": 0.6,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-a2c7b2a3d0b744c0",
+      "theme_id": 1,
+      "answer": "ТРИКО",
+      "hint": "Облегающая цельная форма борца",
+      "concept_score": 0.52,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-aca7bdf9dfd5622f",
+      "theme_id": 1,
+      "answer": "ГАРДА",
+      "hint": "Часть спортивной шпаги, защищающая кисть",
+      "concept_score": 0.72,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-481af0b7ab3a86cd",
+      "theme_id": 1,
+      "answer": "ВИРАЖ",
+      "hint": "Закруглённый участок велотрека с наклоном к центру",
+      "concept_score": 0.48,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-e0dc0ea00c73c0ad",
+      "theme_id": 1,
+      "answer": "ПИТЧЕР",
+      "hint": "Игрок в бейсболе, который подаёт мяч с горки",
+      "concept_score": 0.68,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-97406045c654fdc4",
+      "theme_id": 1,
+      "answer": "КЕТЧЕР",
+      "hint": "Игрок в маске, принимающий мяч за спиной бейсболиста с битой",
+      "concept_score": 0.78,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-dc8c3aae6a9366bc",
+      "theme_id": 1,
+      "answer": "ИППОН",
+      "hint": "Оценка в дзюдо, которая сразу завершает схватку",
+      "concept_score": 0.81,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-d525afd32795645a",
+      "theme_id": 1,
+      "answer": "БОЛИД",
+      "hint": "Одноместная машина для гонок Формулы-1",
+      "concept_score": 0.5,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-e3c79b0b36c745c8",
+      "theme_id": 1,
+      "answer": "ПАРТЕР",
+      "hint": "Положение в борьбе, при котором один из соперников опирается на ковёр коленями и руками",
+      "concept_score": 0.66,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-160fdcdc7b3e8da3",
+      "theme_id": 1,
+      "answer": "ШЕСТ",
+      "hint": "Гибкий снаряд для прыжков через высокую планку",
+      "concept_score": 0.39,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-17ac4d255faa152d",
+      "theme_id": 4,
+      "answer": "РЕЛЕ",
+      "hint": "Устройство, которое по сигналу замыкает или размыкает контакты",
+      "concept_score": 0.63,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-7cc027218bc786d8",
+      "theme_id": 4,
+      "answer": "ФЛЮС",
+      "hint": "Вещество для удаления оксидов при пайке",
+      "concept_score": 0.73,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-2d72dc433936c108",
+      "theme_id": 4,
+      "answer": "КЛЕММА",
+      "hint": "Зажим для подключения провода к аккумулятору",
+      "concept_score": 0.57,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-a9b5ba45abf3cd0e",
+      "theme_id": 4,
+      "answer": "ШИНА",
+      "hint": "Общий путь для передачи данных между узлами компьютера",
+      "concept_score": 0.64,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-c53bb0a63a3c4c3b",
+      "theme_id": 4,
+      "answer": "РОТОР",
+      "hint": "Часть электродвигателя, которая вращается вместе с валом",
+      "concept_score": 0.65,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-979269c254adf41a",
+      "theme_id": 4,
+      "answer": "СТАТОР",
+      "hint": "Неподвижная часть электромотора вокруг вращающегося вала",
+      "concept_score": 0.74,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-bd94b2185ae90e68",
+      "theme_id": 4,
+      "answer": "МУФТА",
+      "hint": "Деталь для соединения концов двух валов",
+      "concept_score": 0.63,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-f2dda0f86dac9aaf",
+      "theme_id": 4,
+      "answer": "ШКИВ",
+      "hint": "Колесо с канавкой для приводного ремня",
+      "concept_score": 0.69,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-71bdedade87816ab",
+      "theme_id": 4,
+      "answer": "ВИНТ",
+      "hint": "Крепёж с резьбой и головкой под отвёртку",
+      "concept_score": 0.42,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-1db3e2fbafe62140",
+      "theme_id": 4,
+      "answer": "ШНЕК",
+      "hint": "Спиральный вал, который продвигает мясо к ножу мясорубки",
+      "concept_score": 0.75,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-27b4a7ffe1471590",
+      "theme_id": 4,
+      "answer": "ПОРТ",
+      "hint": "Разъём компьютера для подключения внешнего устройства",
+      "concept_score": 0.45,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-78b7797767349df4",
+      "theme_id": 4,
+      "answer": "СОПЛО",
+      "hint": "Часть реактивного двигателя, через которую с большой скоростью выходят газы",
+      "concept_score": 0.59,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-035f760b1d2cb814",
+      "theme_id": 4,
+      "answer": "ШУНТ",
+      "hint": "Параллельный путь для части тока в измерительном приборе",
+      "concept_score": 0.82,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-a39d242b65240ed5",
+      "theme_id": 4,
+      "answer": "ТРИОД",
+      "hint": "Электронная лампа с сеткой между катодом и анодом",
+      "concept_score": 0.82,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-24dd66c33623bd07",
+      "theme_id": 4,
+      "answer": "РЕЗЕЦ",
+      "hint": "Инструмент токарного станка, снимающий стружку с детали",
+      "concept_score": 0.61,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-31d7d98de16e46a3",
+      "theme_id": 4,
+      "answer": "КРАН",
+      "hint": "Им перекрывают поток воды в трубе",
+      "concept_score": 0.35,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-62fefe40891b1d75",
+      "theme_id": 4,
+      "answer": "КОДЕК",
+      "hint": "Средство для сжатия и восстановления звука или видео",
+      "concept_score": 0.68,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-c6fdc4c97dbddf59",
+      "theme_id": 4,
+      "answer": "ШЛЮЗ",
+      "hint": "Узел для обмена данными между разными сетями",
+      "concept_score": 0.64,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-9f03014b8cfc5b41",
+      "theme_id": 4,
+      "answer": "РЕЗЬБА",
+      "hint": "Винтовые витки на поверхности болта",
+      "concept_score": 0.5,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-354dbd59ced55967",
+      "theme_id": 4,
+      "answer": "ЖИЛА",
+      "hint": "Проводящая часть кабеля под изоляцией",
+      "concept_score": 0.54,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-5fbb5537cbcef061",
+      "theme_id": 4,
+      "answer": "ЗАЖИМ",
+      "hint": "Приспособление с губками для фиксации детали",
+      "concept_score": 0.47,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-77fc011779625574",
+      "theme_id": 4,
+      "answer": "КОЖУХ",
+      "hint": "Защитная оболочка движущихся частей машины",
+      "concept_score": 0.61,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-44a5a7c72e479dba",
+      "theme_id": 4,
+      "answer": "ВТУЛКА",
+      "hint": "Цилиндрическая вставка в отверстии для вала",
+      "concept_score": 0.71,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-bf1f530b346495f5",
+      "theme_id": 4,
+      "answer": "ШПУЛЯ",
+      "hint": "Маленькая катушка для нижней нити в швейной машине",
+      "concept_score": 0.67,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-2ed08bd233b737ad",
+      "theme_id": 4,
+      "answer": "ПАЙКА",
+      "hint": "Соединение деталей с помощью легкоплавкого металла",
+      "concept_score": 0.57,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-7d1637acdd956650",
+      "theme_id": 4,
+      "answer": "КАРТЕР",
+      "hint": "Корпус, в котором расположен коленчатый вал двигателя",
+      "concept_score": 0.68,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-bd96be35a7a914f1",
+      "theme_id": 4,
+      "answer": "ШТОК",
+      "hint": "Стержень, передающий усилие от поршня наружу",
+      "concept_score": 0.7,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-ef6d8e15ef6039cb",
+      "theme_id": 4,
+      "answer": "ФЛАНЕЦ",
+      "hint": "Плоский обод с отверстиями под болты на конце трубы",
+      "concept_score": 0.79,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-a8484e9886038ecb",
+      "theme_id": 4,
+      "answer": "ШПОНКА",
+      "hint": "Вставка в паз вала, мешающая колесу проворачиваться на нём",
+      "concept_score": 0.82,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-045b46f481de5aa9",
+      "theme_id": 4,
+      "answer": "РАСТР",
+      "hint": "Сетка точек, из которых складывается изображение на экране",
+      "concept_score": 0.7,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-69f7bf4893a978cc",
+      "theme_id": 7,
+      "answer": "УГОЛ",
+      "hint": "Фигура из двух лучей с общим началом",
+      "concept_score": 0.3,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-62dd24b36831e529",
+      "theme_id": 7,
+      "answer": "ДУГА",
+      "hint": "Часть окружности между двумя точками",
+      "concept_score": 0.43,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-1be87868e48ee439",
+      "theme_id": 7,
+      "answer": "МОЛЬ",
+      "hint": "Единица количества вещества в системе СИ",
+      "concept_score": 0.68,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-3da88b2d5b011770",
+      "theme_id": 7,
+      "answer": "КАТОД",
+      "hint": "Электрод, на котором идёт реакция восстановления",
+      "concept_score": 0.69,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-544cabc7ae53abd2",
+      "theme_id": 7,
+      "answer": "МЕЙОЗ",
+      "hint": "Деление клетки, после которого число хромосом сокращается вдвое",
+      "concept_score": 0.76,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-2e222072f482549f",
+      "theme_id": 7,
+      "answer": "СИНУС",
+      "hint": "Отношение противолежащего катета к гипотенузе",
+      "concept_score": 0.59,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-afa710f16df7b5f9",
+      "theme_id": 7,
+      "answer": "ЛИНЗА",
+      "hint": "Прозрачная деталь очков, меняющая ход лучей",
+      "concept_score": 0.42,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-a35f5897859d42f4",
+      "theme_id": 7,
+      "answer": "ФОКУС",
+      "hint": "Точка, в которой сходятся лучи после преломления",
+      "concept_score": 0.51,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-383a48de81a05fec",
+      "theme_id": 7,
+      "answer": "ВЕКТОР",
+      "hint": "Величина, у которой есть модуль и направление",
+      "concept_score": 0.55,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-e0a39b5c4de36563",
+      "theme_id": 7,
+      "answer": "СКАЛЯР",
+      "hint": "Величина, для описания которой достаточно числа без направления",
+      "concept_score": 0.78,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-f13a2164bbbe04c5",
+      "theme_id": 7,
+      "answer": "ВАТТ",
+      "hint": "Единица мощности на упаковке лампочки",
+      "concept_score": 0.47,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-1cb987605858d150",
+      "theme_id": 7,
+      "answer": "ГЕРЦ",
+      "hint": "Единица частоты, равная одному колебанию в секунду",
+      "concept_score": 0.54,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-ce149a8cff253457",
+      "theme_id": 7,
+      "answer": "ДЖОУЛЬ",
+      "hint": "Единица работы и энергии в системе СИ",
+      "concept_score": 0.61,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-9e00fe373acb972b",
+      "theme_id": 7,
+      "answer": "БРОМ",
+      "hint": "Красно-бурая жидкость из группы галогенов",
+      "concept_score": 0.69,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-076efc6b5509f98f",
+      "theme_id": 7,
+      "answer": "НЕОН",
+      "hint": "Благородный газ с красно-оранжевым свечением в разрядной трубке",
+      "concept_score": 0.55,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-2d06af3e33045b2c",
+      "theme_id": 7,
+      "answer": "АРГОН",
+      "hint": "Самый распространённый благородный газ в атмосфере Земли",
+      "concept_score": 0.66,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-4d8bfcdc8ad3ee9a",
+      "theme_id": 7,
+      "answer": "РАДОН",
+      "hint": "Радиоактивный газ, который может проникать в подвалы из грунта",
+      "concept_score": 0.72,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-8c3bfe9be0a5a7a0",
+      "theme_id": 7,
+      "answer": "ОЗОН",
+      "hint": "Газ из трёх атомов кислорода, защищающий Землю от ультрафиолета",
+      "concept_score": 0.44,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-8d697afe0300e978",
+      "theme_id": 7,
+      "answer": "ХЛОР",
+      "hint": "Зеленовато-жёлтый газ для обеззараживания воды",
+      "concept_score": 0.51,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-1a8eb1fe21f48f02",
+      "theme_id": 7,
+      "answer": "ПРЕДЕЛ",
+      "hint": "Число, к которому приближаются члены сходящейся последовательности",
+      "concept_score": 0.63,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-af11b71864c8e1f2",
+      "theme_id": 7,
+      "answer": "ГРАФ",
+      "hint": "Математическая структура из вершин и рёбер",
+      "concept_score": 0.64,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-4380e7adcc2e6184",
+      "theme_id": 7,
+      "answer": "МОДУЛЬ",
+      "hint": "Расстояние от числа до нуля на прямой",
+      "concept_score": 0.56,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-60e4f2099918bd66",
+      "theme_id": 7,
+      "answer": "АОРТА",
+      "hint": "Крупнейшая артерия, выходящая из левого желудочка сердца",
+      "concept_score": 0.53,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-bbde31c27b0d3038",
+      "theme_id": 7,
+      "answer": "МИЕЛИН",
+      "hint": "Вещество изолирующей оболочки нервных волокон",
+      "concept_score": 0.79,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-1d46ce3d201461e3",
+      "theme_id": 7,
+      "answer": "АКСОН",
+      "hint": "Отросток нейрона, проводящий сигнал от тела клетки",
+      "concept_score": 0.71,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-2dc9d341e6b0a53f",
+      "theme_id": 7,
+      "answer": "ЛИПИД",
+      "hint": "Жир или родственное ему органическое соединение",
+      "concept_score": 0.68,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-b1e8efa1c2ff52c3",
+      "theme_id": 7,
+      "answer": "РИБОЗА",
+      "hint": "Сахар, входящий в состав РНК",
+      "concept_score": 0.8,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-2891650263f58404",
+      "theme_id": 7,
+      "answer": "ДИПОЛЬ",
+      "hint": "Система двух равных по величине зарядов противоположного знака",
+      "concept_score": 0.78,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-c6aad08259dd9b15",
+      "theme_id": 7,
+      "answer": "ТАЛЬК",
+      "hint": "Самый мягкий минерал по шкале Мооса",
+      "concept_score": 0.57,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-4aef2cb170e84646",
+      "theme_id": 7,
+      "answer": "КВАРЦ",
+      "hint": "Минерал, к разновидностям которого относят аметист и горный хрусталь",
+      "concept_score": 0.54,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-43502fa34663b4cb",
+      "theme_id": 8,
+      "answer": "ДАНЬ",
+      "hint": "Платёж, который победитель регулярно взимал с покорённого народа",
+      "concept_score": 0.46,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-fe2a77d8d88f41d2",
+      "theme_id": 8,
+      "answer": "УКАЗ",
+      "hint": "Письменное распоряжение государя",
+      "concept_score": 0.43,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-572314aed347f59a",
+      "theme_id": 8,
+      "answer": "СТЯГ",
+      "hint": "Старинное название боевого знамени",
+      "concept_score": 0.54,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-67b97b8e8b3d70a1",
+      "theme_id": 8,
+      "answer": "СОХА",
+      "hint": "Старое орудие для вспашки земли с раздвоенным наконечником",
+      "concept_score": 0.62,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-759cd498020bb889",
+      "theme_id": 8,
+      "answer": "ЭМИР",
+      "hint": "Титул правителя в ряде мусульманских стран",
+      "concept_score": 0.6,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-657d91a7f0bf622a",
+      "theme_id": 8,
+      "answer": "САТРАП",
+      "hint": "Наместник области в державе древних персов",
+      "concept_score": 0.78,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-16c10b2cc2c2bae5",
+      "theme_id": 8,
+      "answer": "СЕНАТ",
+      "hint": "Совет старейшин в Древнем Риме",
+      "concept_score": 0.51,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-28824ab5ef970bb5",
+      "theme_id": 8,
+      "answer": "КОНСУЛ",
+      "hint": "Один из двух высших выборных руководителей Римской республики",
+      "concept_score": 0.65,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-b26528409f2f4085",
+      "theme_id": 8,
+      "answer": "ТРИБУН",
+      "hint": "В Древнем Риме этот защитник плебеев мог наложить вето",
+      "concept_score": 0.68,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-5c82be0f65116413",
+      "theme_id": 8,
+      "answer": "ФОРУМ",
+      "hint": "Площадь в римском городе, где шли торги и публичные споры",
+      "concept_score": 0.54,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-cfb883b819644fc9",
+      "theme_id": 8,
+      "answer": "ПОЛИС",
+      "hint": "Самостоятельный город с прилегающими землями в Древней Греции",
+      "concept_score": 0.62,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-2bd27deb8fbbec4c",
+      "theme_id": 8,
+      "answer": "ДЕМОС",
+      "hint": "Свободные граждане греческого города в противопоставлении знати",
+      "concept_score": 0.67,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-d1166691dfec0fc5",
+      "theme_id": 8,
+      "answer": "ЛЕГИОН",
+      "hint": "Крупная часть римского войска из нескольких тысяч воинов",
+      "concept_score": 0.48,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-1ce8bb5be4673045",
+      "theme_id": 8,
+      "answer": "РУНА",
+      "hint": "Знак древней германской письменности",
+      "concept_score": 0.53,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-1c5b6e9b3de31836",
+      "theme_id": 8,
+      "answer": "СВИТОК",
+      "hint": "Длинная полоса папируса с текстом, которую хранили в рулоне",
+      "concept_score": 0.44,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-f92ba04246f514ea",
+      "theme_id": 8,
+      "answer": "САГА",
+      "hint": "Старинное исландское повествование о судьбе рода",
+      "concept_score": 0.58,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-6629515d3e5446a1",
+      "theme_id": 8,
+      "answer": "КЛАН",
+      "hint": "Группа родов с общим предком в Шотландии",
+      "concept_score": 0.53,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-8bf6724a93889ed8",
+      "theme_id": 8,
+      "answer": "БУНТ",
+      "hint": "Стихийное выступление против власти",
+      "concept_score": 0.42,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-4bec601fa24f242a",
+      "theme_id": 8,
+      "answer": "ОСАДА",
+      "hint": "Окружение крепости с целью вынудить защитников сдаться",
+      "concept_score": 0.45,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-d560adb35441f015",
+      "theme_id": 8,
+      "answer": "ФОРТ",
+      "hint": "Отдельное укрепление на подступах к городу",
+      "concept_score": 0.49,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-6aeaaf218fc639f7",
+      "theme_id": 8,
+      "answer": "ХАРТИЯ",
+      "hint": "Старинная грамота, закреплявшая права и вольности",
+      "concept_score": 0.68,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-636a1eceaee275cb",
+      "theme_id": 8,
+      "answer": "ФЕОД",
+      "hint": "Наследственное владение, которое вассал получал за службу",
+      "concept_score": 0.72,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-a814a2f3a1c7c38f",
+      "theme_id": 8,
+      "answer": "ДЬЯК",
+      "hint": "Служащий Московского государства, ведавший делами приказа",
+      "concept_score": 0.68,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-1aed0da98838c8f7",
+      "theme_id": 8,
+      "answer": "БОЯРИН",
+      "hint": "Представитель высшей знати на Руси",
+      "concept_score": 0.48,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-2bd2956d5792fea8",
+      "theme_id": 8,
+      "answer": "ГЕРЦОГ",
+      "hint": "Титул европейского вельможи рангом выше графа",
+      "concept_score": 0.54,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-e497fa099492ff47",
+      "theme_id": 8,
+      "answer": "РАТЬ",
+      "hint": "Древнерусское название войска",
+      "concept_score": 0.53,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-54d9311804686bf0",
+      "theme_id": 8,
+      "answer": "РЕДУТ",
+      "hint": "Замкнутое полевое укрепление для круговой обороны",
+      "concept_score": 0.7,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-d98ba0227de1fc61",
+      "theme_id": 8,
+      "answer": "ТАЛЕР",
+      "hint": "Крупная серебряная монета, которую чеканили в германских землях",
+      "concept_score": 0.71,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-57c166214546e234",
+      "theme_id": 8,
+      "answer": "ДИНАР",
+      "hint": "Золотая монета средневекового Арабского халифата",
+      "concept_score": 0.69,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-b46b41fd3e5da9ec",
+      "theme_id": 8,
+      "answer": "ДРАХМА",
+      "hint": "Денежная единица Греции до перехода на евро",
+      "concept_score": 0.62,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-0ac4b9fe4a464d71",
+      "theme_id": 9,
+      "answer": "ПРЯЖА",
+      "hint": "Нить для вязания, которую сматывают в клубки",
+      "concept_score": 0.4,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-f44d628647a3e1f9",
+      "theme_id": 9,
+      "answer": "ЧЕХОЛ",
+      "hint": "Защитная оболочка для телефона или мебели",
+      "concept_score": 0.32,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-a0af7893023e5c59",
+      "theme_id": 9,
+      "answer": "ПЕЧАТЬ",
+      "hint": "Приспособление для заверения документов оттиском",
+      "concept_score": 0.43,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-b1af590fec0ef779",
+      "theme_id": 9,
+      "answer": "МАРКА",
+      "hint": "Знак оплаты пересылки, который наклеивают на конверт",
+      "concept_score": 0.36,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-a8a783dd35f4045b",
+      "theme_id": 9,
+      "answer": "ИНДЕКС",
+      "hint": "Числа в адресе, по которым сортируют почту",
+      "concept_score": 0.45,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-7017ac8bb65877bb",
+      "theme_id": 9,
+      "answer": "СДАЧА",
+      "hint": "Деньги, которые кассир возвращает покупателю после оплаты",
+      "concept_score": 0.31,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-ab384289a8c32924",
+      "theme_id": 9,
+      "answer": "КУПОН",
+      "hint": "Талон, дающий право на скидку",
+      "concept_score": 0.4,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-e1b9c3f0df3bf836",
+      "theme_id": 9,
+      "answer": "ЗАЛОГ",
+      "hint": "Имущество, которое служит гарантией возврата долга",
+      "concept_score": 0.51,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-6a0043894b2543e4",
+      "theme_id": 9,
+      "answer": "ДОЛГ",
+      "hint": "Сумма, которую заёмщику предстоит вернуть",
+      "concept_score": 0.36,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-04efab2c387859f2",
+      "theme_id": 9,
+      "answer": "СРОК",
+      "hint": "Период, отведённый для выполнения задачи",
+      "concept_score": 0.4,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-61cd5b09258f3fed",
+      "theme_id": 9,
+      "answer": "ПАУЗА",
+      "hint": "Короткий перерыв в разговоре",
+      "concept_score": 0.34,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-28c4195538be4d59",
+      "theme_id": 9,
+      "answer": "ЭТИКА",
+      "hint": "Раздел философии о морали и нравственности",
+      "concept_score": 0.5,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-47e69dd1aa184c6a",
+      "theme_id": 9,
+      "answer": "ЛОГИКА",
+      "hint": "Наука о правилах верного рассуждения",
+      "concept_score": 0.48,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-adea6e136b474013",
+      "theme_id": 9,
+      "answer": "ЖЕСТ",
+      "hint": "Движение руки, способное заменить слова",
+      "concept_score": 0.38,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-9afd93fa10e5ada7",
+      "theme_id": 9,
+      "answer": "ДЕВИЗ",
+      "hint": "Краткая фраза, выражающая принцип команды",
+      "concept_score": 0.43,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-707beeefa6c1aa36",
+      "theme_id": 9,
+      "answer": "УЗОР",
+      "hint": "Повторяющийся рисунок на ткани",
+      "concept_score": 0.36,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-c9084c9a436a11cf",
+      "theme_id": 9,
+      "answer": "КАЙМА",
+      "hint": "Полоса отделки по краю скатерти",
+      "concept_score": 0.55,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-c38f70b9a79e9f66",
+      "theme_id": 9,
+      "answer": "КЛИШЕ",
+      "hint": "Избитое выражение, которое повторяют по привычке",
+      "concept_score": 0.62,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-165b6181bfc03a58",
+      "theme_id": 9,
+      "answer": "ТЕЗИС",
+      "hint": "Положение, которое предстоит доказать в споре",
+      "concept_score": 0.59,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-c759825c35569449",
+      "theme_id": 9,
+      "answer": "РЕБУС",
+      "hint": "Загадка из картинок, букв и запятых",
+      "concept_score": 0.49,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-68ec9f724268030e",
+      "theme_id": 9,
+      "answer": "ШИФР",
+      "hint": "Система условных знаков для секретной переписки",
+      "concept_score": 0.51,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-a108c61f6b50cada",
+      "theme_id": 9,
+      "answer": "МОТИВ",
+      "hint": "Внутренняя причина поступка",
+      "concept_score": 0.51,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-85bb28fb14bf6347",
+      "theme_id": 9,
+      "answer": "ЭСКИЗ",
+      "hint": "Предварительный набросок будущей картины",
+      "concept_score": 0.46,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-c37f9b6a799c6876",
+      "theme_id": 9,
+      "answer": "ШРИФТ",
+      "hint": "Набор букв и знаков с общим рисунком",
+      "concept_score": 0.43,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-5185af22c105ddf5",
+      "theme_id": 9,
+      "answer": "ТИРАЖ",
+      "hint": "Число экземпляров одного издания",
+      "concept_score": 0.49,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-95ec3d6bfd1e3a55",
+      "theme_id": 9,
+      "answer": "ТАЛОН",
+      "hint": "Номерок из автомата для ожидания в очереди",
+      "concept_score": 0.41,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-720b3ff9e8bbedfa",
+      "theme_id": 9,
+      "answer": "ЭТИКЕТ",
+      "hint": "Правила вежливого поведения в обществе",
+      "concept_score": 0.46,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-df66a182d02dddbf",
+      "theme_id": 9,
+      "answer": "СТИЛЬ",
+      "hint": "Узнаваемая манера автора писать или рисовать",
+      "concept_score": 0.47,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-ce838806263065cc",
+      "theme_id": 9,
+      "answer": "ВЫБОР",
+      "hint": "Решение в пользу одного из нескольких вариантов",
+      "concept_score": 0.38,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "ru-42b1d930bb651e77",
+      "theme_id": 9,
+      "answer": "СОВЕТ",
+      "hint": "Рекомендация о том, как поступить",
+      "concept_score": 0.37,
+      "assessment": "crossword_expansion_20261231"
     }
   ]
 }

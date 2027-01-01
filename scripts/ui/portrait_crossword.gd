@@ -12,12 +12,15 @@ const PAPER_SHADER = preload("res://shaders/crossword_paper.gdshader")
 const EDGE_FADE_SHADER = preload("res://shaders/crossword_edge_fade.gdshader")
 const PATTERN = preload("res://scripts/ui/portrait_theme_pattern.gd")
 const PATTERN_SHADER = preload("res://shaders/crossword_paper_pattern.gdshader")
-const DESIGN = preload("res://scripts/core/game_design_config.gd")
 const PITCH: float = 56.0
 const TILE_SIZE: float = 52.0
 const MIN_TILE_SIZE: float = 44.0
 const GRID_SIDE_MARGIN: float = 25.0
+const GRID_WAVE_PADDING: float = 10.0
 const GRID_VERTICAL_PADDING: float = 18.0
+const GRID_PADDING := Vector2(GRID_WAVE_PADDING, GRID_VERTICAL_PADDING)
+const GRID_MIN_SCALE: float = 0.6
+const GRID_MAX_SCALE: float = 2.0
 const GRID_EDGE_FADE: float = 24.0
 const GRID_DRAG_THRESHOLD: float = 8.0
 const CELL_LETTER_FONT_SIZE: int = 30
@@ -39,6 +42,13 @@ const SWIPE_MOUSE_POINTER: int = -1
 const COMMENT_FONT_SIZE: int = 22
 const COMMENT_MAX_LINES: int = 3
 const COMMENT_LINE_SPACING: int = 2
+
+class GridClip extends Control:
+	# Only drawing extends into the side margins during a bounce.
+	func _has_point(point: Vector2) -> bool:
+		return Rect2(Vector2.ZERO, size).grow_individual(
+			-GRID_WAVE_PADDING, 0.0, -GRID_WAVE_PADDING, 0.0
+		).has_point(point)
 
 var model: RefCounted
 var selected_cell: int = -1
@@ -74,28 +84,34 @@ var _paper_material: ShaderMaterial
 var _comment_backdrop: TextureRect
 var _pattern_clip: Control
 var _pattern_material: ShaderMaterial
-var _grid_clip: Control
+var _grid_clip: GridClip
 var _edge_overlay: CanvasGroup
 var _edge_paper: ColorRect
 var _edge_pattern: Control
 var _edge_material: ShaderMaterial
-var _grid_pixel_scale_y: float = 1.0
+var _grid_pixel_scale := Vector2.ONE
 var _grid: Control
-var _grid_scroll: float = 0.0
-var _grid_scroll_limit: float = 0.0
+var _manual_scale: float = 0.0
+var _grid_origin: Vector2
+var _grid_scroll: Vector2
+var _grid_scroll_limit: Vector2
 var _grid_pointer: int = SWIPE_NO_POINTER
 var _grid_drag_start: Vector2
-var _grid_drag_scroll: float = 0.0
+var _grid_point: Vector2
+var _second_pointer: int = SWIPE_NO_POINTER
+var _second_point: Vector2
+var _pinch_anchor: Vector2
+var _pinch_span: float
 var _grid_dragged: bool = false
 var _grid_bottom: float
 var _paper_bottom: float
-var _comment_fade_duration: float = DESIGN.get_float("timings.animations.crossword.comment_fade_seconds")
-var _cell_wave_scale: Vector2 = Vector2.ONE * DESIGN.get_float("timings.animations.crossword.cell_wave_scale")
-var _letter_peak: Vector2 = Vector2.ONE * DESIGN.get_float("timings.animations.word_letters.peak_scale")
-var _bounce_grow: float = DESIGN.get_float("timings.animations.word_letters.grow_seconds")
-var _bounce_settle: float = DESIGN.get_float("timings.animations.word_letters.settle_seconds")
-var _wave_step: float = DESIGN.get_float("timings.animations.word_letters.wave_step_seconds")
-var _wave_max_travel: float = DESIGN.get_float("timings.animations.word_letters.wave_max_travel_seconds")
+var _comment_fade_duration: float = 0.12
+var _cell_wave_scale: Vector2 = Vector2.ONE * 1.15
+var _letter_peak: Vector2 = Vector2.ONE * 1.24
+var _bounce_grow: float = 0.18
+var _bounce_settle: float = 0.24
+var _wave_step: float = 0.065
+var _wave_max_travel: float = 0.54
 
 func build(
 	board: RefCounted, field: FlashStagePanel, paper_bottom: float, comments: PackedStringArray,
@@ -163,11 +179,12 @@ func build(
 	_comment_swipe_area.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_comment_swipe_area.gui_input.connect(_on_comment_swipe_input)
 	add_child(_comment_swipe_area)
-	_grid_clip = Control.new()
+	_grid_clip = GridClip.new()
 	_grid_clip.name = "CrosswordGridClip"
 	_grid_clip.clip_contents = true
 	_grid_clip.mouse_filter = Control.MOUSE_FILTER_IGNORE
 	_grid_clip.gui_input.connect(_on_grid_input)
+	_grid_clip.visibility_changed.connect(_reset_grid_gesture)
 	_field.add_child(_grid_clip)
 	_grid = Control.new()
 	_grid.mouse_filter = Control.MOUSE_FILTER_IGNORE
@@ -687,31 +704,50 @@ func _on_grid_input(event: InputEvent) -> void:
 		return
 	if event is InputEventScreenTouch:
 		_grid_pointer_button(event.index, event.position, event.pressed, event.canceled)
-	elif event is InputEventScreenDrag and event.index == _grid_pointer:
-		_drag_grid(event.position)
+	elif event is InputEventScreenDrag:
+		_drag_grid(event.index, event.position)
 	elif event is InputEventMouseButton:
 		if event.button_index == MOUSE_BUTTON_LEFT:
 			_grid_pointer_button(SWIPE_MOUSE_POINTER, event.position, event.pressed, event.canceled)
 		elif event.pressed and event.button_index in [MOUSE_BUTTON_WHEEL_UP, MOUSE_BUTTON_WHEEL_DOWN]:
 			var step: float = -PITCH if event.button_index == MOUSE_BUTTON_WHEEL_UP else PITCH
-			_set_grid_scroll(_grid_scroll + step * event.factor)
-	elif event is InputEventMouseMotion and _grid_pointer == SWIPE_MOUSE_POINTER:
-		_drag_grid(event.position)
+			var axis := Vector2.RIGHT if event.shift_pressed else Vector2.DOWN
+			_set_grid_scroll(_grid_scroll + axis * step * event.factor)
+	elif event is InputEventMouseMotion:
+		_drag_grid(SWIPE_MOUSE_POINTER, event.position)
+
+func _reset_grid_gesture() -> void:
+	_grid_pointer = SWIPE_NO_POINTER
+	_second_pointer = SWIPE_NO_POINTER
+	_grid_dragged = false
 
 func _grid_pointer_button(pointer: int, point: Vector2, pressed: bool, canceled: bool) -> void:
 	if pressed:
-		if _grid_pointer == SWIPE_NO_POINTER or _grid_pointer == pointer:
+		if _grid_pointer == SWIPE_NO_POINTER:
 			_grid_pointer = pointer
+			_grid_point = point
 			_grid_drag_start = point
-			_grid_drag_scroll = _grid_scroll
 			_grid_dragged = false
+		elif pointer >= 0 and _grid_pointer >= 0 and pointer != _grid_pointer and _second_pointer == SWIPE_NO_POINTER:
+			_second_pointer = pointer
+			_second_point = point
+			_pinch_anchor = ((_grid_point + point) * 0.5 - _grid.position) / _grid.scale
+			_pinch_span = maxf(_grid_point.distance_to(point), 1.0) / _grid.scale.x
+			_grid_dragged = true
 		return
-	if pointer != _grid_pointer:
+	if pointer != _grid_pointer and pointer != _second_pointer:
+		return
+	if _second_pointer != SWIPE_NO_POINTER:
+		# Continue panning with the remaining finger, never turn a pinch into a tap.
+		if pointer == _grid_pointer:
+			_grid_pointer = _second_pointer
+			_grid_point = _second_point
+		_second_pointer = SWIPE_NO_POINTER
 		return
 	_grid_pointer = SWIPE_NO_POINTER
 	if canceled or _grid_dragged or point.distance_to(_grid_drag_start) >= GRID_DRAG_THRESHOLD:
 		return
-	if !_input_enabled or !Rect2(Vector2.ZERO, _grid_clip.size).has_point(point):
+	if !_input_enabled or !_grid_clip._has_point(point):
 		return
 	var grid_point: Vector2 = (point - _grid.position) / _grid.scale
 	for index: int in range(_tiles.size()):
@@ -720,41 +756,59 @@ func _grid_pointer_button(pointer: int, point: Vector2, pressed: bool, canceled:
 			select_cell(index)
 			return
 
-func _drag_grid(point: Vector2) -> void:
-	var delta: Vector2 = point - _grid_drag_start
+func _drag_grid(pointer: int, point: Vector2) -> void:
+	if pointer != _grid_pointer and pointer != _second_pointer:
+		return
+	if _second_pointer != SWIPE_NO_POINTER:
+		if pointer == _grid_pointer:
+			_grid_point = point
+		else:
+			_second_point = point
+		var center := (_grid_point + _second_point) * 0.5
+		var distance := _grid_point.distance_to(_second_point)
+		# Use the initial span so alternating finger events cannot accumulate drift at a limit.
+		_manual_scale = clampf(distance / _pinch_span, GRID_MIN_SCALE, GRID_MAX_SCALE)
+		_set_grid_scale(_manual_scale)
+		_set_grid_scroll(_grid_origin + _pinch_anchor * _grid.scale - center)
+		return
+	var delta := point - _grid_point
 	if !_grid_dragged and delta.length() < GRID_DRAG_THRESHOLD:
 		return
 	_grid_dragged = true
-	_set_grid_scroll(_grid_drag_scroll - delta.y)
+	_grid_point = point
+	_set_grid_scroll(_grid_scroll - delta)
 
 func _sync_grid_input() -> void:
-	var enabled: bool = _input_enabled or (_show_solution and _grid_scroll_limit > 0.0)
+	var enabled: bool = _input_enabled or _show_solution
 	_grid_clip.mouse_filter = Control.MOUSE_FILTER_STOP if enabled else Control.MOUSE_FILTER_IGNORE
 	if !enabled:
-		_grid_pointer = SWIPE_NO_POINTER
+		_reset_grid_gesture()
 
-func _set_grid_scroll(value: float) -> void:
-	_grid_scroll = clampf(value, 0.0, _grid_scroll_limit)
-	var top: float = maxf(GRID_VERTICAL_PADDING, (_grid_clip.size.y - _board_size.y * _grid.scale.y) * 0.5)
-	_grid.position.y = top - _grid_scroll
-	var fade := Vector2(
-		clampf(_grid_scroll - GRID_VERTICAL_PADDING, 0.0, GRID_EDGE_FADE),
-		clampf(_grid_scroll_limit - _grid_scroll - GRID_VERTICAL_PADDING, 0.0, GRID_EDGE_FADE)
-	)
-	_edge_overlay.visible = fade != Vector2.ZERO
-	_edge_material.set_shader_parameter("fade_pixels", fade * _grid_pixel_scale_y)
+func _grid_window() -> Vector2:
+	return _grid_clip.size - GRID_PADDING * 2.0
+
+func _set_grid_scale(value: float) -> void:
+	_grid.scale = Vector2.ONE * value
+	var extent := _board_size * value
+	_grid_scroll_limit = (extent - _grid_window()).max(Vector2.ZERO)
+	_grid_origin = ((_grid_clip.size - extent) * 0.5).max(GRID_PADDING)
+
+func _set_grid_scroll(value: Vector2) -> void:
+	_grid_scroll = value.clamp(Vector2.ZERO, _grid_scroll_limit)
+	_grid.position = _grid_origin - _grid_scroll
+	var start := (_grid_scroll - GRID_PADDING).clampf(0.0, GRID_EDGE_FADE) * _grid_pixel_scale
+	var end := (_grid_scroll_limit - _grid_scroll - GRID_PADDING).clampf(0.0, GRID_EDGE_FADE) * _grid_pixel_scale
+	var fade := Vector4(start.x, start.y, end.x, end.y)
+	_edge_overlay.visible = fade != Vector4.ZERO
+	_edge_material.set_shader_parameter("fade_pixels", fade)
 
 func show_selected_cell() -> void:
-	if selected_cell < 0 or _grid_scroll_limit <= 0.0:
+	if selected_cell < 0 or _grid_scroll_limit == Vector2.ZERO:
 		return
 	var tile: Panel = _tiles[selected_cell]
-	var top: float = tile.position.y * _grid.scale.y
-	var bottom: float = top + tile.size.y * _grid.scale.y
-	var height: float = _grid_clip.size.y - GRID_VERTICAL_PADDING * 2.0
-	if top < _grid_scroll:
-		_set_grid_scroll(top)
-	elif bottom > _grid_scroll + height:
-		_set_grid_scroll(bottom - height)
+	var start := tile.position * _grid.scale
+	var end := start + tile.size * _grid.scale
+	_set_grid_scroll(_grid_scroll.max(end - _grid_window()).min(start))
 
 func comment_area_top() -> float:
 	return _comment_swipe_area.get_global_rect().position.y
@@ -767,8 +821,6 @@ func comment_hint_position() -> Vector2:
 
 func set_gameplay_visible(show_gameplay: bool, show_comment: bool = true) -> void:
 	_field.visible = show_gameplay
-	if !show_gameplay:
-		_grid_pointer = SWIPE_NO_POINTER
 	set_comment_visible(show_gameplay and show_comment)
 
 func set_comment_visible(show_gameplay: bool) -> void:
@@ -837,8 +889,9 @@ func _layout() -> void:
 		_pattern_clip.size = viewport_size
 	if _board_size.x <= 0.0:
 		return
-	_grid_clip.position = Vector2(-_field.position.x / fit + GRID_SIDE_MARGIN, 0.0)
-	_grid_clip.size = Vector2(_paper.size.x - 2.0 * GRID_SIDE_MARGIN, field_rect.size.y)
+	var grid_width: float = _paper.size.x - 2.0 * GRID_SIDE_MARGIN
+	_grid_clip.position = Vector2(-_field.position.x / fit + GRID_SIDE_MARGIN - GRID_WAVE_PADDING, 0.0)
+	_grid_clip.size = Vector2(grid_width + 2.0 * GRID_WAVE_PADDING, field_rect.size.y)
 	_edge_overlay.global_transform = get_global_transform()
 	_edge_paper.scale = _paper.scale
 	if _edge_pattern != null:
@@ -846,16 +899,13 @@ func _layout() -> void:
 	# The shader uses framebuffer pixels, including the window's canvas stretch.
 	var grid_to_pixels := get_viewport().get_stretch_transform() * _grid_clip.get_global_transform_with_canvas()
 	var edge_rect: Rect2 = grid_to_pixels * Rect2(Vector2.ZERO, _grid_clip.size)
-	_grid_pixel_scale_y = grid_to_pixels.get_scale().y
+	_grid_pixel_scale = grid_to_pixels.get_scale()
 	_edge_material.set_shader_parameter("edges", Vector2(edge_rect.position.y, edge_rect.end.y))
 	_edge_material.set_shader_parameter("sides", Vector2(edge_rect.position.x, edge_rect.end.x))
-	var height: float = _grid_clip.size.y - 2.0 * GRID_VERTICAL_PADDING
-	var width_scale: float = minf(1.0, _grid_clip.size.x / _board_size.x)
-	var grid_scale: float = minf(width_scale, maxf(MIN_TILE_SIZE / TILE_SIZE, height / _board_size.y))
-	_grid.scale = Vector2.ONE * grid_scale
-	_grid.position.x = (_grid_clip.size.x - _board_size.x * grid_scale) * 0.5
-	_grid_scroll_limit = maxf(0.0, _board_size.y * grid_scale - height)
-	_grid_pointer = SWIPE_NO_POINTER
+	var available := _grid_window() / _board_size
+	var initial_scale := clampf(minf(available.x, available.y), MIN_TILE_SIZE / TILE_SIZE, 1.0)
+	_set_grid_scale(_manual_scale if _manual_scale > 0.0 else initial_scale)
+	_reset_grid_gesture()
 	_set_grid_scroll(_grid_scroll)
 	show_selected_cell()
 	_sync_grid_input()

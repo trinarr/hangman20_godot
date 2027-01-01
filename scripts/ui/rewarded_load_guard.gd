@@ -1,7 +1,7 @@
 extends Node
 ## Owns only the wait before a rewarded ad starts; an open native ad is untouched.
 signal cancelled(request_id: String, message: String, report_error: bool)
-const GAME_DESIGN = preload("res://scripts/core/game_design_config.gd")
+const LOAD_TIMEOUT_MS := 12000
 
 var expires_at_msec: int = 0
 var _request_id: String = ""
@@ -13,8 +13,7 @@ func watch(ads: Node, request_id: String, origin: Control) -> void:
 	_ads = weakref(ads)
 	_origin = weakref(origin)
 	_request_id = request_id
-	expires_at_msec = Time.get_ticks_msec() + int(GAME_DESIGN.get_float_range(
-		"advertising.rewarded_load_timeout_seconds", 0.1, 120.0) * 1000.0)
+	expires_at_msec = Time.get_ticks_msec() + LOAD_TIMEOUT_MS
 	origin.tree_exiting.connect(_on_origin_exiting, CONNECT_ONE_SHOT)
 
 func can_show() -> bool:

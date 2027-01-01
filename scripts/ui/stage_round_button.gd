@@ -4,7 +4,6 @@ extends "res://scripts/ui/flash_stage_texture_button.gd"
 const BUTTON_TEXT_STYLE_SCRIPT: GDScript = preload("res://scripts/ui/button_text_style.gd")
 const UI_PALETTE: GDScript = preload("res://scripts/ui/ui_palette.gd")
 const UI_FONTS: GDScript = preload("res://scripts/ui/ui_fonts.gd")
-const GAME_DESIGN: GDScript = preload("res://scripts/core/game_design_config.gd")
 const UI_MATERIALS: GDScript = preload("res://scripts/ui/ui_materials.gd")
 
 const BUTTON_BACKGROUND = preload("res://scripts/ui/procedural_button_background.gd")
@@ -26,43 +25,15 @@ const WHITE_ACTION_ICON_PATHS: Array[String] = [
 	"res://assets/profile/pencil.png",
 ]
 var _icon_shadow_offset_scale: float = 1.0
-var _attention_bounce_scale_value: float = GAME_DESIGN.get_float_range(
-	"timings.animations.button_attention.round.scale",
-	1.0,
-	1.5
-)
-var _attention_bounce_grow_duration: float = GAME_DESIGN.get_float(
-	"timings.animations.button_attention.round.grow_seconds"
-)
-var _attention_bounce_settle_duration: float = GAME_DESIGN.get_float(
-	"timings.animations.button_attention.round.settle_seconds"
-)
-var _attention_bounce_count: int = GAME_DESIGN.get_int_range(
-	"timings.animations.button_attention.bounce_count",
-	1,
-	8
-)
-var _attention_bounce_speed_multiplier: float = GAME_DESIGN.get_float_range(
-	"timings.animations.button_attention.speed_multiplier",
-	0.1,
-	10.0
-)
-var _attention_shine_duration: float = GAME_DESIGN.get_float(
-	"timings.animations.button_attention.shine_seconds"
-)
-var _attention_cycle_pause_duration: float = GAME_DESIGN.get_float(
-	"timings.animations.button_attention.pause_seconds"
-)
-var _attention_shine_width: float = GAME_DESIGN.get_float_range(
-	"timings.animations.button_attention.shine_width",
-	0.01,
-	1.0
-)
-var _attention_shine_strength: float = GAME_DESIGN.get_float_range(
-	"timings.animations.button_attention.shine_strength",
-	0.0,
-	1.0
-)
+var _attention_bounce_scale_value: float = 1.1
+var _attention_bounce_grow_duration: float = 0.72
+var _attention_bounce_settle_duration: float = 0.82
+var _attention_bounce_count: int = UIEffects.BUTTON_ATTENTION_BOUNCE_COUNT
+var _attention_bounce_speed_multiplier: float = UIEffects.BUTTON_ATTENTION_SPEED_MULTIPLIER
+var _attention_shine_duration: float = UIEffects.BUTTON_ATTENTION_SHINE_SECONDS
+var _attention_cycle_pause_duration: float = UIEffects.BUTTON_ATTENTION_PAUSE_SECONDS
+var _attention_shine_width: float = UIEffects.BUTTON_ATTENTION_SHINE_WIDTH
+var _attention_shine_strength: float = UIEffects.BUTTON_ATTENTION_SHINE_STRENGTH
 
 enum ColorPreset {
 	ORANGE,

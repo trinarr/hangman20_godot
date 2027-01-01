@@ -234,21 +234,13 @@ const PORTRAIT_FINAL_REWARD_COLLECT_RECT := Rect2(
 	45.0
 )
 
-var PORTRAIT_FINAL_REWARD_CHAIN_HOLD_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.final_reward.chain_hold_seconds"
-)
+const PORTRAIT_FINAL_REWARD_CHAIN_HOLD_DURATION: float = 0.252
 
-var PORTRAIT_FINAL_REWARD_ICON_CROSSFADE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.final_reward.icon_crossfade_seconds"
-)
+const PORTRAIT_FINAL_REWARD_ICON_CROSSFADE_DURATION: float = UIEffects.FINAL_REWARD_ICON_CROSSFADE_SECONDS
 
-var PORTRAIT_FINAL_REWARD_REPLACE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.final_reward.replace_seconds"
-)
+const PORTRAIT_FINAL_REWARD_REPLACE_DURATION: float = UIEffects.FINAL_REWARD_REPLACE_SECONDS
 
-var PORTRAIT_FINAL_REWARD_BACKGROUND_FADE_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.final_reward.background_fade_seconds"
-)
+const PORTRAIT_FINAL_REWARD_BACKGROUND_FADE_DURATION: float = 0.4464
 
 const PORTRAIT_BLUE := PORTRAIT_UI_PALETTE.UI_BLUE
 

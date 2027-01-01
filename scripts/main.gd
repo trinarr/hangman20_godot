@@ -8,9 +8,7 @@ var _resource_counter_state := RESOURCE_COUNTER_COMPONENT.CounterState.new()
 const QUIZ_SELECTION: GDScript = preload("res://scripts/core/quiz_selection.gd")
 
 const GAME_DESIGN: GDScript = preload("res://scripts/core/game_design_config.gd")
-var SETTINGS_TOGGLE_ON_VIBRATION_MS: int = GAME_DESIGN.get_int(
-	"gameplay.vibration.settings_toggle_ms"
-)
+const SETTINGS_TOGGLE_ON_VIBRATION_MS: int = 35
 const UI_PALETTE: GDScript = preload("res://scripts/ui/ui_palette.gd")
 const UI_AUDIO_FEEDBACK = preload("res://scripts/ui/ui_audio_feedback.gd")
 const SOUND_SETTING_INDEX: int = UI_AUDIO_FEEDBACK.SOUND_SETTING_INDEX
@@ -1872,7 +1870,7 @@ func _start_single_player_word(
 			level_index + 1, Database.current_language, Database.get_theme_id(word.theme_index))
 	_starting_campaign_crossword = true
 	GameSession.start_round(word, GAME_DESIGN.level_crossword_word_count(level_index),
-		opening_words, upcoming_words.slice(0, GameSession.WORD_CROSSWORD.PREFERRED_CANDIDATES),
+		opening_words, upcoming_words,
 		retry_entries, candidates, !_single_player_hearts_enabled_for_level(level_index))
 	_starting_campaign_crossword = false
 	# Save the stage type, word assignment and playable snapshot together.

@@ -62306,6 +62306,1206 @@
       "editorial_revision": "editorial_rebalance_20261004",
       "entity_type": "title",
       "id": "en-0432d00810061e90"
+    },
+    {
+      "id": "en-6d5f87e271ec1832",
+      "theme_id": 1,
+      "answer": "PUCK",
+      "hint": "Rubber disc chased across the ice in hockey",
+      "concept_score": 0.42,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-3142862accd9f7a6",
+      "theme_id": 1,
+      "answer": "FOUL",
+      "hint": "Breach of the rules that can earn a player a yellow card",
+      "concept_score": 0.41,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-3cb7545c56985196",
+      "theme_id": 1,
+      "answer": "DART",
+      "hint": "Small pointed missile thrown at a numbered board",
+      "concept_score": 0.43,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-9dd53cfd71d0f0f8",
+      "theme_id": 1,
+      "answer": "HOOP",
+      "hint": "Ring that a basketball must pass through to score",
+      "concept_score": 0.36,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-f727207e2ed4d4ce",
+      "theme_id": 1,
+      "answer": "LANE",
+      "hint": "Marked strip of track assigned to one runner",
+      "concept_score": 0.39,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-adb45d42ca926e4a",
+      "theme_id": 1,
+      "answer": "PACE",
+      "hint": "Time a runner takes to cover each mile",
+      "concept_score": 0.46,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-e7c12d6562932130",
+      "theme_id": 1,
+      "answer": "BUNT",
+      "hint": "Baseball play in which the batter taps the ball without swinging",
+      "concept_score": 0.66,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-c023819810cfafa5",
+      "theme_id": 1,
+      "answer": "DUNK",
+      "hint": "Basketball shot made by pushing the ball down through the rim",
+      "concept_score": 0.48,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-f9666f7bb471c2e8",
+      "theme_id": 1,
+      "answer": "RUCK",
+      "hint": "Rugby contest for a ball on the ground between players on their feet",
+      "concept_score": 0.79,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-0bf60ded24e39b77",
+      "theme_id": 1,
+      "answer": "MAUL",
+      "hint": "Rugby contest in which the ball carrier stays on their feet with players bound together",
+      "concept_score": 0.82,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-bd2c2404e476e613",
+      "theme_id": 1,
+      "answer": "SCRUM",
+      "hint": "Rugby restart in which two packs of forwards push against each other",
+      "concept_score": 0.61,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-460b4ec19e682b3c",
+      "theme_id": 1,
+      "answer": "PUTT",
+      "hint": "Gentle golf stroke that rolls the ball along the green",
+      "concept_score": 0.53,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-6f221416b8f6a414",
+      "theme_id": 1,
+      "answer": "SERVE",
+      "hint": "Shot that starts a point in tennis",
+      "concept_score": 0.37,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-15e45501ebbec3bd",
+      "theme_id": 1,
+      "answer": "SPIN",
+      "hint": "Rotation that changes how a ball bounces",
+      "concept_score": 0.46,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-073b8cc0c0efab00",
+      "theme_id": 1,
+      "answer": "SLICE",
+      "hint": "Golf shot that curves sharply to the right for a right-handed player",
+      "concept_score": 0.62,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-79f942c7d9431583",
+      "theme_id": 1,
+      "answer": "RALLY",
+      "hint": "Exchange of shots before a point ends in tennis",
+      "concept_score": 0.48,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-270d32ff80ae0a70",
+      "theme_id": 1,
+      "answer": "WEDGE",
+      "hint": "Golf club with a steeply angled face for high short shots",
+      "concept_score": 0.63,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-843464e17fa719af",
+      "theme_id": 1,
+      "answer": "CADDIE",
+      "hint": "Person who carries a golfer's clubs and advises on shots",
+      "concept_score": 0.56,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-e845f1332a50b800",
+      "theme_id": 1,
+      "answer": "BOUT",
+      "hint": "Contest between two boxers",
+      "concept_score": 0.51,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-372e0d5c4a32dd8e",
+      "theme_id": 1,
+      "answer": "GLOVE",
+      "hint": "Padded hand covering worn in the boxing ring",
+      "concept_score": 0.32,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-90bf22dc2ba57ff3",
+      "theme_id": 1,
+      "answer": "CLEAT",
+      "hint": "Stud on the sole of a shoe that grips the turf",
+      "concept_score": 0.57,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-9994ea7bda8c957a",
+      "theme_id": 1,
+      "answer": "SKATE",
+      "hint": "Boot with a blade for gliding on ice",
+      "concept_score": 0.39,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-49440b00af06a304",
+      "theme_id": 1,
+      "answer": "SWING",
+      "hint": "Arc of a golf club as it moves through a shot",
+      "concept_score": 0.43,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-912570a520b77a7a",
+      "theme_id": 1,
+      "answer": "DRIVE",
+      "hint": "Long golf shot from the tee",
+      "concept_score": 0.51,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-9cb10cdbe8add183",
+      "theme_id": 1,
+      "answer": "KICK",
+      "hint": "Strike of the ball with the foot",
+      "concept_score": 0.35,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-41afd1e078724cb9",
+      "theme_id": 1,
+      "answer": "SAVE",
+      "hint": "Play by a goalkeeper that keeps the ball out of the net",
+      "concept_score": 0.38,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-3cfbc083475c6905",
+      "theme_id": 1,
+      "answer": "TOSS",
+      "hint": "Flip of a coin to decide which team gets first choice",
+      "concept_score": 0.45,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-fc12648d08569567",
+      "theme_id": 1,
+      "answer": "PARRY",
+      "hint": "Defensive move that deflects an opponent's blade in fencing",
+      "concept_score": 0.62,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-2d8934a739099174",
+      "theme_id": 1,
+      "answer": "BOGEY",
+      "hint": "Golf score one stroke over par on a hole",
+      "concept_score": 0.64,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-276c4ccaac4bd64d",
+      "theme_id": 1,
+      "answer": "SLOPE",
+      "hint": "Snowy hillside used for skiing",
+      "concept_score": 0.37,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-206697336a1be594",
+      "theme_id": 4,
+      "answer": "GEAR",
+      "hint": "Toothed wheel that meshes with another to transmit motion",
+      "concept_score": 0.48,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-f1ba5cc4dc7417ce",
+      "theme_id": 4,
+      "answer": "AXLE",
+      "hint": "Shaft on which a pair of wheels turns",
+      "concept_score": 0.49,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-010de2fe1a57cfe3",
+      "theme_id": 4,
+      "answer": "ROTOR",
+      "hint": "Moving part inside an electric motor that turns with the shaft",
+      "concept_score": 0.6,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-6f04dda88c4147fe",
+      "theme_id": 4,
+      "answer": "DRILL",
+      "hint": "Power tool that spins a bit to make holes",
+      "concept_score": 0.35,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-64cbc007da4815c8",
+      "theme_id": 4,
+      "answer": "BOLT",
+      "hint": "Threaded fastener often paired with a nut",
+      "concept_score": 0.42,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-0d2554a85de8a3fa",
+      "theme_id": 4,
+      "answer": "CHIP",
+      "hint": "Tiny piece of silicon carrying electronic circuits",
+      "concept_score": 0.44,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-c53d7cea2d08c0f7",
+      "theme_id": 4,
+      "answer": "PORT",
+      "hint": "Socket on a computer for connecting a device",
+      "concept_score": 0.43,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-9d1b88f8984d0349",
+      "theme_id": 4,
+      "answer": "CACHE",
+      "hint": "Fast storage for data likely to be needed again soon",
+      "concept_score": 0.61,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-9fcae73164904668",
+      "theme_id": 4,
+      "answer": "PROXY",
+      "hint": "Server that forwards requests on behalf of a client",
+      "concept_score": 0.66,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-a797cf704ae68260",
+      "theme_id": 4,
+      "answer": "CODEC",
+      "hint": "Software or hardware that compresses and restores audio or video",
+      "concept_score": 0.71,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-d541028931a2e853",
+      "theme_id": 4,
+      "answer": "LASER",
+      "hint": "Device that produces a narrow beam of coherent light",
+      "concept_score": 0.43,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-4d20e06f15e772e3",
+      "theme_id": 4,
+      "answer": "MOTOR",
+      "hint": "Device that turns electrical energy into motion",
+      "concept_score": 0.37,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-4623e38b7e7d4d2c",
+      "theme_id": 4,
+      "answer": "BRAKE",
+      "hint": "Mechanism that slows a wheel by applying friction",
+      "concept_score": 0.34,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-eb591fa7c89834a5",
+      "theme_id": 4,
+      "answer": "COIL",
+      "hint": "Wire wound in loops to produce a magnetic field",
+      "concept_score": 0.51,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-1446922adc05403e",
+      "theme_id": 4,
+      "answer": "SHAFT",
+      "hint": "Rotating rod that transmits torque between machine parts",
+      "concept_score": 0.53,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-8ce9f1c7485cd671",
+      "theme_id": 4,
+      "answer": "WIRE",
+      "hint": "Thin metal strand that carries electric current",
+      "concept_score": 0.33,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-52a0fffa034aacbe",
+      "theme_id": 4,
+      "answer": "NODE",
+      "hint": "Connection point in a computer network",
+      "concept_score": 0.59,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-2feedc53c2311e0c",
+      "theme_id": 4,
+      "answer": "LATHE",
+      "hint": "Machine that turns a workpiece against a cutting tool",
+      "concept_score": 0.63,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-5e4f6f9a818e437a",
+      "theme_id": 4,
+      "answer": "RIVET",
+      "hint": "Metal fastener with a second head formed during installation",
+      "concept_score": 0.56,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-50931bd4b28e104d",
+      "theme_id": 4,
+      "answer": "SOCKET",
+      "hint": "Receptacle into which an electrical plug fits",
+      "concept_score": 0.4,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-b3f6af234e0661c9",
+      "theme_id": 4,
+      "answer": "PINION",
+      "hint": "Smaller wheel in a pair of meshing gears",
+      "concept_score": 0.76,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-88a9cef35ad113bb",
+      "theme_id": 4,
+      "answer": "NOZZLE",
+      "hint": "Narrow outlet that directs a jet of liquid or gas",
+      "concept_score": 0.52,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-79be974d2d0f4df1",
+      "theme_id": 4,
+      "answer": "CRANK",
+      "hint": "Arm that turns a shaft when its handle is moved in a circle",
+      "concept_score": 0.58,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-e2c8220ed02021e2",
+      "theme_id": 4,
+      "answer": "GATE",
+      "hint": "Digital circuit that performs a basic logical operation",
+      "concept_score": 0.59,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-33c0c9cbb2cae017",
+      "theme_id": 4,
+      "answer": "BLADE",
+      "hint": "Part of a fan that pushes air as it turns",
+      "concept_score": 0.42,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-2c8a65b0d8323304",
+      "theme_id": 4,
+      "answer": "RADAR",
+      "hint": "System that detects objects using reflected radio waves",
+      "concept_score": 0.47,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-8da123831d962b73",
+      "theme_id": 4,
+      "answer": "SENSOR",
+      "hint": "Device that converts a physical change into a signal",
+      "concept_score": 0.45,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-8f1e02f8fcfe5ff4",
+      "theme_id": 4,
+      "answer": "DIAL",
+      "hint": "Round face with a scale and a moving pointer",
+      "concept_score": 0.43,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-88f57765eed47d75",
+      "theme_id": 4,
+      "answer": "MOUSE",
+      "hint": "Handheld device used to move a pointer on a computer screen",
+      "concept_score": 0.26,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-0b781f847dc0cbd6",
+      "theme_id": 4,
+      "answer": "PANEL",
+      "hint": "Flat section of a machine where its switches and gauges are grouped",
+      "concept_score": 0.47,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-04eccc8fb66f59f1",
+      "theme_id": 5,
+      "answer": "TUTOR",
+      "hint": "Teacher who gives individual lessons",
+      "concept_score": 0.4,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-3085514634ee8252",
+      "theme_id": 5,
+      "answer": "MAYOR",
+      "hint": "Official who heads a town or city government",
+      "concept_score": 0.37,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-9af263b8114fc27a",
+      "theme_id": 5,
+      "answer": "MASON",
+      "hint": "Builder who lays bricks or stone",
+      "concept_score": 0.5,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-9dd9188ea1edd820",
+      "theme_id": 5,
+      "answer": "MINER",
+      "hint": "Worker who extracts coal from underground seams",
+      "concept_score": 0.41,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-de6d60c029c13e1c",
+      "theme_id": 5,
+      "answer": "MIME",
+      "hint": "Performer who tells a story through gestures without speaking",
+      "concept_score": 0.46,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-aff6cabec64af25b",
+      "theme_id": 5,
+      "answer": "WEAVER",
+      "hint": "Craft worker who interlaces threads on a loom",
+      "concept_score": 0.54,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-b5ff55caab69ff7b",
+      "theme_id": 5,
+      "answer": "JOCKEY",
+      "hint": "Rider who competes in horse races",
+      "concept_score": 0.45,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-251aa3c3aaae6bce",
+      "theme_id": 5,
+      "answer": "USHER",
+      "hint": "Person who shows audience members to their seats",
+      "concept_score": 0.49,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-5336de34c28111b4",
+      "theme_id": 5,
+      "answer": "MONK",
+      "hint": "Man who lives under religious vows in a community",
+      "concept_score": 0.44,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-4247f4fbf6e82426",
+      "theme_id": 5,
+      "answer": "EDITOR",
+      "hint": "Person who revises a manuscript before publication",
+      "concept_score": 0.43,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-febee472ee689427",
+      "theme_id": 5,
+      "answer": "KANT",
+      "hint": "German philosopher who wrote Critique of Pure Reason",
+      "concept_score": 0.65,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-6e82945070a40a5e",
+      "theme_id": 5,
+      "answer": "HOMER",
+      "hint": "Ancient Greek poet traditionally credited with the Odyssey",
+      "concept_score": 0.54,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-4f385572e1482a0f",
+      "theme_id": 5,
+      "answer": "DANTE",
+      "hint": "Italian poet who journeys through the afterlife in the Divine Comedy",
+      "concept_score": 0.54,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-1c12055de9ed0c59",
+      "theme_id": 5,
+      "answer": "HAYDN",
+      "hint": "Austrian composer whose Surprise Symphony features a sudden loud chord",
+      "concept_score": 0.67,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-f64ddd9ebace4b06",
+      "theme_id": 5,
+      "answer": "CHOPIN",
+      "hint": "Polish composer known for piano nocturnes and mazurkas",
+      "concept_score": 0.51,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-db1f2eabac57f2b6",
+      "theme_id": 5,
+      "answer": "GOYA",
+      "hint": "Spanish painter of The Third of May 1808",
+      "concept_score": 0.63,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-6a0a7a50f05cf836",
+      "theme_id": 5,
+      "answer": "MANET",
+      "hint": "French painter of Olympia and A Bar at the Folies-Bergère",
+      "concept_score": 0.67,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-df9e8b1d91638f09",
+      "theme_id": 5,
+      "answer": "RENOIR",
+      "hint": "French Impressionist who painted Luncheon of the Boating Party",
+      "concept_score": 0.61,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-66431345b803ea35",
+      "theme_id": 5,
+      "answer": "DEGAS",
+      "hint": "French artist known for pastel studies of ballet dancers",
+      "concept_score": 0.62,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-f5bd748999413e02",
+      "theme_id": 5,
+      "answer": "VERDI",
+      "hint": "Italian composer of Aida and La Traviata",
+      "concept_score": 0.59,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-507fb24fc762e7e4",
+      "theme_id": 5,
+      "answer": "ABBOT",
+      "hint": "Man elected to lead a community of monks",
+      "concept_score": 0.62,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-8717751ecdd3cb48",
+      "theme_id": 5,
+      "answer": "BARD",
+      "hint": "Poet who recites tales of heroes to music",
+      "concept_score": 0.5,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-44d3a61490daf9dd",
+      "theme_id": 5,
+      "answer": "JUROR",
+      "hint": "Person selected to hear evidence and help decide a verdict",
+      "concept_score": 0.52,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-37aaf40215c921a7",
+      "theme_id": 5,
+      "answer": "CADET",
+      "hint": "Student training to become a military officer",
+      "concept_score": 0.48,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-965a8eb3421f714d",
+      "theme_id": 5,
+      "answer": "WARDEN",
+      "hint": "Official in charge of a prison in the United States",
+      "concept_score": 0.56,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-c5f51bdc16ae54a8",
+      "theme_id": 5,
+      "answer": "SENTRY",
+      "hint": "Soldier posted to guard an entrance",
+      "concept_score": 0.58,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-a17e04d16e8da87a",
+      "theme_id": 5,
+      "answer": "SCRIBE",
+      "hint": "Person who copied books by hand before printing became common",
+      "concept_score": 0.57,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-5babb68a324795c7",
+      "theme_id": 5,
+      "answer": "HERALD",
+      "hint": "Messenger who made public announcements for a ruler",
+      "concept_score": 0.61,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-aebdac3c81f41d47",
+      "theme_id": 5,
+      "answer": "MILLER",
+      "hint": "Worker who grinds grain into flour",
+      "concept_score": 0.52,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-914c53b16bb58676",
+      "theme_id": 5,
+      "answer": "VALET",
+      "hint": "Personal attendant who looks after a gentleman's clothes",
+      "concept_score": 0.57,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-92fed70a2dd2eb49",
+      "theme_id": 7,
+      "answer": "ATOM",
+      "hint": "Smallest unit of an element that retains its chemical identity",
+      "concept_score": 0.4,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-2902daf1570427d1",
+      "theme_id": 7,
+      "answer": "AXIS",
+      "hint": "Imaginary line around which a planet spins",
+      "concept_score": 0.45,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-bdfd31ce0c6bc6b7",
+      "theme_id": 7,
+      "answer": "ANGLE",
+      "hint": "Figure made by two rays with a common endpoint",
+      "concept_score": 0.36,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-671c27cffeec6df8",
+      "theme_id": 7,
+      "answer": "PRISM",
+      "hint": "Glass solid that can split white light into a spectrum",
+      "concept_score": 0.48,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-21923b28d6d2d1c0",
+      "theme_id": 7,
+      "answer": "FEMUR",
+      "hint": "Long bone that connects the hip to the knee",
+      "concept_score": 0.59,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-b89a2fecd9618dd3",
+      "theme_id": 7,
+      "answer": "MOLE",
+      "hint": "Unit used to count large numbers of particles in chemistry",
+      "concept_score": 0.65,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-4237ac7cdf4fe9b8",
+      "theme_id": 7,
+      "answer": "BILE",
+      "hint": "Digestive fluid produced by the liver and stored in the gallbladder",
+      "concept_score": 0.55,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-5757c3a88941b1ee",
+      "theme_id": 7,
+      "answer": "SINE",
+      "hint": "Ratio of the opposite side to the hypotenuse in a right triangle",
+      "concept_score": 0.55,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-dbbb549aa3c2b605",
+      "theme_id": 7,
+      "answer": "VECTOR",
+      "hint": "Quantity with both magnitude and direction",
+      "concept_score": 0.55,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-d9f53a5d51079fe5",
+      "theme_id": 7,
+      "answer": "SCALAR",
+      "hint": "Quantity described by magnitude alone, such as temperature",
+      "concept_score": 0.66,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-042b810719d0043f",
+      "theme_id": 7,
+      "answer": "HELIX",
+      "hint": "Three-dimensional curve shaped like a spiral staircase",
+      "concept_score": 0.55,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-e1e9c05a81d30c45",
+      "theme_id": 7,
+      "answer": "BASE",
+      "hint": "Substance that accepts a proton in an acid reaction",
+      "concept_score": 0.57,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-6ef16bcca58c9abc",
+      "theme_id": 7,
+      "answer": "ACID",
+      "hint": "Substance that turns blue litmus paper red",
+      "concept_score": 0.43,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-f15f017478771f11",
+      "theme_id": 7,
+      "answer": "NEON",
+      "hint": "Noble gas that glows reddish orange in an electric discharge",
+      "concept_score": 0.49,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-ac42bec8de26babb",
+      "theme_id": 7,
+      "answer": "BORON",
+      "hint": "Element with atomic number five used in heat-resistant glass",
+      "concept_score": 0.63,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-a0207237d14d77ed",
+      "theme_id": 7,
+      "answer": "ARGON",
+      "hint": "Most abundant noble gas in Earth's atmosphere",
+      "concept_score": 0.6,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-0c78213f6bf779fa",
+      "theme_id": 7,
+      "answer": "RADON",
+      "hint": "Radioactive gas that can seep into basements from soil",
+      "concept_score": 0.66,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-d23dbf85e0752129",
+      "theme_id": 7,
+      "answer": "XENON",
+      "hint": "Heavy noble gas used in some camera flash lamps",
+      "concept_score": 0.66,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-0212048f426183f8",
+      "theme_id": 7,
+      "answer": "ZINC",
+      "hint": "Metal used to protect steel from rust by galvanizing it",
+      "concept_score": 0.48,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-3a18617a69854fce",
+      "theme_id": 7,
+      "answer": "VOLT",
+      "hint": "Unit of electrical potential difference",
+      "concept_score": 0.44,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-dc4068474a37e220",
+      "theme_id": 7,
+      "answer": "WATT",
+      "hint": "Unit of power equal to one joule per second",
+      "concept_score": 0.43,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-dcca7d8e1d25bda2",
+      "theme_id": 7,
+      "answer": "HERTZ",
+      "hint": "Unit of frequency equal to one cycle per second",
+      "concept_score": 0.46,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-d80c84fb12a48066",
+      "theme_id": 7,
+      "answer": "JOULE",
+      "hint": "Unit of energy equal to one newton metre",
+      "concept_score": 0.51,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-579180d1cb4a79bd",
+      "theme_id": 7,
+      "answer": "FLUX",
+      "hint": "Measure of how much of a field passes through a surface",
+      "concept_score": 0.68,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-b4f5618a229c8b47",
+      "theme_id": 7,
+      "answer": "LEPTON",
+      "hint": "Particle in the same family as the electron and the neutrino",
+      "concept_score": 0.79,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-41d31dc496a11517",
+      "theme_id": 7,
+      "answer": "MUON",
+      "hint": "Unstable particle like an electron but about 207 times as massive",
+      "concept_score": 0.78,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-38a053a35cdf2755",
+      "theme_id": 7,
+      "answer": "MESON",
+      "hint": "Particle formed from a quark and an antiquark",
+      "concept_score": 0.81,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-f64502386aa95f5d",
+      "theme_id": 7,
+      "answer": "FORCE",
+      "hint": "Push or pull measured in newtons",
+      "concept_score": 0.39,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-b0861ad9ce7ca063",
+      "theme_id": 7,
+      "answer": "LIMIT",
+      "hint": "Value approached by the terms of a convergent sequence",
+      "concept_score": 0.57,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-d35e778c4b4f0815",
+      "theme_id": 7,
+      "answer": "MATRIX",
+      "hint": "Rectangular array of numbers arranged in rows and columns",
+      "concept_score": 0.55,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-4ccf9364e47e845c",
+      "theme_id": 8,
+      "answer": "FORT",
+      "hint": "Defended military post with walls and a garrison",
+      "concept_score": 0.39,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-e90c11320cbda0de",
+      "theme_id": 8,
+      "answer": "ARMOR",
+      "hint": "Protective metal covering worn by a knight",
+      "concept_score": 0.39,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-553fc9ce94b71d23",
+      "theme_id": 8,
+      "answer": "SIEGE",
+      "hint": "Military operation that surrounds a city to force surrender",
+      "concept_score": 0.52,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-29c4c6bc1c516cba",
+      "theme_id": 8,
+      "answer": "REIGN",
+      "hint": "Period during which a monarch rules",
+      "concept_score": 0.45,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-6bd5dc5ea6725648",
+      "theme_id": 8,
+      "answer": "DUKE",
+      "hint": "Nobleman ranking above a marquess in Britain",
+      "concept_score": 0.48,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-af3c4d647ce630b2",
+      "theme_id": 8,
+      "answer": "EARL",
+      "hint": "British nobleman ranking between a marquess and a viscount",
+      "concept_score": 0.56,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-a2afa686d1f9b28e",
+      "theme_id": 8,
+      "answer": "TSAR",
+      "hint": "Title of Russian rulers before the revolution",
+      "concept_score": 0.54,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-84b55b482e075833",
+      "theme_id": 8,
+      "answer": "KHAN",
+      "hint": "Title used by rulers of the Mongol Empire",
+      "concept_score": 0.56,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-ccfc2d1abf4b0243",
+      "theme_id": 8,
+      "answer": "CLAN",
+      "hint": "Group of families claiming a common ancestor in the Scottish Highlands",
+      "concept_score": 0.47,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-2ba5405b8118dc3c",
+      "theme_id": 8,
+      "answer": "SERF",
+      "hint": "Medieval peasant bound to an estate",
+      "concept_score": 0.56,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-0ff6d47431dea1a5",
+      "theme_id": 8,
+      "answer": "FEUD",
+      "hint": "Long-running conflict between rival families",
+      "concept_score": 0.49,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-66a1b99947017ae1",
+      "theme_id": 8,
+      "answer": "RUNE",
+      "hint": "Character from an early Germanic alphabet",
+      "concept_score": 0.54,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-73f4f217e11aa649",
+      "theme_id": 8,
+      "answer": "RELIC",
+      "hint": "Object preserved because of its link to a saint",
+      "concept_score": 0.51,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-348b9b616f447205",
+      "theme_id": 8,
+      "answer": "TOMB",
+      "hint": "Burial chamber such as the one found by Howard Carter",
+      "concept_score": 0.4,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-8fca65d64185addc",
+      "theme_id": 8,
+      "answer": "OATH",
+      "hint": "Solemn promise made by a ruler at a coronation",
+      "concept_score": 0.43,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-bdbcc2c31714d44b",
+      "theme_id": 8,
+      "answer": "PACT",
+      "hint": "Formal agreement such as the one signed in Warsaw in 1955",
+      "concept_score": 0.49,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-786058360bca2dd8",
+      "theme_id": 8,
+      "answer": "TREATY",
+      "hint": "Formal agreement between states, often signed to end a war",
+      "concept_score": 0.46,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-4f5af040a921efa4",
+      "theme_id": 8,
+      "answer": "SWORD",
+      "hint": "Long weapon with a hilt and a blade carried by a knight",
+      "concept_score": 0.32,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-a3a7eebd97012821",
+      "theme_id": 8,
+      "answer": "ARROW",
+      "hint": "Projectile fired from a longbow at Agincourt",
+      "concept_score": 0.33,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-7acf0e181ceff4bb",
+      "theme_id": 8,
+      "answer": "FORUM",
+      "hint": "Public square for markets and debate in a Roman town",
+      "concept_score": 0.53,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-50c3d614b76b0267",
+      "theme_id": 8,
+      "answer": "EXILE",
+      "hint": "Forced absence from home, as during Napoleon’s stay on Elba",
+      "concept_score": 0.48,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-3072c9aced64b352",
+      "theme_id": 8,
+      "answer": "REVOLT",
+      "hint": "Uprising against authority like the one led by Spartacus",
+      "concept_score": 0.46,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-e8d974e669774db2",
+      "theme_id": 8,
+      "answer": "SQUIRE",
+      "hint": "Young man who served a knight while training to become one",
+      "concept_score": 0.57,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-a90becbf3f76851d",
+      "theme_id": 8,
+      "answer": "BARON",
+      "hint": "Lowest rank of the British peerage",
+      "concept_score": 0.51,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-19c98b952cf8cdc2",
+      "theme_id": 8,
+      "answer": "AZTEC",
+      "hint": "Member of the people who ruled from Tenochtitlan",
+      "concept_score": 0.56,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-9988df0dcbf05b99",
+      "theme_id": 8,
+      "answer": "INCA",
+      "hint": "Member of the Andean civilization whose capital was Cusco",
+      "concept_score": 0.54,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-33a95a2ef419edff",
+      "theme_id": 8,
+      "answer": "MAYA",
+      "hint": "People of Mesoamerica who built the city of Tikal",
+      "concept_score": 0.55,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-5f407bc78f992b15",
+      "theme_id": 8,
+      "answer": "COLONY",
+      "hint": "Territory governed by a distant power",
+      "concept_score": 0.49,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-a9da894842f19a37",
+      "theme_id": 8,
+      "answer": "CANNON",
+      "hint": "Heavy gun that once fired iron balls from ships",
+      "concept_score": 0.44,
+      "assessment": "crossword_expansion_20261231"
+    },
+    {
+      "id": "en-ca6fd64fbef27948",
+      "theme_id": 8,
+      "answer": "TRIBE",
+      "hint": "Community linked by shared ancestry and customs under a chief",
+      "concept_score": 0.43,
+      "assessment": "crossword_expansion_20261231"
     }
   ]
 }

@@ -11,15 +11,14 @@ const TRACK = preload("res://scripts/ui/theme_unlock_track.gd")
 const TRACK_SHADER = preload("res://shaders/stage_reward_track.gdshader")
 const VERSION = preload("res://scripts/ui/application_version.gd")
 const TEXT_STYLE = preload("res://scripts/ui/button_text_style.gd")
-const DESIGN = preload("res://scripts/core/game_design_config.gd")
 
 var campaign_mode := false
 var progress: float = 0.0
 var _visual_progress: float = 0.0
 var _progress_paused: bool = false
-var _idle_speed: float = DESIGN.get_float_range("timings.animations.startup_loading.idle_progress_per_second", 0.001, 1.0)
-var _maximum_lead: float = DESIGN.get_float_range("timings.animations.startup_loading.maximum_visual_lead", 0.001, 1.0)
-var _incomplete_limit: float = DESIGN.get_float_range("timings.animations.startup_loading.incomplete_limit", 0.01, 0.99)
+var _idle_speed: float = 0.05
+var _maximum_lead: float = 0.06
+var _incomplete_limit: float = 0.99
 var use_live_background := false
 var pattern_motion: Control
 var _logo: Control

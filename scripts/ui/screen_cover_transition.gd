@@ -8,12 +8,15 @@ var coverage: float = 0.0:
 	set(value):
 		coverage = clampf(value, 0.0, 1.0)
 		if is_instance_valid(_snapshot):
+			if coverage > 0.0:
+				_restore_backdrop()
 			_snapshot.modulate.a = 1.0 - coverage
 		elif is_instance_valid(_background_controller):
 			_background_controller.set("opacity", coverage)
 var has_source := false
 var complete := false
 var _background: Control
+var _backdrop_hidden := false
 var _snapshot: TextureRect
 var _blocker_layer: CanvasLayer
 var _blocker: Control
@@ -64,10 +67,15 @@ static func copy_gpu_frame(source: Texture2D) -> Texture2D:
 	frame.texture_rd_rid = dst
 	return frame
 
+static func try_gpu_snapshot(viewport: Viewport) -> Texture2D:
+	if DisplayServer.get_name() == "headless" or !viewport.get_visible_rect().has_area():
+		return null
+	return copy_gpu_frame(viewport.get_texture())
+
 static func capture(viewport: Viewport) -> Texture2D:
 	if DisplayServer.get_name() == "headless":
 		return null
-	var copy := copy_gpu_frame(viewport.get_texture())
+	var copy := try_gpu_snapshot(viewport)
 	if copy != null:
 		return copy
 	var frame: Image = viewport.get_texture().get_image()
@@ -75,18 +83,22 @@ static func capture(viewport: Viewport) -> Texture2D:
 		return null
 	return ImageTexture.create_from_image(frame)
 
+static func snapshot_rect(source: Texture2D) -> TextureRect:
+	var rect := TextureRect.new()
+	rect.name = "OutgoingScreenSnapshot"
+	rect.texture = source
+	rect.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
+	rect.stretch_mode = TextureRect.STRETCH_SCALE
+	rect.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	return rect
+
 func prepare(background: Control, source: Texture2D = null) -> void:
 	name = "ScreenCoverTransition"
 	_background = background
 	has_source = source != null
 	if has_source:
 		FADE.set_opacity(background, 1.0)
-		_snapshot = TextureRect.new()
-		_snapshot.name = "OutgoingScreenSnapshot"
-		_snapshot.texture = source
-		_snapshot.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		_snapshot.stretch_mode = TextureRect.STRETCH_SCALE
-		_snapshot.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_snapshot = snapshot_rect(source)
 		_snapshot.z_index = background.z_index
 		var parent := background.get_parent()
 		parent.add_child(_snapshot)
@@ -105,6 +117,17 @@ func prepare(background: Control, source: Texture2D = null) -> void:
 	if !has_source:
 		_background_controller = FADE.branch(background)
 	coverage = 0.0
+
+func hold_opaque_snapshot() -> void:
+	# Only a full-screen opaque source can completely occlude the next scene.
+	if is_instance_valid(_snapshot) and coverage == 0.0 and _background.visible:
+		_background.hide()
+		_backdrop_hidden = true
+
+func _restore_backdrop() -> void:
+	if _backdrop_hidden and is_instance_valid(_background):
+		_background.show()
+	_backdrop_hidden = false
 
 func prepare_page(page: Control, source: Texture2D) -> void:
 	# A page transition covers its complete foreground, unlike a backdrop reveal.
@@ -202,6 +225,7 @@ func _sync_layout() -> void:
 		_blocker.size = bounds.size
 
 func _release_visuals() -> void:
+	_restore_backdrop()
 	if is_instance_valid(_page_anchor):
 		_page_anchor.queue_free()
 	_page_anchor = null

@@ -1,7 +1,6 @@
 extends Node
 const PAGE_TRANSFER = preload("res://scripts/ui/tabbed_page_transfer.gd")
 ## Quiz-style cascade on row visuals, leaving Container layout and scroll intact.
-const CONFIG = preload("res://scripts/core/game_design_config.gd")
 var _tween: Tween
 var _items: Array[Dictionary] = []
 
@@ -13,9 +12,9 @@ func is_playing() -> bool:
 
 func play(rows: VBoxContainer, scroll: ScrollContainer) -> void:
 	stop()
-	var speed := CONFIG.get_float_range("timings.animations.leaderboard.entrance_speed_multiplier", 0.1, 10.0)
-	var seconds := CONFIG.get_float("timings.animations.quiz.entrance_content_seconds") / speed
-	var stagger := CONFIG.get_float("timings.animations.quiz.entrance_answer_stagger_seconds") / speed
+	var speed := 1.3
+	var seconds := UIEffects.QUIZ_ENTRANCE_CONTENT_SECONDS / speed
+	var stagger := UIEffects.QUIZ_ENTRANCE_ANSWER_STAGGER_SECONDS / speed
 	var distance := maxf(480.0, scroll.size.x)
 	var row_y := 0.0
 	var order := 0

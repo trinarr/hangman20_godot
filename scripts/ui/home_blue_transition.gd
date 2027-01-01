@@ -1,5 +1,6 @@
 extends CanvasLayer
 const FADE = preload("res://scripts/ui/composited_fade.gd")
+const COVER = preload("res://scripts/ui/screen_cover_transition.gd")
 
 signal finished
 
@@ -12,6 +13,7 @@ var _loading_screen: Control
 var _screen_fade: Node
 var _ratio := 0.0
 var _returning := false
+var _covered_reward: Control
 var _paused_movement: Tween
 var _destination_motion: Control
 
@@ -113,20 +115,60 @@ func _show_loading_screen() -> void:
 	_loading_screen.retry_requested.connect(_begin_loading)
 	_screen_fade = FADE.branch(_loading_screen)
 	_screen_fade.opacity = 0.0
+	if loading_crossword and _loading_screen.use_live_background and DisplayServer.get_name() != "headless":
+		RenderingServer.frame_post_draw.connect(_freeze_home, CONNECT_ONE_SHOT)
 	_tween = create_tween()
 	_tween.tween_property(_screen_fade, "opacity", 1.0, 0.20).set_trans(Tween.TRANS_SINE)
 	_tween.tween_callback(_begin_loading)
+
+func _freeze_home() -> void:
+	# Only the stationary background belongs in this frame, never the progress bar.
+	if is_queued_for_deletion() or !is_zero_approx(_screen_fade.opacity) or !is_instance_valid(_home):
+		return
+	if _install_frame():
+		_home.hide()
+
+func _install_frame() -> bool:
+	var frame := COVER.try_gpu_snapshot(get_viewport())
+	if frame == null:
+		return false
+	_level_cover = COVER.snapshot_rect(frame)
+	_level_cover.size = _blocker.size
+	add_child(_level_cover)
+	move_child(_level_cover, 0)
+	return true
+
+func _restore_home() -> void:
+	if is_instance_valid(_level_cover) and !_returning and !_navigated:
+		_level_cover.hide()
+		_level_cover.queue_free()
+		_level_cover = null
+		if is_instance_valid(_home):
+			_home.show()
 
 func _hold_background(motion: Control) -> void:
 	PATTERN.hold_like(_loading_screen.pattern_motion.get_parent_control(), motion if is_instance_valid(motion) else null)
 
 func _begin_loading() -> void:
+	# The loader is now opaque. Keep the reward layout for the collection
+	# origins, but stop submitting its draw calls during loading and retries.
+	if _returning and !is_instance_valid(_covered_reward):
+		_covered_reward = get_parent().get("content") as Control
+		if is_instance_valid(_covered_reward) and _covered_reward.visible:
+			RenderingServer.canvas_item_set_visible(_covered_reward.get_canvas_item(), false)
+		else:
+			_covered_reward = null
 	_loading_screen.start_fonts()
 	_ratio = 0.0
 	_loading_screen.clear_load_error()
 	_loading_screen.set_progress(0.05)
 	loading.begin()
 	get_tree().process_frame.connect(_poll_loading)
+
+func _restore_reward() -> void:
+	if is_instance_valid(_covered_reward) and _covered_reward.visible:
+		RenderingServer.canvas_item_set_visible(_covered_reward.get_canvas_item(), true)
+	_covered_reward = null
 
 func _poll_loading() -> void:
 	var target: float = loading.progress(self)
@@ -139,14 +181,23 @@ func _poll_loading() -> void:
 	if _ratio < 1.0:
 		return
 	get_tree().process_frame.disconnect(_poll_loading)
-	loading = null
 	if !_returning:
+		loading = null
 		if !loading_crossword:
 			_resume_pattern()
 		_navigate()
 		return
+	# Present 100% before capturing. Earlier frames still animate the progress bar.
+	if DisplayServer.get_name() != "headless":
+		await RenderingServer.frame_post_draw
+		if !is_inside_tree() or is_queued_for_deletion():
+			return
+		if _install_frame():
+			_loading_screen.hide()
+	loading = null
 	# Prepare Home behind the opaque loader and keep both grids stationary
 	# at the same coordinates until the last frame of the fade.
+	_restore_reward()
 	committing = true
 	_action.call()
 	committing = false
@@ -155,7 +206,10 @@ func _poll_loading() -> void:
 	if clip != null:
 		_destination_motion = PATTERN.hold_like(clip, _loading_screen.pattern_motion)
 	_tween = create_tween()
-	_tween.tween_property(_screen_fade, "opacity", 0.0, 0.18).set_trans(Tween.TRANS_SINE)
+	if is_instance_valid(_level_cover):
+		_tween.tween_property(_level_cover, "modulate:a", 0.0, 0.18).set_trans(Tween.TRANS_SINE)
+	else:
+		_tween.tween_property(_screen_fade, "opacity", 0.0, 0.18).set_trans(Tween.TRANS_SINE)
 	_tween.tween_callback(_finish_return)
 
 func _finish_return() -> void:
@@ -168,6 +222,7 @@ func _input(event: InputEvent) -> void:
 
 func _sync_layout() -> void:
 	_blocker.size = get_viewport().get_visible_rect().size
+	_restore_home()
 	if is_instance_valid(_level_cover):
 		_level_cover.size = _blocker.size
 
@@ -185,7 +240,7 @@ func _navigate() -> void:
 		return
 	_navigated = true
 	_home.theme = _home.get_parent_control().theme
-	if loading_crossword:
+	if loading_crossword and !is_instance_valid(_level_cover):
 		# Render the frozen blue background once so its gradient and icons
 		# fade as one image. The progress controls remain above it.
 		var surface := SubViewport.new()
@@ -198,21 +253,19 @@ func _navigate() -> void:
 		surface.render_target_update_mode = SubViewport.UPDATE_ONCE
 		add_child(surface)
 		_home.reparent(surface, false)
-		_level_cover = TextureRect.new()
-		_level_cover.texture = surface.get_texture()
-		_level_cover.expand_mode = TextureRect.EXPAND_IGNORE_SIZE
-		_level_cover.mouse_filter = Control.MOUSE_FILTER_IGNORE
+		_level_cover = COVER.snapshot_rect(surface.get_texture())
 		_level_cover.size = _blocker.size
 		add_child(_level_cover)
 		move_child(_level_cover, 0)
-		if OS.has_feature("mobile"):
-			# Submit the one-shot cover before allocating the crossword controls.
-			await get_tree().process_frame
-			if !is_inside_tree() or is_queued_for_deletion() or !is_instance_valid(_home):
-				return
 	else:
 		_home.reparent(self, false)
 		move_child(_home, 0)
+	if loading_crossword and OS.has_feature("mobile"):
+		# Submit 100% and detach Home before building the field. The transition
+		# owns the old tree until the fade ends, even with a cached GPU frame.
+		await get_tree().process_frame
+		if !is_inside_tree() or is_queued_for_deletion() or !is_instance_valid(_home):
+			return
 	committing = true
 	if _action.is_valid():
 		_action.call()
@@ -283,6 +336,10 @@ func _finish() -> void:
 	queue_free()
 
 func _exit_tree() -> void:
+	_restore_reward()
+	if RenderingServer.frame_post_draw.is_connected(_freeze_home):
+		RenderingServer.frame_post_draw.disconnect(_freeze_home)
+	_restore_home()
 	_resume_pattern()
 	if get_tree().process_frame.is_connected(_poll_loading):
 		get_tree().process_frame.disconnect(_poll_loading)

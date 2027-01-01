@@ -64,17 +64,11 @@ const REWARD_CONTINUE_COLOR: int = 0
 var prize_scale: float = 1.0
 var reward_art := preload("res://scripts/core/event_texture_queue.gd").new()
 
-var PORTRAIT_FINAL_REWARD_GLOW_ROTATION_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.final_reward.glow_rotation_seconds"
-)
+const PORTRAIT_FINAL_REWARD_GLOW_ROTATION_DURATION: float = UIEffects.FINAL_REWARD_GLOW_ROTATION_SECONDS
 
-var PORTRAIT_FINAL_REWARD_ACTION_REVEAL_DURATION: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.final_reward.action_reveal_seconds"
-)
+const PORTRAIT_FINAL_REWARD_ACTION_REVEAL_DURATION: float = UIEffects.FINAL_REWARD_ACTION_REVEAL_SECONDS
 
-var PORTRAIT_FINAL_REWARD_COLLECT_DELAY: float = PORTRAIT_GAME_DESIGN.get_float(
-	"timings.animations.final_reward.collect_delay_seconds"
-)
+const PORTRAIT_FINAL_REWARD_COLLECT_DELAY: float = 0.9
 
 const PORTRAIT_FINAL_REWARD_DOUBLE_BUTTON_BONUS_COIN_SIZE := Vector2(28.0, 28.0)
 
@@ -141,7 +135,7 @@ func play_prize_flight(prize: Control, target_rect: Rect2, duration: float) -> T
 	var flight := flight_tween.tween_property(prize, "stage_rect", target_rect, duration)
 	flight.set_trans(Tween.TRANS_LINEAR)
 	flight_tween.parallel().tween_property(FADE.branch(prize), "opacity", 1.0,
-		PORTRAIT_GAME_DESIGN.get_float("timings.animations.final_reward.icon_crossfade_seconds"))
+		UIEffects.FINAL_REWARD_ICON_CROSSFADE_SECONDS)
 	return flight_tween
 
 func _play_final_reward_pack_bounce(pack: Control, peak_callback: Callable = Callable()) -> void:

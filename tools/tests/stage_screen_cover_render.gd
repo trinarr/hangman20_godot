@@ -105,7 +105,7 @@ func show_prize(language: String, stage: bool) -> void:
 		main.last_result_is_win = true
 	var motion := main.content.get_node_or_null("PortraitGameBackground/PortraitGameThemePattern/PatternMotion") as Control
 	var movement: Tween = motion.get_meta("pattern_move_tween") if motion != null else null
-	main._show_single_player_reward_chain_screen(main.content)
+	main._show_single_player_reward_chain_screen(main.content, stage)
 	if !stage:
 		check(is_instance_valid(motion) and main.content.is_ancestor_of(motion)
 			and motion.get_meta("pattern_move_tween") == movement and movement.is_running(),
@@ -115,7 +115,7 @@ func await_cover() -> Node:
 	var deadline := Time.get_ticks_msec() + 5000
 	while Time.get_ticks_msec() < deadline:
 		for cover: Node in main.ui.find_children("ScreenCoverTransition", "", true, false):
-			if !cover.complete and (cover._animation != null or cover.uses_live_source()):
+			if !cover.complete and (cover._animation != null or cover.has_source):
 				return cover
 		await get_tree().process_frame
 	return null
@@ -153,8 +153,9 @@ func verify_prize_flight(prize: Control) -> void:
 
 func verify_pixels(cover: Node) -> void:
 	check(cover.has_source and (is_instance_valid(cover._snapshot) or cover.uses_live_source()), "Transition retains its real source")
-	if !tag.ends_with("_word"):
-		check(cover.uses_live_source() and cover._snapshot == null, "Gameplay stays live beneath the prize")
+	if tag.ends_with("_stage") and RenderingServer.get_rendering_device() != null:
+		check(is_instance_valid(cover._snapshot) and cover._snapshot.texture is Texture2DRD,
+			"The settled crossword stays on the GPU beneath the prize")
 	check(is_instance_valid(cover._blocker) and cover._blocker.mouse_filter == Control.MOUSE_FILTER_STOP, "Cover blocks repeat input")
 	# Let the destination create its deferred pattern tween before freezing the
 	# other animations. Keep the cover itself at the same point during setup.

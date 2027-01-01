@@ -1,7 +1,6 @@
 extends RefCounted
 ## Pattern/gradient renderer. The supplied background owns all nodes and animation.
 
-const DESIGN = preload("res://scripts/core/game_design_config.gd")
 const ICON_SIZE: float = 133.12
 const SPACING: float = 218.7
 const SCREEN_SPACING := SPACING * 0.92
@@ -13,7 +12,7 @@ static func add_screen_pattern(background: Control, textures: Array, pattern_nam
 		background, textures, pattern_name,
 		Color.WHITE if material != null else Color(1.0, 1.0, 1.0, 0.13),
 		0.92, 1.10, 0.87, -1.0 if material != null else 0.0, 0.70,
-		SPACING, ICON_SIZE, DESIGN.get_float("timings.animations.final_reward.pattern_move_seconds"),
+		SPACING, ICON_SIZE, UIEffects.FINAL_REWARD_PATTERN_MOVE_SECONDS,
 		material, texture_row_stride, animated
 	)
 
