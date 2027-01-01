@@ -195,7 +195,7 @@ func test_crossword(selected: String) -> void:
 				return
 			var number_fade: Node = root.find_child("NumberFade", true, false)
 			var opaque_keys: Array = main._portrait_game_keyboard_buttons.filter(
-				func(entry: Dictionary) -> bool: return entry.button._key_visual.opacity == 1.0
+				func(entry: Dictionary) -> bool: return entry.button.key_opacity() == 1.0
 			)
 			check(is_instance_valid(number_fade) and !number_fade._compositing and !opaque_keys.is_empty()
 				and opaque_keys.all(func(entry: Dictionary) -> bool: return !entry.button._key_visual._compositing),

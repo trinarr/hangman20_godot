@@ -39,6 +39,8 @@ var letter_font_size: int = DEFAULT_FONT_SIZE
 var remaining_count: int = 0
 
 var _key_visual: FADE
+var _used_layer: FADE
+var _entrance_active := false
 var _face: Panel
 static var _key_style: StyleBoxFlat
 var _counted_face_material: ShaderMaterial
@@ -180,7 +182,47 @@ func _sync_visuals() -> void:
 	_label.text = letter_text
 	_label.add_theme_font_size_override("font_size", letter_font_size)
 	_sync_key_mark(_feedback_pending)
-	_key_visual.opacity = 1.0 if _feedback_pending else _rest_opacity()
+	_sync_used_layer()
+
+func bind_used_layer(layer: FADE, wait_for_entrance: bool) -> void:
+	_used_layer = layer
+	_entrance_active = wait_for_entrance
+
+func finish_entrance() -> void:
+	if _entrance_active:
+		_entrance_active = false
+		_sync_used_layer()
+
+func is_grouped() -> bool:
+	return _key_visual.get_parent() != self
+
+func key_opacity() -> float:
+	return _used_layer.opacity if is_grouped() else _key_visual.opacity
+
+func _sync_used_layer() -> void:
+	# Keep input and animated keys on the button. Only settled, non-overlapping
+	# faces share a single compositing pass in the keyboard's coordinate space.
+	var alpha := 1.0 if _feedback_pending else _rest_opacity()
+	var grouped := _used_layer != null and !_entrance_active and alpha == USED_OPACITY
+	if grouped != is_grouped():
+		if grouped:
+			_key_visual.reparent(_used_layer._layout_root, false)
+			_sync_grouped_transform()
+		else:
+			_key_visual.reparent(self, false)
+			_key_visual.position = Vector2.ZERO
+			_sync_visual_child_scales()
+	_key_visual.opacity = 1.0 if grouped else alpha
+
+func _sync_to_stage() -> void:
+	super._sync_to_stage()
+	if is_instance_valid(_key_visual) and is_grouped():
+		_sync_grouped_transform()
+
+func _sync_grouped_transform() -> void:
+	_key_visual.pivot_offset = Vector2.ZERO
+	_key_visual.position = position
+	_key_visual.scale = scale
 
 func _sync_key_mark(show_feedback: bool = false) -> void:
 	var glyph_color: Color = UI_PALETTE.DISABLED
@@ -287,7 +329,7 @@ func _settle_letter_feedback() -> void:
 	_clear_cell_feedback()
 	_last_count_during_feedback = 0
 	_sync_key_mark()
-	_key_visual.opacity = _rest_opacity()
+	_sync_used_layer()
 
 func _show_count_badge() -> void:
 	_count_badge_pending = false

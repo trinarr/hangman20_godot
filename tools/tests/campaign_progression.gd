@@ -426,7 +426,9 @@ func check_tutorial(main: TestUI, width: int) -> void:
 				var key := entry.button as StageLetterButton
 				var active := needed.contains(entry.letter)
 				check(key.get_global_rect().position.y >= tutorial._shade.get_global_rect().end.y
-					and is_equal_approx(key._key_visual.opacity, 1.0 if active else 0.48),
+					and key.is_grouped() == !active
+					and key._key_visual.get_global_rect().is_equal_approx(key.get_global_rect())
+					and is_equal_approx(key.key_opacity(), 1.0 if active else 0.48),
 					"Only letters with empty cells stay bright: " + entry.letter)
 		if step == 3:
 			await ready_when(func(): return tutorial._paw.visible, "Paw appears after the keyboard")

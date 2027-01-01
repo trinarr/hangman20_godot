@@ -335,7 +335,7 @@ func check_loaded_keyboard(main: TestUI, hinted: String, used: String, scenario:
 			marked = key
 		if entry.letter == used:
 			dimmed = key
-	check(is_equal_approx(dimmed._key_visual.opacity, StageLetterButton.USED_OPACITY),
+	check(is_equal_approx(dimmed.key_opacity(), StageLetterButton.USED_OPACITY),
 		"Used keys start dimmed in " + scenario)
 	cover._tween.custom_step(cover.BACKGROUND_BLEND_SECONDS)
 	var wave: Tween = grid._entrance_wave
@@ -346,7 +346,7 @@ func check_loaded_keyboard(main: TestUI, hinted: String, used: String, scenario:
 	details.pause()
 	details.custom_step(StageLetterButton.LETTER_MARK_BOUNCE_SETTLE_DURATION * 0.5)
 	var coverage: float = marked._counted_face_material.get_shader_parameter("reveal")
-	check(coverage > 0.0 and coverage < 1.0 and is_equal_approx(dimmed._key_visual.opacity, StageLetterButton.USED_OPACITY),
+	check(coverage > 0.0 and coverage < 1.0 and is_equal_approx(dimmed.key_opacity(), StageLetterButton.USED_OPACITY),
 		"Only orange marks animate on the keyboard in " + scenario)
 	details.custom_step(2.0)
 	check(grid._input_enabled and !marked.disabled, "Keyboard unlocks after the entrance in " + scenario)
@@ -567,7 +567,7 @@ func check_crossword_opening(language: String, size: Vector2i, loaded: bool = fa
 		and grid._comment_backdrop.visible and is_zero_approx(grid._comment_backdrop.modulate.a)
 		and details.is_running(),
 		"Comment and hint start alongside the keyboard markers in " + scenario)
-	check(used_key != null and is_equal_approx(used_key._key_visual.opacity, 1.0),
+	check(used_key != null and is_equal_approx(used_key.key_opacity(), 1.0),
 		"A used key starts at full opacity in " + scenario)
 	check(hint_key._count_label.text == str(counts[hinted_letter]) and !hint_key._count_badge.visible
 		and is_zero_approx(hint_key._counted_face_material.get_shader_parameter("reveal")),
@@ -575,7 +575,7 @@ func check_crossword_opening(language: String, size: Vector2i, loaded: bool = fa
 	details.pause()
 	details.custom_step(StageLetterButton.LETTER_MARK_BOUNCE_SETTLE_DURATION * 0.5)
 	var used_color := used_key._label.get_theme_color("font_color")
-	check(used_key._key_visual.opacity < 1.0 and used_key._key_visual.opacity > StageLetterButton.USED_OPACITY
+	check(used_key.key_opacity() < 1.0 and used_key.key_opacity() > StageLetterButton.USED_OPACITY
 		and used_color != main.PORTRAIT_UI_PALETTE.TEXT_DARK and used_color != main.PORTRAIT_UI_PALETTE.DISABLED,
 		"The used key animates opacity and letter color in " + scenario)
 	var coverage: float = hint_key._counted_face_material.get_shader_parameter("reveal")
@@ -594,7 +594,7 @@ func check_crossword_opening(language: String, size: Vector2i, loaded: bool = fa
 	check(!main._portrait_game_entrance_active and grid._input_enabled and !hint_key.disabled
 		and is_equal_approx(main.COMPOSITED_FADE.get_opacity(last_tile), 1.0) and last_tile.scale.is_equal_approx(Vector2.ONE),
 		"Gameplay entrance finishes after the split in " + scenario)
-	check(is_equal_approx(used_key._key_visual.opacity, StageLetterButton.USED_OPACITY) and used_key.disabled
+	check(is_equal_approx(used_key.key_opacity(), StageLetterButton.USED_OPACITY) and used_key.disabled
 		and settings.mouse_filter == Control.MOUSE_FILTER_STOP and back.mouse_filter == Control.MOUSE_FILTER_STOP,
 		"Navigation becomes interactive and the used key stays dimmed in " + scenario)
 	hint = main._portrait_game_hint_button_for_key(GameState.HINT_OPEN_LETTER) as StageRoundButton

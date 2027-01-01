@@ -8570,6 +8570,12 @@ func _refresh_game_screen() -> void:
 
 	var input_root_content: Control = _portrait_begin_bottom_attached_group()
 	_portrait_game_input_group = content
+	var used_layer := COMPOSITED_FADE.new()
+	used_layer.name = "UsedKeys"
+	used_layer.opacity = StageLetterButton.USED_OPACITY
+	content.add_child(used_layer)
+	used_layer.set_anchors_and_offsets_preset(Control.PRESET_FULL_RECT)
+	var animate_keys := !after_loading and (opening_from_home or (play_game_entrance and _tutorial == null))
 
 	for letter: String in key_rects:
 		var key_rect: Rect2 = key_rects[letter]
@@ -8581,6 +8587,7 @@ func _refresh_game_screen() -> void:
 			opening_from_home,
 			keyboard_font_size
 		)
+		key_button.bind_used_layer(used_layer, animate_keys)
 		_portrait_game_keyboard_buttons.append({
 			"button": key_button,
 			"letter": letter,
@@ -9812,6 +9819,7 @@ func _finish_portrait_game_entrance(grid_id: int) -> void:
 			button.mouse_filter = int(button.get_meta(&"portrait_entrance_rest_mouse_filter"))
 			button.remove_meta(&"portrait_entrance_rest_visual_scale")
 			button.remove_meta(&"portrait_entrance_rest_mouse_filter")
+		(button as StageLetterButton).finish_entrance()
 	_finish_portrait_game_hint_entrance()
 	_portrait_game_entrance_active = false
 	_refresh_portrait_game_runtime_state()
