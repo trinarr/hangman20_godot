@@ -1919,12 +1919,13 @@ func _portrait_popup_begin(
 	coin_store_return_action: Callable = Callable(),
 	close_on_dimmer: bool = true,
 	alpha: float = PORTRAIT_POPUP_DIM_ALPHA,
-	prepare_only: bool = false
+	prepare_only: bool = false,
+	open_cue: StringName = &"popup_open"
 ) -> Control:
 	var resume_without_intro: bool = false
 	if !prepare_only:
 		_cancel_store_review()
-		resume_without_intro = _consume_popup_open_intro()
+		resume_without_intro = _consume_popup_open_intro(open_cue)
 	var previous_content: Control = content
 	var overlay_builder: Callable = Callable()
 	if show_coin_balance:
@@ -1941,11 +1942,11 @@ func _portrait_popup_begin(
 	content = popup.stage
 	return previous_content
 
-func _consume_popup_open_intro() -> bool:
+func _consume_popup_open_intro(open_cue: StringName = &"popup_open") -> bool:
 	var resume_without_intro: bool = _portrait_popup_resume_without_intro
 	_portrait_popup_resume_without_intro = false
 	if !resume_without_intro:
-		_play_popup_open_sound()
+		_audio_feedback.request(open_cue)
 	return resume_without_intro
 
 func _portrait_popup_style() -> Dictionary:
@@ -4507,6 +4508,7 @@ func _on_quiz_answer_selected(answer_index: int) -> void:
 	):
 		return
 	var correct_answer: bool = answer_index == correct_index
+	_audio_feedback.request(&"word" if correct_answer else &"wrong")
 	if !correct_answer and _quiz_single_player_embedded and single_player_active_level_index >= 0 and !_single_player_hearts_enabled_for_level(single_player_active_level_index):
 		_retry_opening_quiz_wrong_answer(answer_index)
 		return
@@ -5881,7 +5883,6 @@ func _home_profile_show_quiz_game_screen() -> void:
 			_quiz_answer_font_size(answer_text)
 		)
 		answer_button.set_meta(&"quiz_answer_index", answer_index)
-		answer_button.pressed.connect(Callable(self, "_play_ui_click_sound"))
 		answer_button.pressed.connect(
 			Callable(self, "_on_quiz_answer_selected").bind(answer_index)
 		)
@@ -5981,7 +5982,10 @@ func _show_single_player_last_chance_popup(advance_offer_cost: bool = true) -> v
 		popup_bottom,
 		!free_offer,
 		Callable(self, "_return_to_single_player_last_chance_from_coin_store"),
-		false
+		false,
+		PORTRAIT_POPUP_DIM_ALPHA,
+		false,
+		&"defeat" if advance_offer_cost else &"popup_open"
 	)
 	var popup_root := content.get_parent() as Control
 	if single_player_active_level_index >= 2:
@@ -7230,6 +7234,13 @@ func _start_single_player_theme_slot_animation(
 		)
 		cruise_tweener.set_trans(Tween.TRANS_LINEAR)
 		cruise_tweener.set_ease(Tween.EASE_IN_OUT)
+		# One rhythm for all reels. The longest track owns the callbacks, so
+		# closing the picker cancels sound and haptics along with the motion.
+		if reel_index == next_options.size() - 1:
+			var steps := sequence.size() - 1
+			for step: int in range(1, steps + 1, 2):
+				var crossing := (icon_step * step - acceleration_distance) * cruise_duration / (spin_target - acceleration_distance)
+				tween.parallel().tween_callback(_theme_reel_tick.bind(step >> 1)).set_delay(clampf(crossing, 0.0, cruise_duration))
 		var icon_below_final := reel_data.get("icon_below_final") as CanvasItem
 		if icon_below_final != null and is_instance_valid(icon_below_final):
 			tween.tween_callback(
@@ -7255,6 +7266,10 @@ func _start_single_player_theme_slot_animation(
 				CONNECT_ONE_SHOT
 			)
 	content = previous_content
+
+func _theme_reel_tick(index: int) -> void:
+	_audio_feedback.request(&"reel", index)
+	_ensure_resource_counters().try_soft_impact(Time.get_ticks_msec())
 
 func _single_player_theme_slot_sequence(
 	start_theme: int,
@@ -8561,6 +8576,7 @@ func _refresh_game_screen() -> void:
 		PORTRAIT_CROSSWORD_LETTER_HINT_SIZE,
 		CROSSWORD_TUTORIAL.EXTRA_COMMENT_AREA_HEIGHT if _tutorial != null else 0.0,
 		_tutorial.create_preview() if _tutorial != null else null)
+	_portrait_crossword.word_wave_started.connect(_audio_feedback.request.bind(&"word"))
 	_portrait_crossword.word_wave_finished.connect(_advance_portrait_word_feedback)
 	_portrait_crossword.word_wave_finished.connect(_refresh_portrait_game_hints_if_needed)
 	# Establish the selection from the round before locking input for the opening.
@@ -9917,6 +9933,7 @@ func _grant_single_player_extra_attempt() -> void:
 
 func _present_finished_crossword(is_win: bool) -> void:
 	if !is_win or !is_instance_valid(_portrait_crossword):
+		_play_result_sound_once(is_win)
 		_show_single_player_reward_chain_screen()
 		return
 	_portrait_crossword.set_input_enabled(false)
@@ -10290,6 +10307,10 @@ func _play_single_player_reward_resource_collection(
 		fly.set_trans(Tween.TRANS_CUBIC)
 		fly.set_ease(Tween.EASE_IN)
 		tween.tween_callback(icon_bounce_callback)
+		if resource_index == 0:
+			# Each clip covers the entire flight, starting at the first impact.
+			var cue := &"star" if reward_currency == GameState.STAGE_REWARD_STARS else &"coin"
+			tween.tween_callback(_audio_feedback.request.bind(cue))
 		if resource_index == PORTRAIT_SINGLE_REWARD_FLY_COIN_COUNT - 1:
 			# Let the last icon impact finish before the plate returns to rest.
 			tween.tween_interval(_portrait_resource_icon_bounce_duration())
@@ -12409,6 +12430,7 @@ func _ensure_reward_prize_visuals() -> Node:
 		_portrait_reward_prize_visuals.name = "PortraitRewardPrizeVisuals"
 		content.add_child(_portrait_reward_prize_visuals)
 		_portrait_reward_prize_visuals.click_requested.connect(_play_ui_click_sound)
+		_portrait_reward_prize_visuals.sound_requested.connect(_audio_feedback.request)
 	_portrait_reward_prize_visuals.content = content
 	return _portrait_reward_prize_visuals
 
@@ -12593,6 +12615,7 @@ func _show_tournament_reward(award: Dictionary, prepared: Node = null) -> void:
 	_portrait_tournament_reward.name = "TournamentReward"
 	_portrait_tournament_reward.attach_to(content)
 	_portrait_tournament_reward.click_requested.connect(_play_ui_click_sound)
+	_portrait_tournament_reward.sound_requested.connect(_audio_feedback.request)
 	_portrait_tournament_reward.continue_requested.connect(return_action)
 	_portrait_tournament_reward.present(self, content, award)
 
@@ -12738,9 +12761,10 @@ func _ensure_theme_unlock_presentation() -> Node:
 	if !is_instance_valid(_theme_unlock_presentation):
 		_theme_unlock_presentation = THEME_UNLOCK_PRESENTATION.new()
 		add_child(_theme_unlock_presentation)
+		_theme_unlock_presentation.sound_requested.connect(_audio_feedback.request)
 	return _theme_unlock_presentation
 
-func _resource_counters() -> RESOURCE_COUNTER_PRESENTATION:
+func _ensure_resource_counters() -> RESOURCE_COUNTER_PRESENTATION:
 	if !is_instance_valid(_resource_counter_presentation):
 		_resource_counter_presentation = RESOURCE_COUNTER_PRESENTATION.new()
 		_resource_counter_presentation.state = _resource_counter_state
@@ -12754,5 +12778,9 @@ func _resource_counters() -> RESOURCE_COUNTER_PRESENTATION:
 			&"_stage_home_resource_counter_content": Callable(self, "_stage_home_resource_counter_content"),
 		}
 		add_child(_resource_counter_presentation)
+	return _resource_counter_presentation
+
+func _resource_counters() -> RESOURCE_COUNTER_PRESENTATION:
+	_ensure_resource_counters()
 	_resource_counter_presentation.prepare(content, _portrait_top_bar_content if is_instance_valid(_portrait_top_bar_content) else null, _portrait_coin_store_active)
 	return _resource_counter_presentation

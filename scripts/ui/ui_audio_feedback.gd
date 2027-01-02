@@ -1,20 +1,51 @@
-extends AudioStreamPlayer
-## Shared sound policy and original UI sounds; owned by the active screen.
-const SOUND_SETTING_INDEX: int = 3
-const CLICK_SOUND: AudioStream = preload("res://audio/Click.wav")
-const POPUP_OPEN_SOUND: AudioStream = preload("res://audio/Popup_Open.wav")
+extends "res://scripts/ui/startup_audio_feedback.gd"
+## Bounded voices owned by the active screen. UI actions replace the tap in
+## the same frame. Reward sounds can overlap the result jingle.
+const CLIPS := {
+	&"click": POPUP_CLIPS[&"click"],
+	&"popup_open": POPUP_CLIPS[&"popup_open"],
+	&"popup_close": POPUP_CLIPS[&"popup_close"],
+	&"reel": preload("res://audio/reel.wav"),
+	&"correct": preload("res://audio/correct.wav"),
+	&"wrong": preload("res://audio/wrong.wav"),
+	&"word": preload("res://audio/word.wav"),
+	&"win": preload("res://audio/win.wav"),
+	&"defeat": preload("res://audio/defeat.wav"),
+	&"star": preload("res://audio/star.wav"),
+	&"coin": preload("res://audio/coin.wav"),
+	&"shake": preload("res://audio/shake.wav"),
+	&"burst": preload("res://audio/burst.wav"),
+	&"confetti": preload("res://audio/confetti.wav"),
+	&"fill": preload("res://audio/fill.wav"),
+	&"full": preload("res://audio/full.wav"),
+}
+const TAKES := {
+	&"click": [CLIPS[&"click"], preload("res://audio/tap2.wav"), preload("res://audio/tap3.wav")],
+	&"correct": [CLIPS[&"correct"], preload("res://audio/correct2.wav"), preload("res://audio/correct3.wav")],
+	&"wrong": [CLIPS[&"wrong"], preload("res://audio/wrong2.wav"), preload("res://audio/wrong3.wav")],
+	&"reel": [CLIPS[&"reel"], preload("res://audio/reel2.wav"), preload("res://audio/reel3.wav")],
+}
 
-static func enabled() -> bool:
-	return GameState.settings.size() > SOUND_SETTING_INDEX and int(GameState.settings[SOUND_SETTING_INDEX]) == 2
+var _next_take: Dictionary[StringName, int] = {}
 
-static func play_stream(player: AudioStreamPlayer, stream: AudioStream) -> void:
-	if !enabled() or player == null or stream == null:
+func request(cue: StringName, index: int = 0) -> void:
+	if !enabled() or !is_inside_tree():
 		return
-	player.stream = stream
-	player.play()
-
-func play_click() -> void:
-	play_stream(self, CLICK_SOUND)
-
-func play_popup_open() -> void:
-	play_stream(self, POPUP_OPEN_SOUND)
+	var channel: StringName = cue
+	var pitch := 1.0
+	match cue:
+		&"click", &"popup_open", &"popup_close":
+			channel = &"ui"
+		&"correct", &"wrong":
+			channel = &"answer"
+		&"reel":
+			pitch = 0.95 + 0.025 * index
+		&"win", &"defeat":
+			channel = &"result"
+	var stream: AudioStream = CLIPS[cue]
+	if TAKES.has(cue):
+		var takes: Array = TAKES[cue]
+		var take: int = _next_take.get(cue, 0)
+		stream = takes[take]
+		_next_take[cue] = (take + 1) % takes.size()
+	_play(cue, channel, stream, pitch)

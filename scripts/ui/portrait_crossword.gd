@@ -1,5 +1,6 @@
 extends Control
 
+signal word_wave_started
 signal word_wave_finished
 
 const STAGE = preload("res://scripts/ui/portrait_stage_layout.gd")
@@ -435,6 +436,7 @@ func play_next_word_wave() -> void:
 	for i: int in range(cells.size()):
 		_add_cell_bounce(_word_wave, _tiles[cells[i]], i, step)
 	_word_wave.finished.connect(_finish_word_wave, CONNECT_ONE_SHOT)
+	word_wave_started.emit()
 
 func _finish_word_wave() -> void:
 	var should_advance: bool = _waiting_for_next_word() and _word_wave_queue.is_empty()

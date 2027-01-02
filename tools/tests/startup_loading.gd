@@ -431,12 +431,12 @@ func check_legal_intro(loader: Node) -> void:
 	await get_tree().create_timer(0.2).timeout
 	check(stage.open_bounce_complete and is_equal_approx(popup.dimmer.color.a, 0.874), "Legal intro completes with the standard dimmer opacity")
 
-func check_legal_close(loader: Node, muted: bool, stall: bool = false) -> void:
+func check_legal_close(loader: Node, muted: bool, cues: Array[StringName], stall: bool = false) -> void:
 	var before: Array[Tween] = get_tree().get_processed_tweens()
 	loader._legal_popup.find_child("LegalAcceptButton", true, false).pressed.emit()
 	check(GameState.has_accepted_legal_documents() and loader._legal_popup == null, "Accept removes the interactive legal popup once")
 	check(loader._keep_fallback and loader.screen._logo.logo_texture == WORD_TRIALS_LOGO and loader.screen._version.text == VERSION.text("Version:"), "First-run acceptance keeps the shared wordmark and fallback version text")
-	check(loader._ui_audio.stream == (null if muted else load("res://audio/Click.wav")), "Acceptance uses the original click sound and respects mute")
+	check(cues == ([] if muted else [&"popup_open", &"click", &"popup_close"]), "Acceptance requests one click and respects mute")
 	var close_tweens: Array[Tween] = []
 	for tween: Tween in get_tree().get_processed_tweens():
 		if !before.has(tween):
@@ -476,18 +476,41 @@ func check_runtime_legal_feedback(language: String, muted: bool) -> void:
 	GameState.settings[3] = 1 if muted else 2
 	var host: Node = load("res://tools/tests/legal_consent_geometry_reference.gd").new()
 	add_child(host)
+	var cues: Array[StringName] = []
+	host._audio_feedback.cue_requested.connect(cues.append)
 	host._show_legal_consent_popup()
 	var popup: CanvasLayer
 	for candidate: Node in get_tree().get_nodes_in_group("legal_consent_popup"):
 		if candidate.get_parent() == host:
 			popup = candidate
 	check(host.open_sound_calls == 1 and !popup.stage._skip_open_bounce, "Runtime legal opening retains one standard sound and entrance")
-	check(host.ui_audio_player.stream == (null if muted else load("res://audio/Popup_Open.wav")), "Runtime opening obeys the shared sound setting")
+	check(cues == ([] if muted else [&"popup_open"]), "Runtime opening obeys the shared sound setting")
 	await get_tree().create_timer(0.3).timeout
 	popup.find_child("LegalAcceptButton", true, false).pressed.emit()
 	check(host.click_sound_calls == 1 and GameState.has_accepted_legal_documents(), "Runtime legal acceptance calls its sound and save action once")
-	check(host.ui_audio_player.stream == (null if muted else load("res://audio/Click.wav")), "Runtime acceptance obeys the shared sound setting")
+	check(cues == ([] if muted else [&"popup_open", &"click", &"popup_close"]), "Runtime acceptance obeys the shared sound setting")
 	host.queue_free()
+	await get_tree().process_frame
+
+func check_consent_audio_timeout() -> void:
+	reset_profile("ru", false)
+	var loader := LOADER.new()
+	add_child(loader)
+	loader._first_draw_pending = false
+	loader._splash_dismissed = true
+	loader._database_ready = true
+	loader._prepare_after_splash()
+	# Expire before the next process_frame can deliver the queued script.
+	loader._consent_deadline = 0
+	loader._process(0.0)
+	var popup: CanvasLayer = loader._legal_popup
+	await get_tree().process_frame
+	check(is_instance_valid(popup) and loader._legal_popup == popup and loader._ui_audio == null,
+		"Late audio cannot replace the silent consent popup")
+	loader._accept_legal_documents()
+	check(GameState.has_accepted_legal_documents() and loader._legal_popup == null,
+		"Consent remains usable without audio")
+	loader.queue_free()
 	await get_tree().process_frame
 
 func check_legal_cancellation(during_close: bool) -> void:
@@ -953,6 +976,11 @@ func check_startup_matrix(selected: String) -> void:
 				var muted: bool = dimensions.x == 690
 				GameState.settings[3] = 1 if muted else 2
 				var loader := LOADER.new()
+				var cues: Array[StringName] = []
+				loader.child_entered_tree.connect(func(child: Node) -> void:
+					if child.has_signal("cue_requested"):
+						child.connect("cue_requested", cues.append)
+				)
 				var diagnostics_before: bool = Database._debug_summary_requested
 				var native := NativeSplash.new()
 				native.viewport = get_viewport()
@@ -1052,13 +1080,14 @@ func check_startup_matrix(selected: String) -> void:
 						await get_tree().process_frame
 					check(is_instance_valid(loader._legal_popup) and loader._legal_popup.layer > loader._overlay.layer, "Legal popup appears above the visible loading screen after native dismissal")
 					check(!loader._legal_popup.stage._skip_open_bounce, "Startup legal popup uses the standard entrance")
-					check(loader._ui_audio.stream == (null if muted else load("res://audio/Popup_Open.wav")), "Startup opening uses the original sound and respects mute")
+					check(loader._ui_audio.get_script().resource_path == "res://scripts/ui/startup_audio_feedback.gd", "Consent uses the small popup audio controller before Main is ready")
+					check(cues == ([] if muted else [&"popup_open"]), "Startup opening requests one cue and respects mute")
 					await check_legal_intro(loader)
 					check(loader._legal_popup.stage.open_bounce_complete and is_equal_approx(loader._legal_popup.dimmer.color.a, 0.874), "Startup entrance and dimmer reach their standard final state")
 					if accepted_early:
 						if selected != "normal":
 							await check_consent_save_failure(loader, language, dimensions.x)
-						await check_legal_close(loader, muted)
+						await check_legal_close(loader, muted, cues)
 						check(GameState.has_accepted_legal_documents() and loader._packed == null, "Documents can be accepted while resource loading is pending")
 						check(!is_instance_valid(loader.screen._toast) or !loader.screen._toast.visible, "Successful early acceptance hides the obsolete error")
 						waiting.released = true
@@ -1071,7 +1100,7 @@ func check_startup_matrix(selected: String) -> void:
 					await capture("loading_consent_%s_%d.png" % [language, dimensions.x])
 					if selected != "normal":
 						await check_consent_save_failure(loader, language, dimensions.x)
-					await check_legal_close(loader, muted, selected != "normal" and language == "en" and dimensions.x == 960)
+					await check_legal_close(loader, muted, cues, selected != "normal" and language == "en" and dimensions.x == 960)
 					loader._accept_legal_documents()
 					check(GameState.has_accepted_legal_documents(), "Consent acceptance persists successfully and repeated clicks are harmless")
 					check(!is_instance_valid(loader.screen._toast) or !loader.screen._toast.visible, "Successful retry hides the obsolete consent error")
@@ -1173,6 +1202,7 @@ func check_startup_matrix(selected: String) -> void:
 			await check_runtime_legal_feedback(language, muted)
 
 func check_cancellation_and_retry() -> void:
+	await check_consent_audio_timeout()
 	await check_legal_cancellation(false)
 	await check_legal_cancellation(true)
 	reset_profile("ru", false)

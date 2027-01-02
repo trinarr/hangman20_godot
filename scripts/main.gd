@@ -11,7 +11,6 @@ const GAME_DESIGN: GDScript = preload("res://scripts/core/game_design_config.gd"
 const SETTINGS_TOGGLE_ON_VIBRATION_MS: int = 35
 const UI_PALETTE: GDScript = preload("res://scripts/ui/ui_palette.gd")
 const UI_AUDIO_FEEDBACK = preload("res://scripts/ui/ui_audio_feedback.gd")
-const SOUND_SETTING_INDEX: int = UI_AUDIO_FEEDBACK.SOUND_SETTING_INDEX
 var SINGLE_PLAYER_THEME_OPTIONS_PER_LEVEL: int = GAME_DESIGN.get_int_range(
 	"progression.theme_options_per_level",
 	1,
@@ -76,20 +75,12 @@ const ABOUT_VK_ICON: Texture2D = preload("res://flash_assets/about_vk_icon_87.pn
 const ABOUT_MAIL_ICON: Texture2D = preload("res://flash_assets/about_mail_icon_86.png")
 const ABOUT_VK_ICON_SIZE := Vector2.ONE * 34.0 * STAGE_ROUND_BUTTON_SCRIPT.NAV_CANVAS_SCALE
 const ABOUT_MAIL_ICON_SIZE := Vector2.ONE * 33.0 * STAGE_ROUND_BUTTON_SCRIPT.NAV_CANVAS_SCALE
-const CORRECT_LETTER_SOUND: AudioStream = preload("res://audio/Yes_New.wav")
-const WRONG_LETTER_SOUND: AudioStream = preload("res://audio/No_New.wav")
-const RESULT_WIN_SOUND: AudioStream = preload("res://audio/LuckyWin.wav")
-const RESULT_DEFEAT_SOUND: AudioStream = preload("res://audio/CatDefeat.wav")
-const UI_CLICK_SOUND: AudioStream = UI_AUDIO_FEEDBACK.CLICK_SOUND
-const POPUP_OPEN_SOUND: AudioStream = UI_AUDIO_FEEDBACK.POPUP_OPEN_SOUND
 const MODAL_DIMMER_FADE_IN_DURATION: float = 0.18
 const MODAL_DIMMER_FADE_OUT_DURATION: float = 0.14
 
 var ui: Control
 var content: Control
-var letter_feedback_audio_player: AudioStreamPlayer
-var result_audio_player: AudioStreamPlayer
-var ui_audio_player: AudioStreamPlayer
+var _audio_feedback: UI_AUDIO_FEEDBACK
 var game_finished: bool = false
 var last_result_is_win: bool = false
 var last_result_data: Dictionary = {}
@@ -434,17 +425,8 @@ func _build_root() -> void:
 	ui.theme = runtime_theme
 	add_child(ui)
 
-	letter_feedback_audio_player = AudioStreamPlayer.new()
-	letter_feedback_audio_player.name = "LetterFeedbackAudio"
-	add_child(letter_feedback_audio_player)
-
-	result_audio_player = AudioStreamPlayer.new()
-	result_audio_player.name = "ResultAudio"
-	add_child(result_audio_player)
-
-	ui_audio_player = AudioStreamPlayer.new()
-	ui_audio_player.name = "UIAudio"
-	add_child(ui_audio_player)
+	_audio_feedback = UI_AUDIO_FEEDBACK.new()
+	add_child(_audio_feedback)
 
 func _clear(preserved_content: Control = null) -> void:
 	game_screen_visible = false
@@ -517,7 +499,8 @@ func _connect_stage_button_action(button: Object, callable: Callable, with_click
 	button.connect(&"pressed", callable)
 
 func _remove_popup_group_with_dimmer_fade(group_name: StringName) -> void:
-	POPUP_COMPONENT.remove_group(self, group_name, MODAL_DIMMER_FADE_OUT_DURATION)
+	if !POPUP_COMPONENT.remove_group(self, group_name, MODAL_DIMMER_FADE_OUT_DURATION).is_empty():
+		_audio_feedback.request(&"popup_close")
 
 func _on_modal_dimmer_input(
 	event: InputEvent,
@@ -683,24 +666,18 @@ func _open_legal_document(document_type: String) -> void:
 
 func _toggle_setting(index: int) -> void:
 	GameState.settings[index] = 1 if int(GameState.settings[index]) == 2 else 2
+	if index == UI_AUDIO_FEEDBACK.SOUND_SETTING_INDEX:
+		if _audio_feedback.enabled():
+			_audio_feedback.play_click()
+		else:
+			_audio_feedback.stop_all()
 	if index == 4 and int(GameState.settings[index]) == 2:
 		Input.vibrate_handheld(SETTINGS_TOGGLE_ON_VIBRATION_MS)
-	if index == SOUND_SETTING_INDEX:
-		_stop_game_audio_if_disabled()
 	GameState.save_game()
 	_refresh_settings_toggle_button(index)
 
-func _sound_enabled() -> bool:
-	return UI_AUDIO_FEEDBACK.enabled()
-
-func _play_game_sound(player: AudioStreamPlayer, stream: AudioStream) -> void:
-	UI_AUDIO_FEEDBACK.play_stream(player, stream)
-
 func _play_letter_feedback_sound(is_correct: bool) -> void:
-	_play_game_sound(
-		letter_feedback_audio_player,
-		CORRECT_LETTER_SOUND if is_correct else WRONG_LETTER_SOUND
-	)
+	_audio_feedback.request(&"correct" if is_correct else &"wrong")
 
 func _queue_wrong_letter_feedback(letters: PackedStringArray) -> void:
 	if letters.is_empty():
@@ -722,10 +699,10 @@ func _on_letter_feedback_started(is_correct: bool, letter: String, screen_genera
 	_play_letter_feedback_sound(false)
 
 func _play_ui_click_sound() -> void:
-	_play_game_sound(ui_audio_player, UI_CLICK_SOUND)
+	_audio_feedback.play_click()
 
 func _play_popup_open_sound() -> void:
-	_play_game_sound(ui_audio_player, POPUP_OPEN_SOUND)
+	_audio_feedback.play_popup_open()
 
 func _play_result_sound_once(is_win: bool, data: Dictionary = {}) -> void:
 	var sound_key := "%d:%d:%d" % [
@@ -736,20 +713,7 @@ func _play_result_sound_once(is_win: bool, data: Dictionary = {}) -> void:
 	if sound_key == last_result_sound_key:
 		return
 	last_result_sound_key = sound_key
-	var stream: AudioStream = RESULT_WIN_SOUND
-	if !is_win:
-		stream = RESULT_DEFEAT_SOUND
-	_play_game_sound(result_audio_player, stream)
-
-func _stop_game_audio_if_disabled() -> void:
-	if _sound_enabled():
-		return
-	if letter_feedback_audio_player != null:
-		letter_feedback_audio_player.stop()
-	if result_audio_player != null:
-		result_audio_player.stop()
-	if ui_audio_player != null:
-		ui_audio_player.stop()
+	_audio_feedback.request(&"win" if is_win else &"defeat")
 
 func _refresh_settings_toggle_button(index: int) -> void:
 	var button := settings_toggle_buttons.get(index) as Control

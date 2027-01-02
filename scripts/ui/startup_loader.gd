@@ -19,7 +19,9 @@ var _campaign := preload("res://scripts/core/startup_campaign.gd").new()
 var _packed: PackedScene
 var _legal_popup: CanvasLayer
 var _transition: CanvasLayer
-var _ui_audio: AudioStreamPlayer
+var _ui_audio: Node
+var _consent_load: STARTUP_QUEUE
+var _consent_deadline: int
 var _legal_close_pending: int = 0
 var _legal_fades: Array[CanvasLayer] = []
 var _database: Object = Database
@@ -140,11 +142,27 @@ func _prepare_after_splash() -> void:
 	if !is_inside_tree() or is_queued_for_deletion() or !_database_ready or !_splash_dismissed or _preparation_started:
 		return
 	_preparation_started = true
-	if !GameState.has_accepted_legal_documents():
-		_ui_audio = load("res://scripts/ui/ui_audio_feedback.gd").new()
+	if GameState.has_accepted_legal_documents():
+		return
+	# Keep this request independent of Main's asset groups and retry cycle.
+	_consent_load = STARTUP_QUEUE.new()
+	_consent_deadline = Time.get_ticks_msec() + DRAW_TIMEOUT_MS
+	if _consent_load.request("res://scripts/ui/startup_audio_feedback.gd", "Script", _show_consent) != OK:
+		_show_consent("", null)
+
+func _show_consent(_path: String, audio_script: Resource) -> void:
+	_consent_load = null
+	if !is_inside_tree() or is_queued_for_deletion() or GameState.has_accepted_legal_documents():
+		return
+	var open_sound := Callable()
+	var click_sound := Callable()
+	if audio_script is Script and audio_script.can_instantiate():
+		_ui_audio = audio_script.new()
 		add_child(_ui_audio)
-		_legal_popup = load("res://scripts/ui/legal_consent_popup.gd").show(self, _accept_legal_documents,
-			1002, null, false, _ui_audio.play_popup_open, _ui_audio.play_click)
+		open_sound = _ui_audio.play_popup_open
+		click_sound = _ui_audio.play_click
+	_legal_popup = load("res://scripts/ui/legal_consent_popup.gd").show(self, _accept_legal_documents,
+		1002, null, false, open_sound, click_sound)
 	if is_instance_valid(_legal_popup) and !_legal_popup.stage.open_bounce_complete:
 		_legal_popup.stage.open_bounce_finished.connect(_request_debug_summary, CONNECT_ONE_SHOT)
 
@@ -171,6 +189,10 @@ func _process(_delta: float) -> void:
 		_check_startup_deadline()
 		return
 	_poll_native_splash()
+	# Consent must remain available even if the audio worker stalls.
+	if _consent_load != null and Time.get_ticks_msec() >= _consent_deadline:
+		_consent_load.cancel()
+		_show_consent("", null)
 	if _database_loading:
 		var status: Error = _database.get_word_language_load_status()
 		if status == OK and _resume_quiz:
@@ -209,6 +231,8 @@ func _accept_legal_documents() -> void:
 		return
 	screen.hide_status_toast()
 	if is_instance_valid(_legal_popup):
+		if is_instance_valid(_ui_audio):
+			_ui_audio.request(&"popup_close")
 		_legal_fades = load("res://scripts/ui/portrait_popup.gd").remove_group(self, &"legal_consent_popup", 0.14)
 		_legal_close_pending = _legal_fades.size()
 		for fade: CanvasLayer in _legal_fades:
@@ -366,6 +390,8 @@ func _finish_loading() -> void:
 	finished.emit(runtime)
 
 func _exit_tree() -> void:
+	if _consent_load != null:
+		_consent_load.cancel()
 	_loads.cancel()
 	_loading = false
 	set_process(false)

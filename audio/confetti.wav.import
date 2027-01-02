@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://baxlc8dmiawu1"
-path="res://.godot/imported/No_New.wav-d35758e41fd2dc3dc187fe24b7942b2e.sample"
+uid="uid://myqr7vdcnjhq"
+path="res://.godot/imported/confetti.wav-87c318626a2bf14b86a48817add5c014.sample"
 
 [deps]
 
-source_file="res://audio/No_New.wav"
-dest_files=["res://.godot/imported/No_New.wav-d35758e41fd2dc3dc187fe24b7942b2e.sample"]
+source_file="res://audio/confetti.wav"
+dest_files=["res://.godot/imported/confetti.wav-87c318626a2bf14b86a48817add5c014.sample"]
 
 [params]
 

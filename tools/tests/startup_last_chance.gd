@@ -117,6 +117,8 @@ func run() -> void:
 				check(main._portrait_attempt_indicators.total == attempt_limit and main._portrait_attempt_indicators.remaining == 0, "Pending continuation keeps the saved attempt limit")
 				check(!is_instance_valid(main._home_transition), "Direct resume does not leave a Home transition")
 				check(get_tree().get_nodes_in_group("single_player_last_chance_popup").size() == 1, "Direct resume displays exactly one continuation popup")
+				check(main._audio_feedback.enabled() and !main._audio_feedback._voices.has(&"result"),
+					"Restoring the pending offer does not replay the defeat jingle")
 				main._portrait_handle_modal_back_request()
 				check(get_tree().get_nodes_in_group("single_player_last_chance_popup").size() == 1
 					and get_tree().get_nodes_in_group("single_player_last_chance_ad_button").is_empty(),

@@ -1,5 +1,7 @@
 extends Node
 ## Presents a supplied unlock snapshot without changing durable theme progress.
+signal sound_requested(cue: StringName)
+
 const PORTRAIT_ICON_EXTRUSION = preload("res://scripts/ui/portrait_icon_extrusion.gd")
 
 const BUTTON_TEXT_STYLE_SCRIPT: GDScript = preload("res://scripts/ui/button_text_style.gd")
@@ -232,6 +234,8 @@ func _animate_theme_unlock_progress(
 	var progress: Dictionary = holder.get_meta(&"unlock_progress", {})
 	var tween := _owned_tween(holder)
 	tween.set_pause_mode(Tween.TWEEN_PAUSE_PROCESS)
+	if float(progress["to"]) > float(progress["from"]):
+		sound_requested.emit(&"fill")
 	tween.tween_method(Callable(self, "_set_theme_unlock_bar_value").bind(holder),
 		float(progress["from"]), float(progress["to"]), 0.577
 	).set_trans(Tween.TRANS_SINE).set_ease(Tween.EASE_IN_OUT)
@@ -244,6 +248,7 @@ func _animate_theme_unlock_progress(
 		return
 	var bar := holder.get_node("UnlockBar") as ProgressBar
 	_set_theme_unlock_bar_value(bar.max_value, holder)
+	sound_requested.emit(&"full")
 	var title := holder.find_child("UnlockTitle", true, false) as Label
 	title.hide()
 	var count := holder.find_child("UnlockCount", true, false) as Label

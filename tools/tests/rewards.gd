@@ -520,20 +520,20 @@ func test_reward_vibration() -> void:
 		check(!counters._has_amplitude_control(value), "Reject unsupported amplitude result: %s" % str(value))
 	var saved: int = GameState.settings[4]
 	GameState.settings[4] = 1
-	check(!counters._try_reward_vibration(0), "Disabled vibration suppresses reward impacts")
+	check(!counters.try_soft_impact(0), "Disabled vibration suppresses reward impacts")
 	check(!counters._reward_vibration_checked, "Disabled vibration skips the device query")
 	GameState.settings[4] = 2
-	check(!counters._try_reward_vibration(0), "Missing Android runtime suppresses reward impacts")
+	check(!counters.try_soft_impact(0), "Missing Android runtime suppresses reward impacts")
 	check(counters._reward_vibration_checked and !counters._reward_vibration_supported,
 		"Unsupported vibration is cached")
-	check(!counters._try_reward_vibration(90), "No full-strength fallback on later impacts")
+	check(!counters.try_soft_impact(90), "No full-strength fallback on later impacts")
 	counters._reward_vibration_supported = true
 	var step_ms := roundi(main.PORTRAIT_SINGLE_REWARD_FLY_STAGGER * 1000.0)
 	for index: int in range(main.PORTRAIT_SINGLE_REWARD_FLY_COIN_COUNT):
 		var arrival := index * step_ms
-		check(counters._try_reward_vibration(arrival), "Each spaced reward impact triggers a pulse")
-		check(!counters._try_reward_vibration(arrival), "Simultaneous stars and coins share one pulse")
-		check(!counters._try_reward_vibration(arrival + 16), "One frame of skew cannot double a pulse")
+		check(counters.try_soft_impact(arrival), "Each spaced reward impact triggers a pulse")
+		check(!counters.try_soft_impact(arrival), "Simultaneous stars and coins share one pulse")
+		check(!counters.try_soft_impact(arrival + 16), "One frame of skew cannot double a pulse")
 	GameState.settings[4] = saved
 	counters.free()
 

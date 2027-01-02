@@ -48,6 +48,7 @@
 
 ## Контент и ресурсы
 
+- Перед генерацией, обработкой и заменой звуков прочитай [стиль саунд-дизайна](docs/SOUND_DESIGN.md). При выборе нового звучания обновляй этот файл.
 - Правь `data/word_catalog_ru.json`, `data/word_catalog_en.json` и `data/quiz_catalog.json`. Runtime записывают `tools/curate_word_database.py` без `--check` и `tools/verify_quiz_catalog.py --write`.
 - До правки слов и подсказок прочитай [правила](docs/ARCHITECTURE.md#комментарии-к-словам). Базы RU/EN независимы. Сохраняй ID, темы, пары ответов и подсказок, сложность и связи миграций. Переводы правь в `localization/translations.csv`, получай `.translation` импортом.
 - Перед генерацией и заменой иконок изучи [правила](docs/ICON_GUIDELINES.md), реальные референсы и потребителя. Старые персонажи выведены из игры. Сохраняй [кота обучения](docs/MASCOT_ART.md), лапу, атлас аватаров и маску из `assets/profile/`.

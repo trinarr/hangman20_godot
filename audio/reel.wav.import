@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://kpsgr406fhav"
-path="res://.godot/imported/LuckyWin.wav-3b8edd5e7e90f03df0376d730cc6dcf3.sample"
+uid="uid://buu4kmyvjswg5"
+path="res://.godot/imported/reel.wav-77d92fca17e5e448b2dc935a2936d9b2.sample"
 
 [deps]
 
-source_file="res://audio/LuckyWin.wav"
-dest_files=["res://.godot/imported/LuckyWin.wav-3b8edd5e7e90f03df0376d730cc6dcf3.sample"]
+source_file="res://audio/reel.wav"
+dest_files=["res://.godot/imported/reel.wav-77d92fca17e5e448b2dc935a2936d9b2.sample"]
 
 [params]
 

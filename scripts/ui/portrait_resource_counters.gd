@@ -793,8 +793,8 @@ func _has_amplitude_control(value: Variant) -> bool:
 	# Godot 4.8 can expose JNI jboolean as an integer.
 	return (value is bool and value) or (value is int and value == 1)
 
-# Coins and stars share one pulse window. Never queue late impacts after a slow frame.
-func _try_reward_vibration(now_ms: int) -> bool:
+# Coins, stars and theme reels share one pulse window. Never queue late impacts after a slow frame.
+func try_soft_impact(now_ms: int) -> bool:
 	if int(GameState.settings[4]) != 2 or now_ms < _next_reward_impact_ms:
 		return false
 	if !_reward_vibration_checked:
@@ -819,7 +819,7 @@ func _bounce_portrait_resource_counter_icon(reward_currency: String) -> void:
 	):
 		return
 	if resource_icon.is_visible_in_tree():
-		_try_reward_vibration(Time.get_ticks_msec())
+		try_soft_impact(Time.get_ticks_msec())
 	var previous_tween: Tween = _optional_node_meta(
 		resource_icon, &"reward_icon_impact_tween"
 	) as Tween

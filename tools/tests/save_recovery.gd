@@ -111,12 +111,14 @@ func run() -> void:
 		finish()
 		return
 	if arguments.has("--restart-confirm"):
+		check(state.settings[3] == 1, "A regular restart preserves mute")
 		check(state.get_soft_currency() == 460, "Second process restart preserves paid balance")
 		check(bool(state._rewarded_double_target("final").get("granted", false)), "Second restart preserves paid offer")
 		check(state.rewarded_double_requests.is_empty(), "Second restart preserves receipt compaction")
 		check(state.begin_rewarded_double_request("final").is_empty(), "Second restart cannot create duplicate x2")
 		finish()
 		return
+	check(state.settings[3] == 2, "Sound starts enabled on a fresh profile")
 	check_v11_upgrade()
 	check_campaign_upgrade()
 	check_v9_level_numbers()
@@ -487,6 +489,7 @@ func check_v9_level_numbers() -> void:
 
 func prepare_restart() -> void:
 	reset()
+	state.settings[3] = 1
 	state.pending_single_player_reward = state._normalize_pending_single_player_reward({
 		"language":"ru", "level_index":4, "word_slot":2, "word_count":3,
 		"amount":35, "claimed":true, "double_resolved":false,
@@ -511,6 +514,7 @@ func prepare_restart() -> void:
 
 func verify_restart() -> void:
 	# Do not call load_game: these values must come from autoload in a new process.
+	check(state.settings[3] == 1, "Temporary save recovery preserves mute")
 	check(state.get_soft_currency() == 425, "Fresh process recovers newest temporary save and refunds the unconfirmed rename")
 	check(state.player_name == "BeforeCrash" and state.settings[5] == 1 and state.player_frame_id == 4 and state._pending_profile_update.is_empty(), "A fresh engine process restores the original profile before autoload services")
 	check(state.word_language == "en", "Fresh process restores selected language")

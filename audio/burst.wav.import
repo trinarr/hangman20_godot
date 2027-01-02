@@ -2,13 +2,13 @@
 
 importer="wav"
 type="AudioStreamWAV"
-uid="uid://i7uikrk4l7cf"
-path="res://.godot/imported/CatDefeat.wav-8dea404061d8a26e92ddb16316496ed7.sample"
+uid="uid://5ujamx146hf"
+path="res://.godot/imported/burst.wav-699beac7b66dece32e037248a6ea094f.sample"
 
 [deps]
 
-source_file="res://audio/CatDefeat.wav"
-dest_files=["res://.godot/imported/CatDefeat.wav-8dea404061d8a26e92ddb16316496ed7.sample"]
+source_file="res://audio/burst.wav"
+dest_files=["res://.godot/imported/burst.wav-699beac7b66dece32e037248a6ea094f.sample"]
 
 [params]
 

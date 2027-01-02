@@ -9,6 +9,7 @@ class TestUI:
 		_clear()
 	func _play_letter_feedback_sound(is_correct: bool) -> void:
 		sounds.append(is_correct)
+		super._play_letter_feedback_sound(is_correct)
 	func _portrait_ads_enabled() -> bool:
 		return false
 
@@ -62,6 +63,58 @@ func resume_feedback(button: StageLetterButton) -> void:
 func finish_bounce(button: StageLetterButton) -> void:
 	button._letter_bounce_tween.custom_step(1.0)
 
+func check_audio() -> void:
+	var feedback := main._audio_feedback
+	var previous: int = int(GameState.settings[3])
+	GameState.settings[3] = 2
+	for cue: StringName in feedback.CLIPS:
+		feedback.request(cue)
+		var found := false
+		for player: AudioStreamPlayer in feedback.get_children():
+			if player.stream == feedback.CLIPS[cue] and player.playing:
+				found = true
+		check(found, "Playing imported cue %s" % cue)
+	for cue: StringName in feedback.TAKES:
+		var channel: StringName = &"answer" if cue in [&"correct", &"wrong"] else (&"ui" if cue == &"click" else cue)
+		var player: AudioStreamPlayer = feedback._voices[channel]
+		var heard := {}
+		for take: int in [1, 2, 0]:
+			feedback.request(cue)
+			heard[player.stream] = true
+			check(player.playing and player.stream == feedback.TAKES[cue][take], "Cycle %s take %d" % [cue, take])
+		check(heard.size() == 3, "Three distinct takes for %s" % cue)
+	var count: int = feedback.get_child_count()
+	feedback.request(&"coin")
+	check(feedback.get_child_count() == count and feedback._voices[&"star"].playing,
+		"Coin collections reuse one voice without interrupting stars")
+	main._toggle_setting(3)
+	feedback.request(&"win")
+	check(feedback.get_child_count() == count, "Mute does not allocate a voice")
+	for player: AudioStreamPlayer in feedback.get_children():
+		check(!player.playing, "Mute stops active voices and blocks new cues")
+	GameState.settings[3] = previous
+
+func check_reels() -> void:
+	var cues: Array[StringName] = []
+	main._audio_feedback.cue_requested.connect(cues.append)
+	var counters := main._ensure_resource_counters()
+	var vibration: int = GameState.settings[4]
+	GameState.settings[4] = 2
+	counters._reward_vibration_checked = true
+	counters._reward_vibration_supported = true
+	main.single_player_popup_stage_content = main.content
+	main._single_player_popup_theme_card_visuals = [{}, {}, {}]
+	main._start_single_player_theme_slot_animation(1, [0, 1, 2], [1, 2, 0])
+	var track: Tween = main._single_player_theme_slot_tweens.back()
+	track.custom_step(0.2)
+	check(cues.count(&"reel") == 2, "Only the longest track drives reel ticks")
+	check(counters._next_reward_impact_ms > 0, "Reel crossings trigger shared soft haptics")
+	GameState.settings[4] = vibration
+	main._cancel_single_player_theme_slot_animation()
+	check(!track.is_valid(), "Closing the picker cancels pending ticks")
+	main._single_player_popup_theme_card_visuals.clear()
+	main.single_player_popup_stage_content = null
+
 func run() -> void:
 	GameState.current_mode = GameState.GameMode.SINGLE_PLAYER
 	GameSession.start_round(WordData.new("АБВА", 0.2, -1, -1))
@@ -69,6 +122,9 @@ func run() -> void:
 	GameSession.attempt_limit = 4
 	main = TestUI.new()
 	add_child(main)
+	check_audio()
+	GameState.settings[3] = 2
+	check_reels()
 	GameSession.changed.connect(changed)
 	GameSession.hint_letters_selected.connect(main._on_hint_letters_selected)
 	var layer := StageLetterButton.FADE.new()
@@ -216,6 +272,17 @@ func run() -> void:
 	check(main.sounds.size() == 6 and main._pending_wrong_letter_feedback.is_empty(), "current screen callback consumes action")
 	GameSession.changed.disconnect(changed)
 	GameSession.hint_letters_selected.disconnect(main._on_hint_letters_selected)
+	GameSession.start_round(WordData.new("АБВГДЕЖЗИ", 0.2, -1, -1))
+	for i: int in range(6):
+		main._press_letter_at("АБВГДЕ"[i])
+		var answer: AudioStreamPlayer = main._audio_feedback._voices[&"answer"]
+		check(is_equal_approx(answer.pitch_scale, 1.0), "Consecutive correct letters keep their original pitch")
+	main._press_letter_at("Я")
+	main._press_letter_at("Ж")
+	check(is_equal_approx(main._audio_feedback._voices[&"answer"].pitch_scale, 1.0), "A miss does not change the next correct letter's pitch")
+	# The guesses above run in one frame. Let the mixer release replaced voices.
+	await get_tree().create_timer(0.3).timeout
+	check(!main._audio_feedback._voices[&"answer"].playing, "The last letter decays without looping")
 	main.queue_free()
 	await get_tree().process_frame
 	print("LETTER_FEEDBACK_SEQUENCE " + JSON.stringify({"checks": checks, "failures": failures}))

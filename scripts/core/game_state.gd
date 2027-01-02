@@ -226,7 +226,8 @@ var _fullscreen_ad_active: bool = false
 # 3 - sound/music: 1 off, 2 on
 # 4 - vibration: 1 off, 2 on
 # 5 - profile avatar ID (1..6)
-var settings: Array = [1, 1, 2, 1, 2, PLAYER_PROFILE.DEFAULT_AVATAR_ID]
+const DEFAULT_SETTINGS := [1, 1, 2, 2, 2, PLAYER_PROFILE.DEFAULT_AVATAR_ID]
+var settings: Array = DEFAULT_SETTINGS.duplicate()
 
 # Records:
 # 0 - archived counters; retained for released-save compatibility
@@ -762,7 +763,7 @@ static func _read_save_file(path: String) -> Dictionary:
 	return parsed
 
 func _normalize_settings(source: Variant) -> Array:
-	var result: Array = [1, 1, 2, 2, 2, PLAYER_PROFILE.DEFAULT_AVATAR_ID]
+	var result: Array = DEFAULT_SETTINGS.duplicate()
 	if source is Array:
 		for index: int in range(mini((source as Array).size(), result.size())):
 			var value: int = int((source as Array)[index])

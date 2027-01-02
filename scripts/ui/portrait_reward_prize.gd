@@ -4,6 +4,8 @@ const FADE = preload("res://scripts/ui/composited_fade.gd")
 ## The caller supplies the prize, controls, and callbacks for its reward policy.
 
 
+signal sound_requested(cue: StringName)
+
 const SOFT_CURRENCY_COIN_TEXTURE: Texture2D = preload("res://flash_assets/soft_currency_coin.png")
 
 const PORTRAIT_GAME_DESIGN: GDScript = preload("res://scripts/core/game_design_config.gd")
@@ -400,6 +402,7 @@ func play_chest_burst(
 		return
 
 	var face := pack.get_node("ChestClosedVisual").material as ShaderMaterial
+	sound_requested.emit(&"shake")
 	var shake_unit: float = maxf(6.0, pack.size.x * 0.045)
 	var shake_step_seconds: float = 0.035
 	var peak_flash_alpha: float = 0.82
@@ -432,6 +435,7 @@ func play_chest_burst(
 		return
 
 	_set_reward_chest_icon_open_state(pack, true)
+	sound_requested.emit(&"burst")
 	_play_level_reward_confetti(pack)
 
 	var settle_tween := _tween(pack)
@@ -507,6 +511,7 @@ func _play_level_reward_confetti(chest_icon: Control) -> void:
 	if chest_icon.has_meta(&"reward_confetti_started"):
 		return
 	chest_icon.set_meta(&"reward_confetti_started", true)
+	sound_requested.emit(&"confetti")
 	var confetti: Node2D = REWARD_CONFETTI_SCRIPT.new() as Node2D
 	confetti.name = "LevelRewardConfetti"
 	# Sibling ownership keeps flying paper independent of the chest's settle scale,

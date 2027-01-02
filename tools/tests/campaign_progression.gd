@@ -29,6 +29,7 @@ class TestUI extends "res://scripts/main_portrait.gd":
 	var quiz_ads: QuizInterstitialAds
 	var store_review_requests: Array[String] = []
 	var collections: Array[Dictionary] = []
+	var reward_cues: Array[StringName] = []
 	var home_collection_origins: Dictionary[String, Vector2] = {}
 	var inspect_intro := false
 
@@ -164,6 +165,9 @@ func check_levels(language: String, dimensions: Vector2i) -> void:
 		var main := TestUI.new()
 		main.show_reward_ads = level_index in [3, 20]
 		add_child(main)
+		if level_index in [5, 6, 10, 20]:
+			GameState.settings[3] = 2
+			main._audio_feedback.cue_requested.connect(main.reward_cues.append)
 		var options: Array = main._single_player_level_theme_options(level_index)
 		check(!options.is_empty(), "The level offers a theme")
 		if options.is_empty():
@@ -388,6 +392,9 @@ func capture_tutorial(width: int, step: String) -> void:
 		get_viewport().get_texture().get_image().save_png(dir.path_join("tutorial_%s_%d_%s.png" % [Database.current_language, width, step]))
 
 func check_tutorial(main: TestUI, width: int) -> void:
+	var previous_sound: int = GameState.settings[3]
+	GameState.settings[3] = 2
+	main._audio_feedback.cue_requested.connect(main.reward_cues.append)
 	if !await ready_when(func(): return main._portrait_crossword._entrance_wave != null, "Welcome wave starts"):
 		return
 	main.inspect_intro = false
@@ -409,8 +416,10 @@ func check_tutorial(main: TestUI, width: int) -> void:
 	var tutorial := main._tutorial
 	check(!main._portrait_game_entrance_active, "Tutorial waits for crossword entrance")
 	check(tutorial._bubble_fade.opacity == 0.0 and tutorial._action.disabled, "Cat enters before the bubble")
+	var cues_before_bubble := main.reward_cues.size()
 	if !await ready_when(func(): return !tutorial._action.disabled, "First bubble fades in"):
 		return
+	check(main.reward_cues.size() == cues_before_bubble, "The first tutorial bubble fades in silently")
 	check(tutorial._shade.color.is_equal_approx(Color(Color.BLACK, 0.64)),
 		"Tutorial uses a 64% black dimmer")
 	check(GameSession.revealed.count(false) == 4, "Four moves in the first crossword")
@@ -722,6 +731,8 @@ func check_tutorial(main: TestUI, width: int) -> void:
 	await ready_when(func(): return hint.mouse_filter != Control.MOUSE_FILTER_IGNORE, "Hint accepts taps after bounce")
 	check(settings.visible and !skip.is_visible_in_tree(), "Settings return after tutorial")
 	check(!tutorial.visible and GameSession.revealed.count(false) == 3, "Finish bubble releases three moves")
+	check(!main.reward_cues.has(&"bubble"), "Tutorial messages appear silently")
+	GameState.settings[3] = previous_sound
 	check(grid._comment_fade.visible and grid._comment_backdrop.visible
 		and main._portrait_game_hint_buttons[0].visible and !main._portrait_game_hint_buttons[0].disabled, "Free play restores the comment and the hint")
 
@@ -955,6 +966,8 @@ func check_bonus_chest_theme_progress(main: TestUI, language: String, width: int
 		"History reaches 5/5 alongside both bonus chest actions"):
 		return
 	var chest := main.content.find_child("LevelCompletionRewardPrize", true, false) as Control
+	for cue: StringName in [&"shake", &"burst", &"confetti", &"fill", &"full"]:
+		check(main.reward_cues.count(cue) == 1, "One bonus chest cue: %s" % cue)
 	var coin_prize := main.content.find_child("ChestCoinPayout", true, false) as Control
 	var star_prize := main.content.find_child("ChestStarPayout", true, false) as Control
 	check(chest != null and !chest.visible and coin_prize != null and star_prize != null
@@ -977,6 +990,7 @@ func check_bonus_chest_theme_progress(main: TestUI, language: String, width: int
 	main.home_collection_origins.clear()
 	var coin_origin_matches := home_collection_matches(main, coin_prize, GameState.STAGE_REWARD_COINS)
 	var star_origin_matches := home_collection_matches(main, star_prize, GameState.STAGE_REWARD_STARS)
+	main.reward_cues.clear()
 	tap_at(collect.get_global_rect().get_center())
 	await ready_when(func(): return main.home_collection_origins.size() == 2,
 		"Both chest payouts start collecting after the Home transition")
@@ -985,6 +999,9 @@ func check_bonus_chest_theme_progress(main: TestUI, language: String, width: int
 		"A viewport click on the base chest button returns to Home for collection")
 	check(coin_origin_matches.call() and star_origin_matches.call(),
 		"Home flights start at the two large chest payout icons")
+	await get_tree().create_timer(main._single_player_reward_collection_duration()).timeout
+	check(main.reward_cues.count(&"coin") == 1, "One coin cascade for the entire flight")
+	check(main.reward_cues.count(&"star") == 1, "One star arpeggio for the entire flight")
 	check(GameState.get_soft_currency() == balance and GameState.get_pending_single_player_reward().is_empty(),
 		"Collecting the already credited base chest clears the offer without paying twice")
 
@@ -1066,7 +1083,9 @@ func play_quizzes(main: TestUI, language: String, width: int) -> void:
 		if watch_answer_exit or watch_final_reward:
 			Engine.time_scale = 1.0
 		var selection: int = (index + 1) % main._quiz_answer_buttons.size() if wrong_answer else index
+		main.reward_cues.clear()
 		main._on_quiz_answer_selected(selection)
+		check(main.reward_cues == [&"wrong" if wrong_answer else &"word"], "Quiz success uses the completed word accent and mistakes keep their own sound")
 		var expected: Color = PALETTE.ERROR_SOFT if wrong_answer else PALETTE.SUCCESS_SOFT
 		var answer_color: Color = main._quiz_answer_buttons[selection].get_theme_stylebox("normal").bg_color
 		check(progress != null and progress._segments.size() == 3
@@ -1287,6 +1306,7 @@ func check_failed_crossword_retry(main: TestUI, language: String, level_index: i
 		check(get_tree().get_first_node_in_group(&"exit_game_popup") == null, "Continue dismisses the crossword exit confirmation")
 	check(GameSession.is_active and GameState.get_hearts() == tickets, "Continuing from a normal exit keeps the round and ticket")
 	if level_index == 10:
+		main.reward_cues.clear()
 		var last_letter: String = ""
 		for letter: String in Database.get_alphabet():
 			if GameSession.letters.has(letter):
@@ -1297,6 +1317,7 @@ func check_failed_crossword_retry(main: TestUI, language: String, level_index: i
 				break
 		if !await check_attempt_offer_waits_for_keyboard(main, last_letter):
 			return
+		check(main.reward_cues.count(&"defeat") == 1 and !main.reward_cues.has(&"popup_open"), "The jingle replaces the attempt offer opening sound")
 		check(GameSession.revealed == initial_cells, "The attempt offer keeps the solution hidden")
 		var offer_cost: int = main._single_player_extra_attempt_cost()
 		main._decline_single_player_extra_attempt()
@@ -1315,6 +1336,7 @@ func check_failed_crossword_retry(main: TestUI, language: String, level_index: i
 		else:
 			main._portrait_handle_modal_back_request()
 		check(get_tree().get_first_node_in_group("single_player_last_chance_popup") != null and main._single_player_extra_attempt_cost() == offer_cost, "Cancelling exit restores the same attempt offer")
+		check(main.reward_cues.count(&"defeat") == 1, "Returning to the same offer does not replay defeat")
 		main._decline_single_player_extra_attempt()
 	else:
 		main._portrait_game_back_button.pressed.emit()
@@ -1444,6 +1466,7 @@ func check_attempt_offer_waits_for_keyboard(main: TestUI, last_letter: String) -
 	last_tween.custom_step(settle)
 	await get_tree().process_frame
 	check(get_tree().get_first_node_in_group(offer_group) == null, "The offer also waits for negative keyboard feedback without a crossword glyph")
+	check(!main.reward_cues.has(&"defeat"), "No defeat jingle while the keyboard is still moving")
 	keyboard_only_key._letter_bounce_tween.custom_step(2.0)
 	if !await ready_when(func(): return get_tree().get_first_node_in_group(offer_group) != null, "The offer opens once the keyboard finishes"):
 		return false
@@ -1483,6 +1506,7 @@ func check_exit_popup_actions(popup: Node, context: String) -> bool:
 func check_paid_continuation(main: TestUI, purchases: int) -> void:
 	var errors := 0
 	for purchase in range(purchases):
+		var previous_jingles := main.reward_cues.count(&"defeat")
 		for letter: String in Database.get_alphabet():
 			if GameSession.letters.has(letter) or GameSession.wrong_letters.has(letter):
 				continue
@@ -1493,6 +1517,7 @@ func check_paid_continuation(main: TestUI, purchases: int) -> void:
 		if !await ready_when(func(): return get_tree().get_first_node_in_group("single_player_last_chance_popup") != null,
 				"Paid continuation opens"):
 			return
+		check(main.reward_cues.count(&"defeat") == previous_jingles + 1, "Running out of attempts plays defeat again after a purchase")
 		var before := GameState.get_soft_currency()
 		var cost := main._single_player_extra_attempt_cost()
 		main._purchase_single_player_extra_attempt()
@@ -1529,6 +1554,7 @@ func play_crossword(main: TestUI, width: int) -> void:
 			if number != null and number.visible and grid._glyphs[index].visible:
 				visible_codes[number.text] = grid._glyphs[index].text
 	var last_cell := -1
+	var words_before_victory := 0
 	for move: int in range(GameSession.revealed.count(false)):
 		if grid._waiting_for_next_word() and !await ready_when(func(): return !grid._waiting_for_next_word(), "The crossword advances after the word wave"):
 			return
@@ -1543,6 +1569,7 @@ func play_crossword(main: TestUI, width: int) -> void:
 				check(false, "The tutorial supplies every letter needed to solve the crossword")
 				return
 		last_cell = cell
+		words_before_victory = grid._completed_words.size()
 		main._press_letter(letter)
 	if GameSession.is_active:
 		check(false, "All crossword guesses finish the level")
@@ -1571,6 +1598,10 @@ func play_crossword(main: TestUI, width: int) -> void:
 	wave.pause()
 	check(main._portrait_word_letter_bounce_active_count == 0, "The last guessed letter finishes its standard bounce before the victory wave")
 	check(!grid.has_pending_word_wave(), "Victory includes no separate word wave")
+	if level_index == 20:
+		check(words_before_victory > 0 and main.reward_cues.count(&"word") == words_before_victory,
+			"Each intermediate word has one sound and the final move leaves room for victory")
+		check(main.reward_cues.count(&"win") == 1, "One jingle for the completed crossword")
 	var prefix := "crossword_reward_%s_%d_level_%d" % [Database.current_language, width, main.single_player_active_level_index + 1]
 	await check_victory_wave_steps(grid, wave, prefix if main.single_player_active_level_index == 3 else "")
 	check(main.game_screen_visible, "The reward waits for the last letters to settle")
