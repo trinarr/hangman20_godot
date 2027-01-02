@@ -299,11 +299,18 @@ func run() -> void:
 	state.soft_currency = 125
 	state.player_name_free_change_used = true
 	check(state.save_game(), "Newer save")
+	check(int(state._read_save_dictionary(state.SAVE_BACKUP_PATH).soft_currency) == 888,
+		"An unchanged validated primary is still backed up before replacement")
 	DirAccess.rename_absolute(ProjectSettings.globalize_path(state.SAVE_PATH), ProjectSettings.globalize_path(state.SAVE_TMP_PATH))
 	state.soft_currency = 0
 	state.load_game()
 	check(state.get_soft_currency() == 125, "Complete temp takes priority over older backup when primary is absent")
 	check(!state._read_save_dictionary(state.SAVE_PATH).is_empty(), "Recovered temp committed as primary")
+	state.progress = {"large": "x".repeat(state.MAX_VALIDATED_SAVE_CHARS + 1)}
+	check(state.save_game(), "An oversized profile saves without retaining its text")
+	state.progress = {}
+	check(state.save_game() and state._read_save_dictionary(state.SAVE_BACKUP_PATH).progress.has("large"),
+		"The next commit still validates and backs up an oversized primary")
 	reset()
 	state.soft_currency = 175
 	check(state.save_game(), "Backup fixture")
@@ -316,6 +323,18 @@ func run() -> void:
 	write_json(state.SAVE_TMP_PATH, {"save_version":state.SAVE_FORMAT_VERSION, "soft_currency":999})
 	state.load_game()
 	check(state.get_soft_currency() == 175, "Valid primary wins over leftover temp")
+	# Replace the file between commits without calling load_game or changing its size.
+	var original := FileAccess.get_file_as_string(state.SAVE_PATH)
+	var future := original.replace('"save_version":%d' % state.SAVE_FORMAT_VERSION,
+		'"save_version":%d' % (state.SAVE_FORMAT_VERSION + 1))
+	check(future != original and future.length() == original.length(), "Same-size future save fixture")
+	var external := FileAccess.open(state.SAVE_PATH, FileAccess.WRITE)
+	external.store_string(future)
+	external.close()
+	var backup_before := FileAccess.get_file_as_string(state.SAVE_BACKUP_PATH)
+	check(!state.save_game() and FileAccess.get_file_as_string(state.SAVE_PATH) == future
+		and FileAccess.get_file_as_string(state.SAVE_BACKUP_PATH) == backup_before,
+		"A warm writer rechecks a changed primary before replacing either file")
 	write_json(state.SAVE_PATH, {"save_version":state.SAVE_FORMAT_VERSION + 1, "soft_currency":999})
 	state.load_game()
 	state.save_letter_checkpoint()

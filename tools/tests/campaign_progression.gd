@@ -350,8 +350,17 @@ func check_opening_sequence(language: String, width: int) -> void:
 			var progress := main.content.find_child("ThemeUnlockProgress", true, false) as Control
 			check(is_instance_valid(progress) and progress.is_visible_in_tree(), "The next reward shows theme unlock progress")
 			await capture_tutorial(width, "next_reward")
+			var saved_kinds: Array[String] = []
+			var track_save := func(): saved_kinds.append(str(GameState.active_single_player_session.get("kind", "")))
+			GameState.save_committed.connect(track_save)
 			component.action.pressed.emit()
+			GameState.save_committed.disconnect(track_save)
 			if level_index == 1:
+				check(saved_kinds == ["", "theme"] and GameState._save_batch_depth == 0,
+					"Continue settles the level once and saves the guided theme with its seed once")
+				var saved := GameState._read_save_file(GameState.SAVE_PATH)
+				check(saved.active_single_player_session.theme_id == Database.get_theme_id(main.single_player_popup_selected_theme)
+					and saved.single_player[language].level_seeds.has("2"), "Theme and seed are both durable before Play")
 				check(get_tree().get_first_node_in_group("single_player_theme_popup") != null,
 					"Level three offers theme selection directly from level two")
 				main._portrait_handle_back_request()
@@ -1596,6 +1605,14 @@ func play_crossword(main: TestUI, width: int) -> void:
 		return
 	var wave: Tween = grid._victory_wave
 	wave.pause()
+	var prepared: Control
+	if level_index in [0, 1, 3]:
+		# Exercise the mobile path on the desktop GPU, leaving other levels on the fallback.
+		await main._prepare_crossword_reward_labels(main.content, main.result_transition_generation)
+		prepared = main._prepared_reward_title
+		check(is_instance_valid(prepared) and !prepared.is_visible_in_tree()
+			and prepared.get_parent() != main.content and main.content.is_visible_in_tree(),
+			"The prepared reward stays hidden during the victory wave")
 	check(main._portrait_word_letter_bounce_active_count == 0, "The last guessed letter finishes its standard bounce before the victory wave")
 	check(!grid.has_pending_word_wave(), "Victory includes no separate word wave")
 	if level_index == 20:
@@ -1613,6 +1630,10 @@ func play_crossword(main: TestUI, width: int) -> void:
 			check(grid._tiles[index].get_theme_stylebox("panel") == grid._styles[0],
 				"Every cell uses the standard style again before the reward covers the grid")
 	if await ready_when(func(): return !main.game_screen_visible, "The reward opens as soon as the victory wave finishes"):
+		if prepared != null:
+			check(is_instance_valid(prepared) and prepared.get_parent() == main.content
+				and main._portrait_top_bar_content.get_meta(&"reward_title_block") == prepared
+				and main._prepared_reward_title == null, "Victory reuses the prepared title exactly once")
 		await check_live_reward_cover(main, old_screen, grid, prefix)
 	Engine.time_scale = time_scale
 	if main.single_player_active_level_index == 1:

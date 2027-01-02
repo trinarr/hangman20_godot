@@ -34,6 +34,7 @@ const LEVEL_HISTORY_FIELDS := [
 	"level_word_assignments",
 ]
 const SAVE_FORMAT_VERSION: int = 12
+const MAX_VALIDATED_SAVE_CHARS: int = 192 * 1024
 const PLAYER_PROFILE = preload("res://scripts/core/player_profile.gd")
 const PROFILE_NICKNAMES = preload("res://scripts/core/profile_nicknames.gd")
 const SAVE_MIGRATION_BASE_VERSION: int = 2
@@ -265,6 +266,8 @@ var current_mode: int = GameMode.SINGLE_PLAYER
 # Only ordinary letter checkpoints are asynchronous. A later write or read
 # joins the sole writer first, so no older snapshot can replace a newer save.
 var _checkpoint_writer: Thread
+# Only the serialized writer accesses this single validated current-version file.
+static var _validated_primary_text: String = ""
 var _queued_checkpoint: Dictionary = {}
 var _save_write_in_progress: bool = false
 var _save_blocked_by_future_version: bool = false
@@ -748,13 +751,21 @@ func _read_save_dictionary(path: String) -> Dictionary:
 	return _read_save_file(path)
 
 static func _read_save_file(path: String) -> Dictionary:
+	return _parse_save_text(_read_save_text(path))
+
+static func _read_save_text(path: String) -> String:
 	if !FileAccess.file_exists(path):
-		return {}
+		return ""
 	var file := FileAccess.open(path, FileAccess.READ)
 	if file == null:
-		return {}
+		return ""
 	var text: String = file.get_as_text()
 	file.close()
+	return text
+
+static func _parse_save_text(text: String) -> Dictionary:
+	if text.is_empty():
+		return {}
 	var parsed: Variant = JSON.parse_string(text)
 	if !(parsed is Dictionary):
 		return {}
@@ -1011,15 +1022,23 @@ static func _write_save_file(payload: Dictionary) -> bool:
 	file.flush()
 	var write_error: Error = file.get_error()
 	file.close()
-	if write_error != OK or _read_save_file(SAVE_TMP_PATH).is_empty():
+	var temp_text := _read_save_text(SAVE_TMP_PATH) if write_error == OK else ""
+	var validated := _parse_save_text(temp_text)
+	if validated.is_empty():
 		push_error("Temporary save validation failed")
 		return false
+	var cacheable := temp_text.length() <= MAX_VALIDATED_SAVE_CHARS \
+		and _save_payload_version(validated) == SAVE_FORMAT_VERSION
+	validated = {}
 
 	var save_absolute: String = ProjectSettings.globalize_path(SAVE_PATH)
 	var temp_absolute: String = ProjectSettings.globalize_path(SAVE_TMP_PATH)
 	var backup_absolute: String = ProjectSettings.globalize_path(SAVE_BACKUP_PATH)
-	var existing_primary: Dictionary = _read_save_file(SAVE_PATH)
-	var existing_version: int = _save_payload_version(existing_primary)
+	# Always reread the primary. A restore or external edit can preserve size and timestamp.
+	var primary_text := _read_save_text(SAVE_PATH)
+	var existing_version := SAVE_FORMAT_VERSION
+	if primary_text.is_empty() or primary_text != _validated_primary_text:
+		existing_version = _save_payload_version(_parse_save_text(primary_text))
 	if existing_version > SAVE_FORMAT_VERSION:
 		return false
 	if existing_version >= SAVE_MIGRATION_BASE_VERSION:
@@ -1041,6 +1060,7 @@ static func _write_save_file(payload: Dictionary) -> bool:
 		push_error("Can not replace primary save")
 		return false
 
+	_validated_primary_text = temp_text if cacheable else ""
 	return true
 
 func ensure_initial_player_profile() -> bool:
@@ -1615,19 +1635,23 @@ func settle_presented_active_single_player_stage_reward(persist: bool = true) ->
 
 func settle_presented_completed_single_stage_reward() -> Dictionary:
 	var reward := get_active_single_player_stage_reward()
-	if !bool(reward.get("presentation_started", false)) or !pending_single_player_reward.is_empty():
-		return {}
-	var result: Variant = active_single_player_session["data"].get("result")
-	if !(result is Dictionary) or !bool(result.get("single_player_level_completed", false)) \
-		or int(result.get("single_player_total_count", 0)) != 1:
+	if !bool(reward.get("presentation_started", false)) or !_stage_reward_finishes_level():
 		return {}
 	return _commit_active_stage_reward(reward, true, true, true)
+
+func _stage_reward_finishes_level() -> bool:
+	# Only a completed one-stage receipt without a separate level prize can
+	# retire its resume snapshot in the same commit as the base payout.
+	var result: Variant = active_single_player_session["data"].get("result")
+	return pending_single_player_reward.is_empty() and result is Dictionary \
+		and bool(result.get("single_player_level_completed", false)) \
+		and int(result.get("single_player_total_count", 0)) == 1
 
 func settle_active_single_player_stage_reward() -> Dictionary:
 	var reward := get_active_single_player_stage_reward()
 	if reward.is_empty():
 		return {}
-	return _commit_active_stage_reward(reward, true, true)
+	return _commit_active_stage_reward(reward, true, true, _stage_reward_finishes_level())
 
 func claim_active_single_player_stage_reward(persist: bool = true) -> Dictionary:
 	var reward := get_active_single_player_stage_reward()
@@ -2097,10 +2121,14 @@ func claim_rewarded_double_request(request_id: String) -> Dictionary:
 		soft_currency = clampi(before + int(request["amount"]), 0, MAX_CURRENCY_BALANCE)
 		if context == "stage_coin":
 			_add_stage_coin_bonus(str(request["target"]), soft_currency - before)
+	var previous_elapsed := interstitial_active_elapsed_seconds
+	reset_interstitial_timer(false)
 	if !save_game():
 		# Balance, offer flags and receipt removal must commit together. Keep the
 		# receipt retryable if the durable write fails.
 		soft_currency = before
+		interstitial_active_elapsed_seconds = previous_elapsed
+		_sync_interstitial_process_state()
 		pending_single_player_reward = previous_pending
 		active_single_player_session = previous_session
 		single_player = previous_single_player

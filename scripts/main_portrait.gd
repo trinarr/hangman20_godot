@@ -466,6 +466,7 @@ var _portrait_game_keyboard_buttons: Array = []
 var _portrait_game_hint_buttons: Array[Control] = []
 var _portrait_game_hint_signature: String = ""
 var _portrait_game_back_button: Control = null
+var _prepared_reward_title: Control
 var _portrait_crossword_victory_pending: bool = false
 var _portrait_game_runtime_ready: bool = false
 var _portrait_currency_counter_visual: Control:
@@ -884,7 +885,7 @@ func _on_portrait_interstitial_closed() -> void:
 func _on_portrait_interstitial_failed_to_show(_message: String) -> void:
 	_finish_portrait_interstitial()
 
-func _clear(preserved_content: Control = null, keep_intro_art: bool = false) -> void:
+func _clear(preserved_content: Control = null, keep_intro_art: bool = false, prepared_content: Control = null) -> void:
 	_discard_prepared_theme_popup()
 	if !keep_intro_art and !(is_instance_valid(_home_transition) and _home_transition.committing
 			and _opens_tournament_after_level(single_player_active_level_index)):
@@ -966,7 +967,8 @@ func _clear(preserved_content: Control = null, keep_intro_art: bool = false) -> 
 	_portrait_word_letter_bounce_generation += 1
 	_portrait_hint_counter_animation_active = false
 	_portrait_hint_counter_refresh_requested = false
-	super._clear(preserved_content)
+	_prepared_reward_title = null
+	_replace_stage(preserved_content, prepared_content)
 	_popup_background_frame = Engine.get_frames_drawn()
 	_game_popup_request = &""
 	for popup: CanvasLayer in [_game_settings_popup, _crossword_exit_popup]:
@@ -6857,6 +6859,10 @@ func _home_profile_show_single_player_level_popup(
 		Database.current_language,
 		level_index
 	)
+	# The guided picker creates a seed and a resumable theme in one operation.
+	var guided_picker := _single_player_theme_selection_is_locked(level_index)
+	if guided_picker:
+		GameState.begin_save_batch()
 	if _prepared_theme_popup != null:
 		if retry_after_loss or !return_to_menu_on_close or _prepared_theme_popup.key != _theme_popup_key(level_index):
 			_discard_prepared_theme_popup()
@@ -6864,6 +6870,8 @@ func _home_profile_show_single_player_level_popup(
 			GameState.get_or_create_single_level_seed(Database.current_language, level_index, -1, _prepared_theme_popup.seed)
 	var options: Array = _single_player_level_theme_options(level_index)
 	if options.is_empty():
+		if guided_picker:
+			GameState.end_save_batch()
 		if !is_instance_valid(_home_logo_reveal):
 			show_menu()
 		_show_portrait_status_toast(tr("CAMPAIGN_WORDS_EXHAUSTED"))
@@ -6880,12 +6888,11 @@ func _home_profile_show_single_player_level_popup(
 	single_player_active_word_slot = -1
 	single_player_popup_level_index = level_index
 	single_player_popup_selected_theme = selected_theme
-	_persist_guided_single_player_theme_selection(
-		level_index,
-		selected_theme,
-		retry_after_loss
-	)
-	if is_instance_valid(_home_logo_reveal) and !retry_after_loss and !_single_player_theme_selection_is_locked(level_index):
+	if guided_picker:
+		_persist_guided_single_player_theme_selection(level_index, selected_theme, retry_after_loss)
+		if !GameState.end_save_batch():
+			_show_portrait_status_toast(tr("PROFILE_SAVE_FAILED"))
+	if is_instance_valid(_home_logo_reveal) and !retry_after_loss and !guided_picker:
 		if _prepared_theme_popup == null:
 			_prepared_theme_popup = PICKER.new()
 			_prepared_theme_popup.key = _theme_popup_key(level_index)
@@ -6895,7 +6902,7 @@ func _home_profile_show_single_player_level_popup(
 		_discard_prepared_theme_popup()
 		_picker.build(self, level_index, options, selected_theme, retry_after_loss, return_to_menu_on_close)
 	if selected_theme >= 0:
-		_select_single_player_popup_theme(level_index, selected_theme)
+		_refresh_popup_theme_selection(level_index, selected_theme)
 	# A freshly generated set arrives through the same reel animation as a paid
 	# reroll, but only when there are more eligible unlocked themes than visible
 	# slots. With three (or fewer) available themes there is no random subset to
@@ -8085,12 +8092,11 @@ func _select_single_player_popup_theme(level_index: int, theme_index: int) -> vo
 	if !_single_player_level_theme_options(level_index).has(theme_index):
 		return
 	single_player_popup_selected_theme = theme_index
+	_persist_guided_single_player_theme_selection(level_index, theme_index, single_player_retry_after_loss)
+	_refresh_popup_theme_selection(level_index, theme_index)
+
+func _refresh_popup_theme_selection(level_index: int, theme_index: int) -> void:
 	_sync_single_player_popup_theme_glow_rotation(theme_index)
-	_persist_guided_single_player_theme_selection(
-		level_index,
-		theme_index,
-		single_player_retry_after_loss
-	)
 	var accent := _theme_popup_accent(level_index)
 	for option_theme in single_player_popup_theme_panels.keys():
 		var panel := single_player_popup_theme_panels.get(option_theme) as Control
@@ -8953,8 +8959,106 @@ func _advance_portrait_word_feedback() -> void:
 		if int(last_result_data.get("remaining_attempt_star_reward_amount", 0)) > 0:
 			_reward_art.prepare([REWARD_PRIZE_COMPONENT.CHEST_STARS_PATH])
 		_portrait_crossword.play_victory_wave(_finish_crossword_victory.bind(result_transition_generation))
+		# At 20 FPS early layout stalled the wave and delayed the title on Android.
+		# Keep the normal transition unless the game is running close to 60 FPS.
+		if OS.has_feature("mobile") and Engine.get_frames_per_second() >= 50:
+			_prepare_crossword_reward_labels(content, result_transition_generation)
 	elif GameSession.is_active:
 		_portrait_crossword.play_next_word_wave()
+
+func _prepare_crossword_reward_labels(source: Control, generation: int) -> void:
+	if !last_result_is_win or !last_result_data.get("single_player_level_completed", false):
+		return
+	var level := int(last_result_data.get("single_player_level_index", single_player_active_level_index))
+	var tutorial := level == 0 and bool(last_result_data.get("tutorial_completed", false))
+	var locale := TranslationServer.get_locale()
+	# Leave the frame that starts the wave and queues prize art free of text layout.
+	await get_tree().process_frame
+	await RenderingServer.frame_post_draw
+	if !_can_prepare_reward(source, generation):
+		return
+	var stage := _new_stage_content()
+	stage.hide()
+	var block := _make_reward_title_block(stage, PORTRAIT_BLUE)
+	var visual := block.get_node("SinglePlayerRewardTitleVisual") as Control
+	var heading := tr("TUTORIAL_COMPLETE") if tutorial else _single_player_level_completed_label()
+	visual.add_child(_make_reward_title(heading, PORTRAIT_SINGLE_REWARD_SUCCESS_TITLE_COLOR))
+	await RenderingServer.frame_post_draw
+	if !_can_prepare_reward(source, generation) or !is_instance_valid(stage) or stage.get_parent() != ui:
+		return
+	var subtitle := tr("TUTORIAL_TITLE") if tutorial else (tr("LEVEL_NUMBER") % PORTRAIT_GAME_DESIGN.display_level_number(level)).to_upper()
+	visual.add_child(_make_reward_subtitle(subtitle))
+	block.set_meta(&"level", level)
+	block.set_meta(&"locale", locale)
+	_prepared_reward_title = block
+
+func _can_prepare_reward(source: Control, generation: int) -> bool:
+	return is_inside_tree() and generation == result_transition_generation and game_screen_visible \
+		and is_instance_valid(source) and source == content
+
+func _make_reward_title_block(parent: Control, title_color: Color) -> Control:
+	var title_block: Control = PORTRAIT_PRESENTATION.add_holder(
+		parent,
+		PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_CENTER_RECT,
+		Control.MOUSE_FILTER_IGNORE
+	)
+	title_block.z_index = 30
+	title_block.modulate.a = 0.0
+	var title_visual := Control.new()
+	title_visual.name = "SinglePlayerRewardTitleVisual"
+	title_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	title_visual.position = Vector2.ZERO
+	title_visual.size = PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_CENTER_RECT.size
+	title_visual.pivot_offset = title_visual.size * 0.5
+	title_block.add_child(title_visual)
+	var title_panel := _portrait_hint_local_panel(
+		title_visual,
+		Rect2(Vector2.ZERO, title_visual.size),
+		title_color,
+		0.0,
+		title_color,
+		0.0
+	)
+	title_panel.name = "RewardTitlePanel"
+	title_panel.z_index = 0
+	return title_block
+
+func _make_reward_title(result_heading_text: String, result_title_color: Color) -> Label:
+	var reward_title := Label.new()
+	reward_title.name = "RewardTitle"
+	reward_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	reward_title.position = Vector2(0.0, 40.0)
+	reward_title.size = Vector2(PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_CENTER_RECT.size.x, PORTRAIT_SINGLE_REWARD_TITLE_HEIGHT)
+	reward_title.text = result_heading_text
+	var reward_title_font_size: int = PORTRAIT_SINGLE_REWARD_TITLE_FONT_SIZE
+	reward_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	reward_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	reward_title.add_theme_font_override("font", UI_DISPLAY_FONT)
+	reward_title.add_theme_font_size_override("font_size", reward_title_font_size)
+	reward_title.add_theme_color_override("font_color", result_title_color)
+	REWARD_PRIZE_COMPONENT.style_reward_heading(reward_title, result_title_color)
+	_fit_single_line_label_to_width(
+		reward_title,
+		reward_title.text,
+		reward_title.size.x,
+		reward_title_font_size,
+		20
+	)
+	reward_title.z_index = 1
+	return reward_title
+
+func _make_reward_subtitle(level_title_text: String) -> Label:
+	var reward_subtitle := Label.new()
+	reward_subtitle.name = "RewardSubtitle"
+	reward_subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE
+	reward_subtitle.position = Vector2(0.0, PORTRAIT_SINGLE_REWARD_SUBTITLE_TOP)
+	reward_subtitle.size = Vector2(PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_CENTER_RECT.size.x, PORTRAIT_SINGLE_REWARD_SUBTITLE_HEIGHT)
+	reward_subtitle.text = level_title_text
+	reward_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
+	reward_subtitle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
+	_style_portrait_level_title(reward_subtitle)
+	reward_subtitle.z_index = 1
+	return reward_subtitle
 
 func _finish_crossword_victory(generation: int, capture_grid: bool = true) -> void:
 	# Only the victory wave needs a final draw with restored tile styles.
@@ -11499,11 +11603,9 @@ func _on_final_reward_ad_rewarded(request_id: String, _currency: String, _amount
 			float(GameState.get_soft_currency() - _portrait_pending_home_reward.x),
 			GameState.STAGE_REWARD_COINS
 		)
-		GameState.reset_interstitial_timer(true)
 		return
 
 	_queue_campaign_reward_on_home(_reward_level_index(), GameState.STAGE_REWARD_COINS, receipt_amount)
-	GameState.reset_interstitial_timer(true)
 	_portrait_final_reward_earned_ad_reward = true
 	if !_portrait_final_reward_waiting_for_ad and _portrait_rewarded_action == &"":
 		if _portrait_reward_double_context == &"stage_coin":
@@ -11881,6 +11983,7 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 		retained_header = _retain_level_reward_header(level_index)
 	var live_reward_background: Control = null
 	var grid_frame: Texture2D
+	var prepared_title: Control
 	var prepare_intro := final_stage_completed and _opens_tournament_after_level(level_index)
 	if gameplay_source != null:
 		# Submit the copy before changing the canvas or building the prize.
@@ -11888,7 +11991,11 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 			grid_frame = SCREEN_COVER_TRANSITION.try_gpu_snapshot(get_viewport())
 			if grid_frame != null:
 				gameplay_source.hide()
-		_clear(gameplay_source, prepare_intro)
+		if capture_grid and final_stage_completed and !is_failure_reward and is_instance_valid(_prepared_reward_title) \
+				and _prepared_reward_title.get_meta(&"level") == level_index \
+				and _prepared_reward_title.get_meta(&"locale") == TranslationServer.get_locale():
+			prepared_title = _prepared_reward_title
+		_clear(gameplay_source, prepare_intro, prepared_title.get_parent() if prepared_title != null else null)
 		_portrait_create_top_bar_group()
 		# Keep the quiz's moving pattern in place. Only the header needs to fade in.
 		var cover_height := PORTRAIT_HEADER_HEIGHT if quiz_backdrop != null else PORTRAIT_STAGE_SIZE.y
@@ -11912,38 +12019,15 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 		_restore_level_reward_header(retained_header)
 	var reward_screen_content: Control = content
 	reward_screen_content.set_meta(&"single_player_reward_level_index", level_index)
-	var title_block: Control
-	var title_visual: Control
-	var title_panel: Panel
+	var title_block: Control = prepared_title
 	if !retained_header.is_empty():
 		title_block = retained_header["title_block"] as Control
-		title_visual = title_block.get_node("SinglePlayerRewardTitleVisual") as Control
-		title_panel = title_visual.get_node("RewardTitlePanel") as Panel
-	else:
-		title_block = _stage_holder(
-			PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_CENTER_RECT,
-			Control.MOUSE_FILTER_IGNORE
-		)
-		title_block.z_index = 30
-		title_block.modulate.a = 0.0
-		title_visual = Control.new()
-		title_visual.name = "SinglePlayerRewardTitleVisual"
-		title_visual.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		title_visual.position = Vector2.ZERO
-		title_visual.size = PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_CENTER_RECT.size
-		title_visual.pivot_offset = title_visual.size * 0.5
-		title_block.add_child(title_visual)
+	if title_block == null:
 		var title_color: Color = PORTRAIT_BLUE if gameplay_source != null else PORTRAIT_SINGLE_REWARD_TITLE_BLOCK_COLOR
-		title_panel = _portrait_hint_local_panel(
-			title_visual,
-			Rect2(Vector2.ZERO, title_visual.size),
-			title_color,
-			0.0,
-			title_color,
-			0.0
-		)
-		title_panel.name = "RewardTitlePanel"
-		title_panel.z_index = 0
+		title_block = _make_reward_title_block(content, title_color)
+	var title_visual := title_block.get_node("SinglePlayerRewardTitleVisual") as Control
+	var title_panel := title_visual.get_node("RewardTitlePanel") as Panel
+	if retained_header.is_empty() and prepared_title == null:
 		var level_title_text: String = (tr("LEVEL_NUMBER") % PORTRAIT_GAME_DESIGN.display_level_number(level_index)).to_upper()
 		var result_heading_text: String = tr("REWARD_STAGE_COMPLETED")
 		# The last stage completes the level regardless of that stage's own outcome.
@@ -11956,39 +12040,8 @@ func _home_profile_show_single_player_reward_chain_screen(gameplay_source: Contr
 			result_heading_text = _single_player_level_completed_label()
 		elif is_failure_reward:
 			result_heading_text = tr("REWARD_STAGE_FAILED")
-		var reward_title := Label.new()
-		reward_title.name = "RewardTitle"
-		reward_title.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		reward_title.position = Vector2(0.0, 40.0)
-		reward_title.size = Vector2(title_visual.size.x, PORTRAIT_SINGLE_REWARD_TITLE_HEIGHT)
-		reward_title.text = result_heading_text
-		var reward_title_font_size: int = PORTRAIT_SINGLE_REWARD_TITLE_FONT_SIZE
-		reward_title.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		reward_title.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		reward_title.add_theme_font_override("font", UI_DISPLAY_FONT)
-		reward_title.add_theme_font_size_override("font_size", reward_title_font_size)
-		reward_title.add_theme_color_override("font_color", result_title_color)
-		REWARD_PRIZE_COMPONENT.style_reward_heading(reward_title, result_title_color)
-		_fit_single_line_label_to_width(
-			reward_title,
-			reward_title.text,
-			reward_title.size.x,
-			reward_title_font_size,
-			20
-		)
-		reward_title.z_index = 1
-		title_visual.add_child(reward_title)
-		var reward_subtitle := Label.new()
-		reward_subtitle.name = "RewardSubtitle"
-		reward_subtitle.mouse_filter = Control.MOUSE_FILTER_IGNORE
-		reward_subtitle.position = Vector2(0.0, PORTRAIT_SINGLE_REWARD_SUBTITLE_TOP)
-		reward_subtitle.size = Vector2(title_visual.size.x, PORTRAIT_SINGLE_REWARD_SUBTITLE_HEIGHT)
-		reward_subtitle.text = level_title_text
-		reward_subtitle.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
-		reward_subtitle.vertical_alignment = VERTICAL_ALIGNMENT_CENTER
-		_style_portrait_level_title(reward_subtitle)
-		reward_subtitle.z_index = 1
-		title_visual.add_child(reward_subtitle)
+		title_visual.add_child(_make_reward_title(result_heading_text, result_title_color))
+		title_visual.add_child(_make_reward_subtitle(level_title_text))
 	_portrait_top_bar_content.set_meta(&"reward_level_index", level_index)
 	_portrait_top_bar_content.set_meta(&"reward_title_block", title_block)
 	var skip_title_intro: bool = keep_header_static or (direct_single_stage_prize and gameplay_source == null)

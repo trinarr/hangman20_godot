@@ -429,6 +429,9 @@ func _build_root() -> void:
 	add_child(_audio_feedback)
 
 func _clear(preserved_content: Control = null) -> void:
+	_replace_stage(preserved_content, null)
+
+func _replace_stage(preserved_content: Control, prepared_content: Control) -> void:
 	game_screen_visible = false
 	result_transition_generation += 1
 	pending_letter_markers.clear()
@@ -446,15 +449,20 @@ func _clear(preserved_content: Control = null) -> void:
 	_remove_single_player_last_chance_popup()
 	_remove_single_player_theme_popup()
 	for child: Node in ui.get_children():
-		if child == preserved_content:
+		if child == preserved_content or child == prepared_content:
 			continue
 		ui.remove_child(child)
 		child.queue_free()
-	content = Control.new()
-	content.name = "FlashStageControls"
-	content.set_anchors_preset(Control.PRESET_FULL_RECT)
-	content.mouse_filter = Control.MOUSE_FILTER_PASS
-	ui.add_child(content)
+	content = prepared_content if prepared_content != null else _new_stage_content()
+	content.show()
+
+func _new_stage_content() -> Control:
+	var stage := Control.new()
+	stage.name = "FlashStageControls"
+	stage.set_anchors_preset(Control.PRESET_FULL_RECT)
+	stage.mouse_filter = Control.MOUSE_FILTER_PASS
+	ui.add_child(stage)
+	return stage
 
 func _stage_holder(rect: Rect2, mouse_filter: int = Control.MOUSE_FILTER_PASS) -> Control:
 	return PORTRAIT_PRESENTATION.add_holder(content, rect, mouse_filter)
@@ -1407,10 +1415,13 @@ func _single_player_mark_current_word_finished(
 		result["single_player_stage_reward_amount"] = stage_reward_amount
 	if level_completed and int(progress.get("completion_bonus", 0)) > 0:
 		result["lines"].append(_single_player_level_completed_reward_label(int(progress.get("completion_bonus", 0))))
-	# Every stage, including a successful final stage, remains resumable on its
-	# ordinary stage-reward screen until that step is resolved. On a successful
-	# final stage the deferred level reward may coexist with this active snapshot;
-	# the UI clears the stage snapshot only when it advances to the level summary.
+	# Creating the level prize already cleared the active session. With no stage
+	# payout, the prize itself is the resume point even before the victory wave.
+	if uses_level_prize and has_deferred_completion_reward and !has_stage_reward:
+		if persist:
+			GameState.save_game()
+		return result
+	# A separate stage payout still needs its own durable claim flags.
 	if stage_reward_currency.is_empty():
 		stage_reward_currency = _single_player_stage_reward_currency(
 			single_player_active_level_index,

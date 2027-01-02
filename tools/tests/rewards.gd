@@ -182,6 +182,7 @@ func run() -> void:
 	await get_tree().process_frame
 	Engine.time_scale = 8.0
 	await test_quiz_coin_table()
+	await test_level_prize_checkpoint()
 	await test_mixed_stage_completion()
 	await test_level_rewards()
 	await test_chest_commit()
@@ -252,9 +253,18 @@ func test_level_rewards() -> void:
 	# The request id, not SDK amount, determines the bonus. Retries share one target.
 	var request_id: String = begin_ad("final")
 	var retry_id: String = GameState.begin_rewarded_double_request("final")
+	var ads_were_unlocked := GameState.ads_unlocked
+	GameState.ads_unlocked = true
+	GameState.interstitial_active_elapsed_seconds = GameState.INTERSTITIAL_INTERVAL_SECONDS
+	var writes: Array[float] = []
+	var count_write := func(): writes.append(GameState.interstitial_active_elapsed_seconds)
+	GameState.save_committed.connect(count_write)
 	main._on_final_reward_ad_rewarded(request_id, "ignored", 99999)
 	main._on_final_reward_ad_rewarded(request_id, "coins", 1)
 	main._on_final_reward_ad_rewarded(retry_id, "coins", 1)
+	GameState.save_committed.disconnect(count_write)
+	check(writes == [0.0], "Bonus and interstitial cooldown commit together even with repeated callbacks")
+	GameState.ads_unlocked = ads_were_unlocked
 	check(GameState.get_soft_currency() == 100 + 2 * normal_coins, "Repeated/retried ad duplicated bonus")
 	main._on_final_reward_ad_closed("unrelated")
 	check(main._portrait_final_reward_waiting_for_ad, "Unrelated close dismissed current ad")
@@ -338,6 +348,24 @@ func test_chest_commit() -> void:
 	check(paid.coins == 0 and paid.stars == 2, "Chest completes only the unpaid capped currency")
 
 func test_campaign_claim_save_failure() -> void:
+	await setup_level(3, [], 1)
+	record_stage(true, false)
+	var receipt := GameState.get_active_single_player_session()
+	var writes: Array[bool] = []
+	var on_commit := func(): writes.append(GameState.get_active_single_player_session().is_empty())
+	GameState.save_committed.connect(on_commit)
+	GameState._save_blocked_by_future_version = true
+	check(!GameState.settle_active_single_player_stage_reward().get("ok", true)
+		and GameState.get_active_single_player_session() == receipt and GameState.get_soft_currency() == 100,
+		"Failed level settlement rolls back the receipt and balance")
+	GameState._save_blocked_by_future_version = false
+	var settled := GameState.settle_active_single_player_stage_reward()
+	GameState.save_committed.disconnect(on_commit)
+	check(writes == [true] and int(settled.get("amount", 0)) > 0, "One commit credits the prize and clears the finished level")
+	reload_save()
+	check(GameState.get_active_single_player_session().is_empty() and GameState.settle_active_single_player_stage_reward().is_empty()
+		and GameState.get_soft_currency() == 100 + int(settled.get("amount", 0)), "Restart cannot replay the settled prize")
+
 	await setup_level(2, [])
 	record_stage(true, false)
 	var stage_before := GameState.get_active_single_player_session()
@@ -395,7 +423,31 @@ func check_quiz_coin_table(level: int) -> void:
 		check(reward.get("amount") == [10, 25, 55, 100][wins] and reward.get("stars_amount") == 10 + 5 * wins,
 			"Quiz pays configured coins and unchanged stars for %d correct answers" % wins)
 
+func test_level_prize_checkpoint() -> void:
+	for quiz in [false, true]:
+		var level := 5 if quiz else 10
+		if quiz:
+			await setup_level(level, [true, false], 3)
+			GameState.set_single_level_question_slots("ru", level, [0, 1, 2])
+		else:
+			await setup_level(level, [], 1)
+		# Gameplay has already generated the level and persisted its seed before the last answer.
+		main._single_player_level_data(level)
+		var writes: Array[bool] = []
+		var on_commit := func(): writes.append(GameState.get_active_single_player_session().is_empty())
+		GameState.save_committed.connect(on_commit)
+		record_stage(true)
+		var prize := GameState.get_pending_single_player_reward()
+		main._persist_single_player_level_summary_view()
+		GameState.save_committed.disconnect(on_commit)
+		check(writes == [true] and !prize.is_empty(), "Level %d must save only the prize before presentation, got %s" % [level, writes])
+		reload_save()
+		check(GameState.get_active_single_player_session().is_empty()
+			and GameState.get_pending_single_player_reward().get("claim_id") == prize.get("claim_id")
+			and !GameState.is_pending_single_player_reward_presented(), "Restart resumes the unpresented prize directly")
+
 func test_stage_rewards_and_ad_receipts() -> void:
+	var ads_were_unlocked := GameState.ads_unlocked
 	for multiplier: float in [2.0, 2.5, 3.0]:
 		await setup_level(2, [])
 		record_stage(true, false)
@@ -404,8 +456,12 @@ func test_stage_rewards_and_ad_receipts() -> void:
 		var before: int = GameState.get_soft_currency()
 		var captured: String = GameState.begin_rewarded_double_request("stage_coin", multiplier)
 		reload_save()
+		GameState.ads_unlocked = true
+		GameState.interstitial_active_elapsed_seconds = GameState.INTERSTITIAL_INTERVAL_SECONDS
 		GameState._save_blocked_by_future_version = true
 		check(GameState.claim_rewarded_double_request(captured).is_empty(), "Failed durable bonus remains retryable")
+		check(GameState.interstitial_active_elapsed_seconds == GameState.INTERSTITIAL_INTERVAL_SECONDS
+			and !GameState.is_processing(), "Failed bonus restores the expired cooldown")
 		GameState._save_blocked_by_future_version = false
 		check(GameState.get_single_level_coin_reward("ru", 2, 0, -1) == base, "Failed bonus save rolls back its displayed stage total")
 		var receipt: Dictionary = GameState.claim_rewarded_double_request(captured)
@@ -415,6 +471,9 @@ func test_stage_rewards_and_ad_receipts() -> void:
 		var total: int = roundi(float(base) * multiplier)
 		check(GameState.get_single_level_coin_reward("ru", 2, 0, -1) == total, "Stage history keeps the base plus captured multiplier bonus")
 		reload_save()
+		check(is_zero_approx(GameState.interstitial_active_elapsed_seconds), "Paid bonus persists the reset cooldown")
+		GameState.ads_unlocked = ads_were_unlocked
+		GameState._sync_interstitial_process_state()
 		check(GameState.get_single_level_coin_reward("ru", 2, 0, -1) == total, "Stage total survives reopening")
 		GameState.clear_active_single_player_session(false)
 		GameState.save_game()
